@@ -1,0 +1,36 @@
+package net.okkara.logiflow.registry;
+
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+import net.okkara.logiflow.LogiFlowMod;
+import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.ConnectionPipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.SupplyPipeBlockEntity;
+
+public final class ModBlockEntities {
+
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =
+            DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, LogiFlowMod.MODID);
+
+    public static final RegistryObject<BlockEntityType<ConnectionPipeBlockEntity>> CONNECTION_PIPE =
+            BLOCK_ENTITY_TYPES.register("connection_pipe",
+                    () -> BlockEntityType.Builder.of(ConnectionPipeBlockEntity::new, ModBlocks.CONNECTION_PIPE.get()).build(null));
+
+    public static final RegistryObject<BlockEntityType<RequestPipeBlockEntity>> REQUEST_PIPE =
+            BLOCK_ENTITY_TYPES.register("request_pipe",
+                    () -> BlockEntityType.Builder.of(RequestPipeBlockEntity::new, ModBlocks.REQUEST_PIPE.get()).build(null));
+
+    public static final RegistryObject<BlockEntityType<SupplyPipeBlockEntity>> SUPPLY_PIPE =
+            BLOCK_ENTITY_TYPES.register("supply_pipe",
+                    () -> BlockEntityType.Builder.of(SupplyPipeBlockEntity::new, ModBlocks.SUPPLY_PIPE.get()).build(null));
+
+    public static final RegistryObject<BlockEntityType<PowerControllerBlockEntity>> POWER_CONTROLLER =
+            BLOCK_ENTITY_TYPES.register("power_controller",
+                    () -> BlockEntityType.Builder.of(PowerControllerBlockEntity::new, ModBlocks.POWER_CONTROLLER.get()).build(null));
+
+    private ModBlockEntities() {
+    }
+}

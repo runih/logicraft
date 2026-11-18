@@ -1,0 +1,33 @@
+package net.okkara.logiflow.client;
+
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.okkara.logiflow.LogiFlowMod;
+import net.okkara.logiflow.client.goggles.GogglesOverlay;
+import net.okkara.logiflow.client.screen.RequestPipeScreen;
+import net.okkara.logiflow.registry.ModMenus;
+
+/**
+ * {@code value = Dist.CLIENT} tells Forge to never load this class on a dedicated server, so it's
+ * safe to reference client-only screen/rendering types here.
+ */
+@Mod.EventBusSubscriber(modid = LogiFlowMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class LogiFlowClientSetup {
+
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> MenuScreens.register(ModMenus.REQUEST_PIPE.get(), RequestPipeScreen::new));
+    }
+
+    @SubscribeEvent
+    public static void onRegisterOverlays(RegisterGuiOverlaysEvent event) {
+        event.registerAboveAll("goggles", GogglesOverlay.INSTANCE);
+    }
+
+    private LogiFlowClientSetup() {
+    }
+}

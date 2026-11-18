@@ -22,3 +22,11 @@ description='''${mod_description}'''
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
+
+# Optional: enables the Create Dynamo (torque -> RF). The rest of the mod works without Create.
+[[dependencies.${mod_id}]]
+    modId="create"
+    mandatory=false
+    versionRange="[6.0.6,6.1.0)"
+    ordering="AFTER"
+    side="BOTH"

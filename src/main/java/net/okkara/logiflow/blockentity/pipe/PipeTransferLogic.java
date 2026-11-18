@@ -1,0 +1,104 @@
+package net.okkara.logiflow.blockentity.pipe;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemHandlerHelper;
+import net.okkara.logiflow.logistics.LogisticsNetwork;
+
+import java.util.List;
+
+/**
+ * Shared pull logic used by fixed Request pipes and (later) Request modules alike. The item
+ * leaves the supply inventory for real as soon as a pull commits, but lands in the requester's
+ * inventory only once a visible {@link net.okkara.logiflow.logistics.PipeItemTransit} has carried
+ * it along the actual pipe path — see {@link LogisticsNetwork#beginTransit}.
+ */
+public final class PipeTransferLogic {
+
+    private static final int TRANSFER_COST_RF = 20;
+
+    /**
+     * Treats {@code template.getCount()} as a stock target, not a per-cycle pull amount: counts
+     * how much of that item is already in {@code requesterInventory} and only pulls the shortfall,
+     * so the destination settles at exactly the filtered count instead of being topped up past it
+     * every cycle. Take some out and the next cycle sees the new deficit and pulls a replacement,
+     * as long as the network still has that item somewhere.
+     */
+    public static boolean tryPullMatching(ItemStack template, IItemHandler requesterInventory, BlockPos requesterPipePos,
+                                           LogisticsNetwork network) {
+        if (template.isEmpty() || requesterInventory == null) {
+            return false;
+        }
+        int deficit = template.getCount() - countMatching(requesterInventory, template);
+        if (deficit <= 0 || !network.tryConsumeEnergy(TRANSFER_COST_RF)) {
+            return false;
+        }
+        for (BlockPos supplyPos : network.supplyEndpoints()) {
+            IItemHandler supplyInventory = network.inventoryAt(supplyPos);
+            if (supplyInventory != null
+                    && tryMoveMatchingStack(supplyInventory, requesterInventory, template, deficit, supplyPos, requesterPipePos, network)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int countMatching(IItemHandler inventory, ItemStack template) {
+        int count = 0;
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (!stack.isEmpty() && ItemStack.isSameItemSameTags(stack, template)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    private static boolean tryMoveMatchingStack(IItemHandler from, IItemHandler to, ItemStack template, int maxItems,
+                                                 BlockPos fromPos, BlockPos toPos, LogisticsNetwork network) {
+        for (int slot = 0; slot < from.getSlots(); slot++) {
+            ItemStack existing = from.getStackInSlot(slot);
+            if (existing.isEmpty() || !ItemStack.isSameItemSameTags(existing, template)) {
+                continue;
+            }
+            if (moveFromSlot(from, to, slot, maxItems, fromPos, toPos, network)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Simulates the full extract+insert first (so a destination with no room is a no-op, nothing
+     * drawn from the network), then — once a real route through the pipe network is confirmed —
+     * commits the extraction and hands the physical stack off to a {@link
+     * net.okkara.logiflow.logistics.PipeItemTransit} instead of inserting it immediately. The
+     * actual insert happens only once that transit visibly arrives at {@code toPos}.
+     */
+    private static boolean moveFromSlot(IItemHandler from, IItemHandler to, int slot, int maxItems,
+                                         BlockPos fromPos, BlockPos toPos, LogisticsNetwork network) {
+        ItemStack simulated = from.extractItem(slot, maxItems, true);
+        if (simulated.isEmpty()) {
+            return false;
+        }
+        ItemStack leftover = ItemHandlerHelper.insertItemStacked(to, simulated, true);
+        int acceptable = simulated.getCount() - leftover.getCount();
+        if (acceptable <= 0) {
+            return false;
+        }
+        List<BlockPos> path = network.pathBetween(fromPos, toPos);
+        if (path.size() < 2) {
+            return false;
+        }
+        ItemStack extracted = from.extractItem(slot, acceptable, false);
+        if (extracted.isEmpty()) {
+            return false;
+        }
+        network.beginTransit(path, extracted, toPos);
+        return true;
+    }
+
+    private PipeTransferLogic() {
+    }
+}

@@ -6,14 +6,27 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import net.okkara.logiflow.LogiFlowMod;
+import net.okkara.logiflow.item.goggles.DebugGogglesItem;
 
 public final class ModItems {
 
     public static final DeferredRegister<Item> ITEMS =
             DeferredRegister.create(ForgeRegistries.ITEMS, LogiFlowMod.MODID);
 
-    public static final RegistryObject<Item> BASIC_PIPE_PLACEHOLDER = ITEMS.register("basic_pipe_placeholder",
-            () -> new BlockItem(ModBlocks.BASIC_PIPE_PLACEHOLDER.get(), new Item.Properties()));
+    public static final RegistryObject<Item> CONNECTION_PIPE = ITEMS.register("connection_pipe",
+            () -> new BlockItem(ModBlocks.CONNECTION_PIPE.get(), new Item.Properties()));
+
+    public static final RegistryObject<Item> REQUEST_PIPE = ITEMS.register("request_pipe",
+            () -> new BlockItem(ModBlocks.REQUEST_PIPE.get(), new Item.Properties()));
+
+    public static final RegistryObject<Item> SUPPLY_PIPE = ITEMS.register("supply_pipe",
+            () -> new BlockItem(ModBlocks.SUPPLY_PIPE.get(), new Item.Properties()));
+
+    public static final RegistryObject<Item> POWER_CONTROLLER = ITEMS.register("power_controller",
+            () -> new BlockItem(ModBlocks.POWER_CONTROLLER.get(), new Item.Properties()));
+
+    public static final RegistryObject<Item> DEBUG_GOGGLES = ITEMS.register("debug_goggles",
+            () -> new DebugGogglesItem(new Item.Properties()));
 
     private ModItems() {
     }

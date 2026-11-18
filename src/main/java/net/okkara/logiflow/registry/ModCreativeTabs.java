@@ -15,8 +15,14 @@ public final class ModCreativeTabs {
     public static final RegistryObject<CreativeModeTab> LOGIFLOW_TAB = CREATIVE_MODE_TABS.register("logiflow_tab",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.logiflow"))
-                    .icon(() -> ModItems.BASIC_PIPE_PLACEHOLDER.get().getDefaultInstance())
-                    .displayItems((parameters, output) -> output.accept(ModItems.BASIC_PIPE_PLACEHOLDER.get()))
+                    .icon(() -> ModItems.CONNECTION_PIPE.get().getDefaultInstance())
+                    .displayItems((parameters, output) -> {
+                        output.accept(ModItems.CONNECTION_PIPE.get());
+                        output.accept(ModItems.REQUEST_PIPE.get());
+                        output.accept(ModItems.SUPPLY_PIPE.get());
+                        output.accept(ModItems.POWER_CONTROLLER.get());
+                        output.accept(ModItems.DEBUG_GOGGLES.get());
+                    })
                     .build());
 
     private ModCreativeTabs() {

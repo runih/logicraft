@@ -1,0 +1,116 @@
+package net.okkara.logiflow.network;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraftforge.network.NetworkEvent;
+import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logiflow.client.goggles.GogglesClientState;
+import net.okkara.logiflow.integration.create.CreateIntegration;
+import net.okkara.logiflow.logistics.LogisticsNetwork;
+import net.okkara.logiflow.logistics.LogisticsNetworkManager;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
+/**
+ * Server -> client: a few lines of text describing whatever the goggle-wearer is looking at.
+ * Generic by design (not pipe-specific) so new describable block types — a Power Controller, the
+ * Create Dynamo, future blocks — just add a branch in {@link #gather}, no packet shape changes.
+ */
+public class GogglesDataPacket {
+
+    private final boolean valid;
+    private final List<String> lines;
+
+    private GogglesDataPacket(boolean valid, List<String> lines) {
+        this.valid = valid;
+        this.lines = lines;
+    }
+
+    public GogglesDataPacket(FriendlyByteBuf buf) {
+        this.valid = buf.readBoolean();
+        int count = buf.readVarInt();
+        List<String> readLines = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            readLines.add(buf.readUtf());
+        }
+        this.lines = readLines;
+    }
+
+    static GogglesDataPacket gather(ServerLevel level, BlockPos pos) {
+        BlockEntity blockEntity = level.getBlockEntity(pos);
+        if (blockEntity == null) {
+            return invalid();
+        }
+
+        if (blockEntity instanceof PipeBlockEntity) {
+            return new GogglesDataPacket(true, describePipe(level, pos));
+        }
+        if (blockEntity instanceof PowerControllerBlockEntity controller) {
+            return new GogglesDataPacket(true, describeController(controller));
+        }
+        return CreateIntegration.describeForGoggles(blockEntity)
+                .map(lines -> new GogglesDataPacket(true, lines))
+                .orElseGet(GogglesDataPacket::invalid);
+    }
+
+    private static GogglesDataPacket invalid() {
+        return new GogglesDataPacket(false, List.of());
+    }
+
+    private static List<String> describePipe(ServerLevel level, BlockPos pos) {
+        LogisticsNetwork network = LogisticsNetworkManager.get(level).networkAt(pos);
+        if (network == null) {
+            return List.of("LogiFlow pipe", "Not part of a network");
+        }
+        StringBuilder dirs = new StringBuilder();
+        for (Direction dir : network.connectionsOf(pos)) {
+            if (dirs.length() > 0) {
+                dirs.append(", ");
+            }
+            dirs.append(dir.getName());
+        }
+        return List.of(
+                "LogiFlow network",
+                "Links: " + (dirs.length() == 0 ? "none" : dirs),
+                "Network size: " + network.pipeCount() + " pipes",
+                network.hasReachablePower() ? "Powered" : "Unpowered",
+                "RF buffered: " + network.totalBufferedEnergy() + " / " + network.totalEnergyCapacity(),
+                "Supply endpoints: " + network.supplyEndpoints().size()
+                        + "  Request endpoints: " + network.requestEndpoints().size());
+    }
+
+    private static List<String> describeController(PowerControllerBlockEntity controller) {
+        return List.of(
+                "Power Controller",
+                controller.getEnergyStored() > 0 ? "Powered" : "Unpowered",
+                "RF buffered: " + controller.getEnergyStored() + " / " + controller.getCapacity());
+    }
+
+    public void encode(FriendlyByteBuf buf) {
+        buf.writeBoolean(valid);
+        buf.writeVarInt(lines.size());
+        for (String line : lines) {
+            buf.writeUtf(line);
+        }
+    }
+
+    public void handle(Supplier<NetworkEvent.Context> contextSupplier) {
+        NetworkEvent.Context context = contextSupplier.get();
+        context.enqueueWork(() -> GogglesClientState.accept(this));
+        context.setPacketHandled(true);
+    }
+
+    public boolean valid() {
+        return valid;
+    }
+
+    public List<String> lines() {
+        return lines;
+    }
+}

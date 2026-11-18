@@ -1,0 +1,29 @@
+{
+  "variants": {
+    "charge=0": {"model": "logiflow:block/power_controller_0"},
+    "charge=1": {"model": "logiflow:block/power_controller_1"},
+    "charge=2": {"model": "logiflow:block/power_controller_2"},
+    "charge=3": {"model": "logiflow:block/power_controller_3"},
+    "charge=4": {"model": "logiflow:block/power_controller_4"},
+    "charge=5": {"model": "logiflow:block/power_controller_5"},
+    "charge=6": {"model": "logiflow:block/power_controller_6"},
+    "charge=7": {"model": "logiflow:block/power_controller_7"},
+    "charge=8": {"model": "logiflow:block/power_controller_8"},
+    "charge=9": {"model": "logiflow:block/power_controller_9"},
+    "charge=10": {"model": "logiflow:block/power_controller_10"},
+    "charge=11": {"model": "logiflow:block/power_controller_11"},
+    "charge=12": {"model": "logiflow:block/power_controller_12"},
+    "charge=13": {"model": "logiflow:block/power_controller_13"},
+    "charge=14": {"model": "logiflow:block/power_controller_14"},
+    "charge=15": {"model": "logiflow:block/power_controller_15"},
+    "charge=16": {"model": "logiflow:block/power_controller_16"},
+    "charge=17": {"model": "logiflow:block/power_controller_17"},
+    "charge=18": {"model": "logiflow:block/power_controller_18"},
+    "charge=19": {"model": "logiflow:block/power_controller_19"},
+    "charge=20": {"model": "logiflow:block/power_controller_20"},
+    "charge=21": {"model": "logiflow:block/power_controller_21"},
+    "charge=22": {"model": "logiflow:block/power_controller_22"},
+    "charge=23": {"model": "logiflow:block/power_controller_23"},
+    "charge=24": {"model": "logiflow:block/power_controller_24"}
+  }
+}

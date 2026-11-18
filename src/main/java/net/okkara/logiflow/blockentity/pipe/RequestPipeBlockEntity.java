@@ -1,0 +1,107 @@
+package net.okkara.logiflow.blockentity.pipe;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemStackHandler;
+import net.okkara.logiflow.LogiFlowMod;
+import net.okkara.logiflow.logistics.LogisticsNetwork;
+import net.okkara.logiflow.logistics.LogisticsNetworkManager;
+import net.okkara.logiflow.menu.RequestPipeMenu;
+import net.okkara.logiflow.registry.ModBlockEntities;
+
+import javax.annotation.Nullable;
+
+public class RequestPipeBlockEntity extends PipeBlockEntity implements MenuProvider {
+
+    public static final int FILTER_SLOT_COUNT = 3;
+    private static final int TRANSFER_INTERVAL_TICKS = 10;
+
+    /**
+     * Configuration/template slots, not a real exposed inventory: whatever item and count a slot
+     * holds is the target this pipe tries to keep stocked in its attached inventory. These stacks
+     * stay put — only matching items pulled fresh from the network are what actually moves.
+     */
+    private final ItemStackHandler filterSlots = new ItemStackHandler(FILTER_SLOT_COUNT);
+
+    private int tickCooldown;
+
+    public RequestPipeBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.REQUEST_PIPE.get(), pos, state);
+    }
+
+    public ItemStackHandler filterSlots() {
+        return filterSlots;
+    }
+
+    public void tick() {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        ensureNetworkMembership();
+        recomputeInventoryAttachment();
+        updateConnectionStatus();
+        if (--tickCooldown > 0) {
+            return;
+        }
+        tickCooldown = TRANSFER_INTERVAL_TICKS;
+
+        IItemHandler inventory = currentInventory();
+        if (inventory == null) {
+            return;
+        }
+        LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
+        if (network == null) {
+            return;
+        }
+
+        // Only what's actually filtered may move — an empty filter means "request nothing", not
+        // "grab whatever's available," so there's no unfiltered fallback here.
+        boolean pulled = false;
+        for (int slot = 0; slot < FILTER_SLOT_COUNT; slot++) {
+            ItemStack template = filterSlots.getStackInSlot(slot);
+            if (template.isEmpty()) {
+                continue;
+            }
+            pulled |= PipeTransferLogic.tryPullMatching(template, inventory, worldPosition, network);
+        }
+
+        if (pulled) {
+            LogiFlowMod.LOGGER.debug("Request pipe at {} pulled an item (network {}, {} pipes, {} supply endpoints)",
+                    worldPosition, network.id(), network.pipeCount(), network.supplyEndpoints().size());
+        }
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.put("FilterSlots", filterSlots.serializeNBT());
+    }
+
+    @Override
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        if (tag.contains("FilterSlots")) {
+            filterSlots.deserializeNBT(tag.getCompound("FilterSlots"));
+        }
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable("block.logiflow.request_pipe");
+    }
+
+    @Nullable
+    @Override
+    public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+        return new RequestPipeMenu(containerId, playerInventory, this);
+    }
+}

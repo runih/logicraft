@@ -1,0 +1,206 @@
+package net.okkara.logiflow.block.pipe;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logiflow.logistics.LogisticsNetworkManager;
+
+import javax.annotation.Nullable;
+import java.util.Locale;
+
+/**
+ * Shared base for every LogiFlow pipe: a thin central post with an arm toward each side it's
+ * actually linked on, rendered via vanilla's multipart blockstate system (same mechanism as
+ * iron bars / glass panes / glow lichen — see the connection_pipe blockstate JSON).
+ */
+public abstract class PipeBlock extends Block implements EntityBlock {
+
+    public static final BooleanProperty NORTH = BlockStateProperties.NORTH;
+    public static final BooleanProperty EAST = BlockStateProperties.EAST;
+    public static final BooleanProperty SOUTH = BlockStateProperties.SOUTH;
+    public static final BooleanProperty WEST = BlockStateProperties.WEST;
+    public static final BooleanProperty UP = BlockStateProperties.UP;
+    public static final BooleanProperty DOWN = BlockStateProperties.DOWN;
+
+    /**
+     * Shared connected/powered indicator for inventory-attaching pipe types (Request/Supply/
+     * Modular — Connection pipes use their own simpler {@code POWERED} boolean instead, since they
+     * have no inventory attachment to be "disconnected" from).
+     * 0 = not attached to an inventory, 1 = attached but the network has no power, 2 = attached and powered.
+     */
+    public static final IntegerProperty CONNECTION_STATUS = IntegerProperty.create("connection_status", 0, 2);
+
+    /**
+     * Which single side (if any) is plugged into an inventory, for pipe types that support
+     * inventory attachment. Lets the blockstate render a distinct "socket" model on that one arm
+     * — chests and barrels aren't full-sized blocks, so a plain arm model leaves a visible gap at
+     * their face; the socket model flares out slightly past the block face to visually bridge it.
+     */
+    public static final EnumProperty<Socket> SOCKET = EnumProperty.create("socket", Socket.class);
+
+    /**
+     * Which single side (if any) is adjacent to a Power Controller — any pipe type can be a power
+     * intake, not just Request/Supply, so this sits on the shared base unlike {@link #SOCKET}.
+     * Drives a distinct "power socket" arm model so the connection is visible, not just functional.
+     */
+    public static final EnumProperty<Socket> POWER_SOCKET = EnumProperty.create("power_socket", Socket.class);
+
+    public enum Socket implements StringRepresentable {
+        NONE, NORTH, SOUTH, EAST, WEST, UP, DOWN;
+
+        @Override
+        public String getSerializedName() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+
+        public static Socket fromDirection(@Nullable Direction direction) {
+            if (direction == null) {
+                return NONE;
+            }
+            return switch (direction) {
+                case NORTH -> NORTH;
+                case SOUTH -> SOUTH;
+                case EAST -> EAST;
+                case WEST -> WEST;
+                case UP -> UP;
+                case DOWN -> DOWN;
+            };
+        }
+    }
+
+    private static final VoxelShape CORE_SHAPE = Block.box(6, 6, 6, 10, 10, 10);
+    private static final VoxelShape ARM_NORTH = Block.box(6, 6, 0, 10, 10, 6);
+    private static final VoxelShape ARM_SOUTH = Block.box(6, 6, 10, 10, 10, 16);
+    private static final VoxelShape ARM_WEST = Block.box(0, 6, 6, 6, 10, 10);
+    private static final VoxelShape ARM_EAST = Block.box(10, 6, 6, 16, 10, 10);
+    private static final VoxelShape ARM_UP = Block.box(6, 10, 6, 10, 16, 10);
+    private static final VoxelShape ARM_DOWN = Block.box(6, 0, 6, 10, 6, 10);
+
+    protected PipeBlock(BlockBehaviour.Properties properties) {
+        super(properties);
+        registerDefaultState(defaultBlockState()
+                .setValue(NORTH, false).setValue(EAST, false).setValue(SOUTH, false)
+                .setValue(WEST, false).setValue(UP, false).setValue(DOWN, false)
+                .setValue(POWER_SOCKET, Socket.NONE));
+    }
+
+    /** Whether this pipe type may attach directly to a plain inventory, not just another pipe. */
+    public abstract boolean supportsInventoryAttachment();
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(NORTH, EAST, SOUTH, WEST, UP, DOWN, POWER_SOCKET);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        BlockGetter level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        BlockState state = defaultBlockState();
+        for (Direction dir : Direction.values()) {
+            state = state.setValue(propertyFor(dir), canLinkTowards(level, pos, dir));
+        }
+        return state;
+    }
+
+    @Override
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
+                                   LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        return state.setValue(propertyFor(direction), canLinkTowards(level, pos, direction));
+    }
+
+    /**
+     * Pipe-to-pipe link eligibility, plus a direct inventory link for pipe types that support it
+     * (Request/Supply/Modular) — Connection pipes never satisfy the inventory branch since
+     * {@link #supportsInventoryAttachment()} is false for them — plus a direct Power Controller
+     * link, which every pipe type accepts (any pipe adjacent to a Controller feeds the network).
+     */
+    protected boolean canLinkTowards(BlockGetter level, BlockPos pos, Direction direction) {
+        BlockPos neighborPos = pos.relative(direction);
+        if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
+            return true;
+        }
+        BlockEntity neighborBE = level.getBlockEntity(neighborPos);
+        if (neighborBE == null) {
+            return false;
+        }
+        if (supportsInventoryAttachment()
+                && neighborBE.getCapability(ForgeCapabilities.ITEM_HANDLER, direction.getOpposite()).isPresent()) {
+            return true;
+        }
+        return neighborBE.getCapability(ForgeCapabilities.ENERGY, direction.getOpposite()).isPresent();
+    }
+
+    @Override
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean isMoving) {
+        super.onPlace(state, level, pos, oldState, isMoving);
+        if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
+            LogisticsNetworkManager.get(serverLevel).onPipeAdded(pos);
+        }
+        if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE) {
+            pipeBE.recomputeInventoryAttachment();
+        }
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+        if (state.getBlock() != newState.getBlock()) {
+            if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
+                LogisticsNetworkManager.get(serverLevel).onPipeRemoved(pos);
+            }
+            super.onRemove(state, level, pos, newState, isMoving);
+        }
+    }
+
+    @Override
+    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock,
+                                 BlockPos neighborPos, boolean isMoving) {
+        super.neighborChanged(state, level, pos, neighborBlock, neighborPos, isMoving);
+        if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE) {
+            pipeBE.recomputeInventoryAttachment();
+        }
+    }
+
+    public static BooleanProperty propertyFor(Direction direction) {
+        return switch (direction) {
+            case NORTH -> NORTH;
+            case SOUTH -> SOUTH;
+            case EAST -> EAST;
+            case WEST -> WEST;
+            case UP -> UP;
+            case DOWN -> DOWN;
+        };
+    }
+
+    @Override
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        VoxelShape shape = CORE_SHAPE;
+        if (state.getValue(NORTH)) shape = Shapes.or(shape, ARM_NORTH);
+        if (state.getValue(SOUTH)) shape = Shapes.or(shape, ARM_SOUTH);
+        if (state.getValue(EAST)) shape = Shapes.or(shape, ARM_EAST);
+        if (state.getValue(WEST)) shape = Shapes.or(shape, ARM_WEST);
+        if (state.getValue(UP)) shape = Shapes.or(shape, ARM_UP);
+        if (state.getValue(DOWN)) shape = Shapes.or(shape, ARM_DOWN);
+        return shape;
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "parent": "logiflow:block/pipe_arm_shape",
+  "textures": {
+    "pipe": "logiflow:block/request_pipe"
+  }
+}

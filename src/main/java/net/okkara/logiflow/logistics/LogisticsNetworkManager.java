@@ -1,0 +1,202 @@
+package net.okkara.logiflow.logistics;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.phys.Vec3;
+import net.okkara.logiflow.block.pipe.PipeBlock;
+import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.SupplyPipeBlockEntity;
+
+import javax.annotation.Nullable;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Owns every {@link LogisticsNetwork} (connected component of pipes) in one {@link ServerLevel}.
+ * The graph is derived state: rebuilt/patched from the actual placed blocks whenever topology
+ * changes, never trusted from saved NBT — so {@link #save} is a cheap no-op, the same way vanilla
+ * never persists redstone-wire or fence connectivity either.
+ */
+public final class LogisticsNetworkManager extends SavedData {
+
+    private static final String DATA_NAME = "logiflow_logistics_networks";
+
+    private final ServerLevel level;
+    private final Map<UUID, LogisticsNetwork> networks = new HashMap<>();
+    private final Map<BlockPos, UUID> nodeNetwork = new HashMap<>();
+    private final List<PipeItemTransit> transits = new ArrayList<>();
+
+    private LogisticsNetworkManager(ServerLevel level) {
+        this.level = level;
+    }
+
+    public static LogisticsNetworkManager get(ServerLevel level) {
+        return level.getDataStorage().computeIfAbsent(
+                tag -> new LogisticsNetworkManager(level),
+                () -> new LogisticsNetworkManager(level),
+                DATA_NAME);
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag) {
+        return tag;
+    }
+
+    @Nullable
+    public LogisticsNetwork networkAt(BlockPos pos) {
+        UUID id = nodeNetwork.get(pos);
+        return id == null ? null : networks.get(id);
+    }
+
+    public void onPipeAdded(BlockPos pos) {
+        rebuildAround(pos);
+    }
+
+    public void onPipeRemoved(BlockPos pos) {
+        dropNetworkAt(pos);
+        for (Direction dir : Direction.values()) {
+            BlockPos neighbor = pos.relative(dir);
+            if (level.getBlockState(neighbor).getBlock() instanceof PipeBlock) {
+                rebuildAround(neighbor);
+            }
+        }
+    }
+
+    public void onTopologyChanged(BlockPos pos) {
+        rebuildAround(pos);
+    }
+
+    /** Spawns the visible carrier for one pipe item transfer and starts tracking its progress. */
+    public void beginTransit(List<BlockPos> path, ItemStack stack, BlockPos destinationPipePos) {
+        if (path.size() < 2) {
+            return;
+        }
+        Vec3 start = PipeItemTransit.anchorPosition(path.get(0));
+        ItemEntity entity = new ItemEntity(level, start.x, start.y, start.z, stack);
+        entity.setNoGravity(true);
+        entity.noPhysics = true;
+        entity.setUnlimitedLifetime();
+        entity.setNeverPickUp();
+        entity.setDeltaMovement(Vec3.ZERO);
+        level.addFreshEntity(entity);
+        transits.add(new PipeItemTransit(entity, path, destinationPipePos));
+    }
+
+    /** Advances every in-flight transit by one tick; called once per level per server tick. */
+    public void tickTransits() {
+        transits.removeIf(transit -> transit.tick(level));
+    }
+
+    private void dropNetworkAt(BlockPos pos) {
+        UUID id = nodeNetwork.remove(pos);
+        if (id == null) {
+            return;
+        }
+        LogisticsNetwork network = networks.remove(id);
+        if (network != null) {
+            for (BlockPos p : network.pipePositions()) {
+                nodeNetwork.remove(p);
+            }
+        }
+    }
+
+    private void rebuildAround(BlockPos start) {
+        if (!(level.getBlockState(start).getBlock() instanceof PipeBlock)) {
+            dropNetworkAt(start);
+            return;
+        }
+
+        Set<BlockPos> toDrop = new HashSet<>();
+        toDrop.add(start);
+        for (Direction dir : Direction.values()) {
+            toDrop.add(start.relative(dir));
+        }
+        for (BlockPos pos : toDrop) {
+            dropNetworkAt(pos);
+        }
+
+        Set<BlockPos> visited = new HashSet<>();
+        Deque<BlockPos> queue = new ArrayDeque<>();
+        queue.add(start);
+        visited.add(start);
+        while (!queue.isEmpty()) {
+            BlockPos current = queue.poll();
+            if (!(level.getBlockState(current).getBlock() instanceof PipeBlock)) {
+                continue;
+            }
+            BlockState currentState = level.getBlockState(current);
+            for (Direction dir : Direction.values()) {
+                if (!currentState.getValue(PipeBlock.propertyFor(dir))) {
+                    continue;
+                }
+                BlockPos next = current.relative(dir);
+                if (!visited.contains(next) && level.getBlockState(next).getBlock() instanceof PipeBlock) {
+                    visited.add(next);
+                    queue.add(next);
+                }
+            }
+        }
+
+        UUID id = UUID.randomUUID();
+        LogisticsNetwork network = new LogisticsNetwork(id, level, this);
+        for (BlockPos pipePos : visited) {
+            BlockState state = level.getBlockState(pipePos);
+            Set<Direction> linked = EnumSet.noneOf(Direction.class);
+            for (Direction dir : Direction.values()) {
+                if (state.getValue(PipeBlock.propertyFor(dir))) {
+                    linked.add(dir);
+                }
+            }
+            if (level.getBlockEntity(pipePos) instanceof PipeBlockEntity pipeBE) {
+                if (pipeBE instanceof RequestPipeBlockEntity) {
+                    network.addRequestEndpoint(pipePos);
+                } else if (pipeBE instanceof SupplyPipeBlockEntity) {
+                    network.addSupplyEndpoint(pipePos);
+                }
+            }
+            network.addPipe(pipePos, linked);
+            nodeNetwork.put(pipePos, id);
+
+            // A Power Controller is required to power a network — any pipe type adjacent to one
+            // counts (so a Supply pipe next to a Controller feeds the network, same as any other
+            // pipe), but a bare generator touching a pipe directly does NOT. Generators feed a
+            // Controller by sitting next to the Controller itself (it actively pulls, see
+            // PowerControllerBlockEntity#tick), not by touching a pipe directly.
+            // (Deliberately not skipping directions already in `linked` here — a Controller-facing
+            // side is included in `linked` too now, since PipeBlock.canLinkTowards renders an arm
+            // toward it; only an actual pipe neighbor should be skipped, as that's a BFS hop, not a
+            // power source.)
+            PipeBlock.Socket powerSocket = PipeBlock.Socket.NONE;
+            for (Direction dir : Direction.values()) {
+                BlockPos neighborPos = pipePos.relative(dir);
+                if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
+                    continue;
+                }
+                if (level.getBlockEntity(neighborPos) instanceof PowerControllerBlockEntity) {
+                    network.addPowerSource(neighborPos, dir.getOpposite());
+                    powerSocket = PipeBlock.Socket.fromDirection(dir);
+                }
+            }
+            if (state.getValue(PipeBlock.POWER_SOCKET) != powerSocket) {
+                level.setBlockAndUpdate(pipePos, level.getBlockState(pipePos).setValue(PipeBlock.POWER_SOCKET, powerSocket));
+            }
+        }
+        networks.put(id, network);
+    }
+}

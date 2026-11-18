@@ -1,0 +1,88 @@
+package net.okkara.logiflow.block.controller;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.okkara.logiflow.block.pipe.PipeBlock;
+import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
+import net.okkara.logiflow.logistics.LogisticsNetworkManager;
+import net.okkara.logiflow.registry.ModBlockEntities;
+
+import javax.annotation.Nullable;
+
+/**
+ * The RF intake/buffer point for a logistics network: accepts power from any Forge Energy source
+ * on any side and holds a small buffer, with an in-world gauge showing roughly how full it is.
+ * Works with any RF producer, not just the Create Dynamo — matches LogiFlow's general RF design.
+ */
+public class PowerControllerBlock extends Block implements EntityBlock {
+
+    public static final int MAX_CHARGE = 24;
+    public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, MAX_CHARGE);
+
+    public PowerControllerBlock(BlockBehaviour.Properties properties) {
+        super(properties);
+        registerDefaultState(defaultBlockState().setValue(CHARGE, 0));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(CHARGE);
+    }
+
+    @Nullable
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new PowerControllerBlockEntity(pos, state);
+    }
+
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return type == ModBlockEntities.POWER_CONTROLLER.get()
+                ? (lvl, pos, st, be) -> ((PowerControllerBlockEntity) be).tick()
+                : null;
+    }
+
+    @Override
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean isMoving) {
+        super.onPlace(state, level, pos, oldState, isMoving);
+        notifyAdjacentPipes(level, pos);
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+        if (state.getBlock() != newState.getBlock()) {
+            notifyAdjacentPipes(level, pos);
+        }
+        super.onRemove(state, level, pos, newState, isMoving);
+    }
+
+    /**
+     * A freshly (de)spawned Controller doesn't move or re-trigger its neighbors' own placement
+     * events, so nothing else would tell an already-placed adjacent pipe's network to rescan for
+     * it — only the pipe side normally notices a Controller, and only at the pipe's own placement
+     * time. Pushing the rebuild from this side covers "pipe placed first, Controller added later."
+     */
+    private static void notifyAdjacentPipes(Level level, BlockPos pos) {
+        if (level.isClientSide || !(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        for (Direction dir : Direction.values()) {
+            BlockPos neighborPos = pos.relative(dir);
+            if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
+                LogisticsNetworkManager.get(serverLevel).onTopologyChanged(neighborPos);
+            }
+        }
+    }
+}

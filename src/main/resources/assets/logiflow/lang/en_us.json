@@ -1,5 +1,14 @@
 {
   "itemGroup.logiflow": "LogiFlow",
-  "block.logiflow.basic_pipe_placeholder": "Basic Pipe (placeholder)",
-  "item.logiflow.basic_pipe_placeholder": "Basic Pipe (placeholder)"
+  "block.logiflow.connection_pipe": "Connection Pipe",
+  "item.logiflow.connection_pipe": "Connection Pipe",
+  "block.logiflow.request_pipe": "Request Pipe",
+  "item.logiflow.request_pipe": "Request Pipe",
+  "block.logiflow.supply_pipe": "Supply Pipe",
+  "item.logiflow.supply_pipe": "Supply Pipe",
+  "block.logiflow.create_dynamo": "Create Dynamo",
+  "item.logiflow.create_dynamo": "Create Dynamo",
+  "block.logiflow.power_controller": "Power Controller",
+  "item.logiflow.power_controller": "Power Controller",
+  "item.logiflow.debug_goggles": "Debug Goggles"
 }

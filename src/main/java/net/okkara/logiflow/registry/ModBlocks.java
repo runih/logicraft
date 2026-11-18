@@ -1,21 +1,54 @@
 package net.okkara.logiflow.registry;
 
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import net.okkara.logiflow.LogiFlowMod;
+import net.okkara.logiflow.block.controller.PowerControllerBlock;
+import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
+import net.okkara.logiflow.block.pipe.PipeBlock;
+import net.okkara.logiflow.block.pipe.RequestPipeBlock;
+import net.okkara.logiflow.block.pipe.SupplyPipeBlock;
 
 public final class ModBlocks {
 
     public static final DeferredRegister<Block> BLOCKS =
             DeferredRegister.create(ForgeRegistries.BLOCKS, LogiFlowMod.MODID);
 
-    // Phase 0 placeholder, standing in for the tier-1 pipe until Phase 1.
-    public static final RegistryObject<Block> BASIC_PIPE_PLACEHOLDER = BLOCKS.register("basic_pipe_placeholder",
-            () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(2.0f)));
+    public static final RegistryObject<Block> CONNECTION_PIPE = BLOCKS.register("connection_pipe",
+            () -> new ConnectionPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(ConnectionPipeBlock.POWERED) ? 4 : 0)));
+
+    public static final RegistryObject<Block> REQUEST_PIPE = BLOCKS.register("request_pipe",
+            () -> new RequestPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
+
+    public static final RegistryObject<Block> SUPPLY_PIPE = BLOCKS.register("supply_pipe",
+            () -> new SupplyPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
+
+    public static final RegistryObject<Block> POWER_CONTROLLER = BLOCKS.register("power_controller",
+            () -> new PowerControllerBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0f, 5.0f)
+                    .sound(SoundType.METAL)
+                    .lightLevel(state -> state.getValue(PowerControllerBlock.CHARGE) / 2)));
 
     private ModBlocks() {
     }
