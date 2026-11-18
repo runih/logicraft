@@ -1,0 +1,25 @@
+package net.okkara.logiflow;
+
+import com.mojang.logging.LogUtils;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.okkara.logiflow.registry.ModBlocks;
+import net.okkara.logiflow.registry.ModCreativeTabs;
+import net.okkara.logiflow.registry.ModItems;
+import org.slf4j.Logger;
+
+@Mod(LogiFlowMod.MODID)
+public class LogiFlowMod {
+
+    public static final String MODID = "logiflow";
+    public static final Logger LOGGER = LogUtils.getLogger();
+
+    public LogiFlowMod(FMLJavaModLoadingContext context) {
+        IEventBus modEventBus = context.getModEventBus();
+
+        ModBlocks.BLOCKS.register(modEventBus);
+        ModItems.ITEMS.register(modEventBus);
+        ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
+    }
+}

@@ -1,0 +1,3 @@
+# Generated datagen output always uses LF; keep it from showing as changed due to line-ending diffs.
+src/generated/**/.cache/cache text eol=lf
+src/generated/**/*.json text eol=lf
