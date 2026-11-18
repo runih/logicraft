@@ -12,6 +12,7 @@ import net.okkara.logiflow.client.goggles.GogglesOverlay;
 import net.okkara.logiflow.client.screen.ImprovedCraftingGridScreen;
 import net.okkara.logiflow.client.screen.RequestPipeScreen;
 import net.okkara.logiflow.client.screen.WithdrawPipeScreen;
+import net.okkara.logiflow.registry.ModBlockEntities;
 import net.okkara.logiflow.registry.ModEntityTypes;
 import net.okkara.logiflow.registry.ModMenus;
 
@@ -39,6 +40,7 @@ public final class LogiFlowClientSetup {
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntityTypes.PIPE_ITEM.get(), PipeItemRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.IMPROVED_CRAFTING_GRID.get(), ImprovedCraftingGridRenderer::new);
     }
 
     private LogiFlowClientSetup() {

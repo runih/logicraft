@@ -58,7 +58,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         this.terminal = terminal;
         this.player = playerInventory.player;
         this.withdrawPipePos = withdrawPipePos;
-        this.craftingContainer = new PersistentCraftingContainer(this, 3, 3, terminal.craftingGrid());
+        this.craftingContainer = new PersistentCraftingContainer(this::onCraftingGridChanged, 3, 3, terminal.craftingGrid());
 
         int craftOffsetX = withdrawPipePos != null ? PANEL_WIDTH + PANEL_GAP : 0;
         int gridLeft = craftOffsetX + 30;
@@ -121,6 +121,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         return networkInventory;
     }
 
+    private void onCraftingGridChanged() {
+        slotsChanged(craftingContainer);
+    }
+
     /**
      * Mirrors {@code CraftingMenu#slotChangedCraftingGrid} (that method is {@code protected
      * static} on a class we don't extend, so it isn't reachable directly) — recompute the result
@@ -144,6 +148,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             }
         }
         resultContainer.setItem(0, result);
+        terminal.syncToClients();
     }
 
     @Override
