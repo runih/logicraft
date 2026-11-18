@@ -6,9 +6,17 @@
   "item.logiflow.request_pipe": "Request Pipe",
   "block.logiflow.supply_pipe": "Supply Pipe",
   "item.logiflow.supply_pipe": "Supply Pipe",
+  "block.logiflow.withdraw_pipe": "Withdraw Pipe",
+  "item.logiflow.withdraw_pipe": "Withdraw Pipe",
   "block.logiflow.create_dynamo": "Create Dynamo",
   "item.logiflow.create_dynamo": "Create Dynamo",
   "block.logiflow.power_controller": "Power Controller",
   "item.logiflow.power_controller": "Power Controller",
-  "item.logiflow.debug_goggles": "Debug Goggles"
+  "item.logiflow.debug_goggles": "Debug Goggles",
+  "gui.logiflow.withdraw_pipe.search": "Search",
+  "gui.logiflow.withdraw_pipe.quantity": "Amount",
+  "gui.logiflow.withdraw_pipe.withdraw": "Withdraw",
+  "gui.logiflow.withdraw_pipe.none_selected": "Select an item above",
+  "gui.logiflow.withdraw_pipe.available": "%s — %s available",
+  "gui.logiflow.withdraw_pipe.out_of_power": "Out of power"
 }

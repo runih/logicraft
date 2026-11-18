@@ -1,0 +1,12 @@
+{
+  "multipart": [
+    { "apply": { "model": "logiflow:block/withdraw_pipe_core_unlit" }, "when": { "lit": "false" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_core_lit" },   "when": { "lit": "true" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm" },                 "when": { "north": "true" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "y": 90 },        "when": { "east": "true" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "y": 180 },       "when": { "south": "true" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "y": 270 },       "when": { "west": "true" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "x": 270 },       "when": { "up": "true" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "x": 90 },        "when": { "down": "true" } }
+  ]
+}

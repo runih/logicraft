@@ -20,6 +20,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.CONNECTION_PIPE.get());
                         output.accept(ModItems.REQUEST_PIPE.get());
                         output.accept(ModItems.SUPPLY_PIPE.get());
+                        output.accept(ModItems.WITHDRAW_PIPE.get());
                         output.accept(ModItems.POWER_CONTROLLER.get());
                         output.accept(ModItems.DEBUG_GOGGLES.get());
                     })

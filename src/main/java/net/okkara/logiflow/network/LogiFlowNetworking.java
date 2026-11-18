@@ -21,6 +21,10 @@ public final class LogiFlowNetworking {
                 GogglesQueryPacket::encode, GogglesQueryPacket::new, GogglesQueryPacket::handle);
         CHANNEL.registerMessage(id++, GogglesDataPacket.class,
                 GogglesDataPacket::encode, GogglesDataPacket::new, GogglesDataPacket::handle);
+        CHANNEL.registerMessage(id++, WithdrawInventoryPacket.class,
+                WithdrawInventoryPacket::encode, WithdrawInventoryPacket::new, WithdrawInventoryPacket::handle);
+        CHANNEL.registerMessage(id++, WithdrawRequestPacket.class,
+                WithdrawRequestPacket::encode, WithdrawRequestPacket::new, WithdrawRequestPacket::handle);
     }
 
     private LogiFlowNetworking() {

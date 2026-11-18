@@ -46,6 +46,49 @@ public final class PipeTransferLogic {
         return false;
     }
 
+    /**
+     * Pulls up to {@code amount} of {@code template}'s item from anywhere in the network toward
+     * {@code destinationPipePos} — unlike {@link #tryPullMatching}, there's no destination
+     * inventory to check acceptance against, since a Withdraw pipe has none; the transit just
+     * drops whatever arrives into the world instead (see {@code PipeItemTransit#complete}). May
+     * draw from several Supply endpoints to fill one order. Returns how many were actually
+     * committed, which can be less than {@code amount} if the network runs out of power or stock
+     * partway through — the caller (the C2S withdraw packet handler) decides what to do with that.
+     */
+    public static int tryWithdraw(ItemStack template, int amount, BlockPos destinationPipePos, LogisticsNetwork network) {
+        int remaining = amount;
+        for (BlockPos supplyPos : network.supplyEndpoints()) {
+            if (remaining <= 0) {
+                break;
+            }
+            IItemHandler supplyInventory = network.inventoryAt(supplyPos);
+            if (supplyInventory == null) {
+                continue;
+            }
+            for (int slot = 0; slot < supplyInventory.getSlots() && remaining > 0; slot++) {
+                ItemStack existing = supplyInventory.getStackInSlot(slot);
+                if (existing.isEmpty() || !ItemStack.isSameItemSameTags(existing, template)) {
+                    continue;
+                }
+                if (!network.tryConsumeEnergy(TRANSFER_COST_RF)) {
+                    return amount - remaining;
+                }
+                List<BlockPos> path = network.pathBetween(supplyPos, destinationPipePos);
+                if (path.size() < 2) {
+                    continue;
+                }
+                int take = Math.min(remaining, existing.getCount());
+                ItemStack extracted = supplyInventory.extractItem(slot, take, false);
+                if (extracted.isEmpty()) {
+                    continue;
+                }
+                network.beginTransit(path, extracted, destinationPipePos);
+                remaining -= extracted.getCount();
+            }
+        }
+        return amount - remaining;
+    }
+
     private static int countMatching(IItemHandler inventory, ItemStack template) {
         int count = 0;
         for (int slot = 0; slot < inventory.getSlots(); slot++) {

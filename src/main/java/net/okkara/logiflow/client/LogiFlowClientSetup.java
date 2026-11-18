@@ -10,6 +10,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.client.goggles.GogglesOverlay;
 import net.okkara.logiflow.client.screen.RequestPipeScreen;
+import net.okkara.logiflow.client.screen.WithdrawPipeScreen;
 import net.okkara.logiflow.registry.ModEntityTypes;
 import net.okkara.logiflow.registry.ModMenus;
 
@@ -22,7 +23,10 @@ public final class LogiFlowClientSetup {
 
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> MenuScreens.register(ModMenus.REQUEST_PIPE.get(), RequestPipeScreen::new));
+        event.enqueueWork(() -> {
+            MenuScreens.register(ModMenus.REQUEST_PIPE.get(), RequestPipeScreen::new);
+            MenuScreens.register(ModMenus.WITHDRAW_PIPE.get(), WithdrawPipeScreen::new);
+        });
     }
 
     @SubscribeEvent

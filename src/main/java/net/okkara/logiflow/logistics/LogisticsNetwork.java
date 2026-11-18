@@ -93,6 +93,40 @@ public final class LogisticsNetwork {
         return neighborBE.getCapability(ForgeCapabilities.ITEM_HANDLER, side.getOpposite()).resolve().orElse(null);
     }
 
+    /**
+     * One merged entry per distinct item+tag across every Supply endpoint's attached inventory —
+     * what a Withdraw pipe's screen searches and lists. Counts can exceed 64; this is a display
+     * total, never a real stack meant to go through normal stacking rules.
+     */
+    public List<ItemStack> aggregatedInventory() {
+        List<ItemStack> merged = new ArrayList<>();
+        for (BlockPos supplyPos : supplyEndpoints) {
+            IItemHandler inventory = inventoryAt(supplyPos);
+            if (inventory == null) {
+                continue;
+            }
+            for (int slot = 0; slot < inventory.getSlots(); slot++) {
+                ItemStack stack = inventory.getStackInSlot(slot);
+                if (stack.isEmpty()) {
+                    continue;
+                }
+                boolean mergedIntoExisting = false;
+                for (ItemStack existing : merged) {
+                    if (ItemStack.isSameItemSameTags(existing, stack)) {
+                        existing.setCount(existing.getCount() + stack.getCount());
+                        mergedIntoExisting = true;
+                        break;
+                    }
+                }
+                if (!mergedIntoExisting) {
+                    ItemStack copy = stack.copy();
+                    merged.add(copy);
+                }
+            }
+        }
+        return merged;
+    }
+
     /** True if any reachable power source currently has RF buffered. */
     public boolean hasReachablePower() {
         for (var entry : powerSources.entrySet()) {

@@ -22,6 +22,9 @@ public final class ModItems {
     public static final RegistryObject<Item> SUPPLY_PIPE = ITEMS.register("supply_pipe",
             () -> new BlockItem(ModBlocks.SUPPLY_PIPE.get(), new Item.Properties()));
 
+    public static final RegistryObject<Item> WITHDRAW_PIPE = ITEMS.register("withdraw_pipe",
+            () -> new BlockItem(ModBlocks.WITHDRAW_PIPE.get(), new Item.Properties()));
+
     public static final RegistryObject<Item> POWER_CONTROLLER = ITEMS.register("power_controller",
             () -> new BlockItem(ModBlocks.POWER_CONTROLLER.get(), new Item.Properties()));
 

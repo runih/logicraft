@@ -13,6 +13,7 @@ import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.block.pipe.RequestPipeBlock;
 import net.okkara.logiflow.block.pipe.SupplyPipeBlock;
+import net.okkara.logiflow.block.pipe.WithdrawPipeBlock;
 
 public final class ModBlocks {
 
@@ -42,6 +43,14 @@ public final class ModBlocks {
                     .sound(SoundType.METAL)
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
+
+    public static final RegistryObject<Block> WITHDRAW_PIPE = BLOCKS.register("withdraw_pipe",
+            () -> new WithdrawPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(WithdrawPipeBlock.POWERED) ? 4 : 0)));
 
     public static final RegistryObject<Block> POWER_CONTROLLER = BLOCKS.register("power_controller",
             () -> new PowerControllerBlock(BlockBehaviour.Properties.of()

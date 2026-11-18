@@ -7,6 +7,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.menu.RequestPipeMenu;
+import net.okkara.logiflow.menu.WithdrawPipeMenu;
 
 public final class ModMenus {
 
@@ -15,6 +16,9 @@ public final class ModMenus {
 
     public static final RegistryObject<MenuType<RequestPipeMenu>> REQUEST_PIPE = MENU_TYPES.register("request_pipe",
             () -> IForgeMenuType.create(RequestPipeMenu::new));
+
+    public static final RegistryObject<MenuType<WithdrawPipeMenu>> WITHDRAW_PIPE = MENU_TYPES.register("withdraw_pipe",
+            () -> IForgeMenuType.create(WithdrawPipeMenu::new));
 
     private ModMenus() {
     }

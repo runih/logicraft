@@ -9,6 +9,7 @@ import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.ConnectionPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.SupplyPipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
 
 public final class ModBlockEntities {
 
@@ -30,6 +31,10 @@ public final class ModBlockEntities {
     public static final RegistryObject<BlockEntityType<PowerControllerBlockEntity>> POWER_CONTROLLER =
             BLOCK_ENTITY_TYPES.register("power_controller",
                     () -> BlockEntityType.Builder.of(PowerControllerBlockEntity::new, ModBlocks.POWER_CONTROLLER.get()).build(null));
+
+    public static final RegistryObject<BlockEntityType<WithdrawPipeBlockEntity>> WITHDRAW_PIPE =
+            BLOCK_ENTITY_TYPES.register("withdraw_pipe",
+                    () -> BlockEntityType.Builder.of(WithdrawPipeBlockEntity::new, ModBlocks.WITHDRAW_PIPE.get()).build(null));
 
     private ModBlockEntities() {
     }
