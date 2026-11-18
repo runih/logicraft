@@ -11,6 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.DefaultPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.SupplyPipeBlockEntity;
 import net.okkara.logiflow.registry.ModEntityTypes;
@@ -187,6 +188,8 @@ public final class LogisticsNetworkManager extends SavedData {
                     network.addRequestEndpoint(pipePos);
                 } else if (pipeBE instanceof SupplyPipeBlockEntity) {
                     network.addSupplyEndpoint(pipePos);
+                } else if (pipeBE instanceof DefaultPipeBlockEntity) {
+                    network.addDefaultEndpoint(pipePos);
                 }
             }
             network.addPipe(pipePos, linked);

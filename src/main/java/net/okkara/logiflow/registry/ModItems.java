@@ -25,6 +25,12 @@ public final class ModItems {
     public static final RegistryObject<Item> WITHDRAW_PIPE = ITEMS.register("withdraw_pipe",
             () -> new BlockItem(ModBlocks.WITHDRAW_PIPE.get(), new Item.Properties()));
 
+    public static final RegistryObject<Item> EXTRACTOR_PIPE = ITEMS.register("extractor_pipe",
+            () -> new BlockItem(ModBlocks.EXTRACTOR_PIPE.get(), new Item.Properties()));
+
+    public static final RegistryObject<Item> DEFAULT_PIPE = ITEMS.register("default_pipe",
+            () -> new BlockItem(ModBlocks.DEFAULT_PIPE.get(), new Item.Properties()));
+
     public static final RegistryObject<Item> POWER_CONTROLLER = ITEMS.register("power_controller",
             () -> new BlockItem(ModBlocks.POWER_CONTROLLER.get(), new Item.Properties()));
 

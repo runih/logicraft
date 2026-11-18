@@ -6,6 +6,7 @@ import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemHandlerHelper;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 
+import javax.annotation.Nullable;
 import java.util.List;
 
 /**
@@ -89,7 +90,56 @@ public final class PipeTransferLogic {
         return amount - remaining;
     }
 
-    private static int countMatching(IItemHandler inventory, ItemStack template) {
+    /**
+     * Active push counterpart to {@link #tryPullMatching}, used by the Extractor pipe: grabs one
+     * stack from the inventory attached at {@code extractorPos} and routes it to whichever Request
+     * pipe in the network currently has an unmet deficit for that item ({@link
+     * RequestPipeBlockEntity#deficitFor}), or — if nothing wants it — to a Default pipe's attached
+     * inventory as a catch-all. Returns true if something moved.
+     */
+    public static boolean tryExtract(BlockPos extractorPos, LogisticsNetwork network) {
+        IItemHandler source = network.inventoryAt(extractorPos);
+        if (source == null) {
+            return false;
+        }
+        for (int slot = 0; slot < source.getSlots(); slot++) {
+            ItemStack existing = source.getStackInSlot(slot);
+            if (existing.isEmpty()) {
+                continue;
+            }
+            BlockPos destinationPos = findDestination(existing, network);
+            if (destinationPos == null) {
+                continue;
+            }
+            IItemHandler destinationInventory = network.inventoryAt(destinationPos);
+            if (destinationInventory == null) {
+                continue;
+            }
+            if (!network.tryConsumeEnergy(TRANSFER_COST_RF)) {
+                return false;
+            }
+            if (moveFromSlot(source, destinationInventory, slot, 64, extractorPos, destinationPos, network)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Nullable
+    private static BlockPos findDestination(ItemStack template, LogisticsNetwork network) {
+        for (BlockPos requestPos : network.requestEndpoints()) {
+            if (network.blockEntityAt(requestPos) instanceof RequestPipeBlockEntity requestPipe
+                    && requestPipe.deficitFor(template, network) > 0) {
+                return requestPos;
+            }
+        }
+        for (BlockPos defaultPos : network.defaultEndpoints()) {
+            return defaultPos;
+        }
+        return null;
+    }
+
+    static int countMatching(IItemHandler inventory, ItemStack template) {
         int count = 0;
         for (int slot = 0; slot < inventory.getSlots(); slot++) {
             ItemStack stack = inventory.getStackInSlot(slot);

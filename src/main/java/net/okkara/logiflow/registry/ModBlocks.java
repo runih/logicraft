@@ -11,6 +11,8 @@ import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.block.controller.PowerControllerBlock;
 import net.okkara.logiflow.block.crafting.ImprovedCraftingGridBlock;
 import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
+import net.okkara.logiflow.block.pipe.DefaultPipeBlock;
+import net.okkara.logiflow.block.pipe.ExtractorPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.block.pipe.RequestPipeBlock;
 import net.okkara.logiflow.block.pipe.SupplyPipeBlock;
@@ -52,6 +54,22 @@ public final class ModBlocks {
                     .sound(SoundType.METAL)
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(WithdrawPipeBlock.POWERED) ? 4 : 0)));
+
+    public static final RegistryObject<Block> EXTRACTOR_PIPE = BLOCKS.register("extractor_pipe",
+            () -> new ExtractorPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
+
+    public static final RegistryObject<Block> DEFAULT_PIPE = BLOCKS.register("default_pipe",
+            () -> new DefaultPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
 
     public static final RegistryObject<Block> POWER_CONTROLLER = BLOCKS.register("power_controller",
             () -> new PowerControllerBlock(BlockBehaviour.Properties.of()

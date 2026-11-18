@@ -8,6 +8,8 @@ import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.ConnectionPipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.DefaultPipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.ExtractorPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.SupplyPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
@@ -40,6 +42,14 @@ public final class ModBlockEntities {
     public static final RegistryObject<BlockEntityType<ImprovedCraftingGridBlockEntity>> IMPROVED_CRAFTING_GRID =
             BLOCK_ENTITY_TYPES.register("improved_crafting_grid",
                     () -> BlockEntityType.Builder.of(ImprovedCraftingGridBlockEntity::new, ModBlocks.IMPROVED_CRAFTING_GRID.get()).build(null));
+
+    public static final RegistryObject<BlockEntityType<ExtractorPipeBlockEntity>> EXTRACTOR_PIPE =
+            BLOCK_ENTITY_TYPES.register("extractor_pipe",
+                    () -> BlockEntityType.Builder.of(ExtractorPipeBlockEntity::new, ModBlocks.EXTRACTOR_PIPE.get()).build(null));
+
+    public static final RegistryObject<BlockEntityType<DefaultPipeBlockEntity>> DEFAULT_PIPE =
+            BLOCK_ENTITY_TYPES.register("default_pipe",
+                    () -> BlockEntityType.Builder.of(DefaultPipeBlockEntity::new, ModBlocks.DEFAULT_PIPE.get()).build(null));
 
     private ModBlockEntities() {
     }

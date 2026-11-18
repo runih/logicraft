@@ -42,6 +42,28 @@ public class RequestPipeBlockEntity extends PipeBlockEntity implements MenuProvi
         return filterSlots;
     }
 
+    /**
+     * How many more of {@code template}'s item this pipe currently wants — target minus what's
+     * already in its attached inventory minus what's already in flight toward it — or 0 if nothing
+     * in its filter matches. Lets an Extractor pipe elsewhere in the network check whether pushing
+     * an item here would actually be useful, without duplicating the deficit formula itself.
+     */
+    public int deficitFor(ItemStack template, LogisticsNetwork network) {
+        IItemHandler inventory = currentInventory();
+        if (inventory == null) {
+            return 0;
+        }
+        for (int slot = 0; slot < FILTER_SLOT_COUNT; slot++) {
+            ItemStack filter = filterSlots.getStackInSlot(slot);
+            if (filter.isEmpty() || !ItemStack.isSameItemSameTags(filter, template)) {
+                continue;
+            }
+            return filter.getCount() - PipeTransferLogic.countMatching(inventory, template)
+                    - network.countInFlightTo(worldPosition, template);
+        }
+        return 0;
+    }
+
     public void tick() {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;

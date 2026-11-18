@@ -37,6 +37,7 @@ public final class LogisticsNetwork {
     private final Map<BlockPos, Set<Direction>> connections = new HashMap<>();
     private final List<BlockPos> requestEndpoints = new ArrayList<>();
     private final List<BlockPos> supplyEndpoints = new ArrayList<>();
+    private final List<BlockPos> defaultEndpoints = new ArrayList<>();
     // Source block position -> the side of that source block facing the adjacent pipe.
     // Any pipe type adjacent to an RF-producing block counts, not just a dedicated controller.
     private final Map<BlockPos, Direction> powerSources = new LinkedHashMap<>();
@@ -69,6 +70,17 @@ public final class LogisticsNetwork {
 
     public List<BlockPos> supplyEndpoints() {
         return Collections.unmodifiableList(supplyEndpoints);
+    }
+
+    /** Default pipes: the network's fallback destination for anything no Request pipe claims. */
+    public List<BlockPos> defaultEndpoints() {
+        return Collections.unmodifiableList(defaultEndpoints);
+    }
+
+    /** Generic block-entity lookup, used by push-based logic that needs to inspect another pipe's own state (e.g. a Request pipe's filter). */
+    @Nullable
+    public BlockEntity blockEntityAt(BlockPos pos) {
+        return level.getBlockEntity(pos);
     }
 
     public Set<BlockPos> powerSourcePositions() {
@@ -248,6 +260,10 @@ public final class LogisticsNetwork {
 
     void addSupplyEndpoint(BlockPos pos) {
         supplyEndpoints.add(pos);
+    }
+
+    void addDefaultEndpoint(BlockPos pos) {
+        defaultEndpoints.add(pos);
     }
 
     void addPowerSource(BlockPos pos, Direction sideFacingPipe) {
