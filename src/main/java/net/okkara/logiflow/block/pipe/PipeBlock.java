@@ -59,9 +59,10 @@ public abstract class PipeBlock extends Block implements EntityBlock {
     public static final EnumProperty<Socket> SOCKET = EnumProperty.create("socket", Socket.class);
 
     /**
-     * Which single side (if any) is adjacent to a Power Controller — any pipe type can be a power
-     * intake, not just Request/Supply, so this sits on the shared base unlike {@link #SOCKET}.
-     * Drives a distinct "power socket" arm model so the connection is visible, not just functional.
+     * Which single side (if any) is adjacent to a Power Controller. Only declared by pipe types
+     * where {@link #supportsControllerAttachment()} is true — currently Supply pipes only, so
+     * power has to enter the network the same way items do. Drives a distinct "power socket" arm
+     * model so the connection is visible, not just functional.
      */
     public static final EnumProperty<Socket> POWER_SOCKET = EnumProperty.create("power_socket", Socket.class);
 
@@ -100,16 +101,18 @@ public abstract class PipeBlock extends Block implements EntityBlock {
         super(properties);
         registerDefaultState(defaultBlockState()
                 .setValue(NORTH, false).setValue(EAST, false).setValue(SOUTH, false)
-                .setValue(WEST, false).setValue(UP, false).setValue(DOWN, false)
-                .setValue(POWER_SOCKET, Socket.NONE));
+                .setValue(WEST, false).setValue(UP, false).setValue(DOWN, false));
     }
 
     /** Whether this pipe type may attach directly to a plain inventory, not just another pipe. */
     public abstract boolean supportsInventoryAttachment();
 
+    /** Whether this pipe type may attach directly to a Power Controller — Supply pipes only. */
+    public abstract boolean supportsControllerAttachment();
+
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(NORTH, EAST, SOUTH, WEST, UP, DOWN, POWER_SOCKET);
+        builder.add(NORTH, EAST, SOUTH, WEST, UP, DOWN);
     }
 
     @Override
@@ -133,7 +136,8 @@ public abstract class PipeBlock extends Block implements EntityBlock {
      * Pipe-to-pipe link eligibility, plus a direct inventory link for pipe types that support it
      * (Request/Supply/Modular) — Connection pipes never satisfy the inventory branch since
      * {@link #supportsInventoryAttachment()} is false for them — plus a direct Power Controller
-     * link, which every pipe type accepts (any pipe adjacent to a Controller feeds the network).
+     * link, restricted the same way via {@link #supportsControllerAttachment()} (Supply pipes
+     * only): power has to enter the network through a Supply pipe, same as items do.
      */
     protected boolean canLinkTowards(BlockGetter level, BlockPos pos, Direction direction) {
         BlockPos neighborPos = pos.relative(direction);
@@ -148,7 +152,8 @@ public abstract class PipeBlock extends Block implements EntityBlock {
                 && neighborBE.getCapability(ForgeCapabilities.ITEM_HANDLER, direction.getOpposite()).isPresent()) {
             return true;
         }
-        return neighborBE.getCapability(ForgeCapabilities.ENERGY, direction.getOpposite()).isPresent();
+        return supportsControllerAttachment()
+                && neighborBE.getCapability(ForgeCapabilities.ENERGY, direction.getOpposite()).isPresent();
     }
 
     @Override

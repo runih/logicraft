@@ -4,7 +4,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -14,6 +13,7 @@ import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.SupplyPipeBlockEntity;
+import net.okkara.logiflow.registry.ModEntityTypes;
 
 import javax.annotation.Nullable;
 import java.util.ArrayDeque;
@@ -88,7 +88,9 @@ public final class LogisticsNetworkManager extends SavedData {
             return;
         }
         Vec3 start = PipeItemTransit.anchorPosition(path.get(0));
-        ItemEntity entity = new ItemEntity(level, start.x, start.y, start.z, stack);
+        PipeItemEntity entity = new PipeItemEntity(ModEntityTypes.PIPE_ITEM.get(), level);
+        entity.setPos(start.x, start.y, start.z);
+        entity.setItem(stack);
         entity.setNoGravity(true);
         entity.noPhysics = true;
         entity.setUnlimitedLifetime();
@@ -101,6 +103,23 @@ public final class LogisticsNetworkManager extends SavedData {
     /** Advances every in-flight transit by one tick; called once per level per server tick. */
     public void tickTransits() {
         transits.removeIf(transit -> transit.tick(level));
+    }
+
+    /**
+     * How much of {@code template}'s item is already committed to a transit heading for {@code
+     * destinationPipePos} but hasn't arrived yet — subtracted from a request pipe's deficit so a
+     * pull already in flight isn't double-counted and re-requested again before it lands.
+     */
+    public int countInFlightTo(BlockPos destinationPipePos, ItemStack template) {
+        int count = 0;
+        for (PipeItemTransit transit : transits) {
+            ItemStack carried = transit.currentItem();
+            if (transit.destinationPipePos().equals(destinationPipePos)
+                    && ItemStack.isSameItemSameTags(carried, template)) {
+                count += carried.getCount();
+            }
+        }
+        return count;
     }
 
     private void dropNetworkAt(BlockPos pos) {
@@ -173,28 +192,28 @@ public final class LogisticsNetworkManager extends SavedData {
             network.addPipe(pipePos, linked);
             nodeNetwork.put(pipePos, id);
 
-            // A Power Controller is required to power a network — any pipe type adjacent to one
-            // counts (so a Supply pipe next to a Controller feeds the network, same as any other
-            // pipe), but a bare generator touching a pipe directly does NOT. Generators feed a
-            // Controller by sitting next to the Controller itself (it actively pulls, see
-            // PowerControllerBlockEntity#tick), not by touching a pipe directly.
-            // (Deliberately not skipping directions already in `linked` here — a Controller-facing
-            // side is included in `linked` too now, since PipeBlock.canLinkTowards renders an arm
-            // toward it; only an actual pipe neighbor should be skipped, as that's a BFS hop, not a
-            // power source.)
-            PipeBlock.Socket powerSocket = PipeBlock.Socket.NONE;
-            for (Direction dir : Direction.values()) {
-                BlockPos neighborPos = pipePos.relative(dir);
-                if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
-                    continue;
+            // A Power Controller is required to power a network — but only a Supply pipe may feed
+            // it in, same as items; Connection and Request pipes never satisfy
+            // supportsControllerAttachment() so canLinkTowards never renders an arm toward one, and
+            // this scan skips them here too. A bare generator touching a pipe directly does NOT
+            // count either way — generators feed a Controller by sitting next to the Controller
+            // itself (it actively pulls, see PowerControllerBlockEntity#tick), not by touching a
+            // pipe directly.
+            if (state.getBlock() instanceof PipeBlock pipeBlock && pipeBlock.supportsControllerAttachment()) {
+                PipeBlock.Socket powerSocket = PipeBlock.Socket.NONE;
+                for (Direction dir : Direction.values()) {
+                    BlockPos neighborPos = pipePos.relative(dir);
+                    if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
+                        continue;
+                    }
+                    if (level.getBlockEntity(neighborPos) instanceof PowerControllerBlockEntity) {
+                        network.addPowerSource(neighborPos, dir.getOpposite());
+                        powerSocket = PipeBlock.Socket.fromDirection(dir);
+                    }
                 }
-                if (level.getBlockEntity(neighborPos) instanceof PowerControllerBlockEntity) {
-                    network.addPowerSource(neighborPos, dir.getOpposite());
-                    powerSocket = PipeBlock.Socket.fromDirection(dir);
+                if (state.getValue(PipeBlock.POWER_SOCKET) != powerSocket) {
+                    level.setBlockAndUpdate(pipePos, level.getBlockState(pipePos).setValue(PipeBlock.POWER_SOCKET, powerSocket));
                 }
-            }
-            if (state.getValue(PipeBlock.POWER_SOCKET) != powerSocket) {
-                level.setBlockAndUpdate(pipePos, level.getBlockState(pipePos).setValue(PipeBlock.POWER_SOCKET, powerSocket));
             }
         }
         networks.put(id, network);

@@ -39,6 +39,11 @@ public class RequestPipeBlock extends PipeBlock {
         return true;
     }
 
+    @Override
+    public boolean supportsControllerAttachment() {
+        return false;
+    }
+
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {

@@ -2,7 +2,6 @@ package net.okkara.logiflow.logistics;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
@@ -21,14 +20,6 @@ final class PipeItemTransit {
 
     private static final double SPEED_PER_TICK = 0.12;
 
-    /**
-     * An entity's position is the BOTTOM of its bounding box, not its center — so anchoring an
-     * {@link ItemEntity} straight at a block's center Y would leave it occupying the upper half of
-     * the block, entirely above the pipe's thin core (which only spans the middle quarter of the
-     * block). Subtracting half the item's height re-centers it on the actual pipe tube instead.
-     */
-    private static final double VERTICAL_ANCHOR_OFFSET = EntityType.ITEM.getHeight() / 2.0;
-
     private final ItemEntity entity;
     private final List<BlockPos> path;
     private final BlockPos destinationPipePos;
@@ -43,7 +34,15 @@ final class PipeItemTransit {
     /** Where the carrier entity's position should be so it renders centered on {@code pipePos}'s core. */
     static Vec3 anchorPosition(BlockPos pipePos) {
         Vec3 center = Vec3.atCenterOf(pipePos);
-        return new Vec3(center.x, center.y - VERTICAL_ANCHOR_OFFSET, center.z);
+        return new Vec3(center.x, center.y - PipeItemVisuals.VERTICAL_ANCHOR_OFFSET, center.z);
+    }
+
+    BlockPos destinationPipePos() {
+        return destinationPipePos;
+    }
+
+    ItemStack currentItem() {
+        return entity.getItem();
     }
 
     /** @return true once this transit is finished (arrived or its carrier died) and should be dropped. */

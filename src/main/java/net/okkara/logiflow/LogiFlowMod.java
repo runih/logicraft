@@ -8,6 +8,7 @@ import net.okkara.logiflow.integration.create.CreateIntegration;
 import net.okkara.logiflow.registry.ModBlockEntities;
 import net.okkara.logiflow.registry.ModBlocks;
 import net.okkara.logiflow.registry.ModCreativeTabs;
+import net.okkara.logiflow.registry.ModEntityTypes;
 import net.okkara.logiflow.registry.ModItems;
 import net.okkara.logiflow.network.LogiFlowNetworking;
 import net.okkara.logiflow.registry.ModMenus;
@@ -25,6 +26,7 @@ public class LogiFlowMod {
         ModBlocks.BLOCKS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
+        ModEntityTypes.ENTITY_TYPES.register(modEventBus);
         ModCreativeTabs.CREATIVE_MODE_TABS.register(modEventBus);
         ModMenus.MENU_TYPES.register(modEventBus);
 

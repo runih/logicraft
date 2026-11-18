@@ -2,6 +2,7 @@ package net.okkara.logiflow.client;
 
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -9,6 +10,7 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.client.goggles.GogglesOverlay;
 import net.okkara.logiflow.client.screen.RequestPipeScreen;
+import net.okkara.logiflow.registry.ModEntityTypes;
 import net.okkara.logiflow.registry.ModMenus;
 
 /**
@@ -26,6 +28,11 @@ public final class LogiFlowClientSetup {
     @SubscribeEvent
     public static void onRegisterOverlays(RegisterGuiOverlaysEvent event) {
         event.registerAboveAll("goggles", GogglesOverlay.INSTANCE);
+    }
+
+    @SubscribeEvent
+    public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModEntityTypes.PIPE_ITEM.get(), PipeItemRenderer::new);
     }
 
     private LogiFlowClientSetup() {

@@ -199,6 +199,11 @@ public final class LogisticsNetwork {
         manager.beginTransit(path, stack, destinationPipePos);
     }
 
+    /** @see LogisticsNetworkManager#countInFlightTo */
+    public int countInFlightTo(BlockPos destinationPipePos, ItemStack template) {
+        return manager.countInFlightTo(destinationPipePos, template);
+    }
+
     void addPipe(BlockPos pos, Set<Direction> linkedDirections) {
         connections.put(pos, linkedDirections);
     }

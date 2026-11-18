@@ -20,17 +20,19 @@ public final class PipeTransferLogic {
 
     /**
      * Treats {@code template.getCount()} as a stock target, not a per-cycle pull amount: counts
-     * how much of that item is already in {@code requesterInventory} and only pulls the shortfall,
-     * so the destination settles at exactly the filtered count instead of being topped up past it
-     * every cycle. Take some out and the next cycle sees the new deficit and pulls a replacement,
-     * as long as the network still has that item somewhere.
+     * how much of that item is already in {@code requesterInventory} — plus however much is
+     * already committed to an in-flight transit still travelling toward this same pipe, so a pull
+     * already underway isn't double-counted and re-requested again every cycle before it lands —
+     * and only pulls the remaining shortfall. Take some out of the destination and the next cycle
+     * sees the new deficit and pulls a replacement, as long as the network still has that item.
      */
     public static boolean tryPullMatching(ItemStack template, IItemHandler requesterInventory, BlockPos requesterPipePos,
                                            LogisticsNetwork network) {
         if (template.isEmpty() || requesterInventory == null) {
             return false;
         }
-        int deficit = template.getCount() - countMatching(requesterInventory, template);
+        int deficit = template.getCount() - countMatching(requesterInventory, template)
+                - network.countInFlightTo(requesterPipePos, template);
         if (deficit <= 0 || !network.tryConsumeEnergy(TRANSFER_COST_RF)) {
             return false;
         }

@@ -19,17 +19,23 @@ public class SupplyPipeBlock extends PipeBlock {
 
     public SupplyPipeBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(CONNECTION_STATUS, 0).setValue(SOCKET, Socket.NONE));
+        registerDefaultState(defaultBlockState()
+                .setValue(CONNECTION_STATUS, 0).setValue(SOCKET, Socket.NONE).setValue(POWER_SOCKET, Socket.NONE));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(CONNECTION_STATUS, SOCKET);
+        builder.add(CONNECTION_STATUS, SOCKET, POWER_SOCKET);
     }
 
     @Override
     public boolean supportsInventoryAttachment() {
+        return true;
+    }
+
+    @Override
+    public boolean supportsControllerAttachment() {
         return true;
     }
 
