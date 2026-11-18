@@ -23,9 +23,11 @@ import net.okkara.logiflow.registry.ModBlockEntities;
 import javax.annotation.Nullable;
 
 /**
- * Never attaches to an inventory or a Controller — it's a terminal, not an endpoint. Right-click
- * with an empty hand opens a searchable view of everything the network's Supply pipes hold, lets
- * the player pick an item and a quantity, and drops the withdrawn stack in the world at this pipe.
+ * Never attaches to a Controller — it's a terminal, not a power endpoint. Right-click with an
+ * empty hand opens a searchable view of everything the network's Supply pipes hold, lets the
+ * player pick an item and a quantity, and withdraws it: straight into an attached inventory if
+ * this pipe has one (same single-inventory-side mechanism as Request/Supply), otherwise dropped
+ * in the world at this pipe — see {@code PipeItemTransit#complete} for the destination logic.
  */
 public class WithdrawPipeBlock extends PipeBlock {
 
@@ -33,12 +35,12 @@ public class WithdrawPipeBlock extends PipeBlock {
 
     public WithdrawPipeBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(POWERED, false));
+        registerDefaultState(defaultBlockState().setValue(POWERED, false).setValue(SOCKET, Socket.NONE));
     }
 
     @Override
     public boolean supportsInventoryAttachment() {
-        return false;
+        return true;
     }
 
     @Override
@@ -49,7 +51,7 @@ public class WithdrawPipeBlock extends PipeBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(POWERED);
+        builder.add(POWERED, SOCKET);
     }
 
     @Nullable

@@ -2,11 +2,18 @@
   "multipart": [
     { "apply": { "model": "logiflow:block/withdraw_pipe_core_unlit" }, "when": { "lit": "false" } },
     { "apply": { "model": "logiflow:block/withdraw_pipe_core_lit" },   "when": { "lit": "true" } },
-    { "apply": { "model": "logiflow:block/withdraw_pipe_arm" },                 "when": { "north": "true" } },
-    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "y": 90 },        "when": { "east": "true" } },
-    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "y": 180 },       "when": { "south": "true" } },
-    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "y": 270 },       "when": { "west": "true" } },
-    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "x": 270 },       "when": { "up": "true" } },
-    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "x": 90 },        "when": { "down": "true" } }
+
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm" },                               "when": { "north": "true", "socket": "none|south|east|west|up|down" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm_socket" },                        "when": { "north": "true", "socket": "north" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "y": 90 },                      "when": { "east": "true", "socket": "none|north|south|west|up|down" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm_socket", "y": 90 },               "when": { "east": "true", "socket": "east" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "y": 180 },                     "when": { "south": "true", "socket": "none|north|east|west|up|down" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm_socket", "y": 180 },              "when": { "south": "true", "socket": "south" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "y": 270 },                     "when": { "west": "true", "socket": "none|north|south|east|up|down" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm_socket", "y": 270 },              "when": { "west": "true", "socket": "west" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "x": 270 },                     "when": { "up": "true", "socket": "none|north|south|east|west|down" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm_socket", "x": 270 },              "when": { "up": "true", "socket": "up" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm", "x": 90 },                      "when": { "down": "true", "socket": "none|north|south|east|west|up" } },
+    { "apply": { "model": "logiflow:block/withdraw_pipe_arm_socket", "x": 90 },               "when": { "down": "true", "socket": "down" } }
   ]
 }

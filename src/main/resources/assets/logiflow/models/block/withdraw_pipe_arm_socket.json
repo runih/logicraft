@@ -1,0 +1,6 @@
+{
+  "parent": "logiflow:block/pipe_connector_shape",
+  "textures": {
+    "pipe": "logiflow:block/withdraw_pipe_unlit"
+  }
+}

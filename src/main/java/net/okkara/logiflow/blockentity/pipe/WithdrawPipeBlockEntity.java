@@ -37,6 +37,7 @@ public class WithdrawPipeBlockEntity extends PipeBlockEntity implements MenuProv
             return;
         }
         ensureNetworkMembership();
+        recomputeInventoryAttachment();
 
         LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
         boolean powered = network != null && network.hasReachablePower();
