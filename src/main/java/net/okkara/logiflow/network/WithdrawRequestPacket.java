@@ -12,9 +12,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.okkara.logiflow.blockentity.pipe.PipeTransferLogic;
+import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
-import net.okkara.logiflow.menu.WithdrawPipeMenu;
+import net.okkara.logiflow.menu.WithdrawCapableMenu;
 
 import javax.annotation.Nullable;
 import java.util.function.Supplier;
@@ -59,7 +60,7 @@ public class WithdrawRequestPacket {
         context.enqueueWork(() -> {
             ServerPlayer player = context.getSender();
             if (player == null || requestedCount <= 0
-                    || !(player.containerMenu instanceof WithdrawPipeMenu menu) || !menu.pipePos().equals(pipePos)) {
+                    || !(player.containerMenu instanceof WithdrawCapableMenu menu) || !pipePos.equals(menu.withdrawPipePos())) {
                 return;
             }
             if (!(player.level() instanceof ServerLevel serverLevel)) {
@@ -96,7 +97,9 @@ public class WithdrawRequestPacket {
                     }
                 }
             }
-            menu.pipeBlockEntity().sendInventorySnapshot(player);
+            if (serverLevel.getBlockEntity(pipePos) instanceof WithdrawPipeBlockEntity pipeBE) {
+                pipeBE.sendInventorySnapshot(player);
+            }
         });
         context.setPacketHandled(true);
     }

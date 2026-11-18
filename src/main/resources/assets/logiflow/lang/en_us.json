@@ -12,6 +12,8 @@
   "item.logiflow.create_dynamo": "Create Dynamo",
   "block.logiflow.power_controller": "Power Controller",
   "item.logiflow.power_controller": "Power Controller",
+  "block.logiflow.improved_crafting_grid": "Improved Crafting Grid",
+  "item.logiflow.improved_crafting_grid": "Improved Crafting Grid",
   "item.logiflow.debug_goggles": "Debug Goggles",
   "gui.logiflow.withdraw_pipe.search": "Search",
   "gui.logiflow.withdraw_pipe.quantity": "Amount",

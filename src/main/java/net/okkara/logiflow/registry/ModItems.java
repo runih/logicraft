@@ -28,6 +28,9 @@ public final class ModItems {
     public static final RegistryObject<Item> POWER_CONTROLLER = ITEMS.register("power_controller",
             () -> new BlockItem(ModBlocks.POWER_CONTROLLER.get(), new Item.Properties()));
 
+    public static final RegistryObject<Item> IMPROVED_CRAFTING_GRID = ITEMS.register("improved_crafting_grid",
+            () -> new BlockItem(ModBlocks.IMPROVED_CRAFTING_GRID.get(), new Item.Properties()));
+
     public static final RegistryObject<Item> DEBUG_GOGGLES = ITEMS.register("debug_goggles",
             () -> new DebugGogglesItem(new Item.Properties()));
 

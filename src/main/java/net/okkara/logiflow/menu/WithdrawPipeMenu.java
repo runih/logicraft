@@ -19,7 +19,7 @@ import java.util.List;
  * itself lives client-side only, pushed by {@link WithdrawPipeBlockEntity#sendInventorySnapshot}
  * and read by the screen, since it has no fixed slot count to model as real {@link Slot}s.
  */
-public class WithdrawPipeMenu extends AbstractContainerMenu {
+public class WithdrawPipeMenu extends AbstractContainerMenu implements WithdrawCapableMenu {
 
     private final BlockPos pipePos;
     private final WithdrawPipeBlockEntity pipeBlockEntity;
@@ -55,16 +55,17 @@ public class WithdrawPipeMenu extends AbstractContainerMenu {
         return pipePos;
     }
 
-    /** Server-side helper for {@code WithdrawPipeBlock} to request an immediate refresh. */
-    public WithdrawPipeBlockEntity pipeBlockEntity() {
-        return pipeBlockEntity;
+    @Override
+    public BlockPos withdrawPipePos() {
+        return pipePos;
     }
 
-    /** Called client-side when a fresh snapshot arrives. */
+    @Override
     public void setNetworkInventory(List<ItemStack> items) {
         this.networkInventory = items;
     }
 
+    @Override
     public List<ItemStack> networkInventory() {
         return networkInventory;
     }

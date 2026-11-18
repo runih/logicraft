@@ -9,6 +9,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.block.controller.PowerControllerBlock;
+import net.okkara.logiflow.block.crafting.ImprovedCraftingGridBlock;
 import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.block.pipe.RequestPipeBlock;
@@ -58,6 +59,12 @@ public final class ModBlocks {
                     .strength(3.0f, 5.0f)
                     .sound(SoundType.METAL)
                     .lightLevel(state -> state.getValue(PowerControllerBlock.CHARGE) / 2)));
+
+    public static final RegistryObject<Block> IMPROVED_CRAFTING_GRID = BLOCKS.register("improved_crafting_grid",
+            () -> new ImprovedCraftingGridBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(2.5f)
+                    .sound(SoundType.WOOD)));
 
     private ModBlocks() {
     }

@@ -1,0 +1,196 @@
+package net.okkara.logiflow.menu;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.ResultContainer;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.items.SlotItemHandler;
+import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
+import net.okkara.logiflow.registry.ModMenus;
+
+import javax.annotation.Nullable;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Crafting grid (persistent, unlike a vanilla Crafting Table's) + a small buffer chest + the
+ * player's own inventory, with a fourth section — the network search/withdraw grid — appearing
+ * only when a Withdraw pipe is attached to this block. Whether that's the case is decided once,
+ * server-side, when the screen opens ({@link ImprovedCraftingGridBlockEntity#findAttachedWithdrawPipe}),
+ * and handed to the client through the menu's extra data so both sides agree on the layout.
+ */
+public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements WithdrawCapableMenu {
+
+    private static final int PANEL_WIDTH = 160;
+    private static final int PANEL_GAP = 8;
+
+    private final ImprovedCraftingGridBlockEntity terminal;
+    private final PersistentCraftingContainer craftingContainer;
+    private final ResultContainer resultContainer = new ResultContainer();
+    private final Player player;
+    @Nullable
+    private final BlockPos withdrawPipePos;
+    private List<ItemStack> networkInventory = List.of();
+
+    public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, FriendlyByteBuf extraData) {
+        this(containerId, playerInventory, resolveTerminal(playerInventory, extraData.readBlockPos()),
+                extraData.readNullable(FriendlyByteBuf::readBlockPos));
+    }
+
+    public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal) {
+        this(containerId, playerInventory, terminal, terminal.findAttachedWithdrawPipe());
+    }
+
+    private ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal,
+                                  @Nullable BlockPos withdrawPipePos) {
+        super(ModMenus.IMPROVED_CRAFTING_GRID.get(), containerId);
+        this.terminal = terminal;
+        this.player = playerInventory.player;
+        this.withdrawPipePos = withdrawPipePos;
+        this.craftingContainer = new PersistentCraftingContainer(this, 3, 3, terminal.craftingGrid());
+
+        int craftOffsetX = withdrawPipePos != null ? PANEL_WIDTH + PANEL_GAP : 0;
+        int gridLeft = craftOffsetX + 30;
+        int gridTop = 17;
+
+        addSlot(new BufferFedResultSlot(player, craftingContainer, resultContainer, terminal.buffer(),
+                0, gridLeft + 94, gridTop + 18));
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 3; col++) {
+                addSlot(new Slot(craftingContainer, col + row * 3, gridLeft + col * 18, gridTop + row * 18));
+            }
+        }
+
+        int bufferLeft = craftOffsetX + 8;
+        int bufferTop = 72;
+        for (int row = 0; row < 2; row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlot(new SlotItemHandler(terminal.buffer(), col + row * 9, bufferLeft + col * 18, bufferTop + row * 18));
+            }
+        }
+
+        int invLeft = craftOffsetX + 8;
+        int invTop = 126;
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlot(new Slot(playerInventory, col + row * 9 + 9, invLeft + col * 18, invTop + row * 18));
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            addSlot(new Slot(playerInventory, col, invLeft + col * 18, invTop + 58));
+        }
+
+        slotsChanged(craftingContainer);
+    }
+
+    private static ImprovedCraftingGridBlockEntity resolveTerminal(Inventory inventory, BlockPos pos) {
+        if (inventory.player.level().getBlockEntity(pos) instanceof ImprovedCraftingGridBlockEntity terminal) {
+            return terminal;
+        }
+        throw new IllegalStateException("No ImprovedCraftingGridBlockEntity at " + pos);
+    }
+
+    public boolean hasWithdrawPipe() {
+        return withdrawPipePos != null;
+    }
+
+    @Override
+    @Nullable
+    public BlockPos withdrawPipePos() {
+        return withdrawPipePos;
+    }
+
+    @Override
+    public void setNetworkInventory(List<ItemStack> items) {
+        this.networkInventory = items;
+    }
+
+    @Override
+    public List<ItemStack> networkInventory() {
+        return networkInventory;
+    }
+
+    /**
+     * Mirrors {@code CraftingMenu#slotChangedCraftingGrid} (that method is {@code protected
+     * static} on a class we don't extend, so it isn't reachable directly) — recompute the result
+     * from the current grid contents whenever a grid slot changes.
+     */
+    @Override
+    public void slotsChanged(Container container) {
+        if (container != craftingContainer || !(player.level() instanceof ServerLevel) || !(player instanceof ServerPlayer serverPlayer)) {
+            return;
+        }
+        Level level = player.level();
+        ItemStack result = ItemStack.EMPTY;
+        Optional<CraftingRecipe> match = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, craftingContainer, level);
+        if (match.isPresent()) {
+            CraftingRecipe recipe = match.get();
+            if (resultContainer.setRecipeUsed(level, serverPlayer, recipe)) {
+                ItemStack assembled = recipe.assemble(craftingContainer, level.registryAccess());
+                if (assembled.isItemEnabled(level.enabledFeatures())) {
+                    result = assembled;
+                }
+            }
+        }
+        resultContainer.setItem(0, result);
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) {
+        ItemStack copy = ItemStack.EMPTY;
+        Slot slot = slots.get(index);
+        int gridEnd = 10;
+        int bufferEnd = gridEnd + 18;
+        int invEnd = bufferEnd + 36;
+
+        if (slot != null && slot.hasItem()) {
+            ItemStack stackInSlot = slot.getItem();
+            copy = stackInSlot.copy();
+            if (index == 0) {
+                stackInSlot.getItem().onCraftedBy(stackInSlot, player.level(), player);
+                if (!moveItemStackTo(stackInSlot, gridEnd, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                slot.onQuickCraft(stackInSlot, copy);
+            } else if (index < gridEnd) {
+                if (!moveItemStackTo(stackInSlot, gridEnd, invEnd, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (index < bufferEnd) {
+                if (!moveItemStackTo(stackInSlot, bufferEnd, invEnd, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (!moveItemStackTo(stackInSlot, gridEnd, bufferEnd, false)) {
+                return ItemStack.EMPTY;
+            }
+
+            if (stackInSlot.isEmpty()) {
+                slot.set(ItemStack.EMPTY);
+            } else {
+                slot.setChanged();
+            }
+            if (stackInSlot.getCount() == copy.getCount()) {
+                return ItemStack.EMPTY;
+            }
+            slot.onTake(player, stackInSlot);
+        }
+        return copy;
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return stillValid(ContainerLevelAccess.create(terminal.getLevel(), terminal.getBlockPos()),
+                player, terminal.getBlockState().getBlock());
+    }
+}

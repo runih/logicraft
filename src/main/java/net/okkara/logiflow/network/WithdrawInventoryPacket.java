@@ -9,7 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.registries.ForgeRegistries;
-import net.okkara.logiflow.menu.WithdrawPipeMenu;
+import net.okkara.logiflow.menu.WithdrawCapableMenu;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -67,7 +67,7 @@ public class WithdrawInventoryPacket {
         NetworkEvent.Context context = contextSupplier.get();
         context.enqueueWork(() -> {
             if (Minecraft.getInstance().player != null
-                    && Minecraft.getInstance().player.containerMenu instanceof WithdrawPipeMenu menu) {
+                    && Minecraft.getInstance().player.containerMenu instanceof WithdrawCapableMenu menu) {
                 menu.setNetworkInventory(items);
             }
         });

@@ -14,6 +14,7 @@ import net.minecraftforge.network.PacketDistributor;
 import net.okkara.logiflow.block.pipe.WithdrawPipeBlock;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
+import net.okkara.logiflow.menu.WithdrawCapableMenu;
 import net.okkara.logiflow.menu.WithdrawPipeMenu;
 import net.okkara.logiflow.network.LogiFlowNetworking;
 import net.okkara.logiflow.network.WithdrawInventoryPacket;
@@ -51,7 +52,7 @@ public class WithdrawPipeBlockEntity extends PipeBlockEntity implements MenuProv
         }
         snapshotCooldown = SNAPSHOT_INTERVAL_TICKS;
         for (ServerPlayer player : serverLevel.players()) {
-            if (player.containerMenu instanceof WithdrawPipeMenu menu && menu.pipePos().equals(worldPosition)) {
+            if (player.containerMenu instanceof WithdrawCapableMenu menu && worldPosition.equals(menu.withdrawPipePos())) {
                 sendInventorySnapshot(player);
             }
         }

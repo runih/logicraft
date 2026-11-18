@@ -6,6 +6,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
+import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.ConnectionPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.SupplyPipeBlockEntity;
@@ -35,6 +36,10 @@ public final class ModBlockEntities {
     public static final RegistryObject<BlockEntityType<WithdrawPipeBlockEntity>> WITHDRAW_PIPE =
             BLOCK_ENTITY_TYPES.register("withdraw_pipe",
                     () -> BlockEntityType.Builder.of(WithdrawPipeBlockEntity::new, ModBlocks.WITHDRAW_PIPE.get()).build(null));
+
+    public static final RegistryObject<BlockEntityType<ImprovedCraftingGridBlockEntity>> IMPROVED_CRAFTING_GRID =
+            BLOCK_ENTITY_TYPES.register("improved_crafting_grid",
+                    () -> BlockEntityType.Builder.of(ImprovedCraftingGridBlockEntity::new, ModBlocks.IMPROVED_CRAFTING_GRID.get()).build(null));
 
     private ModBlockEntities() {
     }
