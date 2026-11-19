@@ -47,6 +47,11 @@ public class ConnectionPipeBlock extends PipeBlock {
     }
 
     @Override
+    public boolean supportsPriority() {
+        return false;
+    }
+
+    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
         builder.add(CONNECTED);

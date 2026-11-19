@@ -16,6 +16,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -71,17 +72,37 @@ public final class LogisticsNetwork {
         return connections.getOrDefault(pos, Set.of());
     }
 
+    /** Highest {@link PipeBlockEntity#priority()} first, so a player can prefer one Request pipe over another when stock is scarce. */
     public List<BlockPos> requestEndpoints() {
-        return Collections.unmodifiableList(requestEndpoints);
+        return sortedByPriorityDescending(requestEndpoints);
     }
 
+    /** Highest {@link PipeBlockEntity#priority()} first, so a player can prefer one Supply pipe's inventory over another's. */
     public List<BlockPos> supplyEndpoints() {
-        return Collections.unmodifiableList(supplyEndpoints);
+        return sortedByPriorityDescending(supplyEndpoints);
     }
 
-    /** Default pipes: the network's fallback destination for anything no Request pipe claims. */
+    /**
+     * Default pipes: the network's fallback destination for anything no Request pipe claims.
+     * Highest {@link PipeBlockEntity#priority()} first, in case more than one is in the network.
+     */
     public List<BlockPos> defaultEndpoints() {
-        return Collections.unmodifiableList(defaultEndpoints);
+        return sortedByPriorityDescending(defaultEndpoints);
+    }
+
+    /**
+     * Copies {@code positions}, sorted by each one's own {@link PipeBlockEntity#priority()} —
+     * highest first — so callers choosing among several same-type endpoints naturally prefer
+     * whichever one a player has bumped up. Ties keep their original (BFS visit) order.
+     */
+    private List<BlockPos> sortedByPriorityDescending(List<BlockPos> positions) {
+        List<BlockPos> sorted = new ArrayList<>(positions);
+        sorted.sort(Comparator.comparingInt(this::priorityAt).reversed());
+        return sorted;
+    }
+
+    private int priorityAt(BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE ? pipeBE.priority() : 0;
     }
 
     /** Generic block-entity lookup, used by push-based logic that needs to inspect another pipe's own state (e.g. a Request pipe's filter). */
@@ -94,22 +115,14 @@ public final class LogisticsNetwork {
         return Collections.unmodifiableSet(powerSources.keySet());
     }
 
-    /** The attached-inventory handler for a request/supply pipe at the given position, if any. */
+    /**
+     * The attached-inventory handler for a pipe at the given position, if any — delegates to the
+     * pipe's own {@link PipeBlockEntity#currentInventory()}, so a Supply pipe's combined view across
+     * every side it's attached on works here automatically, same as everywhere else that calls this.
+     */
     @Nullable
     public IItemHandler inventoryAt(BlockPos pipePos) {
-        if (!(level.getBlockEntity(pipePos) instanceof PipeBlockEntity pipeBE)) {
-            return null;
-        }
-        Direction side = pipeBE.inventorySide();
-        if (side == null) {
-            return null;
-        }
-        BlockPos neighborPos = pipePos.relative(side);
-        var neighborBE = level.getBlockEntity(neighborPos);
-        if (neighborBE == null) {
-            return null;
-        }
-        return neighborBE.getCapability(ForgeCapabilities.ITEM_HANDLER, side.getOpposite()).resolve().orElse(null);
+        return level.getBlockEntity(pipePos) instanceof PipeBlockEntity pipeBE ? pipeBE.currentInventory() : null;
     }
 
     /**

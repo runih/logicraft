@@ -70,6 +70,10 @@ public class WithdrawPipeBlock extends PipeBlock {
 
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        InteractionResult priorityResult = super.use(state, level, pos, player, hand, hit);
+        if (priorityResult != InteractionResult.PASS) {
+            return priorityResult;
+        }
         if (!player.getItemInHand(hand).isEmpty()) {
             return InteractionResult.PASS;
         }

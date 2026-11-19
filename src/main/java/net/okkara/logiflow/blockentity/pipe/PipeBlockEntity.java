@@ -2,6 +2,7 @@ package net.okkara.logiflow.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -17,11 +18,39 @@ import javax.annotation.Nullable;
 /** Shared base for every pipe block entity: tracks which single side (if any) has an attached inventory. */
 public abstract class PipeBlockEntity extends BlockEntity {
 
+    /** Priority wraps within [0, PRIORITY_RANGE) — higher is preferred wherever multiple same-type pipes compete. */
+    public static final int PRIORITY_RANGE = 10;
+
     @Nullable
     private Direction inventorySide;
+    private int priority;
 
     protected PipeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
+    }
+
+    /** Higher values are preferred wherever multiple pipes of the same type compete for the same job — see {@link #cyclePriority()}. */
+    public int priority() {
+        return priority;
+    }
+
+    /** Advances priority by one, wrapping back to 0 past {@link #PRIORITY_RANGE} — 1, and returns the new value. */
+    public int cyclePriority() {
+        priority = (priority + 1) % PRIORITY_RANGE;
+        setChanged();
+        return priority;
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.putInt("Priority", priority);
+    }
+
+    @Override
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        priority = tag.getInt("Priority");
     }
 
     @Nullable
@@ -112,7 +141,8 @@ public abstract class PipeBlockEntity extends BlockEntity {
         }
     }
 
-    private boolean hasInventory(Direction dir) {
+    /** Whether the neighbor on {@code dir} exposes an item handler capability — never another pipe. */
+    protected boolean hasInventory(Direction dir) {
         if (level == null) {
             return false;
         }

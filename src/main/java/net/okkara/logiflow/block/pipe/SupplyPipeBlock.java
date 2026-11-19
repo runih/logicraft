@@ -14,7 +14,19 @@ import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
 
-/** Attaches to one inventory and makes its contents available for the network to pull from. */
+/**
+ * Attaches to an inventory on every side it touches (unlike every other inventory-attaching pipe
+ * type, which is limited to one) and makes all of their contents available for the network to
+ * pull from via a combined view — see {@link SupplyPipeBlockEntity#currentInventory()}.
+ *
+ * <p>The socket facade itself still only shows on one side at a time, the same shared {@link
+ * PipeBlock#SOCKET}/{@link PipeBlock#SOCKET_EXTENDED} properties every other pipe type uses — an
+ * earlier version gave every side its own independent socket property, which multiplied this
+ * block's possible states past 1.9 million and blew the heap just building the state permutation
+ * table at startup. A multi-socket facade needs a renderer that reads per-side state from the
+ * block entity instead of from more block-state properties; until that exists, this is the
+ * functional fix without the memory cost.
+ */
 public class SupplyPipeBlock extends PipeBlock {
 
     public SupplyPipeBlock(BlockBehaviour.Properties properties) {

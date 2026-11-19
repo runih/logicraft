@@ -26,5 +26,6 @@
   "gui.logiflow.withdraw_pipe.withdraw": "Withdraw",
   "gui.logiflow.withdraw_pipe.none_selected": "Select an item above",
   "gui.logiflow.withdraw_pipe.available": "%s — %s available",
-  "gui.logiflow.withdraw_pipe.out_of_power": "Out of power"
+  "gui.logiflow.withdraw_pipe.out_of_power": "Out of power",
+  "gui.logiflow.pipe.priority": "Priority: %s"
 }

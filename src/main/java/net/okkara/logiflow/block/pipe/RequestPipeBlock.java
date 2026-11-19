@@ -60,6 +60,10 @@ public class RequestPipeBlock extends PipeBlock {
 
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        InteractionResult priorityResult = super.use(state, level, pos, player, hand, hit);
+        if (priorityResult != InteractionResult.PASS) {
+            return priorityResult;
+        }
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof RequestPipeBlockEntity pipe) {
             NetworkHooks.openScreen((ServerPlayer) player, pipe, pos);
         }

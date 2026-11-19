@@ -2,9 +2,13 @@ package net.okkara.logiflow.block.pipe;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
@@ -19,6 +23,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -149,6 +154,34 @@ public abstract class PipeBlock extends Block implements EntityBlock {
      */
     public boolean routesDeterministically() {
         return true;
+    }
+
+    /**
+     * Whether this pipe type has a priority a player can adjust (sneak + right-click) to prefer it
+     * over other pipes of the same type competing for the same job. True by default — only
+     * {@link ConnectionPipeBlock} and {@link RoutingPipeBlock} override this to false, since they're
+     * relays rather than endpoints and have nothing to compete over.
+     */
+    public boolean supportsPriority() {
+        return true;
+    }
+
+    /**
+     * Sneak + right-click cycles this pipe's priority instead of whatever a plain right-click would
+     * normally do, so it never conflicts with a pipe type's own GUI-opening {@code use()} override —
+     * those call this first and only proceed with their own logic once this returns {@link
+     * InteractionResult#PASS}.
+     */
+    @Override
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (supportsPriority() && player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE) {
+            if (!level.isClientSide) {
+                int newPriority = pipeBE.cyclePriority();
+                player.displayClientMessage(Component.translatable("gui.logiflow.pipe.priority", newPriority), true);
+            }
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+        return InteractionResult.PASS;
     }
 
     @Override

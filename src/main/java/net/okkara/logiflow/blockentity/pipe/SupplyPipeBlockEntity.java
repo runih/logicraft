@@ -1,11 +1,34 @@
 package net.okkara.logiflow.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.items.IItemHandler;
+import net.okkara.logiflow.block.pipe.PipeBlock;
+import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
-/** Passive endpoint: just keeps its inventory attachment fresh. The pull side does the work. */
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Passive endpoint — the pull side does the work — but unlike every other inventory-attaching pipe
+ * type, it attaches to an inventory on every side it touches, not just one. {@link #currentInventory()}
+ * merges all of them into a single {@link CombinedItemHandler} view.
+ *
+ * <p>The socket facade still only renders on one representative side at a time (whichever {@link
+ * Direction#values()} finds first) via the shared {@link PipeBlock#SOCKET} property, same as every
+ * other pipe type — giving every attached side its own facade needs a renderer driven by block
+ * entity data, not more block-state properties; see {@link net.okkara.logiflow.block.pipe.SupplyPipeBlock}.
+ */
 public class SupplyPipeBlockEntity extends PipeBlockEntity {
+
+    private final Set<Direction> inventorySides = EnumSet.noneOf(Direction.class);
 
     public SupplyPipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.SUPPLY_PIPE.get(), pos, state);
@@ -15,5 +38,52 @@ public class SupplyPipeBlockEntity extends PipeBlockEntity {
         ensureNetworkMembership();
         recomputeInventoryAttachment();
         updateConnectionStatus();
+    }
+
+    @Override
+    public void recomputeInventoryAttachment() {
+        if (level == null) {
+            return;
+        }
+        Set<Direction> found = EnumSet.noneOf(Direction.class);
+        for (Direction dir : Direction.values()) {
+            if (hasInventory(dir)) {
+                found.add(dir);
+            }
+        }
+        if (found.equals(inventorySides)) {
+            return;
+        }
+        inventorySides.clear();
+        inventorySides.addAll(found);
+
+        Direction facade = found.isEmpty() ? null : found.iterator().next();
+        BlockState state = getBlockState();
+        PipeBlock.Socket socket = PipeBlock.Socket.fromDirection(facade);
+        boolean extended = facade != null && PipeBlock.neighborIsInset(level, worldPosition.relative(facade), facade.getOpposite());
+        if (state.getValue(PipeBlock.SOCKET) != socket || state.getValue(PipeBlock.SOCKET_EXTENDED) != extended) {
+            level.setBlockAndUpdate(worldPosition, state.setValue(PipeBlock.SOCKET, socket).setValue(PipeBlock.SOCKET_EXTENDED, extended));
+        }
+
+        if (level instanceof ServerLevel serverLevel) {
+            LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
+        }
+    }
+
+    @Nullable
+    @Override
+    public IItemHandler currentInventory() {
+        if (level == null || inventorySides.isEmpty()) {
+            return null;
+        }
+        List<IItemHandler> handlers = new ArrayList<>();
+        for (Direction dir : inventorySides) {
+            var neighborBE = level.getBlockEntity(worldPosition.relative(dir));
+            if (neighborBE == null) {
+                continue;
+            }
+            neighborBE.getCapability(ForgeCapabilities.ITEM_HANDLER, dir.getOpposite()).resolve().ifPresent(handlers::add);
+        }
+        return handlers.isEmpty() ? null : new CombinedItemHandler(handlers);
     }
 }
