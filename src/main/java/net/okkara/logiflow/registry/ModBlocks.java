@@ -15,6 +15,7 @@ import net.okkara.logiflow.block.pipe.DefaultPipeBlock;
 import net.okkara.logiflow.block.pipe.ExtractorPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.block.pipe.RequestPipeBlock;
+import net.okkara.logiflow.block.pipe.RoutingPipeBlock;
 import net.okkara.logiflow.block.pipe.SupplyPipeBlock;
 import net.okkara.logiflow.block.pipe.WithdrawPipeBlock;
 
@@ -29,7 +30,15 @@ public final class ModBlocks {
                     .strength(1.5f)
                     .sound(SoundType.METAL)
                     .noOcclusion()
-                    .lightLevel(state -> state.getValue(ConnectionPipeBlock.POWERED) ? 4 : 0)));
+                    .lightLevel(state -> state.getValue(ConnectionPipeBlock.CONNECTED) ? 4 : 0)));
+
+    public static final RegistryObject<Block> ROUTING_PIPE = BLOCKS.register("routing_pipe",
+            () -> new RoutingPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(RoutingPipeBlock.POWERED) ? 4 : 0)));
 
     public static final RegistryObject<Block> REQUEST_PIPE = BLOCKS.register("request_pipe",
             () -> new RequestPipeBlock(BlockBehaviour.Properties.of()

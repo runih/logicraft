@@ -84,7 +84,7 @@ public final class LogisticsNetworkManager extends SavedData {
     }
 
     /** Spawns the visible carrier for one pipe item transfer and starts tracking its progress. */
-    public void beginTransit(List<BlockPos> path, ItemStack stack, BlockPos destinationPipePos) {
+    public void beginTransit(List<BlockPos> path, ItemStack stack, BlockPos destinationPipePos, boolean terminal) {
         if (path.size() < 2) {
             return;
         }
@@ -98,7 +98,7 @@ public final class LogisticsNetworkManager extends SavedData {
         entity.setNeverPickUp();
         entity.setDeltaMovement(Vec3.ZERO);
         level.addFreshEntity(entity);
-        transits.add(new PipeItemTransit(entity, path, destinationPipePos));
+        transits.add(new PipeItemTransit(entity, path, destinationPipePos, terminal));
     }
 
     /** Advances every in-flight transit by one tick; called once per level per server tick. */
@@ -204,6 +204,7 @@ public final class LogisticsNetworkManager extends SavedData {
             // pipe directly.
             if (state.getBlock() instanceof PipeBlock pipeBlock && pipeBlock.supportsControllerAttachment()) {
                 PipeBlock.Socket powerSocket = PipeBlock.Socket.NONE;
+                boolean powerSocketExtended = false;
                 for (Direction dir : Direction.values()) {
                     BlockPos neighborPos = pipePos.relative(dir);
                     if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
@@ -212,13 +213,18 @@ public final class LogisticsNetworkManager extends SavedData {
                     if (level.getBlockEntity(neighborPos) instanceof PowerControllerBlockEntity) {
                         network.addPowerSource(neighborPos, dir.getOpposite());
                         powerSocket = PipeBlock.Socket.fromDirection(dir);
+                        powerSocketExtended = PipeBlock.neighborIsInset(level, neighborPos, dir.getOpposite());
                     }
                 }
-                if (state.getValue(PipeBlock.POWER_SOCKET) != powerSocket) {
-                    level.setBlockAndUpdate(pipePos, level.getBlockState(pipePos).setValue(PipeBlock.POWER_SOCKET, powerSocket));
+                if (state.getValue(PipeBlock.POWER_SOCKET) != powerSocket
+                        || state.getValue(PipeBlock.POWER_SOCKET_EXTENDED) != powerSocketExtended) {
+                    level.setBlockAndUpdate(pipePos, level.getBlockState(pipePos)
+                            .setValue(PipeBlock.POWER_SOCKET, powerSocket)
+                            .setValue(PipeBlock.POWER_SOCKET_EXTENDED, powerSocketExtended));
                 }
             }
         }
+        network.computePowerPropagation();
         networks.put(id, network);
     }
 }

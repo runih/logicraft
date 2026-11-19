@@ -41,7 +41,7 @@ public class WithdrawPipeBlockEntity extends PipeBlockEntity implements MenuProv
         recomputeInventoryAttachment();
 
         LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
-        boolean powered = network != null && network.hasReachablePower();
+        boolean powered = network != null && network.hasPowerAt(worldPosition);
         BlockState state = getBlockState();
         if (state.getValue(WithdrawPipeBlock.POWERED) != powered) {
             level.setBlockAndUpdate(worldPosition, state.setValue(WithdrawPipeBlock.POWERED, powered));

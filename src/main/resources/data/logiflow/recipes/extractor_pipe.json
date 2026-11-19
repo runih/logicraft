@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "logiflow:routing_pipe" },
+    { "item": "minecraft:hopper" },
+    { "item": "minecraft:sticky_piston" }
+  ],
+  "result": {
+    "item": "logiflow:extractor_pipe",
+    "count": 1
+  }
+}

@@ -88,7 +88,7 @@ public class WithdrawRequestPacket {
             }
             int toWithdraw = Math.min(requestedCount, available);
             if (toWithdraw > 0) {
-                if (!network.hasReachablePower()) {
+                if (!network.hasPowerAt(pipePos)) {
                     player.displayClientMessage(Component.translatable("gui.logiflow.withdraw_pipe.out_of_power"), true);
                 } else {
                     int withdrawn = PipeTransferLogic.tryWithdraw(template, toWithdraw, pipePos, network);

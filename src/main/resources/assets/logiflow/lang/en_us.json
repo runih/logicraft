@@ -2,6 +2,8 @@
   "itemGroup.logiflow": "LogiFlow",
   "block.logiflow.connection_pipe": "Connection Pipe",
   "item.logiflow.connection_pipe": "Connection Pipe",
+  "block.logiflow.routing_pipe": "Routing Pipe",
+  "item.logiflow.routing_pipe": "Routing Pipe",
   "block.logiflow.request_pipe": "Request Pipe",
   "item.logiflow.request_pipe": "Request Pipe",
   "block.logiflow.supply_pipe": "Supply Pipe",

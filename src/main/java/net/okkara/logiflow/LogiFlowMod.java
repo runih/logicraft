@@ -2,8 +2,11 @@ package net.okkara.logiflow;
 
 import com.mojang.logging.LogUtils;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.okkara.logiflow.config.LogiFlowConfig;
 import net.okkara.logiflow.integration.create.CreateIntegration;
 import net.okkara.logiflow.registry.ModBlockEntities;
 import net.okkara.logiflow.registry.ModBlocks;
@@ -33,5 +36,7 @@ public class LogiFlowMod {
         LogiFlowNetworking.register();
 
         CreateIntegration.init(modEventBus);
+
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, LogiFlowConfig.SPEC);
     }
 }

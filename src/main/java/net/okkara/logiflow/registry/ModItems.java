@@ -16,6 +16,9 @@ public final class ModItems {
     public static final RegistryObject<Item> CONNECTION_PIPE = ITEMS.register("connection_pipe",
             () -> new BlockItem(ModBlocks.CONNECTION_PIPE.get(), new Item.Properties()));
 
+    public static final RegistryObject<Item> ROUTING_PIPE = ITEMS.register("routing_pipe",
+            () -> new BlockItem(ModBlocks.ROUTING_PIPE.get(), new Item.Properties()));
+
     public static final RegistryObject<Item> REQUEST_PIPE = ITEMS.register("request_pipe",
             () -> new BlockItem(ModBlocks.REQUEST_PIPE.get(), new Item.Properties()));
 

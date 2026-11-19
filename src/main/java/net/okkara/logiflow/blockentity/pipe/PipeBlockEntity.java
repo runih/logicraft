@@ -76,8 +76,9 @@ public abstract class PipeBlockEntity extends BlockEntity {
             inventorySide = found;
             BlockState state = getBlockState();
             PipeBlock.Socket socket = PipeBlock.Socket.fromDirection(found);
-            if (state.getValue(PipeBlock.SOCKET) != socket) {
-                level.setBlockAndUpdate(worldPosition, state.setValue(PipeBlock.SOCKET, socket));
+            boolean extended = found != null && PipeBlock.neighborIsInset(level, worldPosition.relative(found), found.getOpposite());
+            if (state.getValue(PipeBlock.SOCKET) != socket || state.getValue(PipeBlock.SOCKET_EXTENDED) != extended) {
+                level.setBlockAndUpdate(worldPosition, state.setValue(PipeBlock.SOCKET, socket).setValue(PipeBlock.SOCKET_EXTENDED, extended));
             }
             if (level instanceof ServerLevel serverLevel) {
                 LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
@@ -102,7 +103,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
             LogisticsNetwork network = level instanceof ServerLevel serverLevel
                     ? LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition)
                     : null;
-            status = (network != null && network.hasReachablePower()) ? 2 : 1;
+            status = (network != null && network.hasPowerAt(worldPosition)) ? 2 : 1;
         }
 
         BlockState state = getBlockState();

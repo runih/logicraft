@@ -10,14 +10,12 @@ import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.energy.IEnergyStorage;
 import net.okkara.logiflow.LogiFlowMod;
+import net.okkara.logiflow.config.LogiFlowConfig;
 
 import javax.annotation.Nullable;
 
 public class CreateDynamoBlockEntity extends KineticBlockEntity {
 
-    // RF generated per RPM of network speed. Tunable; a future config/tier pass can expose this
-    // the same way the rest of LogiFlow's RF costs are tunable.
-    private static final float RF_PER_RPM = 2.0f;
     private static final int ENERGY_CAPACITY = 8_000; // same buffer size as the Power Controller
     private static final int DEBUG_LOG_INTERVAL_TICKS = 20;
 
@@ -42,7 +40,7 @@ public class CreateDynamoBlockEntity extends KineticBlockEntity {
         }
 
         float speed = Math.abs(getSpeed());
-        int rfPerTick = Math.round(speed * RF_PER_RPM);
+        int rfPerTick = Math.round(speed * (float) LogiFlowConfig.rfPerRpm());
         lastRfPerTick = rfPerTick;
         boolean producing = rfPerTick > 0;
         if (producing) {

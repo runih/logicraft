@@ -8,7 +8,9 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.items.IItemHandler;
+import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logiflow.config.LogiFlowConfig;
 
 import javax.annotation.Nullable;
 import java.util.ArrayDeque;
@@ -16,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +44,10 @@ public final class LogisticsNetwork {
     // Source block position -> the side of that source block facing the adjacent pipe.
     // Any pipe type adjacent to an RF-producing block counts, not just a dedicated controller.
     private final Map<BlockPos, Direction> powerSources = new LinkedHashMap<>();
+    // Every pipe position within LogiFlowConfig#maxConnectionPipeRun() plain-Connection-pipe hops
+    // of a power source, where a powered Routing pipe resets the hop count — see
+    // #computePowerPropagation. Position-specific, unlike #hasReachablePower().
+    private final Set<BlockPos> poweredPositions = new HashSet<>();
 
     LogisticsNetwork(UUID id, ServerLevel level, LogisticsNetworkManager manager) {
         this.id = id;
@@ -137,6 +144,59 @@ public final class LogisticsNetwork {
             }
         }
         return merged;
+    }
+
+    /**
+     * True at {@code pos} only if it's both within {@link LogiFlowConfig#maxConnectionPipeRun()}
+     * plain-Connection-pipe hops of a power source (a powered Routing pipe resets that count, so
+     * it can relay power further than the limit alone would reach) and the network actually has RF
+     * to give. Unlike {@link #hasReachablePower}, this is position-specific — it's what a Routing
+     * pipe checks before it trusts itself to forward anything.
+     */
+    public boolean hasPowerAt(BlockPos pos) {
+        return poweredPositions.contains(pos) && hasReachablePower();
+    }
+
+    /**
+     * Multi-source BFS from every power source's entry pipe, counting consecutive plain Connection
+     * pipe hops. Any pipe that {@link PipeBlock#routesDeterministically()} — every type except a
+     * bare Connection pipe — resets the count to 0 for whatever continues past it, as long as it
+     * itself is in range, the same way a redstone repeater relays a signal further than it would
+     * otherwise travel. Called once per rebuild, after {@link #connections} and {@link
+     * #powerSources} are both fully populated.
+     */
+    void computePowerPropagation() {
+        poweredPositions.clear();
+        int maxRun = LogiFlowConfig.maxConnectionPipeRun();
+        Map<BlockPos, Integer> hops = new HashMap<>();
+        Deque<BlockPos> queue = new ArrayDeque<>();
+        for (var entry : powerSources.entrySet()) {
+            BlockPos entryPipe = entry.getKey().relative(entry.getValue());
+            if (connections.containsKey(entryPipe) && !hops.containsKey(entryPipe)) {
+                hops.put(entryPipe, 0);
+                queue.add(entryPipe);
+            }
+        }
+        while (!queue.isEmpty()) {
+            BlockPos current = queue.poll();
+            int currentHops = hops.get(current);
+            boolean relays = level.getBlockState(current).getBlock() instanceof PipeBlock pipeBlock && pipeBlock.routesDeterministically();
+            int relayHops = relays ? 0 : currentHops;
+            for (Direction dir : connections.getOrDefault(current, Set.of())) {
+                BlockPos next = current.relative(dir);
+                boolean nextRelays = level.getBlockState(next).getBlock() instanceof PipeBlock nextPipeBlock && nextPipeBlock.routesDeterministically();
+                int candidate = nextRelays ? relayHops : relayHops + 1;
+                if (candidate > maxRun) {
+                    continue;
+                }
+                Integer existing = hops.get(next);
+                if (existing == null || candidate < existing) {
+                    hops.put(next, candidate);
+                    queue.add(next);
+                }
+            }
+        }
+        poweredPositions.addAll(hops.keySet());
     }
 
     /** True if any reachable power source currently has RF buffered. */
@@ -240,9 +300,14 @@ public final class LogisticsNetwork {
         return List.of();
     }
 
-    /** Hands a physical stack off to the manager to carry visibly along {@code path} to {@code destinationPipePos}. */
-    public void beginTransit(List<BlockPos> path, ItemStack stack, BlockPos destinationPipePos) {
-        manager.beginTransit(path, stack, destinationPipePos);
+    /**
+     * Hands a physical stack off to the manager to carry visibly along {@code path} towards {@code
+     * destinationPipePos}. If {@code terminal} is true (a Withdraw pipe's order), arriving with
+     * nowhere to put it just drops it right there — that's the intended outcome, not a failure.
+     * Otherwise a destination that rejects the stack sends it back towards the source instead.
+     */
+    public void beginTransit(List<BlockPos> path, ItemStack stack, BlockPos destinationPipePos, boolean terminal) {
+        manager.beginTransit(path, stack, destinationPipePos, terminal);
     }
 
     /** @see LogisticsNetworkManager#countInFlightTo */

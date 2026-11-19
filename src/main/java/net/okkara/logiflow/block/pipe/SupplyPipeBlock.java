@@ -20,13 +20,14 @@ public class SupplyPipeBlock extends PipeBlock {
     public SupplyPipeBlock(BlockBehaviour.Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState()
-                .setValue(CONNECTION_STATUS, 0).setValue(SOCKET, Socket.NONE).setValue(POWER_SOCKET, Socket.NONE));
+                .setValue(CONNECTION_STATUS, 0).setValue(SOCKET, Socket.NONE).setValue(SOCKET_EXTENDED, false)
+                .setValue(POWER_SOCKET, Socket.NONE).setValue(POWER_SOCKET_EXTENDED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(CONNECTION_STATUS, SOCKET, POWER_SOCKET);
+        builder.add(CONNECTION_STATUS, SOCKET, SOCKET_EXTENDED, POWER_SOCKET, POWER_SOCKET_EXTENDED);
     }
 
     @Override

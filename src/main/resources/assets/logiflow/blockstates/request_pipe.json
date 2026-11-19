@@ -5,16 +5,22 @@
     { "apply": { "model": "logiflow:block/request_pipe_core_powered" },      "when": { "connection_status": "2" } },
 
     { "apply": { "model": "logiflow:block/request_pipe_arm" },                               "when": { "north": "true", "socket": "none|south|east|west|up|down" } },
-    { "apply": { "model": "logiflow:block/request_pipe_arm_socket" },                        "when": { "north": "true", "socket": "north" } },
+    { "apply": { "model": "logiflow:block/request_pipe_arm_socket" },                        "when": { "north": "true", "socket": "north", "socket_extended": "false" } },
+    { "apply": { "model": "logiflow:block/request_pipe_arm_socket_extended" },               "when": { "north": "true", "socket": "north", "socket_extended": "true" } },
     { "apply": { "model": "logiflow:block/request_pipe_arm", "y": 90 },                      "when": { "east": "true", "socket": "none|north|south|west|up|down" } },
-    { "apply": { "model": "logiflow:block/request_pipe_arm_socket", "y": 90 },               "when": { "east": "true", "socket": "east" } },
+    { "apply": { "model": "logiflow:block/request_pipe_arm_socket", "y": 90 },               "when": { "east": "true", "socket": "east", "socket_extended": "false" } },
+    { "apply": { "model": "logiflow:block/request_pipe_arm_socket_extended", "y": 90 },      "when": { "east": "true", "socket": "east", "socket_extended": "true" } },
     { "apply": { "model": "logiflow:block/request_pipe_arm", "y": 180 },                     "when": { "south": "true", "socket": "none|north|east|west|up|down" } },
-    { "apply": { "model": "logiflow:block/request_pipe_arm_socket", "y": 180 },              "when": { "south": "true", "socket": "south" } },
+    { "apply": { "model": "logiflow:block/request_pipe_arm_socket", "y": 180 },              "when": { "south": "true", "socket": "south", "socket_extended": "false" } },
+    { "apply": { "model": "logiflow:block/request_pipe_arm_socket_extended", "y": 180 },     "when": { "south": "true", "socket": "south", "socket_extended": "true" } },
     { "apply": { "model": "logiflow:block/request_pipe_arm", "y": 270 },                     "when": { "west": "true", "socket": "none|north|south|east|up|down" } },
-    { "apply": { "model": "logiflow:block/request_pipe_arm_socket", "y": 270 },              "when": { "west": "true", "socket": "west" } },
+    { "apply": { "model": "logiflow:block/request_pipe_arm_socket", "y": 270 },              "when": { "west": "true", "socket": "west", "socket_extended": "false" } },
+    { "apply": { "model": "logiflow:block/request_pipe_arm_socket_extended", "y": 270 },     "when": { "west": "true", "socket": "west", "socket_extended": "true" } },
     { "apply": { "model": "logiflow:block/request_pipe_arm", "x": 270 },                     "when": { "up": "true", "socket": "none|north|south|east|west|down" } },
-    { "apply": { "model": "logiflow:block/request_pipe_arm_socket", "x": 270 },              "when": { "up": "true", "socket": "up" } },
+    { "apply": { "model": "logiflow:block/request_pipe_arm_socket", "x": 270 },              "when": { "up": "true", "socket": "up", "socket_extended": "false" } },
+    { "apply": { "model": "logiflow:block/request_pipe_arm_socket_extended", "x": 270 },     "when": { "up": "true", "socket": "up", "socket_extended": "true" } },
     { "apply": { "model": "logiflow:block/request_pipe_arm", "x": 90 },                      "when": { "down": "true", "socket": "none|north|south|east|west|up" } },
-    { "apply": { "model": "logiflow:block/request_pipe_arm_socket", "x": 90 },               "when": { "down": "true", "socket": "down" } }
+    { "apply": { "model": "logiflow:block/request_pipe_arm_socket", "x": 90 },               "when": { "down": "true", "socket": "down", "socket_extended": "false" } },
+    { "apply": { "model": "logiflow:block/request_pipe_arm_socket_extended", "x": 90 },      "when": { "down": "true", "socket": "down", "socket_extended": "true" } }
   ]
 }

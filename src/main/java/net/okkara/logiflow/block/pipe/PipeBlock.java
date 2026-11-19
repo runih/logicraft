@@ -2,6 +2,7 @@ package net.okkara.logiflow.block.pipe;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -22,7 +23,9 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logiflow.config.LogiFlowConfig;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 
 import javax.annotation.Nullable;
@@ -59,12 +62,24 @@ public abstract class PipeBlock extends Block implements EntityBlock {
     public static final EnumProperty<Socket> SOCKET = EnumProperty.create("socket", Socket.class);
 
     /**
+     * Whether the socket arm should use the extended connector — the one that reaches past this
+     * block's own face to bridge the gap to an inset neighbor like a chest or a hopper — instead of
+     * the flush connector that stays within this block and sits flat against a normal full-size
+     * block. Set from {@link net.okkara.logiflow.config.LogiFlowConfig#isInsetBlock}, which checks
+     * the neighbor's actual shape and an explicit config override list.
+     */
+    public static final BooleanProperty SOCKET_EXTENDED = BooleanProperty.create("socket_extended");
+
+    /**
      * Which single side (if any) is adjacent to a Power Controller. Only declared by pipe types
      * where {@link #supportsControllerAttachment()} is true — currently Supply pipes only, so
      * power has to enter the network the same way items do. Drives a distinct "power socket" arm
      * model so the connection is visible, not just functional.
      */
     public static final EnumProperty<Socket> POWER_SOCKET = EnumProperty.create("power_socket", Socket.class);
+
+    /** Same role as {@link #SOCKET_EXTENDED}, but for the power socket's own connector. */
+    public static final BooleanProperty POWER_SOCKET_EXTENDED = BooleanProperty.create("power_socket_extended");
 
     public enum Socket implements StringRepresentable {
         NONE, NORTH, SOUTH, EAST, WEST, UP, DOWN;
@@ -104,11 +119,37 @@ public abstract class PipeBlock extends Block implements EntityBlock {
                 .setValue(WEST, false).setValue(UP, false).setValue(DOWN, false));
     }
 
+    /**
+     * Whether the block at {@code neighborPos} should be treated as inset (a chest, a hopper, ...)
+     * rather than a normal full-size block, for the purposes of picking the socket connector model:
+     * either its block ID is explicitly listed in {@link LogiFlowConfig#INSET_BLOCKS}, or — the
+     * common case — its actual collision shape simply doesn't present a full, flat face in the
+     * direction of {@code faceTowardPipe}.
+     */
+    public static boolean neighborIsInset(BlockGetter level, BlockPos neighborPos, Direction faceTowardPipe) {
+        BlockState neighborState = level.getBlockState(neighborPos);
+        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(neighborState.getBlock());
+        if (id != null && LogiFlowConfig.isConfiguredInsetBlock(id.toString())) {
+            return true;
+        }
+        return !Block.isFaceFull(neighborState.getShape(level, neighborPos), faceTowardPipe);
+    }
+
     /** Whether this pipe type may attach directly to a plain inventory, not just another pipe. */
     public abstract boolean supportsInventoryAttachment();
 
     /** Whether this pipe type may attach directly to a Power Controller — Supply pipes only. */
     public abstract boolean supportsControllerAttachment();
+
+    /**
+     * Whether this pipe type can be trusted at a junction to look up the real route instead of
+     * picking blind, and relays power past itself the same way a Routing pipe does. True for every
+     * pipe type by default — only a bare {@link ConnectionPipeBlock} overrides this to false, since
+     * it's pure dumb tubing with no idea which way an item should go.
+     */
+    public boolean routesDeterministically() {
+        return true;
+    }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {

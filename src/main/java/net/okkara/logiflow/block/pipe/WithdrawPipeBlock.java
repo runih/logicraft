@@ -35,7 +35,7 @@ public class WithdrawPipeBlock extends PipeBlock {
 
     public WithdrawPipeBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(POWERED, false).setValue(SOCKET, Socket.NONE));
+        registerDefaultState(defaultBlockState().setValue(POWERED, false).setValue(SOCKET, Socket.NONE).setValue(SOCKET_EXTENDED, false));
     }
 
     @Override
@@ -51,7 +51,7 @@ public class WithdrawPipeBlock extends PipeBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(POWERED, SOCKET);
+        builder.add(POWERED, SOCKET, SOCKET_EXTENDED);
     }
 
     @Nullable

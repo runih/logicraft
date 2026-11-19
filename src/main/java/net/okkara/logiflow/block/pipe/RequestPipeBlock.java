@@ -25,13 +25,13 @@ public class RequestPipeBlock extends PipeBlock {
 
     public RequestPipeBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(CONNECTION_STATUS, 0).setValue(SOCKET, Socket.NONE));
+        registerDefaultState(defaultBlockState().setValue(CONNECTION_STATUS, 0).setValue(SOCKET, Socket.NONE).setValue(SOCKET_EXTENDED, false));
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(CONNECTION_STATUS, SOCKET);
+        builder.add(CONNECTION_STATUS, SOCKET, SOCKET_EXTENDED);
     }
 
     @Override

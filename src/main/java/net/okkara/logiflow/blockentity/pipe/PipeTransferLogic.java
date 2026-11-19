@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemHandlerHelper;
+import net.okkara.logiflow.config.LogiFlowConfig;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 
 import javax.annotation.Nullable;
@@ -16,8 +17,6 @@ import java.util.List;
  * it along the actual pipe path — see {@link LogisticsNetwork#beginTransit}.
  */
 public final class PipeTransferLogic {
-
-    private static final int TRANSFER_COST_RF = 20;
 
     /**
      * Treats {@code template.getCount()} as a stock target, not a per-cycle pull amount: counts
@@ -34,7 +33,7 @@ public final class PipeTransferLogic {
         }
         int deficit = template.getCount() - countMatching(requesterInventory, template)
                 - network.countInFlightTo(requesterPipePos, template);
-        if (deficit <= 0 || !network.tryConsumeEnergy(TRANSFER_COST_RF)) {
+        if (deficit <= 0 || !network.hasPowerAt(requesterPipePos) || !network.tryConsumeEnergy(LogiFlowConfig.transferCostRF())) {
             return false;
         }
         for (BlockPos supplyPos : network.supplyEndpoints()) {
@@ -57,6 +56,9 @@ public final class PipeTransferLogic {
      * partway through — the caller (the C2S withdraw packet handler) decides what to do with that.
      */
     public static int tryWithdraw(ItemStack template, int amount, BlockPos destinationPipePos, LogisticsNetwork network) {
+        if (!network.hasPowerAt(destinationPipePos)) {
+            return 0;
+        }
         int remaining = amount;
         for (BlockPos supplyPos : network.supplyEndpoints()) {
             if (remaining <= 0) {
@@ -71,7 +73,7 @@ public final class PipeTransferLogic {
                 if (existing.isEmpty() || !ItemStack.isSameItemSameTags(existing, template)) {
                     continue;
                 }
-                if (!network.tryConsumeEnergy(TRANSFER_COST_RF)) {
+                if (!network.tryConsumeEnergy(LogiFlowConfig.transferCostRF())) {
                     return amount - remaining;
                 }
                 List<BlockPos> path = network.pathBetween(supplyPos, destinationPipePos);
@@ -83,7 +85,7 @@ public final class PipeTransferLogic {
                 if (extracted.isEmpty()) {
                     continue;
                 }
-                network.beginTransit(path, extracted, destinationPipePos);
+                network.beginTransit(path, extracted, destinationPipePos, true);
                 remaining -= extracted.getCount();
             }
         }
@@ -91,15 +93,15 @@ public final class PipeTransferLogic {
     }
 
     /**
-     * Active push counterpart to {@link #tryPullMatching}, used by the Extractor pipe: grabs one
-     * stack from the inventory attached at {@code extractorPos} and routes it to whichever Request
-     * pipe in the network currently has an unmet deficit for that item ({@link
-     * RequestPipeBlockEntity#deficitFor}), or — if nothing wants it — to a Default pipe's attached
-     * inventory as a catch-all. Returns true if something moved.
+     * Active push counterpart to {@link #tryPullMatching}, used by the Extractor pipe: grabs up to
+     * {@code maxItems} of one stack from the inventory attached at {@code extractorPos} and routes
+     * it to whichever Request pipe in the network currently has an unmet deficit for that item
+     * ({@link RequestPipeBlockEntity#deficitFor}), or — if nothing wants it — to a Default pipe's
+     * attached inventory as a catch-all. Returns true if something moved.
      */
-    public static boolean tryExtract(BlockPos extractorPos, LogisticsNetwork network) {
+    public static boolean tryExtract(BlockPos extractorPos, LogisticsNetwork network, int maxItems) {
         IItemHandler source = network.inventoryAt(extractorPos);
-        if (source == null) {
+        if (source == null || !network.hasPowerAt(extractorPos)) {
             return false;
         }
         for (int slot = 0; slot < source.getSlots(); slot++) {
@@ -115,10 +117,10 @@ public final class PipeTransferLogic {
             if (destinationInventory == null) {
                 continue;
             }
-            if (!network.tryConsumeEnergy(TRANSFER_COST_RF)) {
+            if (!network.tryConsumeEnergy(LogiFlowConfig.transferCostRF())) {
                 return false;
             }
-            if (moveFromSlot(source, destinationInventory, slot, 64, extractorPos, destinationPos, network)) {
+            if (moveFromSlot(source, destinationInventory, slot, maxItems, extractorPos, destinationPos, network)) {
                 return true;
             }
         }
@@ -190,7 +192,7 @@ public final class PipeTransferLogic {
         if (extracted.isEmpty()) {
             return false;
         }
-        network.beginTransit(path, extracted, toPos);
+        network.beginTransit(path, extracted, toPos, false);
         return true;
     }
 

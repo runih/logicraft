@@ -11,6 +11,7 @@ import net.okkara.logiflow.blockentity.pipe.ConnectionPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.DefaultPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.ExtractorPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.RoutingPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.SupplyPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
 
@@ -50,6 +51,10 @@ public final class ModBlockEntities {
     public static final RegistryObject<BlockEntityType<DefaultPipeBlockEntity>> DEFAULT_PIPE =
             BLOCK_ENTITY_TYPES.register("default_pipe",
                     () -> BlockEntityType.Builder.of(DefaultPipeBlockEntity::new, ModBlocks.DEFAULT_PIPE.get()).build(null));
+
+    public static final RegistryObject<BlockEntityType<RoutingPipeBlockEntity>> ROUTING_PIPE =
+            BLOCK_ENTITY_TYPES.register("routing_pipe",
+                    () -> BlockEntityType.Builder.of(RoutingPipeBlockEntity::new, ModBlocks.ROUTING_PIPE.get()).build(null));
 
     private ModBlockEntities() {
     }

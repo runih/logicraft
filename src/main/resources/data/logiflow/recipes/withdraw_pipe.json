@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "logiflow:routing_pipe" },
+    { "item": "minecraft:dispenser" },
+    { "item": "minecraft:paper" }
+  ],
+  "result": {
+    "item": "logiflow:withdraw_pipe",
+    "count": 1
+  }
+}

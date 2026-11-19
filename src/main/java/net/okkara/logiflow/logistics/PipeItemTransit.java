@@ -1,34 +1,59 @@
 package net.okkara.logiflow.logistics;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemHandlerHelper;
+import net.okkara.logiflow.block.pipe.PipeBlock;
 
+import javax.annotation.Nullable;
 import java.util.List;
+import java.util.Set;
 
 /**
- * One item visibly travelling along a pipe path from a supply endpoint to a request endpoint.
+ * One item visibly travelling along a pipe network from a supply endpoint to a request endpoint.
  * The stack already left the supply inventory for real when this was created ({@link
  * LogisticsNetwork#beginTransit}) — only the destination insert is deferred until the carrying
  * {@link ItemEntity} finishes the trip, so nothing is double-counted or lost in between.
+ *
+ * <p>The route isn't fixed up front: at every plain Connection pipe the transit decides its next
+ * hop live. A straight run or a dead end has no real choice to make, but an actual junction (3+
+ * live links) is picked blind — Connection pipes have no idea which way is "correct". A {@link
+ * RoutingPipeBlock} always looks up the real route instead, as long as it currently has power; out
+ * of range of any relay, it refuses to forward at all. A broken link mid-route, or nowhere left to
+ * go, drops the item on the spot; a destination that can't take it sends it back the way it came;
+ * a source that can't take it back either drops it into the world as a last resort.
  */
 final class PipeItemTransit {
 
     private static final double SPEED_PER_TICK = 0.12;
 
     private final ItemEntity entity;
-    private final List<BlockPos> path;
+    private final BlockPos sourcePipePos;
     private final BlockPos destinationPipePos;
-    private int nextWaypoint = 1;
+    private final boolean terminal;
+    private BlockPos previousPos;
+    private BlockPos currentPos;
+    private BlockPos nextPos;
+    private boolean returning;
 
-    PipeItemTransit(ItemEntity entity, List<BlockPos> path, BlockPos destinationPipePos) {
+    /**
+     * @param terminal true for a Withdraw pipe's order: arriving with nowhere to put the stack
+     *                 just drops it right there, which is the intended outcome, not a failure to
+     *                 route around. False sends a rejected stack back towards the source instead.
+     */
+    PipeItemTransit(ItemEntity entity, List<BlockPos> initialPath, BlockPos destinationPipePos, boolean terminal) {
         this.entity = entity;
-        this.path = path;
+        this.sourcePipePos = initialPath.get(0);
         this.destinationPipePos = destinationPipePos;
+        this.terminal = terminal;
+        this.previousPos = null;
+        this.currentPos = initialPath.get(0);
+        this.nextPos = initialPath.get(1);
     }
 
     /** Where the carrier entity's position should be so it renders centered on {@code pipePos}'s core. */
@@ -37,54 +62,136 @@ final class PipeItemTransit {
         return new Vec3(center.x, center.y - PipeItemVisuals.VERTICAL_ANCHOR_OFFSET, center.z);
     }
 
+    /** Where this transit is currently heading — the source once it's on its way back, so a
+     *  failed delivery stops counting against the original destination's in-flight total. */
     BlockPos destinationPipePos() {
-        return destinationPipePos;
+        return returning ? sourcePipePos : destinationPipePos;
     }
 
     ItemStack currentItem() {
         return entity.getItem();
     }
 
-    /** @return true once this transit is finished (arrived or its carrier died) and should be dropped. */
+    /** @return true once this transit is finished (arrived, dropped, or its carrier died). */
     boolean tick(ServerLevel level) {
         if (!entity.isAlive()) {
             return true;
         }
 
-        Vec3 target = anchorPosition(path.get(nextWaypoint));
+        Vec3 target = anchorPosition(nextPos);
         Vec3 toTarget = target.subtract(entity.position());
         double distance = toTarget.length();
-
-        if (distance <= SPEED_PER_TICK) {
-            entity.setPos(target.x, target.y, target.z);
-            entity.setDeltaMovement(Vec3.ZERO);
-            nextWaypoint++;
-            if (nextWaypoint >= path.size()) {
-                complete(level);
-                entity.discard();
-                return true;
-            }
+        if (distance > SPEED_PER_TICK) {
+            entity.setDeltaMovement(toTarget.scale(SPEED_PER_TICK / distance));
             return false;
         }
 
-        entity.setDeltaMovement(toTarget.scale(SPEED_PER_TICK / distance));
+        entity.setPos(target.x, target.y, target.z);
+        entity.setDeltaMovement(Vec3.ZERO);
+        previousPos = currentPos;
+        currentPos = nextPos;
+
+        BlockPos deliveryTarget = returning ? sourcePipePos : destinationPipePos;
+        if (currentPos.equals(deliveryTarget)) {
+            return returning ? arriveAtSource(level) : arriveAtDestination(level);
+        }
+
+        BlockPos chosen = decideNextHop(level, currentPos, previousPos, deliveryTarget);
+        if (chosen == null) {
+            dropHere(level, currentPos, entity.getItem());
+            entity.discard();
+            return true;
+        }
+        nextPos = chosen;
         return false;
     }
 
     /**
-     * Inserts into whatever the destination pipe is attached to right now (re-resolved fresh,
-     * never cached — the trip may take a couple of seconds, long enough for topology or the
-     * target inventory to have changed). Anything that doesn't fit is dropped as a real item
-     * rather than silently deleted.
+     * Picks the next pipe to head towards from {@code at}. Returns null if there's nowhere left to
+     * send the item at all (a dead network, or an unpowered Routing pipe refusing to forward).
      */
-    private void complete(ServerLevel level) {
+    @Nullable
+    private BlockPos decideNextHop(ServerLevel level, BlockPos at, @Nullable BlockPos cameFrom, BlockPos deliveryTarget) {
+        LogisticsNetwork network = LogisticsNetworkManager.get(level).networkAt(at);
+        if (network == null) {
+            return null;
+        }
+
+        if (level.getBlockState(at).getBlock() instanceof PipeBlock pipeBlock && pipeBlock.routesDeterministically()) {
+            if (!network.hasPowerAt(at)) {
+                return null;
+            }
+            List<BlockPos> rerouted = network.pathBetween(at, deliveryTarget);
+            return rerouted.size() < 2 ? null : rerouted.get(1);
+        }
+
+        Set<Direction> live = network.connectionsOf(at);
+        if (live.isEmpty()) {
+            return null;
+        }
+        Direction cameFromDir = cameFrom == null ? null : directionBetween(at, cameFrom);
+        List<Direction> forward = live.stream().filter(d -> !d.equals(cameFromDir)).toList();
+        if (forward.isEmpty()) {
+            // Dead end: the only way out is back the way we came.
+            forward = List.copyOf(live);
+        }
+        Direction chosen = forward.size() == 1 ? forward.get(0) : forward.get(level.getRandom().nextInt(forward.size()));
+        return at.relative(chosen);
+    }
+
+    @Nullable
+    private static Direction directionBetween(BlockPos from, BlockPos to) {
+        return Direction.fromDelta(to.getX() - from.getX(), to.getY() - from.getY(), to.getZ() - from.getZ());
+    }
+
+    /**
+     * Inserts into whatever the destination pipe is attached to right now (re-resolved fresh,
+     * never cached — the trip may take a while, long enough for topology or the target inventory
+     * to have changed). Whatever doesn't fit — or the whole destination being gone — turns the
+     * transit around instead of dropping it there.
+     */
+    private boolean arriveAtDestination(ServerLevel level) {
         LogisticsNetwork network = LogisticsNetworkManager.get(level).networkAt(destinationPipePos);
         IItemHandler destination = network == null ? null : network.inventoryAt(destinationPipePos);
         ItemStack stack = entity.getItem();
         ItemStack leftover = destination == null ? stack : ItemHandlerHelper.insertItemStacked(destination, stack, false);
-        if (!leftover.isEmpty()) {
-            Vec3 pos = Vec3.atCenterOf(destinationPipePos);
-            level.addFreshEntity(new ItemEntity(level, pos.x, pos.y, pos.z, leftover));
+        if (leftover.isEmpty()) {
+            entity.discard();
+            return true;
         }
+        if (terminal) {
+            dropHere(level, destinationPipePos, leftover);
+            entity.discard();
+            return true;
+        }
+        entity.setItem(leftover);
+        beginReturnTrip();
+        return false;
+    }
+
+    /** Tries to hand the returned stack back to the source inventory; drops it for real if even that fails. */
+    private boolean arriveAtSource(ServerLevel level) {
+        LogisticsNetwork network = LogisticsNetworkManager.get(level).networkAt(sourcePipePos);
+        IItemHandler source = network == null ? null : network.inventoryAt(sourcePipePos);
+        ItemStack stack = entity.getItem();
+        ItemStack leftover = source == null ? stack : ItemHandlerHelper.insertItemStacked(source, stack, false);
+        dropHere(level, sourcePipePos, leftover);
+        entity.discard();
+        return true;
+    }
+
+    private void beginReturnTrip() {
+        BlockPos retraceTo = previousPos;
+        this.previousPos = currentPos;
+        this.nextPos = retraceTo;
+        this.returning = true;
+    }
+
+    private static void dropHere(ServerLevel level, BlockPos pos, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        Vec3 dropPos = Vec3.atCenterOf(pos);
+        level.addFreshEntity(new ItemEntity(level, dropPos.x, dropPos.y, dropPos.z, stack));
     }
 }
