@@ -10,6 +10,7 @@ import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.ConnectionPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.DefaultPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.ExtractorPipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.RoutingPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.SupplyPipeBlockEntity;
@@ -51,6 +52,12 @@ public final class ModBlockEntities {
     public static final RegistryObject<BlockEntityType<DefaultPipeBlockEntity>> DEFAULT_PIPE =
             BLOCK_ENTITY_TYPES.register("default_pipe",
                     () -> BlockEntityType.Builder.of(DefaultPipeBlockEntity::new, ModBlocks.DEFAULT_PIPE.get()).build(null));
+
+    public static final RegistryObject<BlockEntityType<ModularPipeBlockEntity>> MODULAR_PIPE =
+            BLOCK_ENTITY_TYPES.register("modular_pipe",
+                    () -> BlockEntityType.Builder.of(ModularPipeBlockEntity::new,
+                            ModBlocks.MODULAR_PIPE_MK1.get(), ModBlocks.MODULAR_PIPE_MK2.get(),
+                            ModBlocks.MODULAR_PIPE_MK3.get(), ModBlocks.MODULAR_PIPE_MK4.get()).build(null));
 
     public static final RegistryObject<BlockEntityType<RoutingPipeBlockEntity>> ROUTING_PIPE =
             BLOCK_ENTITY_TYPES.register("routing_pipe",

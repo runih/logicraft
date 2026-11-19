@@ -1,0 +1,260 @@
+package net.okkara.logiflow.blockentity.pipe;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.items.ItemHandlerHelper;
+import net.minecraftforge.items.ItemStackHandler;
+import net.okkara.logiflow.block.pipe.ModularPipeBlock;
+import net.okkara.logiflow.item.module.ModuleType;
+import net.okkara.logiflow.item.module.PipeModuleItem;
+import net.okkara.logiflow.logistics.LogisticsNetwork;
+import net.okkara.logiflow.logistics.LogisticsNetworkManager;
+import net.okkara.logiflow.menu.ModularPipeMenu;
+import net.okkara.logiflow.registry.ModBlockEntities;
+
+import javax.annotation.Nullable;
+
+/**
+ * One Modular Pipe of any tier. {@link #moduleSlotCount} comes from the block itself (each tier
+ * is a distinct {@link ModularPipeBlock} instance), not from this class, since every tier shares
+ * the same behavior and only differs in how many module slots it has.
+ *
+ * <p>Every filled module slot runs independently every tick ({@link #tick()}) — that's the whole
+ * point of "modular" over a fixed pipe type. A Request module's filter/target lives in {@link
+ * #requestFilters}, index-aligned with {@link #moduleSlots} (slot {@code i}'s filter is {@code
+ * requestFilters.getStackInSlot(i)}), rather than inside the module item itself, since a slot's
+ * filter is "this pipe's business", not something that should travel with the item if it's ever
+ * removed and placed in a different pipe.
+ */
+public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvider {
+
+    private static final int TICK_INTERVAL = 10;
+
+    private final ItemStackHandler moduleSlots;
+    private final ItemStackHandler requestFilters;
+    private int tickCooldown;
+
+    public ModularPipeBlockEntity(BlockPos pos, BlockState state) {
+        super(ModBlockEntities.MODULAR_PIPE.get(), pos, state);
+        int slots = ((ModularPipeBlock) state.getBlock()).moduleSlotCount();
+        this.moduleSlots = new ItemStackHandler(slots) {
+            @Override
+            public boolean isItemValid(int slot, ItemStack stack) {
+                return stack.getItem() instanceof PipeModuleItem;
+            }
+
+            @Override
+            protected void onContentsChanged(int slot) {
+                setChanged();
+                if (level instanceof ServerLevel serverLevel) {
+                    LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
+                }
+            }
+        };
+        this.requestFilters = new ItemStackHandler(slots) {
+            @Override
+            protected void onContentsChanged(int slot) {
+                setChanged();
+            }
+        };
+    }
+
+    public int moduleSlotCount() {
+        return moduleSlots.getSlots();
+    }
+
+    public ItemStackHandler moduleSlots() {
+        return moduleSlots;
+    }
+
+    public ItemStackHandler requestFilters() {
+        return requestFilters;
+    }
+
+    @Nullable
+    private ModuleType moduleTypeAt(int slot) {
+        return moduleSlots.getStackInSlot(slot).getItem() instanceof PipeModuleItem module ? module.type() : null;
+    }
+
+    public boolean hasModule(ModuleType type) {
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            if (moduleTypeAt(i) == type) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Plugs {@code moduleStack} (1 copy) into the first empty slot; returns false if the pipe is full. */
+    public boolean insertModule(ItemStack moduleStack) {
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            if (moduleSlots.getStackInSlot(i).isEmpty()) {
+                moduleSlots.setStackInSlot(i, moduleStack.copyWithCount(1));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean actsAsRequestEndpoint() {
+        return hasModule(ModuleType.REQUEST) || hasModule(ModuleType.POLYMORPH);
+    }
+
+    @Override
+    public boolean actsAsSupplyEndpoint() {
+        return hasModule(ModuleType.SUPPLY);
+    }
+
+    @Override
+    public boolean actsAsDefaultEndpoint() {
+        return hasModule(ModuleType.DEFAULT);
+    }
+
+    /**
+     * Checks both a Request module's manual filter and a Polymorph module's automatic one (target
+     * = the attached inventory filled entirely with whatever's already present, not just one
+     * stack of it — the downstream insert simulation in {@link PipeTransferLogic} still caps the
+     * actual amount moved to however much room genuinely exists) and returns whichever deficit is
+     * largest, so {@link PipeTransferLogic#findDestination} can treat this pipe as one request
+     * destination regardless of how many request-capable modules it holds or why they want the
+     * item.
+     */
+    @Override
+    public int deficitFor(ItemStack template, LogisticsNetwork network) {
+        IItemHandler inventory = currentInventory();
+        if (inventory == null || template.isEmpty()) {
+            return 0;
+        }
+        int best = 0;
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            ModuleType type = moduleTypeAt(i);
+            int target;
+            if (type == ModuleType.REQUEST) {
+                ItemStack filter = requestFilters.getStackInSlot(i);
+                if (filter.isEmpty() || !ItemStack.isSameItemSameTags(filter, template)) {
+                    continue;
+                }
+                target = filter.getCount();
+            } else if (type == ModuleType.POLYMORPH) {
+                if (PipeTransferLogic.countMatching(inventory, template) <= 0) {
+                    continue;
+                }
+                target = inventory.getSlots() * template.getMaxStackSize();
+            } else {
+                continue;
+            }
+            int deficit = target - PipeTransferLogic.countMatching(inventory, template) - network.countInFlightTo(worldPosition, template);
+            best = Math.max(best, deficit);
+        }
+        return Math.max(best, 0);
+    }
+
+    public void tick() {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        ensureNetworkMembership();
+        recomputeInventoryAttachment();
+        updateConnectionStatus();
+        tickInfoSnapshot(serverLevel);
+
+        if (--tickCooldown > 0) {
+            return;
+        }
+        tickCooldown = TICK_INTERVAL;
+
+        LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
+        if (network == null) {
+            return;
+        }
+        IItemHandler inventory = currentInventory();
+
+        boolean polymorphHandled = false;
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            ModuleType type = moduleTypeAt(i);
+            if (type == null) {
+                continue;
+            }
+            switch (type) {
+                case REQUEST -> {
+                    if (inventory != null) {
+                        ItemStack filter = requestFilters.getStackInSlot(i);
+                        if (!filter.isEmpty()) {
+                            PipeTransferLogic.tryPullMatching(filter, inventory, worldPosition, network);
+                        }
+                    }
+                }
+                case EXTRACTOR -> PipeTransferLogic.tryPush(inventory, worldPosition, network, 1);
+                case POLYMORPH -> {
+                    if (!polymorphHandled) {
+                        tickPolymorph(inventory, network);
+                        polymorphHandled = true;
+                    }
+                }
+                case SUPPLY, DEFAULT, WITHDRAW -> {
+                    // Passive: handled by the endpoint-role flags and (for Withdraw) this pipe's own GUI.
+                }
+            }
+        }
+    }
+
+    /**
+     * Keeps restocking whatever item types already sit in the attached inventory — not capped at
+     * one stack of each, but at "the whole inventory full of it" ({@code slots * maxStackSize}),
+     * so a chest with free slots keeps receiving more instead of stopping once the first slot
+     * tops out. The real ceiling is still whatever room and network stock genuinely exist; this
+     * target is deliberately generous so it's never the thing standing in the way.
+     */
+    private void tickPolymorph(@Nullable IItemHandler inventory, LogisticsNetwork network) {
+        if (inventory == null) {
+            return;
+        }
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            ItemStack stack = inventory.getStackInSlot(slot);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            ItemStack template = ItemHandlerHelper.copyStackWithSize(stack, inventory.getSlots() * stack.getMaxStackSize());
+            PipeTransferLogic.tryPullMatching(template, inventory, worldPosition, network);
+        }
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.put("ModuleSlots", moduleSlots.serializeNBT());
+        tag.put("RequestFilters", requestFilters.serializeNBT());
+    }
+
+    @Override
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        if (tag.contains("ModuleSlots")) {
+            moduleSlots.deserializeNBT(tag.getCompound("ModuleSlots"));
+        }
+        if (tag.contains("RequestFilters")) {
+            requestFilters.deserializeNBT(tag.getCompound("RequestFilters"));
+        }
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable(getBlockState().getBlock().getDescriptionId());
+    }
+
+    @Nullable
+    @Override
+    public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+        return new ModularPipeMenu(containerId, playerInventory, this);
+    }
+}

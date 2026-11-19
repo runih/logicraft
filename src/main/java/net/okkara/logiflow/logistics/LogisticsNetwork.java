@@ -11,6 +11,7 @@ import net.minecraftforge.items.IItemHandler;
 import net.minecraft.world.level.block.Block;
 import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
+import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logiflow.config.LogiFlowConfig;
 
@@ -209,6 +210,52 @@ public final class LogisticsNetwork {
     @Nullable
     public IItemHandler inventoryAt(BlockPos pipePos) {
         return level.getBlockEntity(pipePos) instanceof PipeBlockEntity pipeBE ? pipeBE.currentInventory() : null;
+    }
+
+    /** @see #storageStats() */
+    public record StorageStats(int freeSlotsWorth, int totalSlotsWorth) {
+    }
+
+    /**
+     * Free vs. total item-storage capacity across every inventory any pipe in the network is
+     * attached to — what the Power Controller's gauge shows. Deliberately excludes the Improved
+     * Crafting Grid's buffer: it's a working inventory a recipe actively drains and refills, not
+     * network storage, and counting it would make the gauge swing with crafting activity rather
+     * than reflect actual spare capacity. Each inventory is counted once even if a Supply pipe
+     * reaches it on multiple sides at once, via {@link PipeBlockEntity#attachedInventorySides()}.
+     * "Slots worth" rather than a literal slot count, since a partly-filled slot contributes its
+     * remaining headroom (stack size minus what's there), not a flat 0 or 1.
+     */
+    public StorageStats storageStats() {
+        Set<BlockPos> visitedInventories = new HashSet<>();
+        int free = 0;
+        int total = 0;
+        for (BlockPos pipePos : connections.keySet()) {
+            if (!(level.getBlockEntity(pipePos) instanceof PipeBlockEntity pipeBE)) {
+                continue;
+            }
+            for (Direction dir : pipeBE.attachedInventorySides()) {
+                BlockPos invPos = pipePos.relative(dir);
+                if (!visitedInventories.add(invPos)) {
+                    continue;
+                }
+                BlockEntity neighborBE = level.getBlockEntity(invPos);
+                if (neighborBE == null || neighborBE instanceof ImprovedCraftingGridBlockEntity) {
+                    continue;
+                }
+                IItemHandler handler = neighborBE.getCapability(ForgeCapabilities.ITEM_HANDLER, dir.getOpposite()).resolve().orElse(null);
+                if (handler == null) {
+                    continue;
+                }
+                for (int slot = 0; slot < handler.getSlots(); slot++) {
+                    ItemStack stack = handler.getStackInSlot(slot);
+                    int maxStack = stack.isEmpty() ? 64 : stack.getMaxStackSize();
+                    total += maxStack;
+                    free += stack.isEmpty() ? maxStack : Math.max(0, maxStack - stack.getCount());
+                }
+            }
+        }
+        return new StorageStats(free, total);
     }
 
     /**

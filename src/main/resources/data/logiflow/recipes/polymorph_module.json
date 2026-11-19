@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "minecraft:redstone" },
+    { "item": "minecraft:ender_pearl" }
+  ],
+  "result": {
+    "item": "logiflow:polymorph_module",
+    "count": 1
+  }
+}

@@ -42,12 +42,18 @@ public class RequestPipeBlockEntity extends PipeBlockEntity implements MenuProvi
         return filterSlots;
     }
 
+    @Override
+    public boolean actsAsRequestEndpoint() {
+        return true;
+    }
+
     /**
      * How many more of {@code template}'s item this pipe currently wants — target minus what's
      * already in its attached inventory minus what's already in flight toward it — or 0 if nothing
      * in its filter matches. Lets an Extractor pipe elsewhere in the network check whether pushing
      * an item here would actually be useful, without duplicating the deficit formula itself.
      */
+    @Override
     public int deficitFor(ItemStack template, LogisticsNetwork network) {
         IItemHandler inventory = currentInventory();
         if (inventory == null) {

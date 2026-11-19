@@ -1,0 +1,22 @@
+package net.okkara.logiflow.item.module;
+
+/**
+ * What a {@link PipeModuleItem} does once slotted into a Modular Pipe. Every filled slot on a
+ * Modular Pipe runs simultaneously — the whole point of "modular" over picking one fixed pipe
+ * type — so a single block can combine, say, a Request module and a Supply module at once.
+ */
+public enum ModuleType {
+
+    /** Pulls network stock to match a player-set filter+target, same role as a Request Pipe. */
+    REQUEST,
+    /** Offers the attached inventory's contents to the network, same role as a Supply Pipe. */
+    SUPPLY,
+    /** Actively pushes items out of the attached inventory, same role as an Extractor Pipe. */
+    EXTRACTOR,
+    /** Passive catch-all destination for anything no Request wants, same role as a Default Pipe. */
+    DEFAULT,
+    /** Opens a network browse/withdraw panel in this pipe's own GUI, same role as a Withdraw Pipe. */
+    WITHDRAW,
+    /** No manual filter: keeps restocking whatever item types already sit in the attached inventory. */
+    POLYMORPH
+}

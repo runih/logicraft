@@ -148,7 +148,7 @@ public final class PipeTransferLogic {
     @Nullable
     private static BlockPos findDestination(ItemStack template, LogisticsNetwork network, BlockPos fromPos) {
         for (BlockPos requestPos : network.requestEndpointsNear(fromPos)) {
-            if (network.blockEntityAt(requestPos) instanceof RequestPipeBlockEntity requestPipe
+            if (network.blockEntityAt(requestPos) instanceof PipeBlockEntity requestPipe
                     && requestPipe.deficitFor(template, network) > 0) {
                 return requestPos;
             }

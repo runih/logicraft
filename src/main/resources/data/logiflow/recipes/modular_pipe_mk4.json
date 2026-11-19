@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "logiflow:modular_pipe_mk3" },
+    { "item": "minecraft:diamond" },
+    { "item": "minecraft:redstone" }
+  ],
+  "result": {
+    "item": "logiflow:modular_pipe_mk4",
+    "count": 1
+  }
+}

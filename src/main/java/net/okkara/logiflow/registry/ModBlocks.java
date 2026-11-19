@@ -13,6 +13,7 @@ import net.okkara.logiflow.block.crafting.ImprovedCraftingGridBlock;
 import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.DefaultPipeBlock;
 import net.okkara.logiflow.block.pipe.ExtractorPipeBlock;
+import net.okkara.logiflow.block.pipe.ModularPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.block.pipe.RequestPipeBlock;
 import net.okkara.logiflow.block.pipe.RoutingPipeBlock;
@@ -79,6 +80,38 @@ public final class ModBlocks {
                     .sound(SoundType.METAL)
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
+
+    public static final RegistryObject<Block> MODULAR_PIPE_MK1 = BLOCKS.register("modular_pipe_mk1",
+            () -> new ModularPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0), 2));
+
+    public static final RegistryObject<Block> MODULAR_PIPE_MK2 = BLOCKS.register("modular_pipe_mk2",
+            () -> new ModularPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0), 3));
+
+    public static final RegistryObject<Block> MODULAR_PIPE_MK3 = BLOCKS.register("modular_pipe_mk3",
+            () -> new ModularPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0), 4));
+
+    public static final RegistryObject<Block> MODULAR_PIPE_MK4 = BLOCKS.register("modular_pipe_mk4",
+            () -> new ModularPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0), 5));
 
     public static final RegistryObject<Block> POWER_CONTROLLER = BLOCKS.register("power_controller",
             () -> new PowerControllerBlock(BlockBehaviour.Properties.of()

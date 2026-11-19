@@ -1,0 +1,6 @@
+{
+  "parent": "logiflow:block/power_controller_storage_gauge_shape",
+  "textures": {
+    "gauge": "logiflow:block/power_controller_gauge_7"
+  }
+}

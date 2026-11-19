@@ -24,6 +24,16 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.EXTRACTOR_PIPE.get());
                         output.accept(ModItems.DEFAULT_PIPE.get());
                         output.accept(ModItems.WITHDRAW_PIPE.get());
+                        output.accept(ModItems.MODULAR_PIPE_MK1.get());
+                        output.accept(ModItems.MODULAR_PIPE_MK2.get());
+                        output.accept(ModItems.MODULAR_PIPE_MK3.get());
+                        output.accept(ModItems.MODULAR_PIPE_MK4.get());
+                        output.accept(ModItems.REQUEST_MODULE.get());
+                        output.accept(ModItems.SUPPLY_MODULE.get());
+                        output.accept(ModItems.EXTRACTOR_MODULE.get());
+                        output.accept(ModItems.DEFAULT_MODULE.get());
+                        output.accept(ModItems.WITHDRAW_MODULE.get());
+                        output.accept(ModItems.POLYMORPH_MODULE.get());
                         output.accept(ModItems.POWER_CONTROLLER.get());
                         output.accept(ModItems.IMPROVED_CRAFTING_GRID.get());
                         output.accept(ModItems.DEBUG_GOGGLES.get());

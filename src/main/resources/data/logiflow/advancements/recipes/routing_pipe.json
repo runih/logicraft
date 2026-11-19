@@ -1,0 +1,57 @@
+{
+  "parent": "minecraft:recipes/root",
+  "rewards": {
+    "recipes": [
+      "logiflow:routing_pipe"
+    ]
+  },
+  "criteria": {
+    "has_logiflow_connection_pipe": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "logiflow:connection_pipe"
+            ]
+          }
+        ]
+      }
+    },
+    "has_minecraft_paper": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "minecraft:paper"
+            ]
+          }
+        ]
+      }
+    },
+    "has_minecraft_dispenser": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "minecraft:dispenser"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_logiflow_connection_pipe"
+    ],
+    [
+      "has_minecraft_paper"
+    ],
+    [
+      "has_minecraft_dispenser"
+    ]
+  ]
+}

@@ -11,6 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.network.PacketDistributor;
+import net.minecraft.world.item.ItemStack;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
@@ -139,6 +140,18 @@ public abstract class PipeBlockEntity extends BlockEntity {
     }
 
     /**
+     * Every direction this pipe currently has an inventory attached on — one at most for every
+     * pipe type except {@code SupplyPipeBlockEntity} (overridden there), which can attach on all
+     * six at once. Lets a caller that needs the real neighbor position, not just {@link
+     * #currentInventory()}'s already-merged handler, enumerate them generically — e.g. {@link
+     * LogisticsNetwork#storageStats} scanning every attached inventory in the network without
+     * double-counting one a Supply pipe touches on several sides.
+     */
+    public List<Direction> attachedInventorySides() {
+        return inventorySide == null ? List.of() : List.of(inventorySide);
+    }
+
+    /**
      * Re-registers this pipe into the (derived, never-persisted) network graph if it's fallen out
      * of it — the only way that happens short of the pipe actually being removed is a fresh
      * {@link LogisticsNetworkManager} starting empty after a world/chunk reload, since nothing
@@ -205,6 +218,39 @@ public abstract class PipeBlockEntity extends BlockEntity {
         if (state.getValue(PipeBlock.CONNECTION_STATUS) != status) {
             level.setBlockAndUpdate(worldPosition, state.setValue(PipeBlock.CONNECTION_STATUS, status));
         }
+    }
+
+    /**
+     * Whether this pipe currently offers itself as a network request destination — true
+     * unconditionally for a dedicated {@code RequestPipeBlockEntity}, and for a Modular Pipe only
+     * while it holds a Request or Polymorph module. Drives {@link
+     * net.okkara.logiflow.logistics.LogisticsNetworkManager#onPipeAdded} registration generically,
+     * so the network doesn't need an {@code instanceof} check per concrete pipe type.
+     */
+    public boolean actsAsRequestEndpoint() {
+        return false;
+    }
+
+    /** @see #actsAsRequestEndpoint() */
+    public boolean actsAsSupplyEndpoint() {
+        return false;
+    }
+
+    /** @see #actsAsRequestEndpoint() */
+    public boolean actsAsDefaultEndpoint() {
+        return false;
+    }
+
+    /**
+     * How many more of {@code template}'s item this pipe currently wants, or 0/negative if it
+     * isn't acting as a request destination for it at all. Default is 0 for every pipe type that
+     * never requests anything; {@code RequestPipeBlockEntity} and a Modular Pipe holding a Request
+     * or Polymorph module override this so {@link
+     * net.okkara.logiflow.blockentity.pipe.PipeTransferLogic#findDestination} can check any
+     * request-capable pipe generically instead of needing to know its concrete class.
+     */
+    public int deficitFor(ItemStack template, LogisticsNetwork network) {
+        return 0;
     }
 
     /** Whether the neighbor on {@code dir} exposes an item handler capability — never another pipe. */

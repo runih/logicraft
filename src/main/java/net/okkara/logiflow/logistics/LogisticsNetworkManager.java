@@ -11,9 +11,6 @@ import net.minecraft.world.phys.Vec3;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
-import net.okkara.logiflow.blockentity.pipe.DefaultPipeBlockEntity;
-import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
-import net.okkara.logiflow.blockentity.pipe.SupplyPipeBlockEntity;
 import net.okkara.logiflow.registry.ModEntityTypes;
 
 import javax.annotation.Nullable;
@@ -184,11 +181,15 @@ public final class LogisticsNetworkManager extends SavedData {
                 }
             }
             if (level.getBlockEntity(pipePos) instanceof PipeBlockEntity pipeBE) {
-                if (pipeBE instanceof RequestPipeBlockEntity) {
+                // Independent ifs, not else-if: a Modular Pipe can hold modules for more than one
+                // role at once, so it may legitimately register as several endpoint kinds together.
+                if (pipeBE.actsAsRequestEndpoint()) {
                     network.addRequestEndpoint(pipePos);
-                } else if (pipeBE instanceof SupplyPipeBlockEntity) {
+                }
+                if (pipeBE.actsAsSupplyEndpoint()) {
                     network.addSupplyEndpoint(pipePos);
-                } else if (pipeBE instanceof DefaultPipeBlockEntity) {
+                }
+                if (pipeBE.actsAsDefaultEndpoint()) {
                     network.addDefaultEndpoint(pipePos);
                 }
             }

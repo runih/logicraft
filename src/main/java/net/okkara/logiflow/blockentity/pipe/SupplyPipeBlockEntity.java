@@ -50,6 +50,11 @@ public class SupplyPipeBlockEntity extends PipeBlockEntity implements MenuProvid
     }
 
     @Override
+    public boolean actsAsSupplyEndpoint() {
+        return true;
+    }
+
+    @Override
     public Component getDisplayName() {
         return Component.translatable("block.logiflow.supply_pipe");
     }
@@ -105,5 +110,10 @@ public class SupplyPipeBlockEntity extends PipeBlockEntity implements MenuProvid
             neighborBE.getCapability(ForgeCapabilities.ITEM_HANDLER, dir.getOpposite()).resolve().ifPresent(handlers::add);
         }
         return handlers.isEmpty() ? null : new CombinedItemHandler(handlers);
+    }
+
+    @Override
+    public List<Direction> attachedInventorySides() {
+        return List.copyOf(inventorySides);
     }
 }

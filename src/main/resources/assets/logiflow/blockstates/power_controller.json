@@ -1,29 +1,404 @@
 {
-  "variants": {
-    "charge=0": {"model": "logiflow:block/power_controller_0"},
-    "charge=1": {"model": "logiflow:block/power_controller_1"},
-    "charge=2": {"model": "logiflow:block/power_controller_2"},
-    "charge=3": {"model": "logiflow:block/power_controller_3"},
-    "charge=4": {"model": "logiflow:block/power_controller_4"},
-    "charge=5": {"model": "logiflow:block/power_controller_5"},
-    "charge=6": {"model": "logiflow:block/power_controller_6"},
-    "charge=7": {"model": "logiflow:block/power_controller_7"},
-    "charge=8": {"model": "logiflow:block/power_controller_8"},
-    "charge=9": {"model": "logiflow:block/power_controller_9"},
-    "charge=10": {"model": "logiflow:block/power_controller_10"},
-    "charge=11": {"model": "logiflow:block/power_controller_11"},
-    "charge=12": {"model": "logiflow:block/power_controller_12"},
-    "charge=13": {"model": "logiflow:block/power_controller_13"},
-    "charge=14": {"model": "logiflow:block/power_controller_14"},
-    "charge=15": {"model": "logiflow:block/power_controller_15"},
-    "charge=16": {"model": "logiflow:block/power_controller_16"},
-    "charge=17": {"model": "logiflow:block/power_controller_17"},
-    "charge=18": {"model": "logiflow:block/power_controller_18"},
-    "charge=19": {"model": "logiflow:block/power_controller_19"},
-    "charge=20": {"model": "logiflow:block/power_controller_20"},
-    "charge=21": {"model": "logiflow:block/power_controller_21"},
-    "charge=22": {"model": "logiflow:block/power_controller_22"},
-    "charge=23": {"model": "logiflow:block/power_controller_23"},
-    "charge=24": {"model": "logiflow:block/power_controller_24"}
-  }
+  "multipart": [
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_0"
+      },
+      "when": {
+        "charge": "0"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_1"
+      },
+      "when": {
+        "charge": "1"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_2"
+      },
+      "when": {
+        "charge": "2"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_3"
+      },
+      "when": {
+        "charge": "3"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_4"
+      },
+      "when": {
+        "charge": "4"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_5"
+      },
+      "when": {
+        "charge": "5"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_6"
+      },
+      "when": {
+        "charge": "6"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_7"
+      },
+      "when": {
+        "charge": "7"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_8"
+      },
+      "when": {
+        "charge": "8"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_9"
+      },
+      "when": {
+        "charge": "9"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_10"
+      },
+      "when": {
+        "charge": "10"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_11"
+      },
+      "when": {
+        "charge": "11"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_12"
+      },
+      "when": {
+        "charge": "12"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_13"
+      },
+      "when": {
+        "charge": "13"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_14"
+      },
+      "when": {
+        "charge": "14"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_15"
+      },
+      "when": {
+        "charge": "15"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_16"
+      },
+      "when": {
+        "charge": "16"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_17"
+      },
+      "when": {
+        "charge": "17"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_18"
+      },
+      "when": {
+        "charge": "18"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_19"
+      },
+      "when": {
+        "charge": "19"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_20"
+      },
+      "when": {
+        "charge": "20"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_21"
+      },
+      "when": {
+        "charge": "21"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_22"
+      },
+      "when": {
+        "charge": "22"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_23"
+      },
+      "when": {
+        "charge": "23"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_24"
+      },
+      "when": {
+        "charge": "24"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_0"
+      },
+      "when": {
+        "storage_level": "0"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_1"
+      },
+      "when": {
+        "storage_level": "1"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_2"
+      },
+      "when": {
+        "storage_level": "2"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_3"
+      },
+      "when": {
+        "storage_level": "3"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_4"
+      },
+      "when": {
+        "storage_level": "4"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_5"
+      },
+      "when": {
+        "storage_level": "5"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_6"
+      },
+      "when": {
+        "storage_level": "6"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_7"
+      },
+      "when": {
+        "storage_level": "7"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_8"
+      },
+      "when": {
+        "storage_level": "8"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_9"
+      },
+      "when": {
+        "storage_level": "9"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_10"
+      },
+      "when": {
+        "storage_level": "10"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_11"
+      },
+      "when": {
+        "storage_level": "11"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_12"
+      },
+      "when": {
+        "storage_level": "12"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_13"
+      },
+      "when": {
+        "storage_level": "13"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_14"
+      },
+      "when": {
+        "storage_level": "14"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_15"
+      },
+      "when": {
+        "storage_level": "15"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_16"
+      },
+      "when": {
+        "storage_level": "16"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_17"
+      },
+      "when": {
+        "storage_level": "17"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_18"
+      },
+      "when": {
+        "storage_level": "18"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_19"
+      },
+      "when": {
+        "storage_level": "19"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_20"
+      },
+      "when": {
+        "storage_level": "20"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_21"
+      },
+      "when": {
+        "storage_level": "21"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_22"
+      },
+      "when": {
+        "storage_level": "22"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_23"
+      },
+      "when": {
+        "storage_level": "23"
+      }
+    },
+    {
+      "apply": {
+        "model": "logiflow:block/power_controller_storage_gauge_24"
+      },
+      "when": {
+        "storage_level": "24"
+      }
+    }
+  ]
 }

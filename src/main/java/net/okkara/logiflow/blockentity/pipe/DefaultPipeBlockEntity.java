@@ -30,6 +30,11 @@ public class DefaultPipeBlockEntity extends PipeBlockEntity implements MenuProvi
     }
 
     @Override
+    public boolean actsAsDefaultEndpoint() {
+        return true;
+    }
+
+    @Override
     public Component getDisplayName() {
         return Component.translatable("block.logiflow.default_pipe");
     }

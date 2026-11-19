@@ -10,7 +10,9 @@ import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.client.goggles.GogglesOverlay;
 import net.okkara.logiflow.client.screen.ImprovedCraftingGridScreen;
+import net.okkara.logiflow.client.screen.ModularPipeScreen;
 import net.okkara.logiflow.client.screen.PipeInfoScreen;
+import net.okkara.logiflow.client.screen.PowerControllerScreen;
 import net.okkara.logiflow.client.screen.RequestPipeScreen;
 import net.okkara.logiflow.client.screen.WithdrawPipeScreen;
 import net.okkara.logiflow.registry.ModBlockEntities;
@@ -31,6 +33,8 @@ public final class LogiFlowClientSetup {
             MenuScreens.register(ModMenus.WITHDRAW_PIPE.get(), WithdrawPipeScreen::new);
             MenuScreens.register(ModMenus.IMPROVED_CRAFTING_GRID.get(), ImprovedCraftingGridScreen::new);
             MenuScreens.register(ModMenus.PIPE_INFO.get(), PipeInfoScreen::new);
+            MenuScreens.register(ModMenus.MODULAR_PIPE.get(), ModularPipeScreen::new);
+            MenuScreens.register(ModMenus.POWER_CONTROLLER.get(), PowerControllerScreen::new);
         });
     }
 
