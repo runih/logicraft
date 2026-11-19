@@ -49,6 +49,21 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     private final LazyOptional<IItemHandler> bufferCapability = LazyOptional.of(() -> buffer);
 
     /**
+     * Not exposed as a generic {@code ITEM_HANDLER} capability like {@link #buffer} — reaching the
+     * network from here requires a Withdraw pipe specifically, which looks this slot up by
+     * instanceof check ({@code WithdrawPipeBlockEntity#tick}) rather than through the capability any
+     * pipe type could grab. Items placed here stay put, untouched by normal gameplay, until that
+     * attached pipe finds the network has room for them — see {@link
+     * net.okkara.logiflow.blockentity.pipe.PipeTransferLogic#tryPush}.
+     */
+    private final ItemStackHandler insertSlot = new ItemStackHandler(1) {
+        @Override
+        protected void onContentsChanged(int slot) {
+            syncToClients();
+        }
+    };
+
+    /**
      * Read-only view of {@link #craftingGrid} used purely to match/assemble a recipe for the
      * hovering result item — never mutated, so its {@code onChange} callback is a no-op. Cached
      * alongside the last grid snapshot it was computed from, recomputed only when that changes.
@@ -69,6 +84,11 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     /** The small chest storage pipes can attach to. */
     public ItemStackHandler buffer() {
         return buffer;
+    }
+
+    /** The "send back to the network" slot — see {@link #insertSlot}. */
+    public ItemStackHandler insertSlot() {
+        return insertSlot;
     }
 
     /**
@@ -159,6 +179,7 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         super.saveAdditional(tag);
         ContainerHelper.saveAllItems(tag, craftingGrid);
         tag.put("Buffer", buffer.serializeNBT());
+        tag.put("InsertSlot", insertSlot.serializeNBT());
     }
 
     @Override
@@ -167,6 +188,9 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         ContainerHelper.loadAllItems(tag, craftingGrid);
         if (tag.contains("Buffer")) {
             buffer.deserializeNBT(tag.getCompound("Buffer"));
+        }
+        if (tag.contains("InsertSlot")) {
+            insertSlot.deserializeNBT(tag.getCompound("InsertSlot"));
         }
     }
 

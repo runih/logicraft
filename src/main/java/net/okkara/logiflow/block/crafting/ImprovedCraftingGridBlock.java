@@ -63,6 +63,7 @@ public class ImprovedCraftingGridBlock extends Block implements EntityBlock {
                 for (int slot = 0; slot < terminal.buffer().getSlots(); slot++) {
                     Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), terminal.buffer().getStackInSlot(slot));
                 }
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), terminal.insertSlot().getStackInSlot(0));
             }
             super.onRemove(state, level, pos, newState, isMoving);
         }

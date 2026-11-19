@@ -9,6 +9,7 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
+import net.okkara.logiflow.logistics.RouteEntry;
 import net.okkara.logiflow.registry.ModMenus;
 
 import java.util.List;
@@ -19,11 +20,14 @@ import java.util.List;
  * itself lives client-side only, pushed by {@link WithdrawPipeBlockEntity#sendInventorySnapshot}
  * and read by the screen, since it has no fixed slot count to model as real {@link Slot}s.
  */
-public class WithdrawPipeMenu extends AbstractContainerMenu implements WithdrawCapableMenu {
+public class WithdrawPipeMenu extends AbstractContainerMenu implements WithdrawCapableMenu, PipeInfoCapableMenu {
 
     private final BlockPos pipePos;
     private final WithdrawPipeBlockEntity pipeBlockEntity;
     private List<ItemStack> networkInventory = List.of();
+    private int priority;
+    private int itemsRouted;
+    private List<RouteEntry> routingTable = List.of();
 
     public WithdrawPipeMenu(int containerId, Inventory playerInventory, FriendlyByteBuf extraData) {
         this(containerId, playerInventory, resolvePipe(playerInventory, extraData.readBlockPos()));
@@ -33,6 +37,8 @@ public class WithdrawPipeMenu extends AbstractContainerMenu implements WithdrawC
         super(ModMenus.WITHDRAW_PIPE.get(), containerId);
         this.pipePos = pipeBlockEntity.getBlockPos();
         this.pipeBlockEntity = pipeBlockEntity;
+        this.priority = pipeBlockEntity.priority();
+        this.itemsRouted = pipeBlockEntity.itemsRouted();
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
@@ -68,6 +74,28 @@ public class WithdrawPipeMenu extends AbstractContainerMenu implements WithdrawC
     @Override
     public List<ItemStack> networkInventory() {
         return networkInventory;
+    }
+
+    @Override
+    public void setPipeInfo(int priority, int itemsRouted, List<RouteEntry> routingTable) {
+        this.priority = priority;
+        this.itemsRouted = itemsRouted;
+        this.routingTable = routingTable;
+    }
+
+    @Override
+    public int priority() {
+        return priority;
+    }
+
+    @Override
+    public int itemsRouted() {
+        return itemsRouted;
+    }
+
+    @Override
+    public List<RouteEntry> routingTable() {
+        return routingTable;
     }
 
     @Override

@@ -4,9 +4,11 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
@@ -15,7 +17,11 @@ import net.okkara.logiflow.network.WithdrawRequestPacket;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * No background texture, same hand-drawn approach as {@code WithdrawPipeScreen} — the crafting
@@ -39,20 +45,25 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     private static final int CELL_BG = 0xFF2A2A2A;
     private static final int CELL_SELECTED = 0xFF4A6A3A;
 
+    private static final int CRAFT_ROW_Y = 74;
+
     @Nullable
     private EditBox searchBox;
     @Nullable
     private EditBox quantityBox;
+    @Nullable
+    private EditBox craftCountBox;
     private List<ItemStack> filtered = List.of();
     private int scrollOffset;
     @Nullable
     private ItemStack selected;
+    private Set<Integer> shortageSlotIndices = Set.of();
 
     public ImprovedCraftingGridScreen(ImprovedCraftingGridMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         boolean hasPipe = menu.hasWithdrawPipe();
         this.imageWidth = (hasPipe ? PANEL_WIDTH + PANEL_GAP : 0) + 176;
-        this.imageHeight = 210;
+        this.imageHeight = 234;
     }
 
     @Override
@@ -61,7 +72,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         this.titleLabelX = (menu.hasWithdrawPipe() ? PANEL_WIDTH + PANEL_GAP : 0) + 8;
         this.titleLabelY = 6;
         this.inventoryLabelX = this.titleLabelX;
-        this.inventoryLabelY = 116;
+        this.inventoryLabelY = 140;
 
         if (!menu.hasWithdrawPipe()) {
             return;
@@ -84,6 +95,27 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.withdraw_pipe.withdraw"), btn -> doWithdraw())
                 .bounds(leftPos + 70, topPos + 122, 82, 18)
                 .build());
+
+        int craftOffsetX = PANEL_WIDTH + PANEL_GAP;
+        int gridLeft = craftOffsetX + 30;
+
+        addRenderableWidget(Button.builder(Component.literal("-"), btn -> adjustCraftCount(-1))
+                .bounds(leftPos + gridLeft, topPos + CRAFT_ROW_Y, 16, 16)
+                .build());
+
+        craftCountBox = addRenderableWidget(new EditBox(font, leftPos + gridLeft + 18, topPos + CRAFT_ROW_Y, 28, 16,
+                Component.translatable("gui.logiflow.improved_crafting_grid.craft_count")));
+        craftCountBox.setMaxLength(3);
+        craftCountBox.setFilter(s -> s.isEmpty() || s.chars().allMatch(Character::isDigit));
+        craftCountBox.setValue("1");
+
+        addRenderableWidget(Button.builder(Component.literal("+"), btn -> adjustCraftCount(1))
+                .bounds(leftPos + gridLeft + 48, topPos + CRAFT_ROW_Y, 16, 16)
+                .build());
+
+        addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.improved_crafting_grid.craft_batch"), btn -> doCraftBatch())
+                .bounds(leftPos + gridLeft + 68, topPos + CRAFT_ROW_Y, 56, 16)
+                .build());
     }
 
     @Override
@@ -91,9 +123,80 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         if (menu.hasWithdrawPipe()) {
             refreshFiltered();
         }
+        shortageSlotIndices = computeShortageSlotIndices();
         super.render(graphics, mouseX, mouseY, partialTick);
         if (menu.hasWithdrawPipe()) {
             renderGrid(graphics, mouseX, mouseY);
+            renderInsertSlotTooltip(graphics, mouseX, mouseY);
+        }
+        renderShortageTooltip(graphics, mouseX, mouseY);
+    }
+
+    /**
+     * Groups the grid's own slots by item type to work out how many of each distinct item the
+     * current layout actually needs to keep crafting — one per slot that uses it, e.g. a pickaxe's
+     * 3 cobblestone slots + 2 stick slots means 3 cobblestone and 2 sticks needed — then compares
+     * that against how much of each is on hand across the grid and the buffer combined. A slot
+     * whose item falls short is flagged so {@link #renderBg} can paint its cell red: a warning that
+     * this ingredient will run out and stall crafting, not that the recipe can't assemble right now.
+     */
+    private Set<Integer> computeShortageSlotIndices() {
+        int gridStart = ImprovedCraftingGridMenu.GRID_SLOT_START;
+        int gridEnd = gridStart + ImprovedCraftingGridMenu.GRID_SLOT_COUNT;
+
+        Map<Item, Integer> slotsNeedingItem = new HashMap<>();
+        Map<Item, Integer> totalAvailable = new HashMap<>();
+        for (int i = gridStart; i < gridEnd; i++) {
+            ItemStack stack = menu.slots.get(i).getItem();
+            if (stack.isEmpty()) {
+                continue;
+            }
+            slotsNeedingItem.merge(stack.getItem(), 1, Integer::sum);
+            totalAvailable.merge(stack.getItem(), stack.getCount(), Integer::sum);
+        }
+        for (int i = gridEnd; i < ImprovedCraftingGridMenu.INSERT_SLOT_INDEX; i++) {
+            ItemStack stack = menu.slots.get(i).getItem();
+            if (!stack.isEmpty()) {
+                totalAvailable.merge(stack.getItem(), stack.getCount(), Integer::sum);
+            }
+        }
+
+        Set<Integer> shortage = new HashSet<>();
+        for (int i = gridStart; i < gridEnd; i++) {
+            ItemStack stack = menu.slots.get(i).getItem();
+            if (stack.isEmpty()) {
+                continue;
+            }
+            if (totalAvailable.getOrDefault(stack.getItem(), 0) < slotsNeedingItem.getOrDefault(stack.getItem(), 0)) {
+                shortage.add(i);
+            }
+        }
+        return shortage;
+    }
+
+    private void renderShortageTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        for (Integer index : shortageSlotIndices) {
+            Slot slot = menu.slots.get(index);
+            int x = leftPos + slot.x;
+            int y = topPos + slot.y;
+            if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
+                graphics.renderTooltip(font,
+                        Component.translatable("gui.logiflow.improved_crafting_grid.shortage", slot.getItem().getHoverName()),
+                        mouseX, mouseY);
+                return;
+            }
+        }
+    }
+
+    private void renderInsertSlotTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        Slot insertSlot = menu.slots.get(ImprovedCraftingGridMenu.INSERT_SLOT_INDEX);
+        if (insertSlot.hasItem()) {
+            return;
+        }
+        int x = leftPos + insertSlot.x;
+        int y = topPos + insertSlot.y;
+        if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
+            graphics.renderTooltip(font, Component.translatable("gui.logiflow.improved_crafting_grid.insert_to_network"), mouseX, mouseY);
         }
     }
 
@@ -109,13 +212,13 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         }
 
         for (Slot slot : menu.slots) {
-            drawSlotCell(graphics, leftPos + slot.x, topPos + slot.y);
+            drawSlotCell(graphics, leftPos + slot.x, topPos + slot.y, shortageSlotIndices.contains(slot.index));
         }
     }
 
-    private void drawSlotCell(GuiGraphics graphics, int x, int y) {
-        graphics.fill(x - 1, y - 1, x + 17, y + 17, 0xFF8B8B8B);
-        graphics.fill(x, y, x + 16, y + 16, 0xFF373737);
+    private void drawSlotCell(GuiGraphics graphics, int x, int y, boolean shortage) {
+        graphics.fill(x - 1, y - 1, x + 17, y + 17, shortage ? 0xFFA03030 : 0xFF8B8B8B);
+        graphics.fill(x, y, x + 16, y + 16, shortage ? 0xFF5A1F1F : 0xFF373737);
     }
 
     private void refreshFiltered() {
@@ -200,14 +303,30 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                 int row = (int) ((mouseY - gy) / CELL);
                 int index = (scrollOffset + row) * GRID_COLS + col;
                 if (index >= 0 && index < filtered.size()) {
-                    selected = filtered.get(index).copy();
-                    int defaultQty = Math.min(selected.getCount(), 64);
-                    quantityBox.setValue(String.valueOf(defaultQty));
+                    selectForRequest(filtered.get(index));
                 }
                 return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /**
+     * Selects {@code stack}'s item as the target for the quantity box/Withdraw button, prefilling
+     * the quantity from however much of it the network currently has on hand — or 64 when picked
+     * off a crafting-grid slot for an item the network has none of at all, since the point there is
+     * requesting more of something that's run short, not matching what's already available.
+     */
+    private void selectForRequest(ItemStack stack) {
+        selected = stack.copy();
+        int available = 0;
+        for (ItemStack entry : menu.networkInventory()) {
+            if (ItemStack.isSameItemSameTags(entry, selected)) {
+                available = entry.getCount();
+                break;
+            }
+        }
+        quantityBox.setValue(String.valueOf(available > 0 ? Math.min(available, 64) : 64));
     }
 
     @Override
@@ -222,11 +341,62 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (menu.hasWithdrawPipe() && (keyCode == 257 || keyCode == 335) && quantityBox.isFocused()) {
-            doWithdraw();
-            return true;
+        if (menu.hasWithdrawPipe() && (keyCode == 257 || keyCode == 335)) {
+            if (quantityBox.isFocused()) {
+                doWithdraw();
+                return true;
+            }
+            if (craftCountBox.isFocused()) {
+                doCraftBatch();
+                return true;
+            }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    private void adjustCraftCount(int delta) {
+        int current;
+        try {
+            current = Integer.parseInt(craftCountBox.getValue());
+        } catch (NumberFormatException e) {
+            current = 1;
+        }
+        craftCountBox.setValue(String.valueOf(Math.max(1, Math.min(999, current + delta))));
+    }
+
+    /**
+     * For every filled crafting-grid slot, requests {@code count-in-that-slot * craftCountBox}
+     * of that item from the network — enough, together, to craft the grid's current recipe that
+     * many times over. Reuses the same {@link WithdrawRequestPacket}/server-side handling as the
+     * network browse panel's single-item withdraw; the server re-validates and clamps each one
+     * independently, so a shortfall on one ingredient doesn't block the others.
+     */
+    private void doCraftBatch() {
+        BlockPos pipePos = menu.withdrawPipePos();
+        if (pipePos == null) {
+            return;
+        }
+        int multiplier;
+        try {
+            multiplier = Integer.parseInt(craftCountBox.getValue());
+        } catch (NumberFormatException e) {
+            return;
+        }
+        if (multiplier <= 0) {
+            return;
+        }
+        for (int i = 0; i < ImprovedCraftingGridMenu.GRID_SLOT_COUNT; i++) {
+            ItemStack stack = menu.slots.get(ImprovedCraftingGridMenu.GRID_SLOT_START + i).getItem();
+            if (stack.isEmpty()) {
+                continue;
+            }
+            var itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+            if (itemId == null) {
+                continue;
+            }
+            LogiFlowNetworking.CHANNEL.sendToServer(
+                    new WithdrawRequestPacket(pipePos, itemId, stack.getTag(), stack.getCount() * multiplier));
+        }
     }
 
     private void doWithdraw() {

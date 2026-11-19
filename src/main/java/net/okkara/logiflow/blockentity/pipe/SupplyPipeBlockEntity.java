@@ -2,12 +2,18 @@ package net.okkara.logiflow.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
+import net.okkara.logiflow.menu.PipeInfoMenu;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
@@ -26,7 +32,7 @@ import java.util.Set;
  * other pipe type — giving every attached side its own facade needs a renderer driven by block
  * entity data, not more block-state properties; see {@link net.okkara.logiflow.block.pipe.SupplyPipeBlock}.
  */
-public class SupplyPipeBlockEntity extends PipeBlockEntity {
+public class SupplyPipeBlockEntity extends PipeBlockEntity implements MenuProvider {
 
     private final Set<Direction> inventorySides = EnumSet.noneOf(Direction.class);
 
@@ -38,6 +44,20 @@ public class SupplyPipeBlockEntity extends PipeBlockEntity {
         ensureNetworkMembership();
         recomputeInventoryAttachment();
         updateConnectionStatus();
+        if (level instanceof ServerLevel serverLevel) {
+            tickInfoSnapshot(serverLevel);
+        }
+    }
+
+    @Override
+    public Component getDisplayName() {
+        return Component.translatable("block.logiflow.supply_pipe");
+    }
+
+    @Nullable
+    @Override
+    public AbstractContainerMenu createMenu(int containerId, Inventory playerInventory, Player player) {
+        return new PipeInfoMenu(containerId, playerInventory, this);
     }
 
     @Override

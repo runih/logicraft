@@ -8,7 +8,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.items.ItemHandlerHelper;
+import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.block.pipe.PipeBlock;
+import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -90,6 +92,9 @@ final class PipeItemTransit {
         entity.setDeltaMovement(Vec3.ZERO);
         previousPos = currentPos;
         currentPos = nextPos;
+        if (level.getBlockEntity(currentPos) instanceof PipeBlockEntity pipeBE) {
+            pipeBE.recordItemsRouted(entity.getItem().getCount());
+        }
 
         BlockPos deliveryTarget = returning ? sourcePipePos : destinationPipePos;
         if (currentPos.equals(deliveryTarget)) {
@@ -108,25 +113,34 @@ final class PipeItemTransit {
 
     /**
      * Picks the next pipe to head towards from {@code at}. Returns null if there's nowhere left to
-     * send the item at all (a dead network, or an unpowered Routing pipe refusing to forward).
+     * send the item at all (a dead network, or no surviving path to the destination) — logging
+     * exactly why, since the caller's only remaining option at that point is to drop the item on
+     * the spot. Every pipe type except a bare Connection pipe looks up the real route via {@link
+     * LogisticsNetwork#pathBetween} — unconditionally, never gated on power at {@code at} itself,
+     * since power is only ever spent once when the transfer first commits (see {@link
+     * net.okkara.logiflow.blockentity.pipe.PipeTransferLogic}), not re-checked on every hop of a
+     * trip already paid for.
      */
     @Nullable
     private BlockPos decideNextHop(ServerLevel level, BlockPos at, @Nullable BlockPos cameFrom, BlockPos deliveryTarget) {
         LogisticsNetwork network = LogisticsNetworkManager.get(level).networkAt(at);
         if (network == null) {
+            logRoutingFailure(at, deliveryTarget, "no logistics network registered at this pipe");
             return null;
         }
 
         if (level.getBlockState(at).getBlock() instanceof PipeBlock pipeBlock && pipeBlock.routesDeterministically()) {
-            if (!network.hasPowerAt(at)) {
+            List<BlockPos> rerouted = network.pathBetween(at, deliveryTarget);
+            if (rerouted.size() < 2) {
+                logRoutingFailure(at, deliveryTarget, "no pipe path exists from here to the destination");
                 return null;
             }
-            List<BlockPos> rerouted = network.pathBetween(at, deliveryTarget);
-            return rerouted.size() < 2 ? null : rerouted.get(1);
+            return rerouted.get(1);
         }
 
         Set<Direction> live = network.connectionsOf(at);
         if (live.isEmpty()) {
+            logRoutingFailure(at, deliveryTarget, "dead end — no live pipe links at all");
             return null;
         }
         Direction cameFromDir = cameFrom == null ? null : directionBetween(at, cameFrom);
@@ -137,6 +151,12 @@ final class PipeItemTransit {
         }
         Direction chosen = forward.size() == 1 ? forward.get(0) : forward.get(level.getRandom().nextInt(forward.size()));
         return at.relative(chosen);
+    }
+
+    private void logRoutingFailure(BlockPos at, BlockPos deliveryTarget, String reason) {
+        ItemStack stack = entity.getItem();
+        LogiFlowMod.LOGGER.warn("LogiFlow: dropping {}x {} at {} while routing toward {} — {}",
+                stack.getCount(), stack.getHoverName().getString(), at, deliveryTarget, reason);
     }
 
     @Nullable
@@ -175,6 +195,10 @@ final class PipeItemTransit {
         IItemHandler source = network == null ? null : network.inventoryAt(sourcePipePos);
         ItemStack stack = entity.getItem();
         ItemStack leftover = source == null ? stack : ItemHandlerHelper.insertItemStacked(source, stack, false);
+        if (!leftover.isEmpty()) {
+            LogiFlowMod.LOGGER.warn("LogiFlow: dropping {}x {} at {} — rejected by the destination and the source has no room to take it back either",
+                    leftover.getCount(), leftover.getHoverName().getString(), sourcePipePos);
+        }
         dropHere(level, sourcePipePos, leftover);
         entity.discard();
         return true;

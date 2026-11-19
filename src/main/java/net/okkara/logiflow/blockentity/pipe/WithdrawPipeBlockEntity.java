@@ -1,6 +1,7 @@
 package net.okkara.logiflow.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.network.PacketDistributor;
 import net.okkara.logiflow.block.pipe.WithdrawPipeBlock;
+import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.menu.WithdrawCapableMenu;
@@ -26,6 +28,7 @@ import java.util.List;
 public class WithdrawPipeBlockEntity extends PipeBlockEntity implements MenuProvider {
 
     private static final int SNAPSHOT_INTERVAL_TICKS = 10;
+    private static final int INSERT_ITEMS_PER_TICK = 1;
 
     private int snapshotCooldown;
 
@@ -46,6 +49,14 @@ public class WithdrawPipeBlockEntity extends PipeBlockEntity implements MenuProv
         if (state.getValue(WithdrawPipeBlock.POWERED) != powered) {
             level.setBlockAndUpdate(worldPosition, state.setValue(WithdrawPipeBlock.POWERED, powered));
         }
+
+        Direction side = inventorySide();
+        if (network != null && side != null
+                && level.getBlockEntity(worldPosition.relative(side)) instanceof ImprovedCraftingGridBlockEntity grid) {
+            PipeTransferLogic.tryPush(grid.insertSlot(), worldPosition, network, INSERT_ITEMS_PER_TICK);
+        }
+
+        tickInfoSnapshot(serverLevel);
 
         if (--snapshotCooldown > 0) {
             return;

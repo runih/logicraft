@@ -1,5 +1,6 @@
 package net.okkara.logiflow.client.screen;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -9,6 +10,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.okkara.logiflow.menu.WithdrawPipeMenu;
+import net.okkara.logiflow.network.AdjustPriorityPacket;
 import net.okkara.logiflow.network.LogiFlowNetworking;
 import net.okkara.logiflow.network.WithdrawRequestPacket;
 
@@ -20,7 +22,9 @@ import java.util.List;
  * No background texture — the whole panel is hand-drawn with flat fills, since this isn't a fixed
  * slot layout a vanilla GUI atlas would already cover. A searchable grid of everything the
  * network's Supply pipes hold sits above the player's own inventory; clicking an entry selects it,
- * then a quantity box and a Withdraw button send a request for that many.
+ * then a quantity box and a Withdraw button send a request for that many. A second panel to the
+ * right shows the routing table/priority/pass-through-counter every "smart" pipe now has — same
+ * panel {@link PipeInfoScreen} uses on its own; see {@link PipeInfoPanelRenderer}.
  */
 public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu> {
 
@@ -29,6 +33,10 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
     private static final int CELL = 18;
     private static final int GRID_X = 8;
     private static final int GRID_Y = 36;
+
+    private static final int BASE_WIDTH = 176;
+    private static final int PANEL_GAP = 8;
+    private static final int INFO_PANEL_WIDTH = 160;
 
     private static final int PANEL_BG = 0xC0101010;
     private static final int PANEL_BORDER = 0xFF3A3A3A;
@@ -44,7 +52,7 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
 
     public WithdrawPipeScreen(WithdrawPipeMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
-        this.imageWidth = 176;
+        this.imageWidth = BASE_WIDTH + PANEL_GAP + INFO_PANEL_WIDTH;
         this.imageHeight = 224;
     }
 
@@ -74,6 +82,26 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
         addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.withdraw_pipe.withdraw"), btn -> doWithdraw())
                 .bounds(leftPos + 70, topPos + 122, 98, 18)
                 .build());
+
+        int panelX = leftPos + BASE_WIDTH + PANEL_GAP;
+        addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.pipe_info.view_routing_table"), btn -> openRoutingTable())
+                .bounds(panelX + 8, topPos + 8, 144, 16)
+                .build());
+
+        addRenderableWidget(Button.builder(Component.literal("-"), btn -> adjustPriority(-1))
+                .bounds(panelX + 8, topPos + 32, 16, 16)
+                .build());
+        addRenderableWidget(Button.builder(Component.literal("+"), btn -> adjustPriority(1))
+                .bounds(panelX + 100, topPos + 32, 16, 16)
+                .build());
+    }
+
+    private void openRoutingTable() {
+        Minecraft.getInstance().setScreen(new RoutingTableScreen(this, menu.routingTable()));
+    }
+
+    private void adjustPriority(int delta) {
+        LogiFlowNetworking.CHANNEL.sendToServer(new AdjustPriorityPacket(menu.pipePos(), delta));
     }
 
     @Override
@@ -81,15 +109,25 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
         refreshFiltered();
         super.render(graphics, mouseX, mouseY, partialTick);
         renderGrid(graphics, mouseX, mouseY);
+        int panelX = leftPos + BASE_WIDTH + PANEL_GAP + 8;
+        PipeInfoPanelRenderer.renderPriorityLabel(graphics, font, panelX, topPos + 36, menu.priority());
+        PipeInfoPanelRenderer.renderItemsRouted(graphics, font, panelX, topPos + 52, menu.itemsRouted());
     }
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, PANEL_BG);
-        graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + 1, PANEL_BORDER);
-        graphics.fill(leftPos, topPos + imageHeight - 1, leftPos + imageWidth, topPos + imageHeight, PANEL_BORDER);
+        graphics.fill(leftPos, topPos, leftPos + BASE_WIDTH, topPos + imageHeight, PANEL_BG);
+        graphics.fill(leftPos, topPos, leftPos + BASE_WIDTH, topPos + 1, PANEL_BORDER);
+        graphics.fill(leftPos, topPos + imageHeight - 1, leftPos + BASE_WIDTH, topPos + imageHeight, PANEL_BORDER);
         graphics.fill(leftPos, topPos, leftPos + 1, topPos + imageHeight, PANEL_BORDER);
-        graphics.fill(leftPos + imageWidth - 1, topPos, leftPos + imageWidth, topPos + imageHeight, PANEL_BORDER);
+        graphics.fill(leftPos + BASE_WIDTH - 1, topPos, leftPos + BASE_WIDTH, topPos + imageHeight, PANEL_BORDER);
+
+        int panelX = leftPos + BASE_WIDTH + PANEL_GAP;
+        graphics.fill(panelX, topPos, panelX + INFO_PANEL_WIDTH, topPos + imageHeight, PANEL_BG);
+        graphics.fill(panelX, topPos, panelX + INFO_PANEL_WIDTH, topPos + 1, PANEL_BORDER);
+        graphics.fill(panelX, topPos + imageHeight - 1, panelX + INFO_PANEL_WIDTH, topPos + imageHeight, PANEL_BORDER);
+        graphics.fill(panelX, topPos, panelX + 1, topPos + imageHeight, PANEL_BORDER);
+        graphics.fill(panelX + INFO_PANEL_WIDTH - 1, topPos, panelX + INFO_PANEL_WIDTH, topPos + imageHeight, PANEL_BORDER);
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {

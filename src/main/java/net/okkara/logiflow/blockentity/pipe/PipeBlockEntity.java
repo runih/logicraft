@@ -4,16 +4,23 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.network.PacketDistributor;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
+import net.okkara.logiflow.logistics.RouteEntry;
+import net.okkara.logiflow.menu.PipeInfoCapableMenu;
+import net.okkara.logiflow.network.LogiFlowNetworking;
+import net.okkara.logiflow.network.PipeInfoPacket;
 
 import javax.annotation.Nullable;
+import java.util.List;
 
 /** Shared base for every pipe block entity: tracks which single side (if any) has an attached inventory. */
 public abstract class PipeBlockEntity extends BlockEntity {
@@ -21,36 +28,95 @@ public abstract class PipeBlockEntity extends BlockEntity {
     /** Priority wraps within [0, PRIORITY_RANGE) — higher is preferred wherever multiple same-type pipes compete. */
     public static final int PRIORITY_RANGE = 10;
 
+    private static final int INFO_SNAPSHOT_INTERVAL_TICKS = 10;
+
     @Nullable
     private Direction inventorySide;
     private int priority;
+    private int itemsRouted;
+    private int infoSnapshotCooldown;
 
     protected PipeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
     }
 
-    /** Higher values are preferred wherever multiple pipes of the same type compete for the same job — see {@link #cyclePriority()}. */
+    /** Higher values are preferred wherever multiple pipes of the same type compete for the same job — see {@link #adjustPriority}. */
     public int priority() {
         return priority;
     }
 
     /** Advances priority by one, wrapping back to 0 past {@link #PRIORITY_RANGE} — 1, and returns the new value. */
     public int cyclePriority() {
-        priority = (priority + 1) % PRIORITY_RANGE;
+        return adjustPriority(1);
+    }
+
+    /**
+     * Shifts priority by {@code delta} (positive or negative), wrapping within [0, {@link
+     * #PRIORITY_RANGE}) rather than clamping — so a GUI's "-" button past 0 lands on {@code
+     * PRIORITY_RANGE - 1} instead of sticking, same as "+" wrapping past the top back to 0.
+     */
+    public int adjustPriority(int delta) {
+        priority = Math.floorMod(priority + delta, PRIORITY_RANGE);
         setChanged();
         return priority;
+    }
+
+    /** How many items have visibly travelled through this pipe in total — a learning/debugging stat, shown in its GUI. */
+    public int itemsRouted() {
+        return itemsRouted;
+    }
+
+    /** Called by {@link net.okkara.logiflow.logistics.PipeItemTransit} whenever a transit passes through this pipe. */
+    public void recordItemsRouted(int count) {
+        itemsRouted += count;
+        setChanged();
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         tag.putInt("Priority", priority);
+        tag.putInt("ItemsRouted", itemsRouted);
     }
 
     @Override
     public void load(CompoundTag tag) {
         super.load(tag);
         priority = tag.getInt("Priority");
+        itemsRouted = tag.getInt("ItemsRouted");
+    }
+
+    /**
+     * Pushes a fresh {priority, pass-through count, routing table} snapshot to any player whose
+     * open menu is a {@link PipeInfoCapableMenu} pointed at this pipe — called once per tick from
+     * every "smart" pipe type's own {@code tick()} (not from a bare Connection pipe, which has no
+     * GUI to feed). Throttled the same way {@code WithdrawPipeBlockEntity} throttles its own
+     * network-inventory snapshot, for the same reason: nobody needs this more than a few times a
+     * second, and computing the routing table isn't free.
+     */
+    protected void tickInfoSnapshot(ServerLevel serverLevel) {
+        if (--infoSnapshotCooldown > 0) {
+            return;
+        }
+        infoSnapshotCooldown = INFO_SNAPSHOT_INTERVAL_TICKS;
+        boolean anyViewing = false;
+        for (ServerPlayer player : serverLevel.players()) {
+            if (player.containerMenu instanceof PipeInfoCapableMenu menu && worldPosition.equals(menu.pipePos())) {
+                anyViewing = true;
+                break;
+            }
+        }
+        if (!anyViewing) {
+            return;
+        }
+        LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
+        List<RouteEntry> table = network == null ? List.of() : network.routingTableFrom(worldPosition);
+        for (ServerPlayer player : serverLevel.players()) {
+            if (player.containerMenu instanceof PipeInfoCapableMenu menu && worldPosition.equals(menu.pipePos())) {
+                LogiFlowNetworking.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                        new PipeInfoPacket(worldPosition, priority, itemsRouted, table));
+            }
+        }
     }
 
     @Nullable

@@ -25,6 +25,10 @@ public final class LogiFlowNetworking {
                 WithdrawInventoryPacket::encode, WithdrawInventoryPacket::new, WithdrawInventoryPacket::handle);
         CHANNEL.registerMessage(id++, WithdrawRequestPacket.class,
                 WithdrawRequestPacket::encode, WithdrawRequestPacket::new, WithdrawRequestPacket::handle);
+        CHANNEL.registerMessage(id++, PipeInfoPacket.class,
+                PipeInfoPacket::encode, PipeInfoPacket::new, PipeInfoPacket::handle);
+        CHANNEL.registerMessage(id++, AdjustPriorityPacket.class,
+                AdjustPriorityPacket::encode, AdjustPriorityPacket::new, AdjustPriorityPacket::handle);
     }
 
     private LogiFlowNetworking() {

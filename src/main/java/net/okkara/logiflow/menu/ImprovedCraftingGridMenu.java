@@ -35,6 +35,12 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     private static final int PANEL_WIDTH = 160;
     private static final int PANEL_GAP = 8;
 
+    public static final int GRID_SLOT_START = 1;
+    public static final int GRID_SLOT_COUNT = 9;
+    private static final int BUFFER_SLOT_COUNT = 18;
+    /** Where the "send back to the network" slot sits in this menu's slot list — right after the buffer. */
+    public static final int INSERT_SLOT_INDEX = GRID_SLOT_START + GRID_SLOT_COUNT + BUFFER_SLOT_COUNT;
+
     private final ImprovedCraftingGridBlockEntity terminal;
     private final PersistentCraftingContainer craftingContainer;
     private final ResultContainer resultContainer = new ResultContainer();
@@ -73,15 +79,17 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         }
 
         int bufferLeft = craftOffsetX + 8;
-        int bufferTop = 72;
+        int bufferTop = 96;
         for (int row = 0; row < 2; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new SlotItemHandler(terminal.buffer(), col + row * 9, bufferLeft + col * 18, bufferTop + row * 18));
             }
         }
 
+        addSlot(new SlotItemHandler(terminal.insertSlot(), 0, gridLeft + 94, gridTop + 36));
+
         int invLeft = craftOffsetX + 8;
-        int invTop = 126;
+        int invTop = 150;
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(playerInventory, col + row * 9 + 9, invLeft + col * 18, invTop + row * 18));
@@ -155,28 +163,38 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     public ItemStack quickMoveStack(Player player, int index) {
         ItemStack copy = ItemStack.EMPTY;
         Slot slot = slots.get(index);
-        int gridEnd = 10;
-        int bufferEnd = gridEnd + 18;
-        int invEnd = bufferEnd + 36;
+        int gridEnd = GRID_SLOT_START + GRID_SLOT_COUNT;
+        int bufferEnd = INSERT_SLOT_INDEX;
+        int invStart = INSERT_SLOT_INDEX + 1;
+        int invEnd = invStart + 36;
 
         if (slot != null && slot.hasItem()) {
             ItemStack stackInSlot = slot.getItem();
             copy = stackInSlot.copy();
             if (index == 0) {
                 stackInSlot.getItem().onCraftedBy(stackInSlot, player.level(), player);
-                if (!moveItemStackTo(stackInSlot, gridEnd, invEnd, true)) {
+                // Deliberately skips the insert slot (bufferEnd..invStart) so a shift-clicked craft
+                // result doesn't land somewhere it'd immediately get pushed back out of the block.
+                if (!moveItemStackTo(stackInSlot, gridEnd, bufferEnd, false) && !moveItemStackTo(stackInSlot, invStart, invEnd, true)) {
                     return ItemStack.EMPTY;
                 }
                 slot.onQuickCraft(stackInSlot, copy);
             } else if (index < gridEnd) {
-                if (!moveItemStackTo(stackInSlot, gridEnd, invEnd, false)) {
+                if (!moveItemStackTo(stackInSlot, gridEnd, bufferEnd, false) && !moveItemStackTo(stackInSlot, invStart, invEnd, false)) {
                     return ItemStack.EMPTY;
                 }
             } else if (index < bufferEnd) {
-                if (!moveItemStackTo(stackInSlot, bufferEnd, invEnd, false)) {
+                if (!moveItemStackTo(stackInSlot, invStart, invEnd, false)) {
+                    return ItemStack.EMPTY;
+                }
+            } else if (index == INSERT_SLOT_INDEX) {
+                if (!moveItemStackTo(stackInSlot, invStart, invEnd, false)) {
                     return ItemStack.EMPTY;
                 }
             } else if (!moveItemStackTo(stackInSlot, gridEnd, bufferEnd, false)) {
+                // Player-inventory shift-click never auto-fills the insert slot (bufferEnd is its
+                // index, excluded as an upper bound here) — only grid/buffer, so a quick-stash of
+                // unrelated items never silently gets routed back out into the network.
                 return ItemStack.EMPTY;
             }
 

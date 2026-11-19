@@ -8,6 +8,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.energy.IEnergyStorage;
 import net.minecraftforge.items.IItemHandler;
+import net.minecraft.world.level.block.Block;
+import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logiflow.config.LogiFlowConfig;
@@ -91,6 +93,25 @@ public final class LogisticsNetwork {
     }
 
     /**
+     * {@link #requestEndpoints()}, but ties in priority are broken by distance from {@code origin}
+     * instead of arbitrary BFS-visit order — "always look for the closest routed [endpoint] if
+     * there isn't a higher priority" elsewhere in the network.
+     */
+    public List<BlockPos> requestEndpointsNear(BlockPos origin) {
+        return sortedByPriorityThenDistance(requestEndpoints, origin);
+    }
+
+    /** @see #requestEndpointsNear */
+    public List<BlockPos> supplyEndpointsNear(BlockPos origin) {
+        return sortedByPriorityThenDistance(supplyEndpoints, origin);
+    }
+
+    /** @see #requestEndpointsNear */
+    public List<BlockPos> defaultEndpointsNear(BlockPos origin) {
+        return sortedByPriorityThenDistance(defaultEndpoints, origin);
+    }
+
+    /**
      * Copies {@code positions}, sorted by each one's own {@link PipeBlockEntity#priority()} —
      * highest first — so callers choosing among several same-type endpoints naturally prefer
      * whichever one a player has bumped up. Ties keep their original (BFS visit) order.
@@ -101,8 +122,73 @@ public final class LogisticsNetwork {
         return sorted;
     }
 
+    /**
+     * Same ordering as {@link #sortedByPriorityDescending}, but a priority tie is broken by hop
+     * distance from {@code origin} — ascending, so the closest one wins — rather than left
+     * arbitrary. An endpoint with no surviving path to {@code origin} sorts last, not excluded:
+     * callers already handle a candidate that turns out to be unreachable when they try it.
+     */
+    private List<BlockPos> sortedByPriorityThenDistance(List<BlockPos> positions, BlockPos origin) {
+        List<BlockPos> sorted = new ArrayList<>(positions);
+        sorted.sort(Comparator.<BlockPos>comparingInt(this::priorityAt).reversed()
+                .thenComparingInt(pos -> distanceBetween(origin, pos)));
+        return sorted;
+    }
+
+    private int distanceBetween(BlockPos from, BlockPos to) {
+        List<BlockPos> path = pathBetween(from, to);
+        return path.isEmpty() ? Integer.MAX_VALUE : path.size() - 1;
+    }
+
     private int priorityAt(BlockPos pos) {
         return level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE ? pipeBE.priority() : 0;
+    }
+
+    /**
+     * For the pipe's own GUI: every other "smart" pipe (anything but a plain Connection pipe)
+     * reachable from {@code origin}, how many hops away, and which of {@code origin}'s own links
+     * starts the shortest path to it — closest first. A single BFS rooted at {@code origin}
+     * computes every entry at once: a node's first hop is inherited from whichever neighbor
+     * discovered it, tracing back only one more step than {@link #pathBetween} already does for a
+     * single destination, so this is no more expensive in kind than routing already is.
+     */
+    public List<RouteEntry> routingTableFrom(BlockPos origin) {
+        if (!connections.containsKey(origin)) {
+            return List.of();
+        }
+        Map<BlockPos, Integer> distance = new HashMap<>();
+        Map<BlockPos, Direction> firstHop = new HashMap<>();
+        Deque<BlockPos> queue = new ArrayDeque<>();
+        distance.put(origin, 0);
+        queue.add(origin);
+        while (!queue.isEmpty()) {
+            BlockPos current = queue.poll();
+            int currentDistance = distance.get(current);
+            for (Direction dir : connections.getOrDefault(current, Set.of())) {
+                BlockPos next = current.relative(dir);
+                if (!connections.containsKey(next) || distance.containsKey(next)) {
+                    continue;
+                }
+                distance.put(next, currentDistance + 1);
+                firstHop.put(next, current.equals(origin) ? dir : firstHop.get(current));
+                queue.add(next);
+            }
+        }
+
+        List<RouteEntry> table = new ArrayList<>();
+        for (var entry : distance.entrySet()) {
+            BlockPos pos = entry.getKey();
+            if (pos.equals(origin)) {
+                continue;
+            }
+            Block block = level.getBlockState(pos).getBlock();
+            if (block instanceof ConnectionPipeBlock) {
+                continue;
+            }
+            table.add(new RouteEntry(pos, block.getDescriptionId(), entry.getValue(), firstHop.get(pos)));
+        }
+        table.sort(Comparator.comparingInt(RouteEntry::distance));
+        return table;
     }
 
     /** Generic block-entity lookup, used by push-based logic that needs to inspect another pipe's own state (e.g. a Request pipe's filter). */

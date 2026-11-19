@@ -27,5 +27,16 @@
   "gui.logiflow.withdraw_pipe.none_selected": "Select an item above",
   "gui.logiflow.withdraw_pipe.available": "%s — %s available",
   "gui.logiflow.withdraw_pipe.out_of_power": "Out of power",
-  "gui.logiflow.pipe.priority": "Priority: %s"
+  "gui.logiflow.pipe.priority": "Priority: %s",
+  "gui.logiflow.improved_crafting_grid.insert_to_network": "Place an item here to send it back to the network",
+  "gui.logiflow.improved_crafting_grid.craft_count": "Times",
+  "gui.logiflow.improved_crafting_grid.craft_batch": "Request",
+  "gui.logiflow.pipe_info.no_routes": "No other pipes reachable",
+  "gui.logiflow.pipe_info.priority": "Priority: %s",
+  "gui.logiflow.pipe_info.items_routed": "Items routed: %s",
+  "gui.logiflow.pipe_info.view_routing_table": "View Routing Table",
+  "gui.logiflow.pipe_info.routing_table_title": "Routing Table",
+  "gui.logiflow.pipe_info.close": "Close",
+  "gui.logiflow.pipe_info.scroll_hint": "Scroll for more",
+  "gui.logiflow.improved_crafting_grid.shortage": "Running low on %s"
 }

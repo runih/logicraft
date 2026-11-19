@@ -7,6 +7,7 @@ import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
+import net.okkara.logiflow.menu.PipeInfoMenu;
 import net.okkara.logiflow.menu.RequestPipeMenu;
 import net.okkara.logiflow.menu.WithdrawPipeMenu;
 
@@ -23,6 +24,9 @@ public final class ModMenus {
 
     public static final RegistryObject<MenuType<ImprovedCraftingGridMenu>> IMPROVED_CRAFTING_GRID = MENU_TYPES.register("improved_crafting_grid",
             () -> IForgeMenuType.create(ImprovedCraftingGridMenu::new));
+
+    public static final RegistryObject<MenuType<PipeInfoMenu>> PIPE_INFO = MENU_TYPES.register("pipe_info",
+            () -> IForgeMenuType.create(PipeInfoMenu::new));
 
     private ModMenus() {
     }

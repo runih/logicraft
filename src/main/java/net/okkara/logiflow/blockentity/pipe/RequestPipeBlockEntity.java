@@ -71,6 +71,7 @@ public class RequestPipeBlockEntity extends PipeBlockEntity implements MenuProvi
         ensureNetworkMembership();
         recomputeInventoryAttachment();
         updateConnectionStatus();
+        tickInfoSnapshot(serverLevel);
         if (--tickCooldown > 0) {
             return;
         }

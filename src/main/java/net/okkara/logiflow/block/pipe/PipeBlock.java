@@ -149,8 +149,13 @@ public abstract class PipeBlock extends Block implements EntityBlock {
     /**
      * Whether this pipe type can be trusted at a junction to look up the real route instead of
      * picking blind, and relays power past itself the same way a Routing pipe does. True for every
-     * pipe type by default — only a bare {@link ConnectionPipeBlock} overrides this to false, since
-     * it's pure dumb tubing with no idea which way an item should go.
+     * pipe type by default — every "smart" endpoint (Request/Supply/Extractor/Default/Withdraw) is
+     * built from a Routing pipe and legitimately carries that same relay capability — only a bare
+     * {@link ConnectionPipeBlock} overrides this to false, since it's pure dumb tubing with no idea
+     * which way an item should go and nothing routing-pipe-like inside it. Looking up the route
+     * never requires power at the pipe doing the looking-up — power is only ever spent once, when a
+     * transfer first commits (see {@link net.okkara.logiflow.blockentity.pipe.PipeTransferLogic}) —
+     * so an item already in flight can't be dropped by a momentary power flicker partway through.
      */
     public boolean routesDeterministically() {
         return true;

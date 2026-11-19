@@ -36,7 +36,7 @@ public final class PipeTransferLogic {
         if (deficit <= 0 || !network.hasPowerAt(requesterPipePos) || !network.tryConsumeEnergy(LogiFlowConfig.transferCostRF())) {
             return false;
         }
-        for (BlockPos supplyPos : network.supplyEndpoints()) {
+        for (BlockPos supplyPos : network.supplyEndpointsNear(requesterPipePos)) {
             IItemHandler supplyInventory = network.inventoryAt(supplyPos);
             if (supplyInventory != null
                     && tryMoveMatchingStack(supplyInventory, requesterInventory, template, deficit, supplyPos, requesterPipePos, network)) {
@@ -60,7 +60,7 @@ public final class PipeTransferLogic {
             return 0;
         }
         int remaining = amount;
-        for (BlockPos supplyPos : network.supplyEndpoints()) {
+        for (BlockPos supplyPos : network.supplyEndpointsNear(destinationPipePos)) {
             if (remaining <= 0) {
                 break;
             }
@@ -100,8 +100,20 @@ public final class PipeTransferLogic {
      * attached inventory as a catch-all. Returns true if something moved.
      */
     public static boolean tryExtract(BlockPos extractorPos, LogisticsNetwork network, int maxItems) {
-        IItemHandler source = network.inventoryAt(extractorPos);
-        if (source == null || !network.hasPowerAt(extractorPos)) {
+        return tryPush(network.inventoryAt(extractorPos), extractorPos, network, maxItems);
+    }
+
+    /**
+     * Shared implementation behind {@link #tryExtract}, also used directly by the Withdraw pipe to
+     * push the Improved Crafting Grid's dedicated "insert to network" slot — a handler that isn't
+     * the block's generically attached inventory, so it can't be reached through {@code
+     * network.inventoryAt(sourcePos)} the way an Extractor pipe's source can. If nothing in the
+     * network currently has room for the item (no Request pipe deficit and no reachable Default
+     * pipe), nothing is extracted and the item simply stays in {@code source} until a later call
+     * finds room.
+     */
+    public static boolean tryPush(@Nullable IItemHandler source, BlockPos sourcePos, LogisticsNetwork network, int maxItems) {
+        if (source == null || !network.hasPowerAt(sourcePos)) {
             return false;
         }
         for (int slot = 0; slot < source.getSlots(); slot++) {
@@ -109,7 +121,7 @@ public final class PipeTransferLogic {
             if (existing.isEmpty()) {
                 continue;
             }
-            BlockPos destinationPos = findDestination(existing, network);
+            BlockPos destinationPos = findDestination(existing, network, sourcePos);
             if (destinationPos == null) {
                 continue;
             }
@@ -120,22 +132,28 @@ public final class PipeTransferLogic {
             if (!network.tryConsumeEnergy(LogiFlowConfig.transferCostRF())) {
                 return false;
             }
-            if (moveFromSlot(source, destinationInventory, slot, maxItems, extractorPos, destinationPos, network)) {
+            if (moveFromSlot(source, destinationInventory, slot, maxItems, sourcePos, destinationPos, network)) {
                 return true;
             }
         }
         return false;
     }
 
+    /**
+     * Prefers a Request pipe with an unmet deficit over a Default pipe's catch-all, same as
+     * before — but within each tier, highest {@link PipeBlockEntity#priority()} wins, and a
+     * priority tie goes to whichever candidate is closest to {@code fromPos} (see {@link
+     * LogisticsNetwork#requestEndpointsNear}/{@link LogisticsNetwork#defaultEndpointsNear}).
+     */
     @Nullable
-    private static BlockPos findDestination(ItemStack template, LogisticsNetwork network) {
-        for (BlockPos requestPos : network.requestEndpoints()) {
+    private static BlockPos findDestination(ItemStack template, LogisticsNetwork network, BlockPos fromPos) {
+        for (BlockPos requestPos : network.requestEndpointsNear(fromPos)) {
             if (network.blockEntityAt(requestPos) instanceof RequestPipeBlockEntity requestPipe
                     && requestPipe.deficitFor(template, network) > 0) {
                 return requestPos;
             }
         }
-        for (BlockPos defaultPos : network.defaultEndpoints()) {
+        for (BlockPos defaultPos : network.defaultEndpointsNear(fromPos)) {
             return defaultPos;
         }
         return null;
