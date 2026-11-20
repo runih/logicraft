@@ -66,7 +66,11 @@ public class RoutingTableScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics, mouseX, mouseY, partialTick);
+        // Not renderBackground(...): that triggers vanilla's actual background-blur post-effect
+        // plus a full-window tiled dirt texture, blurring the parent screen that's still visible
+        // behind this popup — renderTransparentBackground is the same plain dark dim used
+        // in-world, with no blur and no texture, so the parent screen stays crisp behind it.
+        renderTransparentBackground(graphics);
 
         int x = left();
         int y = top();

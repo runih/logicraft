@@ -4,7 +4,7 @@
     "particle": "logiflow:block/power_controller_casing",
     "down": "logiflow:block/power_controller_casing",
     "south": "logiflow:block/power_controller_casing",
-    "north": "logiflow:block/power_controller_casing",
+    "north": "minecraft:block/glass",
     "up": "minecraft:block/glass",
     "east": "minecraft:block/glass",
     "west": "minecraft:block/glass"

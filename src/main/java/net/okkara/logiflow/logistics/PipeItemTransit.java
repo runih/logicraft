@@ -15,6 +15,7 @@ import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
 import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * One item visibly travelling along a pipe network from a supply endpoint to a request endpoint.
@@ -33,7 +34,10 @@ import java.util.Set;
 final class PipeItemTransit {
 
     private static final double SPEED_PER_TICK = 0.12;
+    private static final AtomicLong NEXT_ID = new AtomicLong();
 
+    /** Stable across ticks (unlike list position) — how the Power Controller's requests view lets a player cancel one specific transit. */
+    private final long id = NEXT_ID.incrementAndGet();
     private final ItemEntity entity;
     private final BlockPos sourcePipePos;
     private final BlockPos destinationPipePos;
@@ -70,8 +74,40 @@ final class PipeItemTransit {
         return returning ? sourcePipePos : destinationPipePos;
     }
 
+    /** @see #id */
+    long id() {
+        return id;
+    }
+
+    BlockPos sourcePipePos() {
+        return sourcePipePos;
+    }
+
+    /** True once a rejected delivery has turned this transit around to head back toward {@link #sourcePipePos}. */
+    boolean isReturning() {
+        return returning;
+    }
+
     ItemStack currentItem() {
         return entity.getItem();
+    }
+
+    /**
+     * Drops whatever's currently being carried at this transit's exact in-world position (not
+     * snapped to a pipe) and discards the carrier — the Power Controller's requests view uses this
+     * to let a player cancel one specific transit, or every transit in a network, without losing
+     * the item it was carrying.
+     */
+    void cancelAndDrop(ServerLevel level) {
+        if (!entity.isAlive()) {
+            return;
+        }
+        ItemStack stack = entity.getItem();
+        if (!stack.isEmpty()) {
+            Vec3 pos = entity.position();
+            level.addFreshEntity(new ItemEntity(level, pos.x, pos.y, pos.z, stack));
+        }
+        entity.discard();
     }
 
     /** @return true once this transit is finished (arrived, dropped, or its carrier died). */

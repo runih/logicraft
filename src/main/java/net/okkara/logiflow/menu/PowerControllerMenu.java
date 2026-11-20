@@ -11,7 +11,11 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
+import net.okkara.logiflow.logistics.PendingRequestInfo;
+import net.okkara.logiflow.logistics.TransitInfo;
 import net.okkara.logiflow.registry.ModMenus;
+
+import java.util.List;
 
 /**
  * No functional slots of its own — just the two gauges (buffered RF, and the attached network's
@@ -28,6 +32,8 @@ public class PowerControllerMenu extends AbstractContainerMenu {
 
     private final PowerControllerBlockEntity controller;
     private final ContainerData data;
+    private List<TransitInfo> transits = List.of();
+    private List<PendingRequestInfo> pendingRequests = List.of();
 
     public PowerControllerMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, resolveController(playerInventory, extraData.readBlockPos()), new SimpleContainerData(4));
@@ -94,6 +100,24 @@ public class PowerControllerMenu extends AbstractContainerMenu {
 
     public int totalStorage() {
         return data.get(TOTAL_STORAGE);
+    }
+
+    public BlockPos controllerPos() {
+        return controller.getBlockPos();
+    }
+
+    /** Called client-side when a fresh requests snapshot arrives (see {@code ControllerRequestsPacket}). */
+    public void setRequestsSnapshot(List<TransitInfo> transits, List<PendingRequestInfo> pendingRequests) {
+        this.transits = transits;
+        this.pendingRequests = pendingRequests;
+    }
+
+    public List<TransitInfo> transits() {
+        return transits;
+    }
+
+    public List<PendingRequestInfo> pendingRequests() {
+        return pendingRequests;
     }
 
     @Override

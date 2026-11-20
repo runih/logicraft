@@ -53,6 +53,11 @@ public class WithdrawPipeBlockEntity extends PipeBlockEntity implements MenuProv
         this.pendingWant = wanted;
     }
 
+    /** @see #pendingWant */
+    public ItemStack pendingWant() {
+        return pendingWant;
+    }
+
     @Override
     public boolean actsAsRequestEndpoint() {
         return true;

@@ -14,6 +14,7 @@ import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.blockentity.NetworkCraftable;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
 import net.okkara.logiflow.config.LogiFlowConfig;
 
 import javax.annotation.Nullable;
@@ -523,6 +524,76 @@ public final class LogisticsNetwork {
     /** @see LogisticsNetworkManager#countInFlightTo */
     public int countInFlightTo(BlockPos destinationPipePos, ItemStack template) {
         return manager.countInFlightTo(destinationPipePos, template);
+    }
+
+    /** @see LogisticsNetworkManager#transitsTouching */
+    public List<TransitInfo> activeTransits() {
+        return manager.transitsTouching(this);
+    }
+
+    /** @see LogisticsNetworkManager#cancelTransit */
+    public boolean cancelTransit(long transitId) {
+        return manager.cancelTransit(transitId);
+    }
+
+    /**
+     * Every Withdraw pipe in this network with a standing {@link
+     * net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity#pendingWant} that isn't fully
+     * covered yet — the Power Controller's requests view. {@code crafting} flags a row whose item
+     * some Crafting Pipe/module in this network is currently set up to produce, since that's what
+     * {@link net.okkara.logiflow.blockentity.pipe.PipeTransferLogic#tryCraftOnDemand} is reacting
+     * to on its own next tick, not something this has to trigger itself.
+     */
+    public List<PendingRequestInfo> pendingRequests() {
+        List<PendingRequestInfo> result = new ArrayList<>();
+        for (BlockPos pos : connections.keySet()) {
+            if (!(level.getBlockEntity(pos) instanceof WithdrawPipeBlockEntity withdrawPipe)) {
+                continue;
+            }
+            ItemStack wanted = withdrawPipe.pendingWant();
+            if (wanted.isEmpty()) {
+                continue;
+            }
+            int outstanding = withdrawPipe.deficitFor(wanted, this);
+            if (outstanding <= 0) {
+                continue;
+            }
+            result.add(new PendingRequestInfo(pos, wanted, outstanding, isAnyCraftingPipeProducing(wanted)));
+        }
+        return result;
+    }
+
+    private boolean isAnyCraftingPipeProducing(ItemStack template) {
+        for (BlockPos pos : connections.keySet()) {
+            if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE) {
+                NetworkCraftable craftable = pipeBE.networkCraftable();
+                if (craftable != null && ItemStack.isSameItemSameComponents(craftable.displayedResult(), template)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Clears one Withdraw pipe's standing want — the Power Controller requests view's per-row cancel. */
+    public void cancelPendingWant(BlockPos withdrawPipePos) {
+        if (level.getBlockEntity(withdrawPipePos) instanceof WithdrawPipeBlockEntity withdrawPipe) {
+            withdrawPipe.setPendingWant(ItemStack.EMPTY);
+        }
+    }
+
+    /**
+     * The Power Controller requests view's "reset everything" action: cancels and drops every
+     * in-flight transit touching this network, and clears every Withdraw pipe's standing want in
+     * it, so nothing is left queued up or moving.
+     */
+    public void resetAllRequests() {
+        manager.cancelTransitsTouching(this);
+        for (BlockPos pos : connections.keySet()) {
+            if (level.getBlockEntity(pos) instanceof WithdrawPipeBlockEntity withdrawPipe) {
+                withdrawPipe.setPendingWant(ItemStack.EMPTY);
+            }
+        }
     }
 
     void addPipe(BlockPos pos, Set<Direction> linkedDirections) {

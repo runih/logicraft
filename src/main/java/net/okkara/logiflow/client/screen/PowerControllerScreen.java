@@ -1,6 +1,8 @@
 package net.okkara.logiflow.client.screen;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -42,6 +44,14 @@ public class PowerControllerScreen extends AbstractContainerScreen<PowerControll
         this.titleLabelY = 6;
         this.inventoryLabelX = 8;
         this.inventoryLabelY = 94;
+
+        addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.power_controller.view_requests"), btn -> openRequests())
+                .bounds(leftPos + BAR_X, topPos + 80, BAR_WIDTH, 14)
+                .build());
+    }
+
+    private void openRequests() {
+        Minecraft.getInstance().setScreen(new RequestsScreen(this, menu));
     }
 
     @Override

@@ -106,6 +106,14 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private ItemStack cachedDisplayedResult = ItemStack.EMPTY;
 
     /**
+     * {@code level.getGameTime()} at the moment a craft last actually succeeded — {@code -1} if
+     * never. Purely a visual cue: {@code AutocrafterRenderer} reads this (synced to the client the
+     * same way everything else here is, via {@link #syncToClients}) to play a brief "new item"
+     * animation for a few ticks after it changes, rather than driving any real game logic.
+     */
+    private long lastCraftGameTime = -1;
+
+    /**
      * Nothing crafts, pulls ingredients, or even accepts manual grid edits while this is false —
      * see {@link #tryAutoCraft}, {@link #pendingIngredientNeed}, and {@code AutocrafterGridSlot}.
      * Locking snapshots whatever's physically in the grid into {@link #slotTemplate} (on top of
@@ -150,6 +158,11 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     /** Whatever's currently parked in {@link #outputBuffer} — exposed publicly only so {@code AutocrafterBlock#onRemove} can drop it like the grid. */
     public ItemStack outputStack() {
         return outputBuffer.getStackInSlot(0);
+    }
+
+    /** @see #lastCraftGameTime */
+    public long lastCraftGameTime() {
+        return lastCraftGameTime;
     }
 
     /** The capability view registered in {@code ModCapabilities}, restricted there to this block's designated connector face. */
@@ -357,6 +370,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
         consumeGrid();
         ejectResult(serverLevel, result);
+        lastCraftGameTime = serverLevel.getGameTime();
         syncToClients();
     }
 
@@ -390,6 +404,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (!player.getInventory().add(result)) {
             player.drop(result, false);
         }
+        lastCraftGameTime = level.getGameTime();
         syncToClients();
     }
 
@@ -482,6 +497,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         ContainerHelper.saveAllItems(templateTag, slotTemplate, registries);
         tag.put("SlotTemplate", templateTag);
         tag.put("OutputBuffer", outputBuffer.serializeNBT(registries));
+        tag.putLong("LastCraftGameTime", lastCraftGameTime);
         tag.putBoolean("Locked", locked);
         tag.putBoolean("CollectOnRightClick", collectOnRightClick);
     }
@@ -506,6 +522,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (tag.contains("OutputBuffer")) {
             outputBuffer.deserializeNBT(registries, tag.getCompound("OutputBuffer"));
         }
+        lastCraftGameTime = tag.contains("LastCraftGameTime") ? tag.getLong("LastCraftGameTime") : -1;
         locked = tag.getBoolean("Locked");
         collectOnRightClick = tag.getBoolean("CollectOnRightClick");
     }

@@ -6,6 +6,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -16,16 +17,22 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.EnergyStorage;
 import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.block.controller.PowerControllerBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
+import net.okkara.logiflow.logistics.PendingRequestInfo;
+import net.okkara.logiflow.logistics.TransitInfo;
 import net.okkara.logiflow.menu.PowerControllerMenu;
+import net.okkara.logiflow.network.ControllerRequestsPacket;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 public class PowerControllerBlockEntity extends BlockEntity implements MenuProvider {
@@ -34,10 +41,12 @@ public class PowerControllerBlockEntity extends BlockEntity implements MenuProvi
     private static final int MAX_TRANSFER = 500;
     private static final int DEBUG_LOG_INTERVAL_TICKS = 20;
     private static final int STORAGE_SCAN_INTERVAL_TICKS = 20;
+    private static final int REQUESTS_SNAPSHOT_INTERVAL_TICKS = 10;
 
     private final ControllerEnergyStorage energyStorage = new ControllerEnergyStorage(CAPACITY, MAX_TRANSFER);
     private int debugLogCooldown;
     private int storageScanCooldown;
+    private int requestsSnapshotCooldown;
     private int freeStorage;
     private int totalStorage;
 
@@ -64,6 +73,11 @@ public class PowerControllerBlockEntity extends BlockEntity implements MenuProvi
             recomputeStorageStats();
         }
 
+        if (--requestsSnapshotCooldown <= 0) {
+            requestsSnapshotCooldown = REQUESTS_SNAPSHOT_INTERVAL_TICKS;
+            broadcastRequestsSnapshot();
+        }
+
         if (--debugLogCooldown <= 0) {
             debugLogCooldown = DEBUG_LOG_INTERVAL_TICKS;
             LogiFlowMod.LOGGER.debug("Power Controller at {}: {}/{} RF buffered",
@@ -79,18 +93,10 @@ public class PowerControllerBlockEntity extends BlockEntity implements MenuProvi
      * periodic network snapshot in this mod already uses.
      */
     private void recomputeStorageStats() {
-        if (!(level instanceof ServerLevel serverLevel)) {
+        if (!(level instanceof ServerLevel)) {
             return;
         }
-        Set<LogisticsNetwork> touchedNetworks = new HashSet<>();
-        for (Direction dir : Direction.values()) {
-            if (level.getBlockState(worldPosition.relative(dir)).getBlock() instanceof PipeBlock) {
-                LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition.relative(dir));
-                if (network != null) {
-                    touchedNetworks.add(network);
-                }
-            }
-        }
+        Set<LogisticsNetwork> touchedNetworks = touchedNetworks();
         int free = 0;
         int total = 0;
         for (LogisticsNetwork network : touchedNetworks) {
@@ -115,6 +121,70 @@ public class PowerControllerBlockEntity extends BlockEntity implements MenuProvi
 
     public int totalStorage() {
         return totalStorage;
+    }
+
+    /** Every {@link LogisticsNetwork} reachable from one of this Controller's 6 faces — shared by the storage gauge and the requests view. */
+    private Set<LogisticsNetwork> touchedNetworks() {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return Set.of();
+        }
+        Set<LogisticsNetwork> touched = new HashSet<>();
+        for (Direction dir : Direction.values()) {
+            if (level.getBlockState(worldPosition.relative(dir)).getBlock() instanceof PipeBlock) {
+                LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition.relative(dir));
+                if (network != null) {
+                    touched.add(network);
+                }
+            }
+        }
+        return touched;
+    }
+
+    /** Pushes a fresh in-flight-transits/pending-requests snapshot to every player currently viewing this Controller's own menu. */
+    private void broadcastRequestsSnapshot() {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        for (ServerPlayer player : serverLevel.players()) {
+            if (player.containerMenu instanceof PowerControllerMenu menu && worldPosition.equals(menu.controllerPos())) {
+                pushRequestsSnapshot(player);
+            }
+        }
+    }
+
+    /** @see #broadcastRequestsSnapshot */
+    public void pushRequestsSnapshot(ServerPlayer player) {
+        List<TransitInfo> transits = new ArrayList<>();
+        List<PendingRequestInfo> pendingRequests = new ArrayList<>();
+        for (LogisticsNetwork network : touchedNetworks()) {
+            transits.addAll(network.activeTransits());
+            pendingRequests.addAll(network.pendingRequests());
+        }
+        PacketDistributor.sendToPlayer(player, new ControllerRequestsPacket(transits, pendingRequests));
+    }
+
+    /** Cancels one specific transit, wherever among this Controller's touched networks it happens to be. */
+    public boolean cancelTransit(long transitId) {
+        for (LogisticsNetwork network : touchedNetworks()) {
+            if (network.cancelTransit(transitId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Clears one specific Withdraw pipe's standing want. */
+    public void cancelPendingWant(BlockPos withdrawPipePos) {
+        for (LogisticsNetwork network : touchedNetworks()) {
+            network.cancelPendingWant(withdrawPipePos);
+        }
+    }
+
+    /** The requests view's "reset everything" action, across every network this Controller touches. */
+    public void resetAllRequests() {
+        for (LogisticsNetwork network : touchedNetworks()) {
+            network.resetAllRequests();
+        }
     }
 
     @Override

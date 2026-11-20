@@ -120,6 +120,43 @@ public final class LogisticsNetworkManager extends SavedData {
         return count;
     }
 
+    /** Every in-flight transit with either endpoint inside {@code network} — the Power Controller's requests view. */
+    List<TransitInfo> transitsTouching(LogisticsNetwork network) {
+        List<TransitInfo> result = new ArrayList<>();
+        for (PipeItemTransit transit : transits) {
+            if (network.pipePositions().contains(transit.sourcePipePos()) || network.pipePositions().contains(transit.destinationPipePos())) {
+                result.add(new TransitInfo(transit.id(), transit.sourcePipePos(), transit.destinationPipePos(),
+                        transit.currentItem().copy(), transit.isReturning()));
+            }
+        }
+        return result;
+    }
+
+    /** Cancels and drops one specific transit by {@link TransitInfo#id}; true if it was still in flight. */
+    boolean cancelTransit(long transitId) {
+        for (int i = 0; i < transits.size(); i++) {
+            PipeItemTransit transit = transits.get(i);
+            if (transit.id() == transitId) {
+                transit.cancelAndDrop(level);
+                transits.remove(i);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Cancels and drops every transit touching {@code network} — the "reset everything" action. */
+    void cancelTransitsTouching(LogisticsNetwork network) {
+        transits.removeIf(transit -> {
+            boolean touches = network.pipePositions().contains(transit.sourcePipePos())
+                    || network.pipePositions().contains(transit.destinationPipePos());
+            if (touches) {
+                transit.cancelAndDrop(level);
+            }
+            return touches;
+        });
+    }
+
     private void dropNetworkAt(BlockPos pos) {
         UUID id = nodeNetwork.remove(pos);
         if (id == null) {
