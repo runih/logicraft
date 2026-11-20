@@ -5,8 +5,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -16,7 +18,6 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraftforge.network.NetworkHooks;
 import net.okkara.logiflow.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logiflow.item.module.ModuleType;
 import net.okkara.logiflow.item.module.PipeModuleItem;
@@ -87,8 +88,35 @@ public class ModularPipeBlock extends PipeBlock {
     }
 
     @Override
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        InteractionResult priorityResult = super.use(state, level, pos, player, hand, hit);
+    public ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+            InteractionHand hand, BlockHitResult hit) {
+        if (supportsPriority() && player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE) {
+            if (!level.isClientSide) {
+                int newPriority = pipeBE.cyclePriority();
+                player.displayClientMessage(Component.translatable("gui.logiflow.pipe.priority", newPriority), true);
+            }
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+        if (level.isClientSide || !(level.getBlockEntity(pos) instanceof ModularPipeBlockEntity pipe)
+                || !(player instanceof ServerPlayer)) {
+            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        }
+        if (!(stack.getItem() instanceof PipeModuleItem)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (pipe.insertModule(stack)) {
+            if (!player.isCreative()) {
+                stack.shrink(1);
+            }
+        } else {
+            player.displayClientMessage(Component.translatable("gui.logiflow.modular_pipe.no_empty_slot"), true);
+        }
+        return ItemInteractionResult.sidedSuccess(false);
+    }
+
+    @Override
+    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        InteractionResult priorityResult = super.useWithoutItem(state, level, pos, player, hit);
         if (priorityResult != InteractionResult.PASS) {
             return priorityResult;
         }
@@ -97,19 +125,7 @@ public class ModularPipeBlock extends PipeBlock {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        ItemStack held = player.getItemInHand(hand);
-        if (held.getItem() instanceof PipeModuleItem) {
-            if (pipe.insertModule(held)) {
-                if (!player.isCreative()) {
-                    held.shrink(1);
-                }
-            } else {
-                player.displayClientMessage(Component.translatable("gui.logiflow.modular_pipe.no_empty_slot"), true);
-            }
-            return InteractionResult.sidedSuccess(false);
-        }
-
-        NetworkHooks.openScreen(serverPlayer, pipe, buf -> {
+        serverPlayer.openMenu(pipe, buf -> {
             buf.writeBlockPos(pos);
             buf.writeBoolean(pipe.hasModule(ModuleType.WITHDRAW));
         });

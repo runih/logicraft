@@ -2,8 +2,8 @@ package net.okkara.logiflow.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.ItemHandlerHelper;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.okkara.logiflow.config.LogiFlowConfig;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 
@@ -70,7 +70,7 @@ public final class PipeTransferLogic {
             }
             for (int slot = 0; slot < supplyInventory.getSlots() && remaining > 0; slot++) {
                 ItemStack existing = supplyInventory.getStackInSlot(slot);
-                if (existing.isEmpty() || !ItemStack.isSameItemSameTags(existing, template)) {
+                if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, template)) {
                     continue;
                 }
                 if (!network.tryConsumeEnergy(LogiFlowConfig.transferCostRF())) {
@@ -163,7 +163,7 @@ public final class PipeTransferLogic {
         int count = 0;
         for (int slot = 0; slot < inventory.getSlots(); slot++) {
             ItemStack stack = inventory.getStackInSlot(slot);
-            if (!stack.isEmpty() && ItemStack.isSameItemSameTags(stack, template)) {
+            if (!stack.isEmpty() && ItemStack.isSameItemSameComponents(stack, template)) {
                 count += stack.getCount();
             }
         }
@@ -174,7 +174,7 @@ public final class PipeTransferLogic {
                                                  BlockPos fromPos, BlockPos toPos, LogisticsNetwork network) {
         for (int slot = 0; slot < from.getSlots(); slot++) {
             ItemStack existing = from.getStackInSlot(slot);
-            if (existing.isEmpty() || !ItemStack.isSameItemSameTags(existing, template)) {
+            if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, template)) {
                 continue;
             }
             if (moveFromSlot(from, to, slot, maxItems, fromPos, toPos, network)) {

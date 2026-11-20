@@ -9,8 +9,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.items.IItemHandler;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.menu.PipeInfoMenu;
@@ -103,11 +103,10 @@ public class SupplyPipeBlockEntity extends PipeBlockEntity implements MenuProvid
         }
         List<IItemHandler> handlers = new ArrayList<>();
         for (Direction dir : inventorySides) {
-            var neighborBE = level.getBlockEntity(worldPosition.relative(dir));
-            if (neighborBE == null) {
-                continue;
+            IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, worldPosition.relative(dir), dir.getOpposite());
+            if (handler != null) {
+                handlers.add(handler);
             }
-            neighborBE.getCapability(ForgeCapabilities.ITEM_HANDLER, dir.getOpposite()).resolve().ifPresent(handlers::add);
         }
         return handlers.isEmpty() ? null : new CombinedItemHandler(handlers);
     }

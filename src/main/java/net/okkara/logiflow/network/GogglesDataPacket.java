@@ -2,10 +2,14 @@ package net.okkara.logiflow.network;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.network.NetworkEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logiflow.client.goggles.GogglesClientState;
@@ -15,14 +19,19 @@ import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * Server -> client: a few lines of text describing whatever the goggle-wearer is looking at.
  * Generic by design (not pipe-specific) so new describable block types — a Power Controller, the
  * Create Dynamo, future blocks — just add a branch in {@link #gather}, no packet shape changes.
  */
-public class GogglesDataPacket {
+public class GogglesDataPacket implements CustomPacketPayload {
+
+    public static final CustomPacketPayload.Type<GogglesDataPacket> TYPE =
+            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(LogiFlowMod.MODID, "goggles_data"));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, GogglesDataPacket> STREAM_CODEC =
+            StreamCodec.of((buf, packet) -> packet.encode(buf), GogglesDataPacket::new);
 
     private final boolean valid;
     private final List<String> lines;
@@ -32,7 +41,7 @@ public class GogglesDataPacket {
         this.lines = lines;
     }
 
-    public GogglesDataPacket(FriendlyByteBuf buf) {
+    public GogglesDataPacket(RegistryFriendlyByteBuf buf) {
         this.valid = buf.readBoolean();
         int count = buf.readVarInt();
         List<String> readLines = new ArrayList<>(count);
@@ -92,7 +101,7 @@ public class GogglesDataPacket {
                 "RF buffered: " + controller.getEnergyStored() + " / " + controller.getCapacity());
     }
 
-    public void encode(FriendlyByteBuf buf) {
+    public void encode(RegistryFriendlyByteBuf buf) {
         buf.writeBoolean(valid);
         buf.writeVarInt(lines.size());
         for (String line : lines) {
@@ -100,10 +109,13 @@ public class GogglesDataPacket {
         }
     }
 
-    public void handle(Supplier<NetworkEvent.Context> contextSupplier) {
-        NetworkEvent.Context context = contextSupplier.get();
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    public void handle(IPayloadContext context) {
         context.enqueueWork(() -> GogglesClientState.accept(this));
-        context.setPacketHandled(true);
     }
 
     public boolean valid() {

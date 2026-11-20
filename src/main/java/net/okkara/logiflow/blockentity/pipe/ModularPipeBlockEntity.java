@@ -1,6 +1,7 @@
 package net.okkara.logiflow.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -10,9 +11,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.ItemHandlerHelper;
-import net.minecraftforge.items.ItemStackHandler;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logiflow.block.pipe.ModularPipeBlock;
 import net.okkara.logiflow.item.module.ModuleType;
 import net.okkara.logiflow.item.module.PipeModuleItem;
@@ -141,7 +141,7 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
             int target;
             if (type == ModuleType.REQUEST) {
                 ItemStack filter = requestFilters.getStackInSlot(i);
-                if (filter.isEmpty() || !ItemStack.isSameItemSameTags(filter, template)) {
+                if (filter.isEmpty() || !ItemStack.isSameItemSameComponents(filter, template)) {
                     continue;
                 }
                 target = filter.getCount();
@@ -224,26 +224,26 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
             if (stack.isEmpty()) {
                 continue;
             }
-            ItemStack template = ItemHandlerHelper.copyStackWithSize(stack, inventory.getSlots() * stack.getMaxStackSize());
+            ItemStack template = stack.copyWithCount(inventory.getSlots() * stack.getMaxStackSize());
             PipeTransferLogic.tryPullMatching(template, inventory, worldPosition, network);
         }
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
-        tag.put("ModuleSlots", moduleSlots.serializeNBT());
-        tag.put("RequestFilters", requestFilters.serializeNBT());
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.put("ModuleSlots", moduleSlots.serializeNBT(registries));
+        tag.put("RequestFilters", requestFilters.serializeNBT(registries));
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         if (tag.contains("ModuleSlots")) {
-            moduleSlots.deserializeNBT(tag.getCompound("ModuleSlots"));
+            moduleSlots.deserializeNBT(registries, tag.getCompound("ModuleSlots"));
         }
         if (tag.contains("RequestFilters")) {
-            requestFilters.deserializeNBT(tag.getCompound("RequestFilters"));
+            requestFilters.deserializeNBT(registries, tag.getCompound("RequestFilters"));
         }
     }
 

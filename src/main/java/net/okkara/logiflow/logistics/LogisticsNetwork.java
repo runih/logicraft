@@ -5,9 +5,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.energy.IEnergyStorage;
-import net.minecraftforge.items.IItemHandler;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.items.IItemHandler;
 import net.minecraft.world.level.block.Block;
 import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
@@ -239,11 +239,10 @@ public final class LogisticsNetwork {
                 if (!visitedInventories.add(invPos)) {
                     continue;
                 }
-                BlockEntity neighborBE = level.getBlockEntity(invPos);
-                if (neighborBE == null || neighborBE instanceof ImprovedCraftingGridBlockEntity) {
+                if (level.getBlockEntity(invPos) instanceof ImprovedCraftingGridBlockEntity) {
                     continue;
                 }
-                IItemHandler handler = neighborBE.getCapability(ForgeCapabilities.ITEM_HANDLER, dir.getOpposite()).resolve().orElse(null);
+                IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, invPos, dir.getOpposite());
                 if (handler == null) {
                     continue;
                 }
@@ -277,7 +276,7 @@ public final class LogisticsNetwork {
                 }
                 boolean mergedIntoExisting = false;
                 for (ItemStack existing : merged) {
-                    if (ItemStack.isSameItemSameTags(existing, stack)) {
+                    if (ItemStack.isSameItemSameComponents(existing, stack)) {
                         existing.setCount(existing.getCount() + stack.getCount());
                         mergedIntoExisting = true;
                         break;
@@ -400,8 +399,7 @@ public final class LogisticsNetwork {
 
     @Nullable
     private IEnergyStorage energyAt(BlockPos pos, Direction sideFacingPipe) {
-        BlockEntity be = level.getBlockEntity(pos);
-        return be == null ? null : be.getCapability(ForgeCapabilities.ENERGY, sideFacingPipe).resolve().orElse(null);
+        return level.getCapability(Capabilities.EnergyStorage.BLOCK, pos, sideFacingPipe);
     }
 
     /**

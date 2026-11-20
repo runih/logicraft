@@ -1,0 +1,12 @@
+{
+  "type": "logiflow:pipe_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "minecraft:iron_ingot" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:glass_pane" }, "count": 1 }
+  ],
+  "result": {
+    "id": "logiflow:connection_pipe",
+    "count": 4
+  },
+  "rf_cost": 20
+}

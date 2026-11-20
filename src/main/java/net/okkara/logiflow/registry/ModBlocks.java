@@ -4,12 +4,14 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.block.controller.PowerControllerBlock;
 import net.okkara.logiflow.block.crafting.ImprovedCraftingGridBlock;
+import net.okkara.logiflow.block.fabricator.ModuleFabricatorBlock;
+import net.okkara.logiflow.block.fabricator.PipeFabricatorBlock;
 import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.DefaultPipeBlock;
 import net.okkara.logiflow.block.pipe.ExtractorPipeBlock;
@@ -23,9 +25,9 @@ import net.okkara.logiflow.block.pipe.WithdrawPipeBlock;
 public final class ModBlocks {
 
     public static final DeferredRegister<Block> BLOCKS =
-            DeferredRegister.create(ForgeRegistries.BLOCKS, LogiFlowMod.MODID);
+            DeferredRegister.create(BuiltInRegistries.BLOCK, LogiFlowMod.MODID);
 
-    public static final RegistryObject<Block> CONNECTION_PIPE = BLOCKS.register("connection_pipe",
+    public static final DeferredHolder<Block, Block> CONNECTION_PIPE = BLOCKS.register("connection_pipe",
             () -> new ConnectionPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(1.5f)
@@ -33,7 +35,7 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(ConnectionPipeBlock.CONNECTED) ? 4 : 0)));
 
-    public static final RegistryObject<Block> ROUTING_PIPE = BLOCKS.register("routing_pipe",
+    public static final DeferredHolder<Block, Block> ROUTING_PIPE = BLOCKS.register("routing_pipe",
             () -> new RoutingPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(1.5f)
@@ -41,7 +43,7 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(RoutingPipeBlock.POWERED) ? 4 : 0)));
 
-    public static final RegistryObject<Block> REQUEST_PIPE = BLOCKS.register("request_pipe",
+    public static final DeferredHolder<Block, Block> REQUEST_PIPE = BLOCKS.register("request_pipe",
             () -> new RequestPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(1.5f)
@@ -49,7 +51,7 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
 
-    public static final RegistryObject<Block> SUPPLY_PIPE = BLOCKS.register("supply_pipe",
+    public static final DeferredHolder<Block, Block> SUPPLY_PIPE = BLOCKS.register("supply_pipe",
             () -> new SupplyPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(1.5f)
@@ -57,7 +59,7 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
 
-    public static final RegistryObject<Block> WITHDRAW_PIPE = BLOCKS.register("withdraw_pipe",
+    public static final DeferredHolder<Block, Block> WITHDRAW_PIPE = BLOCKS.register("withdraw_pipe",
             () -> new WithdrawPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(1.5f)
@@ -65,7 +67,7 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(WithdrawPipeBlock.POWERED) ? 4 : 0)));
 
-    public static final RegistryObject<Block> EXTRACTOR_PIPE = BLOCKS.register("extractor_pipe",
+    public static final DeferredHolder<Block, Block> EXTRACTOR_PIPE = BLOCKS.register("extractor_pipe",
             () -> new ExtractorPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(1.5f)
@@ -73,7 +75,7 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
 
-    public static final RegistryObject<Block> DEFAULT_PIPE = BLOCKS.register("default_pipe",
+    public static final DeferredHolder<Block, Block> DEFAULT_PIPE = BLOCKS.register("default_pipe",
             () -> new DefaultPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(1.5f)
@@ -81,7 +83,7 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
 
-    public static final RegistryObject<Block> MODULAR_PIPE_MK1 = BLOCKS.register("modular_pipe_mk1",
+    public static final DeferredHolder<Block, Block> MODULAR_PIPE_MK1 = BLOCKS.register("modular_pipe_mk1",
             () -> new ModularPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(1.5f)
@@ -89,7 +91,7 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0), 2));
 
-    public static final RegistryObject<Block> MODULAR_PIPE_MK2 = BLOCKS.register("modular_pipe_mk2",
+    public static final DeferredHolder<Block, Block> MODULAR_PIPE_MK2 = BLOCKS.register("modular_pipe_mk2",
             () -> new ModularPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(1.5f)
@@ -97,7 +99,7 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0), 3));
 
-    public static final RegistryObject<Block> MODULAR_PIPE_MK3 = BLOCKS.register("modular_pipe_mk3",
+    public static final DeferredHolder<Block, Block> MODULAR_PIPE_MK3 = BLOCKS.register("modular_pipe_mk3",
             () -> new ModularPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(1.5f)
@@ -105,7 +107,7 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0), 4));
 
-    public static final RegistryObject<Block> MODULAR_PIPE_MK4 = BLOCKS.register("modular_pipe_mk4",
+    public static final DeferredHolder<Block, Block> MODULAR_PIPE_MK4 = BLOCKS.register("modular_pipe_mk4",
             () -> new ModularPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(1.5f)
@@ -113,18 +115,30 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0), 5));
 
-    public static final RegistryObject<Block> POWER_CONTROLLER = BLOCKS.register("power_controller",
+    public static final DeferredHolder<Block, Block> POWER_CONTROLLER = BLOCKS.register("power_controller",
             () -> new PowerControllerBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(3.0f, 5.0f)
                     .sound(SoundType.METAL)
                     .lightLevel(state -> state.getValue(PowerControllerBlock.CHARGE) / 2)));
 
-    public static final RegistryObject<Block> IMPROVED_CRAFTING_GRID = BLOCKS.register("improved_crafting_grid",
+    public static final DeferredHolder<Block, Block> IMPROVED_CRAFTING_GRID = BLOCKS.register("improved_crafting_grid",
             () -> new ImprovedCraftingGridBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WOOD)
                     .strength(2.5f)
                     .sound(SoundType.WOOD)));
+
+    public static final DeferredHolder<Block, Block> PIPE_FABRICATOR = BLOCKS.register("pipe_fabricator",
+            () -> new PipeFabricatorBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0f)
+                    .sound(SoundType.METAL)));
+
+    public static final DeferredHolder<Block, Block> MODULE_FABRICATOR = BLOCKS.register("module_fabricator",
+            () -> new ModuleFabricatorBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0f)
+                    .sound(SoundType.METAL)));
 
     private ModBlocks() {
     }

@@ -6,7 +6,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.StringRepresentable;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -15,7 +14,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -27,8 +25,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logiflow.config.LogiFlowConfig;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
@@ -133,7 +131,7 @@ public abstract class PipeBlock extends Block implements EntityBlock {
      */
     public static boolean neighborIsInset(BlockGetter level, BlockPos neighborPos, Direction faceTowardPipe) {
         BlockState neighborState = level.getBlockState(neighborPos);
-        ResourceLocation id = ForgeRegistries.BLOCKS.getKey(neighborState.getBlock());
+        ResourceLocation id = BuiltInRegistries.BLOCK.getKey(neighborState.getBlock());
         if (id != null && LogiFlowConfig.isConfiguredInsetBlock(id.toString())) {
             return true;
         }
@@ -178,7 +176,7 @@ public abstract class PipeBlock extends Block implements EntityBlock {
      * InteractionResult#PASS}.
      */
     @Override
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (supportsPriority() && player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE) {
             if (!level.isClientSide) {
                 int newPriority = pipeBE.cyclePriority();
@@ -223,16 +221,17 @@ public abstract class PipeBlock extends Block implements EntityBlock {
         if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
             return true;
         }
-        BlockEntity neighborBE = level.getBlockEntity(neighborPos);
-        if (neighborBE == null) {
+        // Capability lookups need the full Level, not just BlockGetter — but both call sites
+        // (getStateForPlacement, updateShape) always pass a real Level/LevelAccessor at runtime.
+        if (!(level instanceof Level realLevel)) {
             return false;
         }
         if (supportsInventoryAttachment()
-                && neighborBE.getCapability(ForgeCapabilities.ITEM_HANDLER, direction.getOpposite()).isPresent()) {
+                && realLevel.getCapability(Capabilities.ItemHandler.BLOCK, neighborPos, direction.getOpposite()) != null) {
             return true;
         }
         return supportsControllerAttachment()
-                && neighborBE.getCapability(ForgeCapabilities.ENERGY, direction.getOpposite()).isPresent();
+                && realLevel.getCapability(Capabilities.EnergyStorage.BLOCK, neighborPos, direction.getOpposite()) != null;
     }
 
     @Override

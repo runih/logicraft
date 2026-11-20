@@ -7,6 +7,6 @@ import net.minecraft.world.item.Item;
 public class DebugGogglesItem extends ArmorItem {
 
     public DebugGogglesItem(Item.Properties properties) {
-        super(GogglesArmorMaterial.INSTANCE, ArmorItem.Type.HELMET, properties);
+        super(GogglesArmorMaterial.GOGGLES, ArmorItem.Type.HELMET, properties);
     }
 }

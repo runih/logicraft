@@ -1,0 +1,13 @@
+{
+  "type": "logiflow:pipe_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "logiflow:modular_pipe_mk3" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:diamond" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:redstone" }, "count": 1 }
+  ],
+  "result": {
+    "id": "logiflow:modular_pipe_mk4",
+    "count": 1
+  },
+  "rf_cost": 180
+}

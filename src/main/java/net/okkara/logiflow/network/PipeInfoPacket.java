@@ -3,21 +3,30 @@ package net.okkara.logiflow.network;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.logistics.RouteEntry;
 import net.okkara.logiflow.menu.PipeInfoCapableMenu;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * Server -> client: one pipe's current priority, pass-through count, and routing table, pushed
  * periodically to whoever has that pipe's info panel open — see {@code
  * PipeBlockEntity#tickInfoSnapshot}.
  */
-public class PipeInfoPacket {
+public class PipeInfoPacket implements CustomPacketPayload {
+
+    public static final CustomPacketPayload.Type<PipeInfoPacket> TYPE =
+            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(LogiFlowMod.MODID, "pipe_info"));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, PipeInfoPacket> STREAM_CODEC =
+            StreamCodec.of((buf, packet) -> packet.encode(buf), PipeInfoPacket::new);
 
     private final BlockPos pipePos;
     private final int priority;
@@ -31,7 +40,7 @@ public class PipeInfoPacket {
         this.routingTable = routingTable;
     }
 
-    public PipeInfoPacket(FriendlyByteBuf buf) {
+    public PipeInfoPacket(RegistryFriendlyByteBuf buf) {
         this.pipePos = buf.readBlockPos();
         this.priority = buf.readVarInt();
         this.itemsRouted = buf.readVarInt();
@@ -47,7 +56,7 @@ public class PipeInfoPacket {
         this.routingTable = entries;
     }
 
-    public void encode(FriendlyByteBuf buf) {
+    public void encode(RegistryFriendlyByteBuf buf) {
         buf.writeBlockPos(pipePos);
         buf.writeVarInt(priority);
         buf.writeVarInt(itemsRouted);
@@ -60,8 +69,12 @@ public class PipeInfoPacket {
         }
     }
 
-    public void handle(Supplier<NetworkEvent.Context> contextSupplier) {
-        NetworkEvent.Context context = contextSupplier.get();
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    public void handle(IPayloadContext context) {
         context.enqueueWork(() -> {
             if (Minecraft.getInstance().player != null
                     && Minecraft.getInstance().player.containerMenu instanceof PipeInfoCapableMenu menu
@@ -69,6 +82,5 @@ public class PipeInfoPacket {
                 menu.setPipeInfo(priority, itemsRouted, routingTable);
             }
         });
-        context.setPacketHandled(true);
     }
 }

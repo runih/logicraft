@@ -1,7 +1,7 @@
 plugins {
     id 'idea'
     id 'java-library'
-    id 'net.neoforged.moddev.legacyforge' version '2.0.148'
+    id 'net.neoforged.moddev' version '2.0.148'
 }
 
 tasks.named('wrapper', Wrapper).configure {
@@ -14,18 +14,22 @@ group = mod_group_id
 repositories {
     mavenLocal()
     maven { url = "https://maven.createmod.net" } // Create, Ponder, Flywheel
-    maven { url = "https://maven.ithundxr.dev/mirror" } // Registrate
+    maven { url = "https://maven.blamejared.com" } // JEI
+    exclusiveContent {
+        forRepository { maven { url = "https://api.modrinth.com/maven" } } // MezzConfig, a JEI dependency
+        filter { includeGroup("maven.modrinth") }
+    }
 }
 
 base {
     archivesName = mod_id
 }
 
-// Mojang ships Java 17 to end users on 1.20.1.
-java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+// Mojang ships Java 21 to end users starting in 1.20.5.
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 
-legacyForge {
-    version = project.minecraft_version + '-' + project.forge_version
+neoForge {
+    version = project.neo_version
 
     parchment {
         mappingsVersion = project.parchment_mappings_version
@@ -35,13 +39,13 @@ legacyForge {
     runs {
         client {
             client()
-            systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
         server {
             server()
             programArgument '--nogui'
-            systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
         data {
@@ -64,37 +68,40 @@ legacyForge {
     }
 }
 
-// Include datagen output as a resource source (used from Phase 4 onward).
+// Include datagen output as a resource source.
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
-// Lets mod jars be declared as compile-time-only / remapped test dependencies later
-// (e.g. optional interop with tech mods) without this mod depending on them at runtime.
+// Lets mod jars be declared as compile-time-only / dev-only dependencies without this mod
+// depending on them at runtime. Native ModDevGradle needs no separate remapping step for this
+// (unlike the legacyforge/Forge setup it replaces), so this is just a plain Gradle configuration.
 configurations {
     runtimeClasspath.extendsFrom localRuntime
-}
-obfuscation {
-    createRemappingConfiguration(configurations.localRuntime)
 }
 
 dependencies {
     // Optional Create integration (see src/main/java/net/okkara/logiflow/integration/create) —
-    // gated at runtime behind ModList.isLoaded("create"), see mods.toml for the soft dependency.
-    modImplementation("com.simibubi.create:create-${minecraft_version}:${create_version}:slim") { transitive = false }
-    modImplementation("net.createmod.ponder:Ponder-Forge-${minecraft_version}:${ponder_version}")
-    modCompileOnly("dev.engine-room.flywheel:flywheel-forge-api-${minecraft_version}:${flywheel_version}")
-    modRuntimeOnly("dev.engine-room.flywheel:flywheel-forge-${minecraft_version}:${flywheel_version}")
-    modImplementation("com.tterrag.registrate:Registrate:${registrate_version}")
-    compileOnly(annotationProcessor("io.github.llamalad7:mixinextras-common:0.4.1"))
-    implementation("io.github.llamalad7:mixinextras-forge:0.4.1")
+    // gated at runtime behind ModList.isLoaded("create"), see the mods.toml template for the soft
+    // dependency. No "-slim" classifier needed on NeoForge's Create build (unlike Forge's).
+    implementation("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
+    implementation("net.createmod.ponder:Ponder-NeoForge-${minecraft_version}:${ponder_version}")
+    compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-${minecraft_version}:${flywheel_version}")
+    runtimeOnly("dev.engine-room.flywheel:flywheel-neoforge-${minecraft_version}:${flywheel_version}")
+
+    // Optional JEI integration (see src/main/java/net/okkara/logiflow/integration/jei) — the rest of
+    // the mod works without JEI present; the plugin only loads when JEI itself is.
+    compileOnly("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
+    compileOnly("mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}")
+    runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}")
+    runtimeOnly("maven.modrinth:mezzconfig:${mezzconfig_version}")
 }
 
-// Expands ${...} placeholders in src/main/templates into real metadata files (mods.toml, pack.mcmeta).
+// Expands ${...} placeholders in src/main/templates into real metadata files (neoforge.mods.toml, pack.mcmeta).
 var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
     var replaceProperties = [
             minecraft_version      : minecraft_version,
             minecraft_version_range: minecraft_version_range,
-            forge_version          : forge_version,
-            forge_version_range    : forge_version_range,
+            neo_version            : neo_version,
+            neo_version_range      : neo_version_range,
             loader_version_range   : loader_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
@@ -109,7 +116,7 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
     into "build/generated/sources/modMetadata"
 }
 sourceSets.main.resources.srcDir generateModMetadata
-legacyForge.ideSyncTask generateModMetadata
+neoForge.ideSyncTask generateModMetadata
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'

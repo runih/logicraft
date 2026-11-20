@@ -1,0 +1,12 @@
+{
+  "type": "logiflow:module_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "minecraft:redstone" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:stick" }, "count": 1 }
+  ],
+  "result": {
+    "id": "logiflow:default_module",
+    "count": 1
+  },
+  "rf_cost": 20
+}

@@ -1,30 +1,29 @@
 package net.okkara.logiflow.client.goggles;
 
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.LayeredDraw;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.client.gui.overlay.ForgeGui;
-import net.minecraftforge.client.gui.overlay.IGuiOverlay;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logiflow.item.goggles.DebugGogglesItem;
 import net.okkara.logiflow.network.GogglesDataPacket;
 import net.okkara.logiflow.network.GogglesQueryPacket;
-import net.okkara.logiflow.network.LogiFlowNetworking;
 
 import javax.annotation.Nullable;
 
 /** Raytraces the player's look target each frame; while wearing the goggles, shows a live readout. */
-public enum GogglesOverlay implements IGuiOverlay {
+public enum GogglesOverlay implements LayeredDraw.Layer {
     INSTANCE;
 
     @Nullable
     private BlockPos lastQueriedPos;
 
     @Override
-    public void render(ForgeGui gui, GuiGraphics graphics, float partialTick, int screenWidth, int screenHeight) {
+    public void render(GuiGraphics graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || !(mc.player.getItemBySlot(EquipmentSlot.HEAD).getItem() instanceof DebugGogglesItem)) {
             lastQueriedPos = null;
@@ -38,7 +37,7 @@ public enum GogglesOverlay implements IGuiOverlay {
         BlockPos pos = blockHit.getBlockPos();
         if (!pos.equals(lastQueriedPos)) {
             lastQueriedPos = pos;
-            LogiFlowNetworking.CHANNEL.send(PacketDistributor.SERVER.noArg(), new GogglesQueryPacket(pos));
+            PacketDistributor.sendToServer(new GogglesQueryPacket(pos));
         }
 
         GogglesDataPacket data = GogglesClientState.latest();
@@ -47,7 +46,7 @@ public enum GogglesOverlay implements IGuiOverlay {
         }
 
         int x = 6;
-        int y = screenHeight / 2 - (data.lines().size() * 5);
+        int y = graphics.guiHeight() / 2 - (data.lines().size() * 5);
         int lineHeight = 10;
 
         for (int i = 0; i < data.lines().size(); i++) {

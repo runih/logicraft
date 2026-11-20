@@ -2,22 +2,22 @@ package net.okkara.logiflow.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.logistics.RouteEntry;
 import net.okkara.logiflow.menu.PipeInfoCapableMenu;
-import net.okkara.logiflow.network.LogiFlowNetworking;
 import net.okkara.logiflow.network.PipeInfoPacket;
 
 import javax.annotation.Nullable;
@@ -74,15 +74,15 @@ public abstract class PipeBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
         tag.putInt("Priority", priority);
         tag.putInt("ItemsRouted", itemsRouted);
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         priority = tag.getInt("Priority");
         itemsRouted = tag.getInt("ItemsRouted");
     }
@@ -114,8 +114,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
         List<RouteEntry> table = network == null ? List.of() : network.routingTableFrom(worldPosition);
         for (ServerPlayer player : serverLevel.players()) {
             if (player.containerMenu instanceof PipeInfoCapableMenu menu && worldPosition.equals(menu.pipePos())) {
-                LogiFlowNetworking.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
-                        new PipeInfoPacket(worldPosition, priority, itemsRouted, table));
+                PacketDistributor.sendToPlayer(player, new PipeInfoPacket(worldPosition, priority, itemsRouted, table));
             }
         }
     }
@@ -131,12 +130,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
         if (level == null || inventorySide == null) {
             return null;
         }
-        BlockPos neighborPos = worldPosition.relative(inventorySide);
-        var neighborBE = level.getBlockEntity(neighborPos);
-        if (neighborBE == null) {
-            return null;
-        }
-        return neighborBE.getCapability(ForgeCapabilities.ITEM_HANDLER, inventorySide.getOpposite()).resolve().orElse(null);
+        return level.getCapability(Capabilities.ItemHandler.BLOCK, worldPosition.relative(inventorySide), inventorySide.getOpposite());
     }
 
     /**
@@ -262,7 +256,6 @@ public abstract class PipeBlockEntity extends BlockEntity {
         if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
             return false;
         }
-        var neighborBE = level.getBlockEntity(neighborPos);
-        return neighborBE != null && neighborBE.getCapability(ForgeCapabilities.ITEM_HANDLER, dir.getOpposite()).isPresent();
+        return level.getCapability(Capabilities.ItemHandler.BLOCK, neighborPos, dir.getOpposite()) != null;
     }
 }

@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "G": { "item": "minecraft:glass_pane" },
+    "L": { "item": "minecraft:lapis_lazuli" },
+    "D": { "item": "minecraft:diamond" },
+    "R": { "item": "minecraft:redstone_block" }
+  },
+  "pattern": [
+    "IGI",
+    "LDL",
+    "IRI"
+  ],
+  "result": {
+    "id": "logiflow:power_controller",
+    "count": 1
+  }
+}

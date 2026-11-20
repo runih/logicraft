@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.okkara.logiflow.menu.PipeInfoMenu;
 import net.okkara.logiflow.network.AdjustPriorityPacket;
-import net.okkara.logiflow.network.LogiFlowNetworking;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * The read-only inspector for Routing/Supply/Extractor/Default pipes — no functional slots of its
@@ -51,7 +51,7 @@ public class PipeInfoScreen extends AbstractContainerScreen<PipeInfoMenu> {
     }
 
     private void adjustPriority(int delta) {
-        LogiFlowNetworking.CHANNEL.sendToServer(new AdjustPriorityPacket(menu.pipePos(), delta));
+        PacketDistributor.sendToServer(new AdjustPriorityPacket(menu.pipePos(), delta));
     }
 
     @Override

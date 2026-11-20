@@ -2,7 +2,6 @@ package net.okkara.logiflow.block.pipe;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -14,7 +13,6 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraftforge.network.NetworkHooks;
 import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
@@ -59,13 +57,13 @@ public class RequestPipeBlock extends PipeBlock {
     }
 
     @Override
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        InteractionResult priorityResult = super.use(state, level, pos, player, hand, hit);
+    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        InteractionResult priorityResult = super.useWithoutItem(state, level, pos, player, hit);
         if (priorityResult != InteractionResult.PASS) {
             return priorityResult;
         }
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof RequestPipeBlockEntity pipe) {
-            NetworkHooks.openScreen((ServerPlayer) player, pipe, pos);
+            ((ServerPlayer) player).openMenu(pipe, pos);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

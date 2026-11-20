@@ -5,7 +5,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.CraftingContainer;
 import net.minecraft.world.inventory.ResultSlot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandler;
 
 /**
  * Same as vanilla's {@link ResultSlot}, except after the normal ingredient consumption it tries to
@@ -49,7 +49,7 @@ final class BufferFedResultSlot extends ResultSlot {
     private ItemStack extractOneMatching(ItemStack template) {
         for (int slot = 0; slot < buffer.getSlots(); slot++) {
             ItemStack existing = buffer.getStackInSlot(slot);
-            if (existing.isEmpty() || !ItemStack.isSameItemSameTags(existing, template)) {
+            if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, template)) {
                 continue;
             }
             ItemStack extracted = buffer.extractItem(slot, 1, false);

@@ -1,0 +1,39 @@
+modLoader="javafml" #mandatory
+loaderVersion="${loader_version_range}" #mandatory
+license="${mod_license}"
+
+[[mods]] #mandatory
+modId="${mod_id}" #mandatory
+version="${mod_version}" #mandatory
+displayName="${mod_name}" #mandatory
+authors="${mod_authors}" #optional
+description='''${mod_description}'''
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="${neo_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+# Optional: enables the Create Dynamo (torque -> RF). The rest of the mod works without Create.
+[[dependencies.${mod_id}]]
+    modId="create"
+    type="optional"
+    versionRange="[6.0.9,6.1.0)"
+    ordering="AFTER"
+    side="BOTH"
+
+# Optional: Improved Crafting Grid recipe-transfer support. The rest of the mod works without JEI.
+[[dependencies.${mod_id}]]
+    modId="jei"
+    type="optional"
+    ordering="AFTER"
+    side="CLIENT"

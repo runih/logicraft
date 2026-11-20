@@ -1,7 +1,7 @@
 package net.okkara.logiflow.menu;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -13,9 +13,10 @@ import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.items.SlotItemHandler;
+import net.neoforged.neoforge.items.SlotItemHandler;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.registry.ModMenus;
 
@@ -40,6 +41,9 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     private static final int BUFFER_SLOT_COUNT = 18;
     /** Where the "send back to the network" slot sits in this menu's slot list — right after the buffer. */
     public static final int INSERT_SLOT_INDEX = GRID_SLOT_START + GRID_SLOT_COUNT + BUFFER_SLOT_COUNT;
+    /** Where the player's own inventory (main + hotbar) starts in this menu's slot list — see {@code JeiLogiFlowPlugin}. */
+    public static final int PLAYER_INVENTORY_SLOT_START = INSERT_SLOT_INDEX + 1;
+    public static final int PLAYER_INVENTORY_SLOT_COUNT = 36;
 
     private final ImprovedCraftingGridBlockEntity terminal;
     private final PersistentCraftingContainer craftingContainer;
@@ -49,9 +53,9 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     private final BlockPos withdrawPipePos;
     private List<ItemStack> networkInventory = List.of();
 
-    public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, FriendlyByteBuf extraData) {
+    public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, resolveTerminal(playerInventory, extraData.readBlockPos()),
-                extraData.readNullable(FriendlyByteBuf::readBlockPos));
+                extraData.readNullable(buf -> buf.readBlockPos()));
     }
 
     public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal) {
@@ -86,7 +90,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             }
         }
 
-        addSlot(new SlotItemHandler(terminal.insertSlot(), 0, gridLeft + 94, gridTop + 36));
+        // Sits directly above the buffer's first column — the screen draws a downward arrow
+        // between the two, so it reads as "drop an item here to send it down into network storage"
+        // instead of looking like a second crafting output next to the result slot.
+        addSlot(new SlotItemHandler(terminal.insertSlot(), 0, bufferLeft, gridTop + 36));
 
         int invLeft = craftOffsetX + 8;
         int invTop = 150;
@@ -145,11 +152,11 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         }
         Level level = player.level();
         ItemStack result = ItemStack.EMPTY;
-        Optional<CraftingRecipe> match = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, craftingContainer, level);
+        Optional<RecipeHolder<CraftingRecipe>> match = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, craftingContainer.asCraftInput(), level);
         if (match.isPresent()) {
-            CraftingRecipe recipe = match.get();
+            RecipeHolder<CraftingRecipe> recipe = match.get();
             if (resultContainer.setRecipeUsed(level, serverPlayer, recipe)) {
-                ItemStack assembled = recipe.assemble(craftingContainer, level.registryAccess());
+                ItemStack assembled = recipe.value().assemble(craftingContainer.asCraftInput(), level.registryAccess());
                 if (assembled.isItemEnabled(level.enabledFeatures())) {
                     result = assembled;
                 }

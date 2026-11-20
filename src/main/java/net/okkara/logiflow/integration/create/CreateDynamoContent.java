@@ -13,9 +13,11 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.registry.ModBlockEntities;
 import net.okkara.logiflow.registry.ModBlocks;
 import net.okkara.logiflow.registry.ModItems;
@@ -29,7 +31,7 @@ final class CreateDynamoContent {
     // Flat stress cost so the dynamo behaves like a real load on the kinetic network, not free power.
     private static final double STRESS_IMPACT = 8.0;
 
-    static final RegistryObject<Block> CREATE_DYNAMO = ModBlocks.BLOCKS.register("create_dynamo",
+    static final DeferredHolder<Block, Block> CREATE_DYNAMO = ModBlocks.BLOCKS.register("create_dynamo",
             () -> new CreateDynamoBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.GOLD)
                     .strength(3.5f, 6.0f)
@@ -37,10 +39,10 @@ final class CreateDynamoContent {
                     .requiresCorrectToolForDrops()
                     .lightLevel(state -> state.getValue(CreateDynamoBlock.LIT) ? 10 : 0)));
 
-    static final RegistryObject<Item> CREATE_DYNAMO_ITEM = ModItems.ITEMS.register("create_dynamo",
+    static final DeferredHolder<Item, Item> CREATE_DYNAMO_ITEM = ModItems.ITEMS.register("create_dynamo",
             () -> new BlockItem(CREATE_DYNAMO.get(), new Item.Properties()));
 
-    static final RegistryObject<BlockEntityType<CreateDynamoBlockEntity>> CREATE_DYNAMO_BLOCK_ENTITY =
+    static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CreateDynamoBlockEntity>> CREATE_DYNAMO_BLOCK_ENTITY =
             ModBlockEntities.BLOCK_ENTITY_TYPES.register("create_dynamo",
                     () -> BlockEntityType.Builder.of(CreateDynamoBlockEntity::new, CREATE_DYNAMO.get()).build(null));
 
@@ -57,6 +59,16 @@ final class CreateDynamoContent {
 
     static void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> BlockStressValues.IMPACTS.register(CREATE_DYNAMO.get(), () -> STRESS_IMPACT));
+    }
+
+    /**
+     * Registered only when Create is loaded (see {@link CreateIntegration#init}) — unlike {@link
+     * net.okkara.logiflow.registry.ModCapabilities}, which handles every capability this mod
+     * exposes unconditionally.
+     */
+    static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, CREATE_DYNAMO_BLOCK_ENTITY.get(),
+                (be, side) -> be.energyStorageForSide(side));
     }
 
     /**

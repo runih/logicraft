@@ -1,16 +1,21 @@
 package net.okkara.logiflow.network;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.world.item.component.CustomData;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.blockentity.pipe.PipeTransferLogic;
 import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
@@ -18,7 +23,6 @@ import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.menu.WithdrawCapableMenu;
 
 import javax.annotation.Nullable;
-import java.util.function.Supplier;
 
 /**
  * Client -> server: "withdraw up to {@code count} of this item." The server never trusts the
@@ -26,7 +30,13 @@ import java.util.function.Supplier;
  * network's current contents itself and clamps to whatever's actually there, same as it would for
  * any other player action that could be stale by the time it arrives.
  */
-public class WithdrawRequestPacket {
+public class WithdrawRequestPacket implements CustomPacketPayload {
+
+    public static final CustomPacketPayload.Type<WithdrawRequestPacket> TYPE =
+            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(LogiFlowMod.MODID, "withdraw_request"));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, WithdrawRequestPacket> STREAM_CODEC =
+            StreamCodec.of((buf, packet) -> packet.encode(buf), WithdrawRequestPacket::new);
 
     private final BlockPos pipePos;
     private final ResourceLocation itemId;
@@ -41,25 +51,28 @@ public class WithdrawRequestPacket {
         this.requestedCount = requestedCount;
     }
 
-    public WithdrawRequestPacket(FriendlyByteBuf buf) {
+    public WithdrawRequestPacket(RegistryFriendlyByteBuf buf) {
         this.pipePos = buf.readBlockPos();
         this.itemId = buf.readResourceLocation();
         this.tag = buf.readNbt();
         this.requestedCount = buf.readVarInt();
     }
 
-    public void encode(FriendlyByteBuf buf) {
+    public void encode(RegistryFriendlyByteBuf buf) {
         buf.writeBlockPos(pipePos);
         buf.writeResourceLocation(itemId);
         buf.writeNbt(tag);
         buf.writeVarInt(requestedCount);
     }
 
-    public void handle(Supplier<NetworkEvent.Context> contextSupplier) {
-        NetworkEvent.Context context = contextSupplier.get();
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    public void handle(IPayloadContext context) {
         context.enqueueWork(() -> {
-            ServerPlayer player = context.getSender();
-            if (player == null || requestedCount <= 0
+            if (!(context.player() instanceof ServerPlayer player) || requestedCount <= 0
                     || !(player.containerMenu instanceof WithdrawCapableMenu menu) || !pipePos.equals(menu.withdrawPipePos())) {
                 return;
             }
@@ -70,18 +83,18 @@ public class WithdrawRequestPacket {
             if (network == null) {
                 return;
             }
-            Item item = ForgeRegistries.ITEMS.getValue(itemId);
+            Item item = BuiltInRegistries.ITEM.get(itemId);
             if (item == null) {
                 return;
             }
             ItemStack template = new ItemStack(item);
             if (tag != null) {
-                template.setTag(tag);
+                template.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
             }
 
             int available = 0;
             for (ItemStack entry : network.aggregatedInventory()) {
-                if (ItemStack.isSameItemSameTags(entry, template)) {
+                if (ItemStack.isSameItemSameComponents(entry, template)) {
                     available = entry.getCount();
                     break;
                 }
@@ -101,6 +114,5 @@ public class WithdrawRequestPacket {
                 pipeBE.sendInventorySnapshot(player);
             }
         });
-        context.setPacketHandled(true);
     }
 }

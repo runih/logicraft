@@ -1,9 +1,9 @@
 package net.okkara.logiflow.integration.create;
 
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModList;
 import net.okkara.logiflow.registry.ModCreativeTabs;
 
 import java.util.List;
@@ -40,12 +40,13 @@ public final class CreateIntegration {
         CreateDynamoContent.ensureRegistered();
         modEventBus.addListener(CreateDynamoContent::commonSetup);
         modEventBus.addListener(CreateDynamoContent::onClientSetup);
+        modEventBus.addListener(CreateDynamoContent::registerCapabilities);
         modEventBus.addListener(CreateIntegration::addToCreativeTab);
     }
 
     private static void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == ModCreativeTabs.LOGIFLOW_TAB.getKey()) {
-            event.accept(CreateDynamoContent.CREATE_DYNAMO_ITEM);
+            event.accept(CreateDynamoContent.CREATE_DYNAMO_ITEM.get());
         }
     }
 

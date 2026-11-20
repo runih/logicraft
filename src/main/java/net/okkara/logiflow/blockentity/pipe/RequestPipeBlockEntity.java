@@ -1,6 +1,7 @@
 package net.okkara.logiflow.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -10,8 +11,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.ItemStackHandler;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
@@ -61,7 +62,7 @@ public class RequestPipeBlockEntity extends PipeBlockEntity implements MenuProvi
         }
         for (int slot = 0; slot < FILTER_SLOT_COUNT; slot++) {
             ItemStack filter = filterSlots.getStackInSlot(slot);
-            if (filter.isEmpty() || !ItemStack.isSameItemSameTags(filter, template)) {
+            if (filter.isEmpty() || !ItemStack.isSameItemSameComponents(filter, template)) {
                 continue;
             }
             return filter.getCount() - PipeTransferLogic.countMatching(inventory, template)
@@ -110,16 +111,16 @@ public class RequestPipeBlockEntity extends PipeBlockEntity implements MenuProvi
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
-        tag.put("FilterSlots", filterSlots.serializeNBT());
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.put("FilterSlots", filterSlots.serializeNBT(registries));
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         if (tag.contains("FilterSlots")) {
-            filterSlots.deserializeNBT(tag.getCompound("FilterSlots"));
+            filterSlots.deserializeNBT(registries, tag.getCompound("FilterSlots"));
         }
     }
 

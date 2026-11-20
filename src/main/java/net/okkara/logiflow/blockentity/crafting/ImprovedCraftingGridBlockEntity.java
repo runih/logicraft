@@ -2,6 +2,7 @@ package net.okkara.logiflow.blockentity.crafting;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -16,21 +17,17 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.ItemStackHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
 import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
 import net.okkara.logiflow.menu.PersistentCraftingContainer;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
-import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.Optional;
 
@@ -46,7 +43,6 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
             syncToClients();
         }
     };
-    private final LazyOptional<IItemHandler> bufferCapability = LazyOptional.of(() -> buffer);
 
     /**
      * Not exposed as a generic {@code ITEM_HANDLER} capability like {@link #buffer} — reaching the
@@ -113,8 +109,8 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         for (int i = 0; i < GRID_SIZE; i++) {
             lastMatchedSnapshot.set(i, craftingGrid.get(i).copy());
         }
-        Optional<CraftingRecipe> match = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, matchingView, level);
-        cachedResult = match.map(recipe -> recipe.assemble(matchingView, level.registryAccess())).orElse(ItemStack.EMPTY);
+        Optional<RecipeHolder<CraftingRecipe>> match = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, matchingView.asCraftInput(), level);
+        cachedResult = match.map(holder -> holder.value().assemble(matchingView.asCraftInput(), level.registryAccess())).orElse(ItemStack.EMPTY);
         return cachedResult;
     }
 
@@ -128,8 +124,8 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
-        return saveWithoutMetadata();
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return saveWithoutMetadata(registries);
     }
 
     @Override
@@ -160,37 +156,22 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     }
 
     @Override
-    @Nonnull
-    public <T> LazyOptional<T> getCapability(Capability<T> cap, @Nullable Direction side) {
-        if (cap == ForgeCapabilities.ITEM_HANDLER) {
-            return bufferCapability.cast();
-        }
-        return super.getCapability(cap, side);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        ContainerHelper.saveAllItems(tag, craftingGrid, registries);
+        tag.put("Buffer", buffer.serializeNBT(registries));
+        tag.put("InsertSlot", insertSlot.serializeNBT(registries));
     }
 
     @Override
-    public void invalidateCaps() {
-        super.invalidateCaps();
-        bufferCapability.invalidate();
-    }
-
-    @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
-        ContainerHelper.saveAllItems(tag, craftingGrid);
-        tag.put("Buffer", buffer.serializeNBT());
-        tag.put("InsertSlot", insertSlot.serializeNBT());
-    }
-
-    @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
-        ContainerHelper.loadAllItems(tag, craftingGrid);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        ContainerHelper.loadAllItems(tag, craftingGrid, registries);
         if (tag.contains("Buffer")) {
-            buffer.deserializeNBT(tag.getCompound("Buffer"));
+            buffer.deserializeNBT(registries, tag.getCompound("Buffer"));
         }
         if (tag.contains("InsertSlot")) {
-            insertSlot.deserializeNBT(tag.getCompound("InsertSlot"));
+            insertSlot.deserializeNBT(registries, tag.getCompound("InsertSlot"));
         }
     }
 

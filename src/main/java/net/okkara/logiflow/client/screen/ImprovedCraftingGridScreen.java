@@ -3,20 +3,24 @@ package net.okkara.logiflow.client.screen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
-import net.okkara.logiflow.network.LogiFlowNetworking;
 import net.okkara.logiflow.network.WithdrawRequestPacket;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -27,7 +31,10 @@ import java.util.Set;
  * No background texture, same hand-drawn approach as {@code WithdrawPipeScreen} — the crafting
  * grid, buffer and player inventory are drawn as plain slot cells, and when the menu reports a
  * Withdraw pipe is attached ({@link ImprovedCraftingGridMenu#hasWithdrawPipe}), a left-hand panel
- * reuses that same search/withdraw grid pattern.
+ * reuses that same search/withdraw grid pattern. That panel can grow past its normal bounds in two
+ * independent directions — more columns to the left ({@link #expandedWidth}) and more rows
+ * downward ({@link #expandedHeight}) — without moving any real {@link Slot}, since the panel's
+ * item grid is entirely hand-drawn rather than backed by menu slots.
  */
 public class ImprovedCraftingGridScreen extends AbstractContainerScreen<ImprovedCraftingGridMenu> {
 
@@ -36,9 +43,12 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     private static final int GRID_COLS = 8;
     private static final int GRID_ROWS = 4;
+    private static final int EXTRA_COLS = 6;
     private static final int CELL = 18;
     private static final int GRID_X = 8;
     private static final int GRID_Y = 36;
+    /** Space reserved below the grid for the selection line plus the quantity/withdraw row. */
+    private static final int BOTTOM_CONTROLS_HEIGHT = 42;
 
     private static final int PANEL_BG = 0xC0101010;
     private static final int PANEL_BORDER = 0xFF3A3A3A;
@@ -47,17 +57,24 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     private static final int CRAFT_ROW_Y = 74;
 
+    private enum SortMode { NAME, MOD, AMOUNT }
+
     @Nullable
     private EditBox searchBox;
     @Nullable
     private EditBox quantityBox;
     @Nullable
     private EditBox craftCountBox;
+    @Nullable
+    private Button sortButton;
     private List<ItemStack> filtered = List.of();
     private int scrollOffset;
     @Nullable
     private ItemStack selected;
     private Set<Integer> shortageSlotIndices = Set.of();
+    private SortMode sortMode = SortMode.NAME;
+    private boolean expandedWidth;
+    private boolean expandedHeight;
 
     public ImprovedCraftingGridScreen(ImprovedCraftingGridMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -78,6 +95,18 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             return;
         }
 
+        addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.improved_crafting_grid.expand_width"), btn -> toggleExpandWidth())
+                .bounds(leftPos + 8, topPos + 4, 18, 14)
+                .tooltip(Tooltip.create(Component.translatable("gui.logiflow.improved_crafting_grid.expand_width.tooltip")))
+                .build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.improved_crafting_grid.expand_height"), btn -> toggleExpandHeight())
+                .bounds(leftPos + 28, topPos + 4, 18, 14)
+                .tooltip(Tooltip.create(Component.translatable("gui.logiflow.improved_crafting_grid.expand_height.tooltip")))
+                .build());
+        sortButton = addRenderableWidget(Button.builder(sortButtonLabel(), btn -> cycleSort())
+                .bounds(leftPos + 48, topPos + 4, 104, 14)
+                .build());
+
         searchBox = addRenderableWidget(new EditBox(font, leftPos + 8, topPos + 20, 144, 14,
                 Component.translatable("gui.logiflow.withdraw_pipe.search")));
         searchBox.setMaxLength(50);
@@ -86,14 +115,16 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             selected = null;
         });
 
-        quantityBox = addRenderableWidget(new EditBox(font, leftPos + 8, topPos + 124, 56, 16,
+        int gridBottomY = gridBottomY();
+
+        quantityBox = addRenderableWidget(new EditBox(font, leftPos + 8, topPos + gridBottomY + 16, 56, 16,
                 Component.translatable("gui.logiflow.withdraw_pipe.quantity")));
         quantityBox.setMaxLength(6);
         quantityBox.setFilter(s -> s.isEmpty() || s.chars().allMatch(Character::isDigit));
         quantityBox.setValue("1");
 
         addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.withdraw_pipe.withdraw"), btn -> doWithdraw())
-                .bounds(leftPos + 70, topPos + 122, 82, 18)
+                .bounds(leftPos + 70, topPos + gridBottomY + 14, 82, 18)
                 .build());
 
         int craftOffsetX = PANEL_WIDTH + PANEL_GAP;
@@ -116,6 +147,81 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.improved_crafting_grid.craft_batch"), btn -> doCraftBatch())
                 .bounds(leftPos + gridLeft + 68, topPos + CRAFT_ROW_Y, 56, 16)
                 .build());
+    }
+
+    private int effectiveCols() {
+        return GRID_COLS + (expandedWidth ? EXTRA_COLS : 0);
+    }
+
+    private int effectiveRows() {
+        if (!expandedHeight) {
+            return GRID_ROWS;
+        }
+        int available = this.height - (topPos + GRID_Y) - BOTTOM_CONTROLS_HEIGHT;
+        return Math.max(GRID_ROWS, available / CELL);
+    }
+
+    /** Where the grid's leftmost column sits, relative to {@code leftPos} — shifts left of {@link #GRID_X} when widened. */
+    private int gridOriginX() {
+        return GRID_X - (expandedWidth ? EXTRA_COLS * CELL : 0);
+    }
+
+    private int gridBottomY() {
+        return GRID_Y + effectiveRows() * CELL;
+    }
+
+    private void toggleExpandWidth() {
+        expandedWidth = !expandedWidth;
+        rebuildLayout();
+    }
+
+    private void toggleExpandHeight() {
+        expandedHeight = !expandedHeight;
+        rebuildLayout();
+    }
+
+    /** Re-runs layout after an expand toggle, preserving whatever the player had already typed. */
+    private void rebuildLayout() {
+        String searchText = searchBox == null ? "" : searchBox.getValue();
+        String quantityText = quantityBox == null ? "1" : quantityBox.getValue();
+        String craftCountText = craftCountBox == null ? "1" : craftCountBox.getValue();
+        scrollOffset = 0;
+        clearWidgets();
+        init();
+        if (searchBox != null) {
+            searchBox.setValue(searchText);
+        }
+        if (quantityBox != null) {
+            quantityBox.setValue(quantityText);
+        }
+        if (craftCountBox != null) {
+            craftCountBox.setValue(craftCountText);
+        }
+    }
+
+    private void cycleSort() {
+        sortMode = switch (sortMode) {
+            case NAME -> SortMode.MOD;
+            case MOD -> SortMode.AMOUNT;
+            case AMOUNT -> SortMode.NAME;
+        };
+        if (sortButton != null) {
+            sortButton.setMessage(sortButtonLabel());
+        }
+        scrollOffset = 0;
+    }
+
+    private Component sortButtonLabel() {
+        return switch (sortMode) {
+            case NAME -> Component.translatable("gui.logiflow.improved_crafting_grid.sort_name");
+            case MOD -> Component.translatable("gui.logiflow.improved_crafting_grid.sort_mod");
+            case AMOUNT -> Component.translatable("gui.logiflow.improved_crafting_grid.sort_amount");
+        };
+    }
+
+    private static String modNameOf(ItemStack stack) {
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        return id == null ? "" : id.getNamespace();
     }
 
     @Override
@@ -209,10 +315,66 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         graphics.fill(leftPos + imageWidth - 1, topPos, leftPos + imageWidth, topPos + imageHeight, PANEL_BORDER);
         if (menu.hasWithdrawPipe()) {
             graphics.fill(leftPos + PANEL_WIDTH, topPos, leftPos + PANEL_WIDTH + 1, topPos + imageHeight, PANEL_BORDER);
+            renderPanelExtension(graphics);
         }
 
         for (Slot slot : menu.slots) {
             drawSlotCell(graphics, leftPos + slot.x, topPos + slot.y, shortageSlotIndices.contains(slot.index));
+        }
+
+        renderCraftAreaDecorations(graphics);
+    }
+
+    /**
+     * Paints only the parts of the network panel that stick out past its normal bounds when
+     * widened/heightened — drawn after (so, on top of) the normal box, it simply overwrites that
+     * box's border where the two overlap, so the panel reads as one continuous area either way.
+     */
+    private void renderPanelExtension(GuiGraphics graphics) {
+        int normalLeft = leftPos;
+        int normalBottom = topPos + imageHeight;
+        int extLeft = leftPos + gridOriginX() - 4;
+        int extBottom = topPos + gridBottomY() + BOTTOM_CONTROLS_HEIGHT;
+
+        if (expandedWidth) {
+            graphics.fill(extLeft, topPos, normalLeft, normalBottom, PANEL_BG);
+            graphics.fill(extLeft, topPos, extLeft + 1, normalBottom, PANEL_BORDER);
+            graphics.fill(extLeft, topPos, normalLeft, topPos + 1, PANEL_BORDER);
+            graphics.fill(extLeft, normalBottom - 1, normalLeft, normalBottom, PANEL_BORDER);
+        }
+        if (expandedHeight) {
+            int left = expandedWidth ? extLeft : normalLeft;
+            int right = leftPos + PANEL_WIDTH;
+            graphics.fill(left, normalBottom, right, extBottom, PANEL_BG);
+            graphics.fill(left, extBottom - 1, right, extBottom, PANEL_BORDER);
+            graphics.fill(left, normalBottom, left + 1, extBottom, PANEL_BORDER);
+            graphics.fill(right - 1, normalBottom, right, extBottom, PANEL_BORDER);
+        }
+    }
+
+    /** The static "=>" between the grid and its result, and the arrow feeding the insert slot into the buffer below it. */
+    private void renderCraftAreaDecorations(GuiGraphics graphics) {
+        int craftOffsetX = menu.hasWithdrawPipe() ? PANEL_WIDTH + PANEL_GAP : 0;
+        int gridLeft = craftOffsetX + 30;
+        int gridTop = 17;
+        int bufferLeft = craftOffsetX + 8;
+
+        int arrowCenterX = leftPos + gridLeft + 73;
+        int arrowCenterY = topPos + gridTop + 22;
+        graphics.drawCenteredString(font, "=>", arrowCenterX, arrowCenterY, 0xFFFFFFFF);
+
+        int insertBottom = topPos + gridTop + 36 + 16;
+        int bufferTop = topPos + 96;
+        int gap = bufferTop - insertBottom;
+        int arrowTop = insertBottom + Math.max(0, (gap - 10) / 2);
+        drawDownArrow(graphics, leftPos + bufferLeft + 8, arrowTop, 0xFFC0C0C0);
+    }
+
+    private void drawDownArrow(GuiGraphics graphics, int centerX, int topY, int color) {
+        for (int row = 0; row < 5; row++) {
+            int halfWidth = 4 - row;
+            int y = topY + row * 2;
+            graphics.fill(centerX - halfWidth, y, centerX + halfWidth + 1, y + 2, color);
         }
     }
 
@@ -230,10 +392,15 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                 next.add(stack);
             }
         }
-        next.sort((a, b) -> a.getHoverName().getString().compareToIgnoreCase(b.getHoverName().getString()));
+        Comparator<ItemStack> byName = Comparator.comparing(s -> s.getHoverName().getString(), String::compareToIgnoreCase);
+        switch (sortMode) {
+            case MOD -> next.sort(Comparator.comparing(ImprovedCraftingGridScreen::modNameOf).thenComparing(byName));
+            case AMOUNT -> next.sort(Comparator.comparingInt(ItemStack::getCount).reversed().thenComparing(byName));
+            default -> next.sort(byName);
+        }
         filtered = next;
 
-        int maxScroll = Math.max(0, ceilDiv(filtered.size(), GRID_COLS) - GRID_ROWS);
+        int maxScroll = Math.max(0, ceilDiv(filtered.size(), effectiveCols()) - effectiveRows());
         if (scrollOffset > maxScroll) {
             scrollOffset = maxScroll;
         }
@@ -241,16 +408,18 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     private void renderGrid(GuiGraphics graphics, int mouseX, int mouseY) {
         ItemStack hovered = null;
-        int gx = leftPos + GRID_X;
+        int cols = effectiveCols();
+        int rows = effectiveRows();
+        int gx = leftPos + gridOriginX();
         int gy = topPos + GRID_Y;
 
-        for (int row = 0; row < GRID_ROWS; row++) {
-            for (int col = 0; col < GRID_COLS; col++) {
-                int index = (scrollOffset + row) * GRID_COLS + col;
+        for (int row = 0; row < rows; row++) {
+            for (int col = 0; col < cols; col++) {
+                int index = (scrollOffset + row) * cols + col;
                 int x = gx + col * CELL;
                 int y = gy + row * CELL;
                 boolean isSelected = index < filtered.size() && selected != null
-                        && ItemStack.isSameItemSameTags(filtered.get(index), selected);
+                        && ItemStack.isSameItemSameComponents(filtered.get(index), selected);
                 graphics.fill(x, y, x + CELL, y + CELL, isSelected ? CELL_SELECTED : CELL_BG);
 
                 if (index >= filtered.size()) {
@@ -273,7 +442,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     private void renderSelectionInfo(GuiGraphics graphics) {
-        int y = topPos + 112;
+        int y = topPos + gridBottomY() + 4;
         if (selected == null) {
             graphics.drawString(font, Component.translatable("gui.logiflow.withdraw_pipe.none_selected"),
                     leftPos + 8, y, 0xA0A0A0, false);
@@ -281,7 +450,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         }
         int available = 0;
         for (ItemStack stack : menu.networkInventory()) {
-            if (ItemStack.isSameItemSameTags(stack, selected)) {
+            if (ItemStack.isSameItemSameComponents(stack, selected)) {
                 available = stack.getCount();
                 break;
             }
@@ -294,14 +463,16 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (menu.hasWithdrawPipe()) {
-            int gx = leftPos + GRID_X;
+            int cols = effectiveCols();
+            int rows = effectiveRows();
+            int gx = leftPos + gridOriginX();
             int gy = topPos + GRID_Y;
-            int gridWidth = GRID_COLS * CELL;
-            int gridHeight = GRID_ROWS * CELL;
+            int gridWidth = cols * CELL;
+            int gridHeight = rows * CELL;
             if (mouseX >= gx && mouseX < gx + gridWidth && mouseY >= gy && mouseY < gy + gridHeight) {
                 int col = (int) ((mouseX - gx) / CELL);
                 int row = (int) ((mouseY - gy) / CELL);
-                int index = (scrollOffset + row) * GRID_COLS + col;
+                int index = (scrollOffset + row) * cols + col;
                 if (index >= 0 && index < filtered.size()) {
                     selectForRequest(filtered.get(index));
                 }
@@ -321,7 +492,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         selected = stack.copy();
         int available = 0;
         for (ItemStack entry : menu.networkInventory()) {
-            if (ItemStack.isSameItemSameTags(entry, selected)) {
+            if (ItemStack.isSameItemSameComponents(entry, selected)) {
                 available = entry.getCount();
                 break;
             }
@@ -330,12 +501,12 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (!menu.hasWithdrawPipe()) {
-            return super.mouseScrolled(mouseX, mouseY, delta);
+            return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
         }
-        int maxScroll = Math.max(0, ceilDiv(filtered.size(), GRID_COLS) - GRID_ROWS);
-        scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.signum(delta)));
+        int maxScroll = Math.max(0, ceilDiv(filtered.size(), effectiveCols()) - effectiveRows());
+        scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.signum(scrollY)));
         return true;
     }
 
@@ -390,12 +561,13 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             if (stack.isEmpty()) {
                 continue;
             }
-            var itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
+            var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
             if (itemId == null) {
                 continue;
             }
-            LogiFlowNetworking.CHANNEL.sendToServer(
-                    new WithdrawRequestPacket(pipePos, itemId, stack.getTag(), stack.getCount() * multiplier));
+            var customData = stack.get(DataComponents.CUSTOM_DATA);
+            PacketDistributor.sendToServer(
+                    new WithdrawRequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), stack.getCount() * multiplier));
         }
     }
 
@@ -412,12 +584,13 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         if (quantity <= 0) {
             return;
         }
-        var itemId = ForgeRegistries.ITEMS.getKey(selected.getItem());
+        var itemId = BuiltInRegistries.ITEM.getKey(selected.getItem());
         if (itemId == null) {
             return;
         }
-        LogiFlowNetworking.CHANNEL.sendToServer(
-                new WithdrawRequestPacket(menu.withdrawPipePos(), itemId, selected.getTag(), quantity));
+        var customData = selected.get(DataComponents.CUSTOM_DATA);
+        PacketDistributor.sendToServer(
+                new WithdrawRequestPacket(menu.withdrawPipePos(), itemId, customData == null ? null : customData.copyTag(), quantity));
     }
 
     private static int ceilDiv(int a, int b) {

@@ -1,16 +1,23 @@
 package net.okkara.logiflow.network;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.network.PacketDistributor;
-
-import java.util.function.Supplier;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+import net.okkara.logiflow.LogiFlowMod;
 
 /** Client -> server: "what's at this position?" Sent only when the goggle-wearer's look target changes. */
-public class GogglesQueryPacket {
+public class GogglesQueryPacket implements CustomPacketPayload {
+
+    public static final CustomPacketPayload.Type<GogglesQueryPacket> TYPE =
+            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(LogiFlowMod.MODID, "goggles_query"));
+
+    public static final StreamCodec<RegistryFriendlyByteBuf, GogglesQueryPacket> STREAM_CODEC =
+            StreamCodec.of((buf, packet) -> packet.encode(buf), GogglesQueryPacket::new);
 
     private final BlockPos pos;
 
@@ -18,23 +25,24 @@ public class GogglesQueryPacket {
         this.pos = pos;
     }
 
-    public GogglesQueryPacket(FriendlyByteBuf buf) {
+    public GogglesQueryPacket(RegistryFriendlyByteBuf buf) {
         this.pos = buf.readBlockPos();
     }
 
-    public void encode(FriendlyByteBuf buf) {
+    public void encode(RegistryFriendlyByteBuf buf) {
         buf.writeBlockPos(pos);
     }
 
-    public void handle(Supplier<NetworkEvent.Context> contextSupplier) {
-        NetworkEvent.Context context = contextSupplier.get();
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
+    public void handle(IPayloadContext context) {
         context.enqueueWork(() -> {
-            ServerPlayer player = context.getSender();
-            if (player != null && player.level() instanceof ServerLevel serverLevel) {
-                GogglesDataPacket response = GogglesDataPacket.gather(serverLevel, pos);
-                LogiFlowNetworking.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), response);
+            if (context.player() instanceof ServerPlayer player && player.level() instanceof ServerLevel serverLevel) {
+                context.reply(GogglesDataPacket.gather(serverLevel, pos));
             }
         });
-        context.setPacketHandled(true);
     }
 }

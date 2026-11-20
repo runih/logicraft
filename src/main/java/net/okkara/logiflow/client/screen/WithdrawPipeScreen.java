@@ -7,11 +7,12 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logiflow.menu.WithdrawPipeMenu;
 import net.okkara.logiflow.network.AdjustPriorityPacket;
-import net.okkara.logiflow.network.LogiFlowNetworking;
 import net.okkara.logiflow.network.WithdrawRequestPacket;
 
 import javax.annotation.Nullable;
@@ -101,7 +102,7 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
     }
 
     private void adjustPriority(int delta) {
-        LogiFlowNetworking.CHANNEL.sendToServer(new AdjustPriorityPacket(menu.pipePos(), delta));
+        PacketDistributor.sendToServer(new AdjustPriorityPacket(menu.pipePos(), delta));
     }
 
     @Override
@@ -173,7 +174,7 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
                 int x = gx + col * CELL;
                 int y = gy + row * CELL;
                 boolean isSelected = index < filtered.size() && selected != null
-                        && ItemStack.isSameItemSameTags(filtered.get(index), selected);
+                        && ItemStack.isSameItemSameComponents(filtered.get(index), selected);
                 graphics.fill(x, y, x + CELL, y + CELL, isSelected ? CELL_SELECTED : CELL_BG);
 
                 if (index >= filtered.size()) {
@@ -204,7 +205,7 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
         }
         int available = 0;
         for (ItemStack stack : menu.networkInventory()) {
-            if (ItemStack.isSameItemSameTags(stack, selected)) {
+            if (ItemStack.isSameItemSameComponents(stack, selected)) {
                 available = stack.getCount();
                 break;
             }
@@ -242,9 +243,9 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         int maxScroll = Math.max(0, ceilDiv(filtered.size(), GRID_COLS) - GRID_ROWS);
-        scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.signum(delta)));
+        scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.signum(scrollY)));
         return true;
     }
 
@@ -270,12 +271,13 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
         if (quantity <= 0) {
             return;
         }
-        var itemId = ForgeRegistries.ITEMS.getKey(selected.getItem());
+        var itemId = BuiltInRegistries.ITEM.getKey(selected.getItem());
         if (itemId == null) {
             return;
         }
-        LogiFlowNetworking.CHANNEL.sendToServer(
-                new WithdrawRequestPacket(menu.pipePos(), itemId, selected.getTag(), quantity));
+        var customData = selected.get(DataComponents.CUSTOM_DATA);
+        PacketDistributor.sendToServer(
+                new WithdrawRequestPacket(menu.pipePos(), itemId, customData == null ? null : customData.copyTag(), quantity));
     }
 
     private static int ceilDiv(int a, int b) {

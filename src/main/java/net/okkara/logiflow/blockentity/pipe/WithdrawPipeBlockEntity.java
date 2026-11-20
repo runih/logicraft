@@ -11,14 +11,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logiflow.block.pipe.WithdrawPipeBlock;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.menu.WithdrawCapableMenu;
 import net.okkara.logiflow.menu.WithdrawPipeMenu;
-import net.okkara.logiflow.network.LogiFlowNetworking;
 import net.okkara.logiflow.network.WithdrawInventoryPacket;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
@@ -76,7 +75,7 @@ public class WithdrawPipeBlockEntity extends PipeBlockEntity implements MenuProv
         }
         LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
         List<ItemStack> items = network == null ? List.of() : network.aggregatedInventory();
-        LogiFlowNetworking.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new WithdrawInventoryPacket(items));
+        PacketDistributor.sendToPlayer(player, new WithdrawInventoryPacket(items));
     }
 
     @Override

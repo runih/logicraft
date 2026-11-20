@@ -1,6 +1,6 @@
 package net.okkara.logiflow.integration.create;
 
-import net.minecraftforge.energy.EnergyStorage;
+import net.neoforged.neoforge.energy.EnergyStorage;
 
 /** An {@link EnergyStorage} that can only be filled internally (by the dynamo's own kinetic tick), never pushed into externally. */
 final class DynamoEnergyStorage extends EnergyStorage {

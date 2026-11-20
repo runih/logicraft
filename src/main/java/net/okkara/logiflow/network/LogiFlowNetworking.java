@@ -1,34 +1,26 @@
 package net.okkara.logiflow.network;
 
-import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.simple.SimpleChannel;
-import net.okkara.logiflow.LogiFlowMod;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class LogiFlowNetworking {
 
     private static final String PROTOCOL_VERSION = "1";
 
-    public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
-            ResourceLocation.fromNamespaceAndPath(LogiFlowMod.MODID, "main"),
-            () -> PROTOCOL_VERSION,
-            PROTOCOL_VERSION::equals,
-            PROTOCOL_VERSION::equals);
+    public static void register(IEventBus modEventBus) {
+        modEventBus.addListener(LogiFlowNetworking::registerPayloads);
+    }
 
-    public static void register() {
-        int id = 0;
-        CHANNEL.registerMessage(id++, GogglesQueryPacket.class,
-                GogglesQueryPacket::encode, GogglesQueryPacket::new, GogglesQueryPacket::handle);
-        CHANNEL.registerMessage(id++, GogglesDataPacket.class,
-                GogglesDataPacket::encode, GogglesDataPacket::new, GogglesDataPacket::handle);
-        CHANNEL.registerMessage(id++, WithdrawInventoryPacket.class,
-                WithdrawInventoryPacket::encode, WithdrawInventoryPacket::new, WithdrawInventoryPacket::handle);
-        CHANNEL.registerMessage(id++, WithdrawRequestPacket.class,
-                WithdrawRequestPacket::encode, WithdrawRequestPacket::new, WithdrawRequestPacket::handle);
-        CHANNEL.registerMessage(id++, PipeInfoPacket.class,
-                PipeInfoPacket::encode, PipeInfoPacket::new, PipeInfoPacket::handle);
-        CHANNEL.registerMessage(id++, AdjustPriorityPacket.class,
-                AdjustPriorityPacket::encode, AdjustPriorityPacket::new, AdjustPriorityPacket::handle);
+    private static void registerPayloads(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar(PROTOCOL_VERSION);
+        registrar.playToServer(GogglesQueryPacket.TYPE, GogglesQueryPacket.STREAM_CODEC, GogglesQueryPacket::handle);
+        registrar.playToClient(GogglesDataPacket.TYPE, GogglesDataPacket.STREAM_CODEC, GogglesDataPacket::handle);
+        registrar.playToClient(WithdrawInventoryPacket.TYPE, WithdrawInventoryPacket.STREAM_CODEC, WithdrawInventoryPacket::handle);
+        registrar.playToServer(WithdrawRequestPacket.TYPE, WithdrawRequestPacket.STREAM_CODEC, WithdrawRequestPacket::handle);
+        registrar.playToClient(PipeInfoPacket.TYPE, PipeInfoPacket.STREAM_CODEC, PipeInfoPacket::handle);
+        registrar.playToServer(AdjustPriorityPacket.TYPE, AdjustPriorityPacket.STREAM_CODEC, AdjustPriorityPacket::handle);
+        registrar.playToServer(SelectFabricatorRecipePacket.TYPE, SelectFabricatorRecipePacket.STREAM_CODEC, SelectFabricatorRecipePacket::handle);
     }
 
     private LogiFlowNetworking() {

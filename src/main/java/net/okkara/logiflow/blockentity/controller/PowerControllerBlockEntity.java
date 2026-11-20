@@ -2,6 +2,7 @@ package net.okkara.logiflow.blockentity.controller;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -12,11 +13,9 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.energy.EnergyStorage;
-import net.minecraftforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.EnergyStorage;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.block.controller.PowerControllerBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
@@ -25,7 +24,6 @@ import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.menu.PowerControllerMenu;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
-import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.HashSet;
 import java.util.Set;
@@ -38,7 +36,6 @@ public class PowerControllerBlockEntity extends BlockEntity implements MenuProvi
     private static final int STORAGE_SCAN_INTERVAL_TICKS = 20;
 
     private final ControllerEnergyStorage energyStorage = new ControllerEnergyStorage(CAPACITY, MAX_TRANSFER);
-    private final LazyOptional<IEnergyStorage> energyCapability = LazyOptional.of(() -> energyStorage);
     private int debugLogCooldown;
     private int storageScanCooldown;
     private int freeStorage;
@@ -142,11 +139,7 @@ public class PowerControllerBlockEntity extends BlockEntity implements MenuProvi
             if (roomLeft <= 0) {
                 return;
             }
-            BlockEntity neighborBE = level.getBlockEntity(worldPosition.relative(dir));
-            if (neighborBE == null) {
-                continue;
-            }
-            IEnergyStorage neighborEnergy = neighborBE.getCapability(ForgeCapabilities.ENERGY, dir.getOpposite()).resolve().orElse(null);
+            IEnergyStorage neighborEnergy = level.getCapability(Capabilities.EnergyStorage.BLOCK, worldPosition.relative(dir), dir.getOpposite());
             if (neighborEnergy == null) {
                 continue;
             }
@@ -169,30 +162,20 @@ public class PowerControllerBlockEntity extends BlockEntity implements MenuProvi
         return CAPACITY;
     }
 
-    @Override
-    @Nonnull
-    public <T> LazyOptional<T> getCapability(Capability<T> cap, @Nullable Direction side) {
-        if (cap == ForgeCapabilities.ENERGY) {
-            return energyCapability.cast();
-        }
-        return super.getCapability(cap, side);
+    /** Exposed on every side — the capability provider registered for this block entity type reaches this directly. */
+    public IEnergyStorage energyStorage() {
+        return energyStorage;
     }
 
     @Override
-    public void invalidateCaps() {
-        super.invalidateCaps();
-        energyCapability.invalidate();
-    }
-
-    @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
         tag.putInt("Energy", energyStorage.getEnergyStored());
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         energyStorage.setEnergy(tag.getInt("Energy"));
     }
 

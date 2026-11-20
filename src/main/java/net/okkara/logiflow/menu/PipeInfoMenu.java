@@ -1,7 +1,7 @@
 package net.okkara.logiflow.menu;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -30,7 +30,7 @@ public class PipeInfoMenu extends AbstractContainerMenu implements PipeInfoCapab
     private int itemsRouted;
     private List<RouteEntry> routingTable = List.of();
 
-    public PipeInfoMenu(int containerId, Inventory playerInventory, FriendlyByteBuf extraData) {
+    public PipeInfoMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, resolvePipe(playerInventory, extraData.readBlockPos()));
     }
 

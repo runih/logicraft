@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "logiflow:block/request_pipe",
+    "particle": "logiflow:block/request_pipe"
+  }
+}

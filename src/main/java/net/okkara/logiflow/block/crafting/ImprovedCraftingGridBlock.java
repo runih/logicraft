@@ -3,7 +3,6 @@ package net.okkara.logiflow.block.crafting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Containers;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -13,7 +12,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraftforge.network.NetworkHooks;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 
 import javax.annotation.Nullable;
@@ -38,11 +36,11 @@ public class ImprovedCraftingGridBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof ImprovedCraftingGridBlockEntity terminal
                 && player instanceof ServerPlayer serverPlayer) {
             BlockPos withdrawPipePos = terminal.findAttachedWithdrawPipe();
-            NetworkHooks.openScreen(serverPlayer, terminal, buf -> {
+            serverPlayer.openMenu(terminal, buf -> {
                 buf.writeBlockPos(pos);
                 buf.writeNullable(withdrawPipePos, (b, p) -> b.writeBlockPos(p));
             });

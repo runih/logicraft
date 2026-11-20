@@ -9,7 +9,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.okkara.logiflow.menu.RequestPipeMenu;
 import net.okkara.logiflow.network.AdjustPriorityPacket;
-import net.okkara.logiflow.network.LogiFlowNetworking;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Reuses vanilla's dispenser background (3x3 slot grid) for the filter slots — only the top row
@@ -57,7 +57,7 @@ public class RequestPipeScreen extends AbstractContainerScreen<RequestPipeMenu> 
     }
 
     private void adjustPriority(int delta) {
-        LogiFlowNetworking.CHANNEL.sendToServer(new AdjustPriorityPacket(menu.pipePos(), delta));
+        PacketDistributor.sendToServer(new AdjustPriorityPacket(menu.pipePos(), delta));
     }
 
     @Override

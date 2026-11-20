@@ -1,14 +1,14 @@
 package net.okkara.logiflow.menu;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.items.SlotItemHandler;
+import net.neoforged.neoforge.items.SlotItemHandler;
 import net.okkara.logiflow.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logiflow.item.module.ModuleType;
 import net.okkara.logiflow.logistics.RouteEntry;
@@ -37,7 +37,7 @@ public class ModularPipeMenu extends AbstractContainerMenu implements PipeInfoCa
     private List<RouteEntry> routingTable = List.of();
     private List<ItemStack> networkInventory = List.of();
 
-    public ModularPipeMenu(int containerId, Inventory playerInventory, FriendlyByteBuf extraData) {
+    public ModularPipeMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, resolvePipe(playerInventory, extraData.readBlockPos()), extraData.readBoolean());
     }
 

@@ -1,0 +1,13 @@
+{
+  "type": "logiflow:pipe_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "logiflow:routing_pipe" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:dispenser" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:paper" }, "count": 1 }
+  ],
+  "result": {
+    "id": "logiflow:withdraw_pipe",
+    "count": 1
+  },
+  "rf_cost": 40
+}

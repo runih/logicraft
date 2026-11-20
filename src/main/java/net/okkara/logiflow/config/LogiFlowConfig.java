@@ -1,21 +1,21 @@
 package net.okkara.logiflow.config;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.List;
 
 /** Every tunable number in LogiFlow's logistics and power model, in one place. */
 public final class LogiFlowConfig {
 
-    public static final ForgeConfigSpec SPEC;
+    public static final ModConfigSpec SPEC;
 
-    public static final ForgeConfigSpec.IntValue MAX_CONNECTION_PIPE_RUN;
-    public static final ForgeConfigSpec.IntValue TRANSFER_COST_RF;
-    public static final ForgeConfigSpec.DoubleValue RF_PER_RPM;
-    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> INSET_BLOCKS;
+    public static final ModConfigSpec.IntValue MAX_CONNECTION_PIPE_RUN;
+    public static final ModConfigSpec.IntValue TRANSFER_COST_RF;
+    public static final ModConfigSpec.DoubleValue RF_PER_RPM;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> INSET_BLOCKS;
 
     static {
-        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder();
+        ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
 
         builder.push("pipes");
         MAX_CONNECTION_PIPE_RUN = builder

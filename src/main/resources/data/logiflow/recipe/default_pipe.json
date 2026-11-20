@@ -1,0 +1,12 @@
+{
+  "type": "logiflow:pipe_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "logiflow:routing_pipe" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:hopper" }, "count": 1 }
+  ],
+  "result": {
+    "id": "logiflow:default_pipe",
+    "count": 1
+  },
+  "rf_cost": 30
+}

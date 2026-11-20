@@ -5,10 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.config.LogiFlowConfig;
 
@@ -20,7 +17,6 @@ public class CreateDynamoBlockEntity extends KineticBlockEntity {
     private static final int DEBUG_LOG_INTERVAL_TICKS = 20;
 
     private final DynamoEnergyStorage energyStorage = new DynamoEnergyStorage(ENERGY_CAPACITY);
-    private final LazyOptional<IEnergyStorage> energyCapability = LazyOptional.of(() -> energyStorage);
     private int debugLogCooldown;
     private int lastRfPerTick;
 
@@ -64,15 +60,18 @@ public class CreateDynamoBlockEntity extends KineticBlockEntity {
         }
     }
 
-    @Override
-    public <T> LazyOptional<T> getCapability(Capability<T> cap, @Nullable Direction side) {
-        if (cap == ForgeCapabilities.ENERGY && (side == null || side == getOutputFace())) {
-            return energyCapability.cast();
-        }
-        return super.getCapability(cap, side);
+    /**
+     * The energy capability provider registered for this block entity type (see {@code
+     * CreateDynamoContent#registerCapabilities}) only exposes this on the dynamo's actual output
+     * face — {@code null} elsewhere, same restriction the old {@code getCapability} override used
+     * to enforce itself.
+     */
+    @Nullable
+    public IEnergyStorage energyStorageForSide(@Nullable Direction side) {
+        return side == null || side == getOutputFace() ? energyStorage : null;
     }
 
-    private Direction getOutputFace() {
+    Direction getOutputFace() {
         return getBlockState().getValue(CreateDynamoBlock.FACING).getOpposite();
     }
 
@@ -86,11 +85,5 @@ public class CreateDynamoBlockEntity extends KineticBlockEntity {
 
     public int getCapacity() {
         return ENERGY_CAPACITY;
-    }
-
-    @Override
-    public void invalidateCaps() {
-        super.invalidateCaps();
-        energyCapability.invalidate();
     }
 }

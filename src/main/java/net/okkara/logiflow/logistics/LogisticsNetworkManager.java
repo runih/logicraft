@@ -2,6 +2,7 @@ package net.okkara.logiflow.logistics;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
@@ -46,13 +47,12 @@ public final class LogisticsNetworkManager extends SavedData {
 
     public static LogisticsNetworkManager get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(
-                tag -> new LogisticsNetworkManager(level),
-                () -> new LogisticsNetworkManager(level),
+                new SavedData.Factory<>(() -> new LogisticsNetworkManager(level), (tag, registries) -> new LogisticsNetworkManager(level)),
                 DATA_NAME);
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag) {
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         return tag;
     }
 
@@ -113,7 +113,7 @@ public final class LogisticsNetworkManager extends SavedData {
         for (PipeItemTransit transit : transits) {
             ItemStack carried = transit.currentItem();
             if (transit.destinationPipePos().equals(destinationPipePos)
-                    && ItemStack.isSameItemSameTags(carried, template)) {
+                    && ItemStack.isSameItemSameComponents(carried, template)) {
                 count += carried.getCount();
             }
         }
