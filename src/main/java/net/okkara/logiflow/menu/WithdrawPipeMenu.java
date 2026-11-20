@@ -9,6 +9,7 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
+import net.okkara.logiflow.logistics.NetworkRecipe;
 import net.okkara.logiflow.logistics.RouteEntry;
 import net.okkara.logiflow.registry.ModMenus;
 
@@ -25,6 +26,7 @@ public class WithdrawPipeMenu extends AbstractContainerMenu implements WithdrawC
     private final BlockPos pipePos;
     private final WithdrawPipeBlockEntity pipeBlockEntity;
     private List<ItemStack> networkInventory = List.of();
+    private List<NetworkRecipe> networkRecipes = List.of();
     private int priority;
     private int itemsRouted;
     private List<RouteEntry> routingTable = List.of();
@@ -74,6 +76,16 @@ public class WithdrawPipeMenu extends AbstractContainerMenu implements WithdrawC
     @Override
     public List<ItemStack> networkInventory() {
         return networkInventory;
+    }
+
+    @Override
+    public void setNetworkRecipes(List<NetworkRecipe> recipes) {
+        this.networkRecipes = recipes;
+    }
+
+    @Override
+    public List<NetworkRecipe> networkRecipes() {
+        return networkRecipes;
     }
 
     @Override

@@ -15,6 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logiflow.logistics.NetworkRecipe;
 import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
 import net.okkara.logiflow.menu.WithdrawCapableMenu;
 import net.okkara.logiflow.network.WithdrawRequestPacket;
@@ -68,8 +69,12 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     private EditBox craftCountBox;
     @Nullable
     private Button sortButton;
+    @Nullable
+    private Button recipesToggle;
     private List<ItemStack> filtered = List.of();
     private int scrollOffset;
+    private int recipeScrollOffset;
+    private boolean showingRecipes;
     @Nullable
     private ItemStack selected;
     private Set<Integer> shortageSlotIndices = Set.of();
@@ -108,13 +113,17 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                 .bounds(leftPos + 48, topPos + 4, 104, 14)
                 .build());
 
-        searchBox = addRenderableWidget(new EditBox(font, leftPos + 8, topPos + 20, 144, 14,
+        searchBox = addRenderableWidget(new EditBox(font, leftPos + 8, topPos + 20, 106, 14,
                 Component.translatable("gui.logiflow.withdraw_pipe.search")));
         searchBox.setMaxLength(50);
         searchBox.setResponder(text -> {
             scrollOffset = 0;
             selected = null;
         });
+
+        recipesToggle = addRenderableWidget(Button.builder(recipesToggleLabel(), btn -> toggleRecipesView())
+                .bounds(leftPos + 116, topPos + 19, 36, 16)
+                .build());
 
         int gridBottomY = gridBottomY();
 
@@ -233,6 +242,19 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         return id == null ? "" : id.getNamespace();
     }
 
+    private Component recipesToggleLabel() {
+        return showingRecipes
+                ? Component.translatable("gui.logiflow.withdraw_pipe.view_items")
+                : Component.translatable("gui.logiflow.withdraw_pipe.view_recipes");
+    }
+
+    private void toggleRecipesView() {
+        showingRecipes = !showingRecipes;
+        if (recipesToggle != null) {
+            recipesToggle.setMessage(recipesToggleLabel());
+        }
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (menu.hasWithdrawPipe()) {
@@ -241,10 +263,34 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         shortageSlotIndices = computeShortageSlotIndices();
         super.render(graphics, mouseX, mouseY, partialTick);
         if (menu.hasWithdrawPipe()) {
-            renderGrid(graphics, mouseX, mouseY);
+            if (showingRecipes) {
+                renderRecipes(graphics, mouseX, mouseY);
+            } else {
+                renderGrid(graphics, mouseX, mouseY);
+            }
             renderInsertSlotTooltip(graphics, mouseX, mouseY);
         }
         renderShortageTooltip(graphics, mouseX, mouseY);
+    }
+
+    private void renderRecipes(GuiGraphics graphics, int mouseX, int mouseY) {
+        int gx = leftPos + gridOriginX();
+        int gy = topPos + GRID_Y;
+        int width = effectiveCols() * CELL;
+        int height = effectiveRows() * CELL;
+        List<NetworkRecipe> recipes = menu.networkRecipes();
+        int maxScroll = NetworkRecipesPanelRenderer.maxScroll(recipes, height);
+        if (recipeScrollOffset > maxScroll) {
+            recipeScrollOffset = maxScroll;
+        }
+        Component empty = NetworkRecipesPanelRenderer.noRecipesLabel(recipes);
+        if (empty != null) {
+            graphics.drawString(font, empty, gx, gy, 0xA0A0A0, false);
+            renderSelectionInfo(graphics);
+            return;
+        }
+        NetworkRecipesPanelRenderer.render(graphics, font, gx, gy, width, height, recipes, recipeScrollOffset, mouseX, mouseY);
+        renderSelectionInfo(graphics);
     }
 
     /**
@@ -478,7 +524,17 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             int gy = topPos + GRID_Y;
             int gridWidth = cols * CELL;
             int gridHeight = rows * CELL;
-            if (mouseX >= gx && mouseX < gx + gridWidth && mouseY >= gy && mouseY < gy + gridHeight) {
+            if (showingRecipes) {
+                List<NetworkRecipe> recipes = menu.networkRecipes();
+                int row = NetworkRecipesPanelRenderer.rowAt(gx, gy, gridWidth, gridHeight, (int) mouseX, (int) mouseY, recipeScrollOffset, recipes);
+                if (row >= 0) {
+                    selectForRequest(recipes.get(row).result());
+                    return true;
+                }
+                if (mouseX >= gx && mouseX < gx + gridWidth && mouseY >= gy && mouseY < gy + gridHeight) {
+                    return true;
+                }
+            } else if (mouseX >= gx && mouseX < gx + gridWidth && mouseY >= gy && mouseY < gy + gridHeight) {
                 int col = (int) ((mouseX - gx) / CELL);
                 int row = (int) ((mouseY - gy) / CELL);
                 int index = (scrollOffset + row) * cols + col;
@@ -501,6 +557,12 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (!menu.hasWithdrawPipe()) {
             return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+        }
+        if (showingRecipes) {
+            int height = effectiveRows() * CELL;
+            int maxScroll = NetworkRecipesPanelRenderer.maxScroll(menu.networkRecipes(), height);
+            recipeScrollOffset = Math.max(0, Math.min(maxScroll, recipeScrollOffset - (int) Math.signum(scrollY)));
+            return true;
         }
         int maxScroll = Math.max(0, ceilDiv(filtered.size(), effectiveCols()) - effectiveRows());
         scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.signum(scrollY)));

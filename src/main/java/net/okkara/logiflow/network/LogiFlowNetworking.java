@@ -25,6 +25,7 @@ public final class LogiFlowNetworking {
         registrar.playToServer(ToggleAutocrafterCollectPacket.TYPE, ToggleAutocrafterCollectPacket.STREAM_CODEC, ToggleAutocrafterCollectPacket::handle);
         registrar.playToServer(ResetAutocrafterPacket.TYPE, ResetAutocrafterPacket.STREAM_CODEC, ResetAutocrafterPacket::handle);
         registrar.playToServer(ApplyJeiRecipePacket.TYPE, ApplyJeiRecipePacket.STREAM_CODEC, ApplyJeiRecipePacket::handle);
+        registrar.playToClient(NetworkRecipesPacket.TYPE, NetworkRecipesPacket.STREAM_CODEC, NetworkRecipesPacket::handle);
     }
 
     private LogiFlowNetworking() {

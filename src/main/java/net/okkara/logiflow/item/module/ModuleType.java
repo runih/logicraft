@@ -19,6 +19,11 @@ public enum ModuleType {
     WITHDRAW,
     /** No manual filter: keeps restocking whatever item types already sit in the attached inventory. */
     POLYMORPH,
-    /** Lets the attached block (an Improved Crafting Grid or a Fabricator) pull its own missing ingredients and auto-craft — see {@code NetworkCraftable}. */
+    /**
+     * Lets the attached block pull its own missing ingredients and auto-craft, on demand — see
+     * {@code PipeTransferLogic#tryCraftOnDemand}. Works with an Improved Crafting Grid, a
+     * Fabricator, or a vanilla Furnace/Smoker/Blast Furnace (configure what to feed it via this
+     * module's own filter slot — see {@code FurnaceNetworkCraftable}).
+     */
     CRAFTING
 }

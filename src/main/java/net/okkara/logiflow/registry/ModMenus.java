@@ -7,6 +7,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.menu.AutocrafterMenu;
+import net.okkara.logiflow.menu.CraftingPipeMenu;
 import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
 import net.okkara.logiflow.menu.ModularPipeMenu;
 import net.okkara.logiflow.menu.ModuleFabricatorMenu;
@@ -47,6 +48,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<AutocrafterMenu>> AUTOCRAFTER = MENU_TYPES.register("autocrafter",
             () -> IMenuTypeExtension.create(AutocrafterMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<CraftingPipeMenu>> CRAFTING_PIPE = MENU_TYPES.register("crafting_pipe",
+            () -> IMenuTypeExtension.create(CraftingPipeMenu::new));
 
     private ModMenus() {
     }

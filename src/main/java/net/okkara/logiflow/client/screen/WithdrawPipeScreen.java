@@ -11,6 +11,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logiflow.logistics.NetworkRecipe;
 import net.okkara.logiflow.menu.WithdrawCapableMenu;
 import net.okkara.logiflow.menu.WithdrawPipeMenu;
 import net.okkara.logiflow.network.AdjustPriorityPacket;
@@ -47,8 +48,11 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
 
     private EditBox searchBox;
     private EditBox quantityBox;
+    private Button recipesToggle;
     private List<ItemStack> filtered = List.of();
     private int scrollOffset;
+    private int recipeScrollOffset;
+    private boolean showingRecipes;
     @Nullable
     private ItemStack selected;
 
@@ -66,7 +70,7 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
         this.inventoryLabelX = 8;
         this.inventoryLabelY = 132;
 
-        searchBox = addRenderableWidget(new EditBox(font, leftPos + 8, topPos + 20, 160, 14,
+        searchBox = addRenderableWidget(new EditBox(font, leftPos + 8, topPos + 20, 118, 14,
                 Component.translatable("gui.logiflow.withdraw_pipe.search")));
         searchBox.setMaxLength(50);
         searchBox.setResponder(text -> {
@@ -74,6 +78,10 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
             selected = null;
         });
         setInitialFocus(searchBox);
+
+        recipesToggle = addRenderableWidget(Button.builder(recipesToggleLabel(), btn -> toggleRecipesView())
+                .bounds(leftPos + 130, topPos + 19, 38, 16)
+                .build());
 
         quantityBox = addRenderableWidget(new EditBox(font, leftPos + 8, topPos + 124, 56, 16,
                 Component.translatable("gui.logiflow.withdraw_pipe.quantity")));
@@ -106,14 +114,47 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
         PacketDistributor.sendToServer(new AdjustPriorityPacket(menu.pipePos(), delta));
     }
 
+    private Component recipesToggleLabel() {
+        return showingRecipes
+                ? Component.translatable("gui.logiflow.withdraw_pipe.view_items")
+                : Component.translatable("gui.logiflow.withdraw_pipe.view_recipes");
+    }
+
+    private void toggleRecipesView() {
+        showingRecipes = !showingRecipes;
+        recipesToggle.setMessage(recipesToggleLabel());
+    }
+
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         refreshFiltered();
         super.render(graphics, mouseX, mouseY, partialTick);
-        renderGrid(graphics, mouseX, mouseY);
+        if (showingRecipes) {
+            renderRecipes(graphics, mouseX, mouseY);
+        } else {
+            renderGrid(graphics, mouseX, mouseY);
+        }
         int panelX = leftPos + BASE_WIDTH + PANEL_GAP + 8;
         PipeInfoPanelRenderer.renderPriorityLabel(graphics, font, panelX, topPos + 36, menu.priority());
         PipeInfoPanelRenderer.renderItemsRouted(graphics, font, panelX, topPos + 52, menu.itemsRouted());
+    }
+
+    private void renderRecipes(GuiGraphics graphics, int mouseX, int mouseY) {
+        int gx = leftPos + GRID_X;
+        int gy = topPos + GRID_Y;
+        int width = GRID_COLS * CELL;
+        int height = GRID_ROWS * CELL;
+        List<NetworkRecipe> recipes = menu.networkRecipes();
+        int maxScroll = NetworkRecipesPanelRenderer.maxScroll(recipes, height);
+        if (recipeScrollOffset > maxScroll) {
+            recipeScrollOffset = maxScroll;
+        }
+        Component empty = NetworkRecipesPanelRenderer.noRecipesLabel(recipes);
+        if (empty != null) {
+            graphics.drawString(font, empty, gx, gy, 0xA0A0A0, false);
+            return;
+        }
+        NetworkRecipesPanelRenderer.render(graphics, font, gx, gy, width, height, recipes, recipeScrollOffset, mouseX, mouseY);
     }
 
     @Override
@@ -229,22 +270,42 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
         int gy = topPos + GRID_Y;
         int gridWidth = GRID_COLS * CELL;
         int gridHeight = GRID_ROWS * CELL;
-        if (mouseX >= gx && mouseX < gx + gridWidth && mouseY >= gy && mouseY < gy + gridHeight) {
+        if (showingRecipes) {
+            List<NetworkRecipe> recipes = menu.networkRecipes();
+            int row = NetworkRecipesPanelRenderer.rowAt(gx, gy, gridWidth, gridHeight, (int) mouseX, (int) mouseY, recipeScrollOffset, recipes);
+            if (row >= 0) {
+                selectResult(recipes.get(row).result());
+                return true;
+            }
+            if (mouseX >= gx && mouseX < gx + gridWidth && mouseY >= gy && mouseY < gy + gridHeight) {
+                return true;
+            }
+        } else if (mouseX >= gx && mouseX < gx + gridWidth && mouseY >= gy && mouseY < gy + gridHeight) {
             int col = (int) ((mouseX - gx) / CELL);
             int row = (int) ((mouseY - gy) / CELL);
             int index = (scrollOffset + row) * GRID_COLS + col;
             if (index >= 0 && index < filtered.size()) {
-                selected = filtered.get(index).copy();
-                int defaultQty = Math.min(selected.getCount(), 64);
-                quantityBox.setValue(String.valueOf(defaultQty));
+                selectResult(filtered.get(index));
             }
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
+    private void selectResult(ItemStack stack) {
+        selected = stack.copy();
+        int defaultQty = Math.min(Math.max(selected.getCount(), 1), 64);
+        quantityBox.setValue(String.valueOf(defaultQty));
+    }
+
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (showingRecipes) {
+            int height = GRID_ROWS * CELL;
+            int maxScroll = NetworkRecipesPanelRenderer.maxScroll(menu.networkRecipes(), height);
+            recipeScrollOffset = Math.max(0, Math.min(maxScroll, recipeScrollOffset - (int) Math.signum(scrollY)));
+            return true;
+        }
         int maxScroll = Math.max(0, ceilDiv(filtered.size(), GRID_COLS) - GRID_ROWS);
         scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.signum(scrollY)));
         return true;

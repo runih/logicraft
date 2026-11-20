@@ -315,6 +315,49 @@ public final class LogisticsNetwork {
     }
 
     /**
+     * One entry per distinct recipe any crafting-capable pipe in the network (a Crafting Pipe or a
+     * Modular Pipe's Crafting module, via {@link PipeBlockEntity#networkCraftable()}) is currently
+     * set up to produce — what a Withdraw/Improved Crafting Grid screen's recipes panel browses.
+     * Deduplicated by result+ingredients, so two Autocrafters both set up to make the same thing
+     * only show up once.
+     */
+    public List<NetworkRecipe> knownRecipes() {
+        List<NetworkRecipe> recipes = new ArrayList<>();
+        for (BlockPos pos : connections.keySet()) {
+            if (!(level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE)) {
+                continue;
+            }
+            NetworkCraftable craftable = pipeBE.networkCraftable();
+            if (craftable == null) {
+                continue;
+            }
+            ItemStack result = craftable.displayedResult();
+            if (result.isEmpty()) {
+                continue;
+            }
+            List<ItemStack> ingredients = craftable.displayedIngredients();
+            boolean duplicate = recipes.stream().anyMatch(existing -> ItemStack.isSameItemSameComponents(existing.result(), result)
+                    && sameIngredients(existing.ingredients(), ingredients));
+            if (!duplicate) {
+                recipes.add(new NetworkRecipe(ingredients, result));
+            }
+        }
+        return recipes;
+    }
+
+    private static boolean sameIngredients(List<ItemStack> a, List<ItemStack> b) {
+        if (a.size() != b.size()) {
+            return false;
+        }
+        for (ItemStack stack : a) {
+            if (b.stream().noneMatch(other -> ItemStack.isSameItemSameComponents(stack, other))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * True at {@code pos} only if it's both within {@link LogiFlowConfig#maxConnectionPipeRun()}
      * plain-Connection-pipe hops of a power source (a powered Routing pipe resets that count, so
      * it can relay power further than the limit alone would reach) and the network actually has RF

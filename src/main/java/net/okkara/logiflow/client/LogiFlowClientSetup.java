@@ -13,6 +13,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.client.goggles.GogglesOverlay;
 import net.okkara.logiflow.client.screen.AutocrafterScreen;
+import net.okkara.logiflow.client.screen.CraftingPipeScreen;
 import net.okkara.logiflow.client.screen.ImprovedCraftingGridScreen;
 import net.okkara.logiflow.client.screen.ModularPipeScreen;
 import net.okkara.logiflow.client.screen.ModuleFabricatorScreen;
@@ -44,6 +45,7 @@ public final class LogiFlowClientSetup {
         event.register(ModMenus.PIPE_FABRICATOR.get(), PipeFabricatorScreen::new);
         event.register(ModMenus.MODULE_FABRICATOR.get(), ModuleFabricatorScreen::new);
         event.register(ModMenus.AUTOCRAFTER.get(), AutocrafterScreen::new);
+        event.register(ModMenus.CRAFTING_PIPE.get(), CraftingPipeScreen::new);
     }
 
     @SubscribeEvent

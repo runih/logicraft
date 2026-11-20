@@ -33,7 +33,9 @@ import net.okkara.logiflow.menu.PersistentCraftingContainer;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -144,6 +146,18 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     @Override
     public IItemHandler ingredientInputHandler() {
         return buffer;
+    }
+
+    @Override
+    public List<ItemStack> displayedIngredients() {
+        refreshSlotTemplate();
+        List<ItemStack> ingredients = new ArrayList<>();
+        for (ItemStack template : slotTemplate) {
+            if (!template.isEmpty() && ingredients.stream().noneMatch(existing -> ItemStack.isSameItemSameComponents(existing, template))) {
+                ingredients.add(template.copyWithCount(1));
+            }
+        }
+        return ingredients;
     }
 
     /**

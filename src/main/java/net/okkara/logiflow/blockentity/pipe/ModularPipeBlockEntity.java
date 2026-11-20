@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -124,10 +125,60 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
         return level == null || side == null ? null : level.getBlockEntity(worldPosition.relative(side));
     }
 
+    /** First module slot actually holding a Crafting module, or -1 if none does. */
+    private int craftingModuleSlot() {
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            if (moduleTypeAt(i) == ModuleType.CRAFTING) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * {@code target} resolved to a {@link NetworkCraftable} — directly, if it's already one of our
+     * own blocks, or adapted on the fly via {@link FurnaceNetworkCraftable} if it's a vanilla
+     * Furnace/Smoker/Blast Furnace instead, fed from the Crafting module's own filter slot (the
+     * same {@link #requestFilters} entry a Request module would otherwise use as its target/
+     * amount — repurposed here as "what to feed the furnace", since the two module types never
+     * occupy the same slot index at once). {@code null} if neither applies.
+     */
+    @Nullable
+    private NetworkCraftable networkCraftableFor(@Nullable BlockEntity target) {
+        if (target instanceof NetworkCraftable craftable) {
+            return craftable;
+        }
+        if (target instanceof AbstractFurnaceBlockEntity furnace) {
+            int slot = craftingModuleSlot();
+            ItemStack ingredient = slot >= 0 ? requestFilters.getStackInSlot(slot) : ItemStack.EMPTY;
+            return new FurnaceNetworkCraftable(furnace, ingredient);
+        }
+        return null;
+    }
+
     @Nullable
     @Override
     public NetworkCraftable networkCraftable() {
-        return hasModule(ModuleType.CRAFTING) && attachedCraftable() instanceof NetworkCraftable craftable ? craftable : null;
+        return hasModule(ModuleType.CRAFTING) ? networkCraftableFor(attachedCraftable()) : null;
+    }
+
+    /**
+     * Overridden, same reasoning as {@code CraftingPipeBlockEntity#currentInventory}, only while a
+     * Crafting module is actually present: a vanilla furnace's input and result slots both need to
+     * be reachable here regardless of which single face this pipe is attached on, bypassing the
+     * furnace's own vanilla side restrictions. Without a Crafting module, left as the generic
+     * face-restricted lookup, so a Request/Supply/Extractor module can still reach the furnace's
+     * fuel slot from the side exactly as it always could.
+     */
+    @Nullable
+    @Override
+    public IItemHandler currentInventory() {
+        if (hasModule(ModuleType.CRAFTING) && attachedCraftable() instanceof AbstractFurnaceBlockEntity furnace) {
+            int slot = craftingModuleSlot();
+            ItemStack ingredient = slot >= 0 ? requestFilters.getStackInSlot(slot) : ItemStack.EMPTY;
+            return new FurnaceNetworkCraftable(furnace, ingredient).ingredientInputHandler();
+        }
+        return super.currentInventory();
     }
 
     @Override
@@ -149,7 +200,8 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
         if (template.isEmpty()) {
             return 0;
         }
-        if (hasModule(ModuleType.CRAFTING) && attachedCraftable() instanceof NetworkCraftable craftable) {
+        NetworkCraftable craftable = hasModule(ModuleType.CRAFTING) ? networkCraftableFor(attachedCraftable()) : null;
+        if (craftable != null) {
             Integer need = craftable.pendingIngredientNeed().get(template.getItem());
             if (need != null && need > 0) {
                 return need;
@@ -228,7 +280,7 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
                 }
                 case CRAFTING -> {
                     if (!craftingHandled) {
-                        PipeTransferLogic.tryCraftOnDemand(worldPosition, attachedCraftable(), network);
+                        PipeTransferLogic.tryCraftOnDemand(worldPosition, networkCraftableFor(attachedCraftable()), network);
                         craftingHandled = true;
                     }
                 }

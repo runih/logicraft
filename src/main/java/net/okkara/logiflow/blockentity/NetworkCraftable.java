@@ -4,6 +4,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -36,5 +37,15 @@ public interface NetworkCraftable {
      */
     default ItemStack displayedResult() {
         return ItemStack.EMPTY;
+    }
+
+    /**
+     * The distinct ingredient types (one representative stack each, count meaningless) the current
+     * pattern is built from — purely for display, in a network-wide "if you put this in, this is
+     * what comes out" recipes panel ({@code LogisticsNetwork#knownRecipes()}). Empty if nothing's
+     * set up, or this implementation has nothing meaningful to show.
+     */
+    default List<ItemStack> displayedIngredients() {
+        return List.of();
     }
 }

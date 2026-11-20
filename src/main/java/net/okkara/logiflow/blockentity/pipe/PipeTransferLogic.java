@@ -3,7 +3,6 @@ package net.okkara.logiflow.blockentity.pipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.okkara.logiflow.blockentity.NetworkCraftable;
@@ -259,17 +258,22 @@ public final class PipeTransferLogic {
      * repeats pull-then-craft cycles (same per-cycle mechanics the old always-on version used) until
      * either the shortfall is covered or a cycle makes no progress at all — the network's simply run
      * out of an ingredient, so it gives up until the next time this is called finds the same want
-     * still outstanding. A no-op if {@code target} isn't a {@link NetworkCraftable}, if nothing
-     * currently wants what it makes, or if the network already has enough of it on hand.
+     * still outstanding. A no-op if {@code craftable} is {@code null}, if nothing currently wants
+     * what it makes, or if the network already has enough of it on hand.
+     *
+     * <p>{@code craftable} is already resolved by the caller rather than re-derived from a raw
+     * {@code BlockEntity} here, since the caller (the Crafting Pipe/module) is also the thing that
+     * knows how to adapt a non-{@link NetworkCraftable} target — a vanilla furnace, via {@code
+     * FurnaceNetworkCraftable} — into one.
      *
      * <p>Delivering the result to whoever actually asked for it is deliberately left to the
      * ordinary network pull mechanisms (a Withdraw pipe's own pull toward its pending want, a
-     * Request pipe's own filter pull) once the freshly-made stock lands in {@code target}'s own
+     * Request pipe's own filter pull) once the freshly-made stock lands in {@code craftable}'s own
      * supply — this method's only job is making sure there's something there to pull in the first
      * place, never pushing it anywhere itself.
      */
-    public static boolean tryCraftOnDemand(BlockPos pipePos, @Nullable BlockEntity target, LogisticsNetwork network) {
-        if (!(target instanceof NetworkCraftable craftable)) {
+    public static boolean tryCraftOnDemand(BlockPos pipePos, @Nullable NetworkCraftable craftable, LogisticsNetwork network) {
+        if (craftable == null) {
             return false;
         }
         ItemStack product = craftable.displayedResult();

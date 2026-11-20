@@ -40,7 +40,9 @@ import net.okkara.logiflow.menu.PersistentCraftingContainer;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -311,6 +313,17 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     @Override
     public IItemHandler ingredientInputHandler() {
         return itemHandler;
+    }
+
+    @Override
+    public List<ItemStack> displayedIngredients() {
+        List<ItemStack> ingredients = new ArrayList<>();
+        for (ItemStack template : slotTemplate) {
+            if (!template.isEmpty() && ingredients.stream().noneMatch(existing -> ItemStack.isSameItemSameComponents(existing, template))) {
+                ingredients.add(template.copyWithCount(1));
+            }
+        }
+        return ingredients;
     }
 
     @Override

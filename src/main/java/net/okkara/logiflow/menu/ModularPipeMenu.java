@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.okkara.logiflow.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logiflow.item.module.ModuleType;
+import net.okkara.logiflow.logistics.NetworkRecipe;
 import net.okkara.logiflow.logistics.RouteEntry;
 import net.okkara.logiflow.registry.ModMenus;
 
@@ -36,6 +37,7 @@ public class ModularPipeMenu extends AbstractContainerMenu implements PipeInfoCa
     private int itemsRouted;
     private List<RouteEntry> routingTable = List.of();
     private List<ItemStack> networkInventory = List.of();
+    private List<NetworkRecipe> networkRecipes = List.of();
 
     public ModularPipeMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, resolvePipe(playerInventory, extraData.readBlockPos()), extraData.readBoolean());
@@ -113,6 +115,16 @@ public class ModularPipeMenu extends AbstractContainerMenu implements PipeInfoCa
     @Override
     public List<ItemStack> networkInventory() {
         return networkInventory;
+    }
+
+    @Override
+    public void setNetworkRecipes(List<NetworkRecipe> recipes) {
+        this.networkRecipes = recipes;
+    }
+
+    @Override
+    public List<NetworkRecipe> networkRecipes() {
+        return networkRecipes;
     }
 
     @Override

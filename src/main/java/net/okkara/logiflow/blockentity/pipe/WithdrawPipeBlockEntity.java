@@ -19,6 +19,7 @@ import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.menu.WithdrawCapableMenu;
 import net.okkara.logiflow.menu.WithdrawPipeMenu;
+import net.okkara.logiflow.network.NetworkRecipesPacket;
 import net.okkara.logiflow.network.WithdrawInventoryPacket;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
@@ -114,7 +115,7 @@ public class WithdrawPipeBlockEntity extends PipeBlockEntity implements MenuProv
         }
     }
 
-    /** Pushes a fresh aggregated-inventory snapshot to one player viewing this pipe's screen. */
+    /** Pushes a fresh aggregated-inventory snapshot, and the network's known recipes, to one player viewing this pipe's screen. */
     public void sendInventorySnapshot(ServerPlayer player) {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
@@ -122,6 +123,7 @@ public class WithdrawPipeBlockEntity extends PipeBlockEntity implements MenuProv
         LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
         List<ItemStack> items = network == null ? List.of() : network.aggregatedInventory();
         PacketDistributor.sendToPlayer(player, new WithdrawInventoryPacket(items));
+        PacketDistributor.sendToPlayer(player, new NetworkRecipesPacket(network == null ? List.of() : network.knownRecipes()));
     }
 
     @Override

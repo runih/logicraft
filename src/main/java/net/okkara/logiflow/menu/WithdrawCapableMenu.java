@@ -2,6 +2,7 @@ package net.okkara.logiflow.menu;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
+import net.okkara.logiflow.logistics.NetworkRecipe;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -24,6 +25,11 @@ public interface WithdrawCapableMenu {
     void setNetworkInventory(List<ItemStack> items);
 
     List<ItemStack> networkInventory();
+
+    /** Called client-side when a fresh known-recipes snapshot arrives (see {@code LogisticsNetwork#knownRecipes()}). */
+    void setNetworkRecipes(List<NetworkRecipe> recipes);
+
+    List<NetworkRecipe> networkRecipes();
 
     /**
      * How {@link #networkInventory()}'s count should actually be displayed: by construction (see
