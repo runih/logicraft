@@ -1,6 +1,7 @@
 package net.okkara.logiflow.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -10,10 +11,12 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logiflow.block.pipe.ModularPipeBlock;
+import net.okkara.logiflow.blockentity.NetworkCraftable;
 import net.okkara.logiflow.item.module.ModuleType;
 import net.okkara.logiflow.item.module.PipeModuleItem;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
@@ -107,12 +110,24 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
 
     @Override
     public boolean actsAsRequestEndpoint() {
-        return hasModule(ModuleType.REQUEST) || hasModule(ModuleType.POLYMORPH);
+        return hasModule(ModuleType.REQUEST) || hasModule(ModuleType.POLYMORPH) || hasModule(ModuleType.CRAFTING);
     }
 
     @Override
     public boolean actsAsSupplyEndpoint() {
-        return hasModule(ModuleType.SUPPLY);
+        return hasModule(ModuleType.SUPPLY) || hasModule(ModuleType.CRAFTING);
+    }
+
+    @Nullable
+    private BlockEntity attachedCraftable() {
+        Direction side = inventorySide();
+        return level == null || side == null ? null : level.getBlockEntity(worldPosition.relative(side));
+    }
+
+    @Nullable
+    @Override
+    public NetworkCraftable networkCraftable() {
+        return hasModule(ModuleType.CRAFTING) && attachedCraftable() instanceof NetworkCraftable craftable ? craftable : null;
     }
 
     @Override
@@ -131,8 +146,17 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
      */
     @Override
     public int deficitFor(ItemStack template, LogisticsNetwork network) {
+        if (template.isEmpty()) {
+            return 0;
+        }
+        if (hasModule(ModuleType.CRAFTING) && attachedCraftable() instanceof NetworkCraftable craftable) {
+            Integer need = craftable.pendingIngredientNeed().get(template.getItem());
+            if (need != null && need > 0) {
+                return need;
+            }
+        }
         IItemHandler inventory = currentInventory();
-        if (inventory == null || template.isEmpty()) {
+        if (inventory == null) {
             return 0;
         }
         int best = 0;
@@ -180,6 +204,7 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
         IItemHandler inventory = currentInventory();
 
         boolean polymorphHandled = false;
+        boolean craftingHandled = false;
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
             ModuleType type = moduleTypeAt(i);
             if (type == null) {
@@ -199,6 +224,12 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
                     if (!polymorphHandled) {
                         tickPolymorph(inventory, network);
                         polymorphHandled = true;
+                    }
+                }
+                case CRAFTING -> {
+                    if (!craftingHandled) {
+                        PipeTransferLogic.tryCraftOnDemand(worldPosition, attachedCraftable(), network);
+                        craftingHandled = true;
                     }
                 }
                 case SUPPLY, DEFAULT, WITHDRAW -> {

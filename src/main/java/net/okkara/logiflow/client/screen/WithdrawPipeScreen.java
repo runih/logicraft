@@ -11,6 +11,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logiflow.menu.WithdrawCapableMenu;
 import net.okkara.logiflow.menu.WithdrawPipeMenu;
 import net.okkara.logiflow.network.AdjustPriorityPacket;
 import net.okkara.logiflow.network.WithdrawRequestPacket;
@@ -182,7 +183,7 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
                 }
                 ItemStack stack = filtered.get(index);
                 graphics.renderItem(stack, x + 1, y + 1);
-                graphics.renderItemDecorations(font, stack, x + 1, y + 1, String.valueOf(stack.getCount()));
+                graphics.renderItemDecorations(font, stack, x + 1, y + 1, WithdrawCapableMenu.countLabel(stack.getCount()));
                 if (mouseX >= x && mouseX < x + CELL && mouseY >= y && mouseY < y + CELL) {
                     hovered = stack;
                 }
@@ -211,7 +212,7 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
             }
         }
         graphics.drawString(font,
-                Component.translatable("gui.logiflow.withdraw_pipe.available", selected.getHoverName(), available),
+                Component.translatable("gui.logiflow.withdraw_pipe.available", selected.getHoverName(), WithdrawCapableMenu.countLabel(available)),
                 leftPos + 8, y, 0xE0E0E0, false);
     }
 

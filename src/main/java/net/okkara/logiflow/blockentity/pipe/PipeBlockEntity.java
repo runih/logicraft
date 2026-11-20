@@ -14,6 +14,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logiflow.block.pipe.PipeBlock;
+import net.okkara.logiflow.blockentity.NetworkCraftable;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.logistics.RouteEntry;
@@ -245,6 +246,19 @@ public abstract class PipeBlockEntity extends BlockEntity {
      */
     public int deficitFor(ItemStack template, LogisticsNetwork network) {
         return 0;
+    }
+
+    /**
+     * The {@link net.okkara.logiflow.blockentity.NetworkCraftable} this pipe is driving, if any —
+     * {@code null} for every pipe type that doesn't attach to one. Lets {@link
+     * LogisticsNetwork#aggregatedInventory()} list what every crafting-capable pipe in the network
+     * is set up to produce generically, the same way {@link #deficitFor} already lets {@link
+     * PipeTransferLogic#findDestination} check any request-capable pipe without an {@code
+     * instanceof} per concrete type.
+     */
+    @Nullable
+    public NetworkCraftable networkCraftable() {
+        return null;
     }
 
     /** Whether the neighbor on {@code dir} exposes an item handler capability — never another pipe. */

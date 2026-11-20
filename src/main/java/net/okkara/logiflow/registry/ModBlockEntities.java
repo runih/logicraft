@@ -6,10 +6,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
+import net.okkara.logiflow.blockentity.crafting.AutocrafterBlockEntity;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.blockentity.fabricator.ModuleFabricatorBlockEntity;
 import net.okkara.logiflow.blockentity.fabricator.PipeFabricatorBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.ConnectionPipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.CraftingPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.DefaultPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.ExtractorPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.ModularPipeBlockEntity;
@@ -65,6 +67,10 @@ public final class ModBlockEntities {
             BLOCK_ENTITY_TYPES.register("routing_pipe",
                     () -> BlockEntityType.Builder.of(RoutingPipeBlockEntity::new, ModBlocks.ROUTING_PIPE.get()).build(null));
 
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CraftingPipeBlockEntity>> CRAFTING_PIPE =
+            BLOCK_ENTITY_TYPES.register("crafting_pipe",
+                    () -> BlockEntityType.Builder.of(CraftingPipeBlockEntity::new, ModBlocks.CRAFTING_PIPE.get()).build(null));
+
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PipeFabricatorBlockEntity>> PIPE_FABRICATOR =
             BLOCK_ENTITY_TYPES.register("pipe_fabricator",
                     () -> BlockEntityType.Builder.of(PipeFabricatorBlockEntity::new, ModBlocks.PIPE_FABRICATOR.get()).build(null));
@@ -72,6 +78,10 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ModuleFabricatorBlockEntity>> MODULE_FABRICATOR =
             BLOCK_ENTITY_TYPES.register("module_fabricator",
                     () -> BlockEntityType.Builder.of(ModuleFabricatorBlockEntity::new, ModBlocks.MODULE_FABRICATOR.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AutocrafterBlockEntity>> AUTOCRAFTER =
+            BLOCK_ENTITY_TYPES.register("autocrafter",
+                    () -> BlockEntityType.Builder.of(AutocrafterBlockEntity::new, ModBlocks.AUTOCRAFTER.get()).build(null));
 
     private ModBlockEntities() {
     }

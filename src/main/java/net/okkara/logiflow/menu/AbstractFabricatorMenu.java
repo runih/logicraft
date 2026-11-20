@@ -2,18 +2,18 @@ package net.okkara.logiflow.menu;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.MenuType;
-import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.okkara.logiflow.blockentity.fabricator.AbstractFabricatorBlockEntity;
 import net.okkara.logiflow.recipe.AbstractFabricatorRecipe;
-import net.okkara.logiflow.recipe.FabricatorRecipeInput;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -33,26 +33,25 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
     public static final int PLAYER_INVENTORY_SLOT_COUNT = 36;
 
     private static final int INV_LEFT = 8;
-    private static final int INV_TOP = 130;
+    private static final int INV_TOP = 142;
 
     protected final AbstractFabricatorBlockEntity fabricator;
-    private final Player player;
-    private final PersistentCraftingContainer gridContainer;
-    private final ResultContainer resultContainer = new ResultContainer();
     private final List<RecipeHolder<R>> availableRecipes;
+    private int cachedBufferedEnergy;
 
     protected AbstractFabricatorMenu(MenuType<?> type, int containerId, Inventory playerInventory, AbstractFabricatorBlockEntity fabricator,
                                       List<RecipeHolder<R>> availableRecipes, int[] gridX, int[] gridY, int resultX, int resultY) {
         super(type, containerId);
         this.fabricator = fabricator;
-        this.player = playerInventory.player;
         this.availableRecipes = availableRecipes;
-        this.gridContainer = new PersistentCraftingContainer(this::onGridChanged, GRID_SLOT_COUNT, 1, fabricator.grid());
+
+        PersistentCraftingContainer gridContainer = new PersistentCraftingContainer(fabricator::syncToClients, GRID_SLOT_COUNT, 1, fabricator.grid());
+        PersistentCraftingContainer outputContainer = new PersistentCraftingContainer(fabricator::syncToClients, 1, 1, fabricator.output());
 
         for (int i = 0; i < GRID_SLOT_COUNT; i++) {
             addSlot(new Slot(gridContainer, i, gridX[i], gridY[i]));
         }
-        addSlot(new FabricatorResultSlot(resultContainer, 0, resultX, resultY, fabricator, gridContainer, this::selectedRecipe));
+        addSlot(new FabricatorOutputSlot(outputContainer, 0, resultX, resultY));
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
@@ -63,7 +62,25 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
             addSlot(new Slot(playerInventory, col, INV_LEFT + col * 18, INV_TOP + 58));
         }
 
-        onGridChanged();
+        addDataSlots(new ContainerData() {
+            @Override
+            public int get(int index) {
+                if (fabricator.getLevel() instanceof ServerLevel) {
+                    cachedBufferedEnergy = fabricator.networkBufferedEnergy();
+                }
+                return cachedBufferedEnergy;
+            }
+
+            @Override
+            public void set(int index, int value) {
+                cachedBufferedEnergy = value;
+            }
+
+            @Override
+            public int getCount() {
+                return 1;
+            }
+        });
     }
 
     public List<RecipeHolder<R>> availableRecipes() {
@@ -93,19 +110,11 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
     @Override
     public void selectRecipe(@Nullable ResourceLocation recipeId) {
         fabricator.setSelectedRecipeId(recipeId);
-        onGridChanged();
     }
 
-    /** Recomputes the output slot from the current grid contents and selected recipe; called on every grid edit and every selection change. */
-    private void onGridChanged() {
-        R recipe = selectedRecipe();
-        FabricatorRecipeInput input = new FabricatorRecipeInput(gridContainer.getItems());
-        if (recipe != null && recipe.matches(input, player.level())) {
-            resultContainer.setItem(0, recipe.assemble(input, player.level().registryAccess()));
-        } else {
-            resultContainer.setItem(0, ItemStack.EMPTY);
-        }
-        fabricator.syncToClients();
+    /** The network's currently buffered RF, for the screen's "ready to work" gauge — synced from the server like any other {@link ContainerData}. */
+    public int bufferedEnergy() {
+        return cachedBufferedEnergy;
     }
 
     @Override
@@ -119,7 +128,7 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
             ItemStack stackInSlot = slot.getItem();
             copy = stackInSlot.copy();
             if (index == RESULT_SLOT_INDEX) {
-                if (!slot.mayPickup(player) || !moveItemStackTo(stackInSlot, invStart, invEnd, true)) {
+                if (!moveItemStackTo(stackInSlot, invStart, invEnd, true)) {
                     return ItemStack.EMPTY;
                 }
                 slot.onQuickCraft(stackInSlot, copy);

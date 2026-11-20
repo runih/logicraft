@@ -43,8 +43,17 @@ public class ModuleFabricatorBlock extends Block implements EntityBlock {
         if (state.getBlock() != newState.getBlock()) {
             if (level.getBlockEntity(pos) instanceof ModuleFabricatorBlockEntity fabricator) {
                 Containers.dropContents(level, pos, fabricator.grid());
+                Containers.dropContents(level, pos, fabricator.output());
             }
             super.onRemove(state, level, pos, newState, isMoving);
+        }
+    }
+
+    @Override
+    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {
+        super.neighborChanged(state, level, pos, neighborBlock, neighborPos, movedByPiston);
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof ModuleFabricatorBlockEntity fabricator) {
+            fabricator.onNeighborRedstoneChanged();
         }
     }
 }

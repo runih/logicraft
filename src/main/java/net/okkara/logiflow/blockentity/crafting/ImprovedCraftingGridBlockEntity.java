@@ -15,6 +15,7 @@ import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -22,16 +23,21 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.okkara.logiflow.blockentity.NetworkCraftable;
 import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
 import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
 import net.okkara.logiflow.menu.PersistentCraftingContainer;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 
-public class ImprovedCraftingGridBlockEntity extends BlockEntity implements MenuProvider {
+public class ImprovedCraftingGridBlockEntity extends BlockEntity implements MenuProvider, NetworkCraftable {
 
     public static final int GRID_SIZE = 9;
     public static final int BUFFER_SIZE = 18;
@@ -67,6 +73,15 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     private final PersistentCraftingContainer matchingView = new PersistentCraftingContainer(() -> { }, 3, 3, craftingGrid);
     private final NonNullList<ItemStack> lastMatchedSnapshot = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
     private ItemStack cachedResult = ItemStack.EMPTY;
+
+    /**
+     * Per grid slot, a 1-count copy of the last item type that sat there — never cleared when the
+     * real slot empties out, so a Crafting Pipe/Module attached here knows what to refill each slot
+     * with ({@link #pendingIngredientNeed}) long after the ingredient itself is gone. Whatever
+     * pattern a player (or JEI's recipe-transfer) first set up in the grid becomes, implicitly, the
+     * thing this block keeps reproducing — there's no separate "lock in a recipe" step.
+     */
+    private final NonNullList<ItemStack> slotTemplate = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
 
     public ImprovedCraftingGridBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.IMPROVED_CRAFTING_GRID.get(), pos, state);
@@ -112,6 +127,86 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         Optional<RecipeHolder<CraftingRecipe>> match = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, matchingView.asCraftInput(), level);
         cachedResult = match.map(holder -> holder.value().assemble(matchingView.asCraftInput(), level.registryAccess())).orElse(ItemStack.EMPTY);
         return cachedResult;
+    }
+
+    @Override
+    public Map<Item, Integer> pendingIngredientNeed() {
+        refreshSlotTemplate();
+        Map<Item, Integer> need = new LinkedHashMap<>();
+        for (int i = 0; i < GRID_SIZE; i++) {
+            if (craftingGrid.get(i).isEmpty() && !slotTemplate.get(i).isEmpty()) {
+                need.merge(slotTemplate.get(i).getItem(), 1, Integer::sum);
+            }
+        }
+        return need;
+    }
+
+    @Override
+    public IItemHandler ingredientInputHandler() {
+        return buffer;
+    }
+
+    /**
+     * Refills whichever grid slots are both empty and remembered ({@link #slotTemplate}) from the
+     * buffer first, matches the result against every crafting-table recipe, and — only if there's
+     * also room in the buffer for it — consumes the grid and deposits the result there. A silent
+     * no-op at any point the pattern isn't fully present yet or the buffer has nowhere to put the
+     * result, so a Crafting Pipe can call this every tick without worrying about partial state.
+     */
+    @Override
+    public void autoCraftTick() {
+        if (!(level instanceof ServerLevel)) {
+            return;
+        }
+        refillFromBuffer();
+        Optional<RecipeHolder<CraftingRecipe>> match = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, matchingView.asCraftInput(), level);
+        if (match.isEmpty()) {
+            return;
+        }
+        ItemStack result = match.get().value().assemble(matchingView.asCraftInput(), level.registryAccess());
+        if (result.isEmpty() || !ItemHandlerHelper.insertItemStacked(buffer, result, true).isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < GRID_SIZE; i++) {
+            ItemStack stack = craftingGrid.get(i);
+            if (!stack.isEmpty()) {
+                stack.shrink(1);
+                if (stack.isEmpty()) {
+                    craftingGrid.set(i, ItemStack.EMPTY);
+                }
+            }
+        }
+        ItemHandlerHelper.insertItemStacked(buffer, result, false);
+        syncToClients();
+    }
+
+    private void refreshSlotTemplate() {
+        for (int i = 0; i < GRID_SIZE; i++) {
+            ItemStack stack = craftingGrid.get(i);
+            if (!stack.isEmpty()) {
+                slotTemplate.set(i, stack.copyWithCount(1));
+            }
+        }
+    }
+
+    private void refillFromBuffer() {
+        refreshSlotTemplate();
+        for (int i = 0; i < GRID_SIZE; i++) {
+            if (!craftingGrid.get(i).isEmpty() || slotTemplate.get(i).isEmpty()) {
+                continue;
+            }
+            for (int slot = 0; slot < buffer.getSlots(); slot++) {
+                ItemStack existing = buffer.getStackInSlot(slot);
+                if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, slotTemplate.get(i))) {
+                    continue;
+                }
+                ItemStack extracted = buffer.extractItem(slot, 1, false);
+                if (!extracted.isEmpty()) {
+                    craftingGrid.set(i, extracted);
+                    break;
+                }
+            }
+        }
     }
 
     /** Pushes the grid/buffer contents to every client tracking this block, not just a viewer with the screen open. */
@@ -161,6 +256,9 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         ContainerHelper.saveAllItems(tag, craftingGrid, registries);
         tag.put("Buffer", buffer.serializeNBT(registries));
         tag.put("InsertSlot", insertSlot.serializeNBT(registries));
+        CompoundTag templateTag = new CompoundTag();
+        ContainerHelper.saveAllItems(templateTag, slotTemplate, registries);
+        tag.put("SlotTemplate", templateTag);
     }
 
     @Override
@@ -172,6 +270,9 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         }
         if (tag.contains("InsertSlot")) {
             insertSlot.deserializeNBT(registries, tag.getCompound("InsertSlot"));
+        }
+        if (tag.contains("SlotTemplate")) {
+            ContainerHelper.loadAllItems(tag.getCompound("SlotTemplate"), slotTemplate, registries);
         }
     }
 

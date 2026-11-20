@@ -1,14 +1,18 @@
 package net.okkara.logiflow.client;
 
 import net.neoforged.api.distmarker.Dist;
+import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.client.goggles.GogglesOverlay;
+import net.okkara.logiflow.client.screen.AutocrafterScreen;
 import net.okkara.logiflow.client.screen.ImprovedCraftingGridScreen;
 import net.okkara.logiflow.client.screen.ModularPipeScreen;
 import net.okkara.logiflow.client.screen.ModuleFabricatorScreen;
@@ -18,6 +22,7 @@ import net.okkara.logiflow.client.screen.PowerControllerScreen;
 import net.okkara.logiflow.client.screen.RequestPipeScreen;
 import net.okkara.logiflow.client.screen.WithdrawPipeScreen;
 import net.okkara.logiflow.registry.ModBlockEntities;
+import net.okkara.logiflow.registry.ModBlocks;
 import net.okkara.logiflow.registry.ModEntityTypes;
 import net.okkara.logiflow.registry.ModMenus;
 
@@ -38,6 +43,7 @@ public final class LogiFlowClientSetup {
         event.register(ModMenus.POWER_CONTROLLER.get(), PowerControllerScreen::new);
         event.register(ModMenus.PIPE_FABRICATOR.get(), PipeFabricatorScreen::new);
         event.register(ModMenus.MODULE_FABRICATOR.get(), ModuleFabricatorScreen::new);
+        event.register(ModMenus.AUTOCRAFTER.get(), AutocrafterScreen::new);
     }
 
     @SubscribeEvent
@@ -49,6 +55,17 @@ public final class LogiFlowClientSetup {
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntityTypes.PIPE_ITEM.get(), PipeItemRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.IMPROVED_CRAFTING_GRID.get(), ImprovedCraftingGridRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.AUTOCRAFTER.get(), AutocrafterRenderer::new);
+    }
+
+    /**
+     * Without this, the Autocrafter's glass faces would render through the default "solid" layer,
+     * which ignores a texture's alpha channel entirely — the glass would look either fully opaque
+     * or glitch out, rather than actually being see-through.
+     */
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        event.enqueueWork(() -> ItemBlockRenderTypes.setRenderLayer(ModBlocks.AUTOCRAFTER.get(), RenderType.translucent()));
     }
 
     private LogiFlowClientSetup() {

@@ -33,7 +33,12 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
     private static final int LIST_BG = 0xFF2A2A2A;
     private static final int ROW_HOVER = 0xFF3A3A3A;
     private static final int ROW_SELECTED = 0xFF4A6A3A;
-    private static final int GHOST_OVERLAY = 0x90000000;
+    /** Dims the ghost icon just enough to read as a placeholder, not a real item — kept light so the item itself stays easy to identify. */
+    private static final int GHOST_OVERLAY = 0x40000000;
+    private static final int GAUGE_BG = 0xFF2A2A2A;
+    private static final int GAUGE_BORDER = 0xFF8B8B8B;
+    private static final int GAUGE_READY = 0xFF3A8B3A;
+    private static final int GAUGE_NOT_READY = 0xFFB3401E;
 
     private static final int LIST_X = 8;
     private static final int LIST_Y = 20;
@@ -41,14 +46,17 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
     private static final int ROW_HEIGHT = 16;
     private static final int VISIBLE_ROWS = 6;
     private static final int STATUS_X = 100;
-    private static final int STATUS_Y = 104;
+    private static final int STATUS_Y = 107;
+    private static final int GAUGE_Y = STATUS_Y + 20;
+    private static final int GAUGE_WIDTH = 92;
+    private static final int GAUGE_HEIGHT = 8;
 
     private int scrollOffset;
 
     protected AbstractFabricatorScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = 200;
-        this.imageHeight = 216;
+        this.imageHeight = 226;
     }
 
     @Override
@@ -57,7 +65,7 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         this.inventoryLabelX = 8;
-        this.inventoryLabelY = 118;
+        this.inventoryLabelY = 130;
     }
 
     @Override
@@ -86,7 +94,7 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         renderBuildList(graphics, mouseX, mouseY);
-        renderGhosts(graphics);
+        renderGhosts(graphics, mouseX, mouseY);
         renderStatus(graphics);
     }
 
@@ -136,7 +144,7 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
      * next empty grid slot, in declaration order — simple, and exact for every recipe this mod
      * ships, since none needs more distinct ingredients than the grid has slots.
      */
-    private void renderGhosts(GuiGraphics graphics) {
+    private void renderGhosts(GuiGraphics graphics, int mouseX, int mouseY) {
         R recipe = menu.selectedRecipe();
         if (recipe == null) {
             return;
@@ -155,21 +163,30 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
                 }
             }
         }
+        ItemStack hovered = null;
         int pendingIndex = 0;
         for (Slot slot : gridSlots) {
             if (pendingIndex >= pending.size()) {
                 break;
             }
             if (!slot.hasItem()) {
-                renderGhostIcon(graphics, leftPos + slot.x, topPos + slot.y, pending.get(pendingIndex++));
+                int x = leftPos + slot.x;
+                int y = topPos + slot.y;
+                ItemStack display = renderGhostIcon(graphics, x, y, pending.get(pendingIndex++));
+                if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
+                    hovered = display;
+                }
             }
+        }
+        if (hovered != null) {
+            graphics.renderTooltip(font, hovered, mouseX, mouseY);
         }
     }
 
-    private void renderGhostIcon(GuiGraphics graphics, int x, int y, FabricatorIngredient requirement) {
+    private ItemStack renderGhostIcon(GuiGraphics graphics, int x, int y, FabricatorIngredient requirement) {
         ItemStack[] options = requirement.ingredient().getItems();
         if (options.length == 0) {
-            return;
+            return ItemStack.EMPTY;
         }
         ItemStack display = options[0].copy();
         display.setCount(requirement.count());
@@ -178,6 +195,7 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
         if (requirement.count() > 1) {
             graphics.renderItemDecorations(font, display, x, y, String.valueOf(requirement.count()));
         }
+        return display;
     }
 
     private void renderStatus(GuiGraphics graphics) {
@@ -190,6 +208,25 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
         }
         graphics.drawString(font, recipe.rawResult().getHoverName(), x, y, 0xE0E0E0, false);
         graphics.drawString(font, Component.translatable("gui.logiflow.fabricator.rf_cost", recipe.rfCost()), x, y + 10, 0xA0A0A0, false);
+        renderBufferGauge(graphics, recipe.rfCost());
+    }
+
+    /** A small bar showing how close the attached network's buffered RF is to affording the selected recipe — green once it's ready to work. */
+    private void renderBufferGauge(GuiGraphics graphics, int rfCost) {
+        int x = leftPos + STATUS_X;
+        int y = topPos + GAUGE_Y;
+        int buffered = menu.bufferedEnergy();
+        boolean ready = buffered >= rfCost;
+        int filled = rfCost <= 0 ? GAUGE_WIDTH : (int) ((long) GAUGE_WIDTH * Math.max(0, Math.min(buffered, rfCost)) / rfCost);
+
+        graphics.fill(x, y, x + GAUGE_WIDTH, y + GAUGE_HEIGHT, GAUGE_BG);
+        if (filled > 0) {
+            graphics.fill(x, y, x + filled, y + GAUGE_HEIGHT, ready ? GAUGE_READY : GAUGE_NOT_READY);
+        }
+        graphics.fill(x, y, x + GAUGE_WIDTH, y + 1, GAUGE_BORDER);
+        graphics.fill(x, y + GAUGE_HEIGHT - 1, x + GAUGE_WIDTH, y + GAUGE_HEIGHT, GAUGE_BORDER);
+        graphics.fill(x, y, x + 1, y + GAUGE_HEIGHT, GAUGE_BORDER);
+        graphics.fill(x + GAUGE_WIDTH - 1, y, x + GAUGE_WIDTH, y + GAUGE_HEIGHT, GAUGE_BORDER);
     }
 
     @Override

@@ -9,10 +9,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.block.controller.PowerControllerBlock;
+import net.okkara.logiflow.block.crafting.AutocrafterBlock;
 import net.okkara.logiflow.block.crafting.ImprovedCraftingGridBlock;
 import net.okkara.logiflow.block.fabricator.ModuleFabricatorBlock;
 import net.okkara.logiflow.block.fabricator.PipeFabricatorBlock;
 import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
+import net.okkara.logiflow.block.pipe.CraftingPipeBlock;
 import net.okkara.logiflow.block.pipe.DefaultPipeBlock;
 import net.okkara.logiflow.block.pipe.ExtractorPipeBlock;
 import net.okkara.logiflow.block.pipe.ModularPipeBlock;
@@ -83,6 +85,14 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
 
+    public static final DeferredHolder<Block, Block> CRAFTING_PIPE = BLOCKS.register("crafting_pipe",
+            () -> new CraftingPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
+
     public static final DeferredHolder<Block, Block> MODULAR_PIPE_MK1 = BLOCKS.register("modular_pipe_mk1",
             () -> new ModularPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
@@ -139,6 +149,13 @@ public final class ModBlocks {
                     .mapColor(MapColor.METAL)
                     .strength(3.0f)
                     .sound(SoundType.METAL)));
+
+    public static final DeferredHolder<Block, Block> AUTOCRAFTER = BLOCKS.register("autocrafter",
+            () -> new AutocrafterBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()));
 
     private ModBlocks() {
     }

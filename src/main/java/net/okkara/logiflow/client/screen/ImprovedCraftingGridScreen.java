@@ -16,6 +16,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
+import net.okkara.logiflow.menu.WithdrawCapableMenu;
 import net.okkara.logiflow.network.WithdrawRequestPacket;
 
 import javax.annotation.Nullable;
@@ -117,14 +118,22 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
         int gridBottomY = gridBottomY();
 
-        quantityBox = addRenderableWidget(new EditBox(font, leftPos + 8, topPos + gridBottomY + 16, 56, 16,
+        addRenderableWidget(Button.builder(Component.literal("-"), btn -> adjustQuantity(-1))
+                .bounds(leftPos + 8, topPos + gridBottomY + 16, 14, 16)
+                .build());
+
+        quantityBox = addRenderableWidget(new EditBox(font, leftPos + 24, topPos + gridBottomY + 16, 34, 16,
                 Component.translatable("gui.logiflow.withdraw_pipe.quantity")));
         quantityBox.setMaxLength(6);
         quantityBox.setFilter(s -> s.isEmpty() || s.chars().allMatch(Character::isDigit));
         quantityBox.setValue("1");
 
+        addRenderableWidget(Button.builder(Component.literal("+"), btn -> adjustQuantity(1))
+                .bounds(leftPos + 60, topPos + gridBottomY + 16, 14, 16)
+                .build());
+
         addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.withdraw_pipe.withdraw"), btn -> doWithdraw())
-                .bounds(leftPos + 70, topPos + gridBottomY + 14, 82, 18)
+                .bounds(leftPos + 78, topPos + gridBottomY + 14, 74, 18)
                 .build());
 
         int craftOffsetX = PANEL_WIDTH + PANEL_GAP;
@@ -427,7 +436,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                 }
                 ItemStack stack = filtered.get(index);
                 graphics.renderItem(stack, x + 1, y + 1);
-                graphics.renderItemDecorations(font, stack, x + 1, y + 1, String.valueOf(stack.getCount()));
+                graphics.renderItemDecorations(font, stack, x + 1, y + 1, WithdrawCapableMenu.countLabel(stack.getCount()));
                 if (mouseX >= x && mouseX < x + CELL && mouseY >= y && mouseY < y + CELL) {
                     hovered = stack;
                 }
@@ -456,7 +465,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             }
         }
         graphics.drawString(font,
-                Component.translatable("gui.logiflow.withdraw_pipe.available", selected.getHoverName(), available),
+                Component.translatable("gui.logiflow.withdraw_pipe.available", selected.getHoverName(), WithdrawCapableMenu.countLabel(available)),
                 leftPos + 8, y, 0xE0E0E0, false);
     }
 
@@ -482,22 +491,10 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
-    /**
-     * Selects {@code stack}'s item as the target for the quantity box/Withdraw button, prefilling
-     * the quantity from however much of it the network currently has on hand — or 64 when picked
-     * off a crafting-grid slot for an item the network has none of at all, since the point there is
-     * requesting more of something that's run short, not matching what's already available.
-     */
+    /** Selects {@code stack}'s item as the target for the quantity box/Withdraw button, always starting at a quantity of 1 — the +/- buttons adjust it from there. */
     private void selectForRequest(ItemStack stack) {
         selected = stack.copy();
-        int available = 0;
-        for (ItemStack entry : menu.networkInventory()) {
-            if (ItemStack.isSameItemSameComponents(entry, selected)) {
-                available = entry.getCount();
-                break;
-            }
-        }
-        quantityBox.setValue(String.valueOf(available > 0 ? Math.min(available, 64) : 64));
+        quantityBox.setValue("1");
     }
 
     @Override
@@ -533,6 +530,16 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             current = 1;
         }
         craftCountBox.setValue(String.valueOf(Math.max(1, Math.min(999, current + delta))));
+    }
+
+    private void adjustQuantity(int delta) {
+        int current;
+        try {
+            current = Integer.parseInt(quantityBox.getValue());
+        } catch (NumberFormatException e) {
+            current = 1;
+        }
+        quantityBox.setValue(String.valueOf(Math.max(1, Math.min(999999, current + delta))));
     }
 
     /**

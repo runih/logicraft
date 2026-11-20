@@ -18,5 +18,7 @@ public enum ModuleType {
     /** Opens a network browse/withdraw panel in this pipe's own GUI, same role as a Withdraw Pipe. */
     WITHDRAW,
     /** No manual filter: keeps restocking whatever item types already sit in the attached inventory. */
-    POLYMORPH
+    POLYMORPH,
+    /** Lets the attached block (an Improved Crafting Grid or a Fabricator) pull its own missing ingredients and auto-craft — see {@code NetworkCraftable}. */
+    CRAFTING
 }

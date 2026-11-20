@@ -11,6 +11,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.minecraft.world.level.block.Block;
 import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
+import net.okkara.logiflow.blockentity.NetworkCraftable;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logiflow.config.LogiFlowConfig;
@@ -261,6 +262,14 @@ public final class LogisticsNetwork {
      * One merged entry per distinct item+tag across every Supply endpoint's attached inventory —
      * what a Withdraw pipe's screen searches and lists. Counts can exceed 64; this is a display
      * total, never a real stack meant to go through normal stacking rules.
+     *
+     * <p>Also includes, at whatever its real stock happens to be (zero, if there's none on hand at
+     * all), whatever every crafting-capable pipe in the network (a Crafting Pipe or a Modular
+     * Pipe's Crafting module, via {@link PipeBlockEntity#networkCraftable()}) is currently set up
+     * to produce — so an Improved Crafting Grid's own network-browse panel lists an Autocrafter's
+     * recipe as requestable even while nothing's actually been built yet. Requesting it (see {@code
+     * WithdrawRequestPacket}) is what actually sets a pull/craft/deliver chain in motion; this list
+     * only has to say the network *can* make it.
      */
     public List<ItemStack> aggregatedInventory() {
         List<ItemStack> merged = new ArrayList<>();
@@ -287,6 +296,20 @@ public final class LogisticsNetwork {
                     merged.add(copy);
                 }
             }
+        }
+        for (BlockPos pos : connections.keySet()) {
+            if (!(level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE)) {
+                continue;
+            }
+            NetworkCraftable craftable = pipeBE.networkCraftable();
+            if (craftable == null) {
+                continue;
+            }
+            ItemStack produced = craftable.displayedResult();
+            if (produced.isEmpty() || merged.stream().anyMatch(existing -> ItemStack.isSameItemSameComponents(existing, produced))) {
+                continue;
+            }
+            merged.add(produced.copyWithCount(0));
         }
         return merged;
     }

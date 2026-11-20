@@ -1,14 +1,18 @@
 package net.okkara.logiflow.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.okkara.logiflow.blockentity.NetworkCraftable;
 import net.okkara.logiflow.config.LogiFlowConfig;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Shared pull logic used by fixed Request pipes and (later) Request modules alike. The item
@@ -212,6 +216,143 @@ public final class PipeTransferLogic {
         }
         network.beginTransit(path, extracted, toPos, false);
         return true;
+    }
+
+    /**
+     * Used by {@code AutocrafterBlockEntity} right after assembling a result: unlike every other
+     * push in this class, there's no source slot to extract from (the stack was just created), so
+     * this takes the finished {@code result} directly, finds a destination the same way {@link
+     * #tryPush} does, and either commits a visible transit toward it or hands the stack back
+     * unchanged (whole, never partial — a destination either has room for all of it or is skipped)
+     * for the caller to drop into the world instead.
+     */
+    public static ItemStack tryDeliverCrafted(BlockPos pipePos, LogisticsNetwork network, ItemStack result) {
+        if (result.isEmpty() || !network.hasPowerAt(pipePos) || !network.tryConsumeEnergy(LogiFlowConfig.transferCostRF())) {
+            return result;
+        }
+        BlockPos destinationPos = findDestination(result, network, pipePos);
+        if (destinationPos == null) {
+            return result;
+        }
+        IItemHandler destinationInventory = network.inventoryAt(destinationPos);
+        if (destinationInventory == null) {
+            return result;
+        }
+        ItemStack leftover = ItemHandlerHelper.insertItemStacked(destinationInventory, result, true);
+        if (!leftover.isEmpty()) {
+            return result;
+        }
+        List<BlockPos> path = network.pathBetween(pipePos, destinationPos);
+        if (path.size() < 2) {
+            return result;
+        }
+        network.beginTransit(path, result.copy(), destinationPos, false);
+        return ItemStack.EMPTY;
+    }
+
+    /**
+     * Used by {@code CraftingPipeBlockEntity} and the Modular Pipe's Crafting module alike. A
+     * Crafting Pipe/module is passive: it must never pull ingredients or craft "just because" —
+     * only when something elsewhere in the network currently has a genuine, unmet want for exactly
+     * the item {@code target} produces ({@link #totalOutstandingDemand}) that the network's real,
+     * already-on-hand stock ({@link #countNetworkStock}) can't already cover. When that's true, it
+     * repeats pull-then-craft cycles (same per-cycle mechanics the old always-on version used) until
+     * either the shortfall is covered or a cycle makes no progress at all — the network's simply run
+     * out of an ingredient, so it gives up until the next time this is called finds the same want
+     * still outstanding. A no-op if {@code target} isn't a {@link NetworkCraftable}, if nothing
+     * currently wants what it makes, or if the network already has enough of it on hand.
+     *
+     * <p>Delivering the result to whoever actually asked for it is deliberately left to the
+     * ordinary network pull mechanisms (a Withdraw pipe's own pull toward its pending want, a
+     * Request pipe's own filter pull) once the freshly-made stock lands in {@code target}'s own
+     * supply — this method's only job is making sure there's something there to pull in the first
+     * place, never pushing it anywhere itself.
+     */
+    public static boolean tryCraftOnDemand(BlockPos pipePos, @Nullable BlockEntity target, LogisticsNetwork network) {
+        if (!(target instanceof NetworkCraftable craftable)) {
+            return false;
+        }
+        ItemStack product = craftable.displayedResult();
+        if (product.isEmpty()) {
+            return false;
+        }
+        int demand = totalOutstandingDemand(product, network);
+        if (demand <= 0) {
+            return false;
+        }
+        int stock = countNetworkStock(product, network);
+        boolean craftedAnything = false;
+        int guard = 64;
+        while (stock < demand && guard-- > 0) {
+            boolean pulled = false;
+            for (Map.Entry<Item, Integer> entry : craftable.pendingIngredientNeed().entrySet()) {
+                ItemStack ingredientTemplate = new ItemStack(entry.getKey(), entry.getValue());
+                pulled |= tryPullMatching(ingredientTemplate, craftable.ingredientInputHandler(), pipePos, network);
+            }
+            craftable.autoCraftTick();
+            int newStock = countNetworkStock(product, network);
+            if (newStock > stock) {
+                craftedAnything = true;
+            }
+            boolean progressed = pulled || newStock > stock;
+            stock = newStock;
+            if (!progressed) {
+                break;
+            }
+        }
+        return craftedAnything;
+    }
+
+    /**
+     * Sum of every request-capable pipe's outstanding {@link PipeBlockEntity#deficitFor} for
+     * {@code product} — how much of it is genuinely still wanted somewhere in the network right
+     * now, net of whatever's already sitting at each destination or already in flight toward it.
+     * Zero means nobody's actually asking for it at the moment, which is what keeps {@link
+     * #tryCraftOnDemand} passive the rest of the time.
+     */
+    private static int totalOutstandingDemand(ItemStack product, LogisticsNetwork network) {
+        int total = 0;
+        for (BlockPos pos : network.requestEndpoints()) {
+            if (network.blockEntityAt(pos) instanceof PipeBlockEntity requestPipe) {
+                total += Math.max(0, requestPipe.deficitFor(product, network));
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Real stock of {@code template} actually sitting in the network's Supply endpoints right now
+     * — never counts anything a Crafting pipe could still make but hasn't yet, unlike {@link
+     * net.okkara.logiflow.logistics.LogisticsNetwork#aggregatedInventory()}'s own listing.
+     */
+    private static int countNetworkStock(ItemStack template, LogisticsNetwork network) {
+        int total = 0;
+        for (BlockPos supplyPos : network.supplyEndpoints()) {
+            IItemHandler inventory = network.inventoryAt(supplyPos);
+            if (inventory != null) {
+                total += countMatching(inventory, template);
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Non-committing counterpart to {@link #tryDeliverCrafted}: true if the network currently has
+     * somewhere {@code result} could go in full right now — a Request endpoint with an outstanding
+     * deficit, or a Default pipe — without actually moving anything or spending power the way the
+     * real delivery does. Used by {@code AutocrafterBlockEntity} to decide, before it even consumes
+     * ingredients, whether a craft has anywhere to land at all.
+     */
+    public static boolean canDeliverCrafted(BlockPos pipePos, LogisticsNetwork network, ItemStack result) {
+        if (result.isEmpty()) {
+            return false;
+        }
+        BlockPos destinationPos = findDestination(result, network, pipePos);
+        if (destinationPos == null) {
+            return false;
+        }
+        IItemHandler destinationInventory = network.inventoryAt(destinationPos);
+        return destinationInventory != null && ItemHandlerHelper.insertItemStacked(destinationInventory, result, true).isEmpty();
     }
 
     private PipeTransferLogic() {

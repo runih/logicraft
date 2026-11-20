@@ -24,4 +24,17 @@ public interface WithdrawCapableMenu {
     void setNetworkInventory(List<ItemStack> items);
 
     List<ItemStack> networkInventory();
+
+    /**
+     * How {@link #networkInventory()}'s count should actually be displayed: by construction (see
+     * {@code LogisticsNetwork#aggregatedInventory()}), an entry only ever has {@code count == 0}
+     * when nothing of it exists anywhere in the network yet and it's listed purely because some
+     * Crafting Pipe/module is set up to produce it — a real stock entry is never added in the first
+     * place unless its count is at least 1. So zero isn't "none available", it's "nothing on hand,
+     * but the network can make it" — shown as the letter {@code C} instead of a numeral for exactly
+     * that reason, everywhere a count would otherwise be drawn.
+     */
+    static String countLabel(int count) {
+        return count == 0 ? "C" : String.valueOf(count);
+    }
 }

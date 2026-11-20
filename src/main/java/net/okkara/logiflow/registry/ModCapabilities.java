@@ -24,6 +24,12 @@ public final class ModCapabilities {
                 (be, side) -> be.buffer());
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.POWER_CONTROLLER.get(),
                 (be, side) -> be.energyStorage());
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.PIPE_FABRICATOR.get(),
+                (be, side) -> be.itemHandler());
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.MODULE_FABRICATOR.get(),
+                (be, side) -> be.itemHandler());
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.AUTOCRAFTER.get(),
+                (be, side) -> side == be.getBlockState().getValue(net.okkara.logiflow.block.crafting.AutocrafterBlock.FACING) ? be.networkHandler() : null);
     }
 
     private ModCapabilities() {

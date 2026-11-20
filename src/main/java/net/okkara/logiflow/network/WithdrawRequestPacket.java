@@ -111,6 +111,14 @@ public class WithdrawRequestPacket implements CustomPacketPayload {
                 }
             }
             if (serverLevel.getBlockEntity(pipePos) instanceof WithdrawPipeBlockEntity pipeBE) {
+                // Whatever's still short after taking existing stock becomes this pipe's standing
+                // "I want this" signal (see WithdrawPipeBlockEntity#deficitFor) — if some Autocrafter
+                // elsewhere in the network is set up to produce it, this is what gets its next
+                // finished craft routed specifically back here instead of wherever else the network
+                // would otherwise send it.
+                if (requestedCount > toWithdraw) {
+                    pipeBE.setPendingWant(template.copyWithCount(requestedCount));
+                }
                 pipeBE.sendInventorySnapshot(player);
             }
         });

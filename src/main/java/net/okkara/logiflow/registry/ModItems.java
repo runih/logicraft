@@ -36,6 +36,9 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> DEFAULT_PIPE = ITEMS.register("default_pipe",
             () -> new BlockItem(ModBlocks.DEFAULT_PIPE.get(), new Item.Properties()));
 
+    public static final DeferredHolder<Item, Item> CRAFTING_PIPE = ITEMS.register("crafting_pipe",
+            () -> new BlockItem(ModBlocks.CRAFTING_PIPE.get(), new Item.Properties()));
+
     public static final DeferredHolder<Item, Item> MODULAR_PIPE_MK1 = ITEMS.register("modular_pipe_mk1",
             () -> new BlockItem(ModBlocks.MODULAR_PIPE_MK1.get(), new Item.Properties()));
 
@@ -66,6 +69,9 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> POLYMORPH_MODULE = ITEMS.register("polymorph_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.POLYMORPH));
 
+    public static final DeferredHolder<Item, Item> CRAFTING_MODULE = ITEMS.register("crafting_module",
+            () -> new PipeModuleItem(new Item.Properties(), ModuleType.CRAFTING));
+
     public static final DeferredHolder<Item, Item> POWER_CONTROLLER = ITEMS.register("power_controller",
             () -> new BlockItem(ModBlocks.POWER_CONTROLLER.get(), new Item.Properties()));
 
@@ -77,6 +83,9 @@ public final class ModItems {
 
     public static final DeferredHolder<Item, Item> MODULE_FABRICATOR = ITEMS.register("module_fabricator",
             () -> new BlockItem(ModBlocks.MODULE_FABRICATOR.get(), new Item.Properties()));
+
+    public static final DeferredHolder<Item, Item> AUTOCRAFTER = ITEMS.register("autocrafter",
+            () -> new BlockItem(ModBlocks.AUTOCRAFTER.get(), new Item.Properties()));
 
     public static final DeferredHolder<Item, Item> DEBUG_GOGGLES = ITEMS.register("debug_goggles",
             () -> new DebugGogglesItem(new Item.Properties().durability(200)));
