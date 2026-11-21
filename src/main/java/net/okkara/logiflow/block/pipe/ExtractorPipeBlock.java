@@ -20,15 +20,23 @@ import javax.annotation.Nullable;
 
 /**
  * Attaches to one inventory and actively pushes its contents into the network — the push
- * counterpart to the Supply pipe's passive "available to be pulled" role. Each cycle it grabs one
- * stack and routes it to whichever Request pipe currently has an unmet deficit for that item, or,
- * if nothing wants it, to a Basic pipe's attached inventory as a catch-all.
+ * counterpart to the Supply pipe's passive "available to be pulled" role. Routes what it takes to
+ * whichever Request pipe currently has an unmet deficit for that item, or, if nothing wants it, to
+ * a Basic pipe's attached inventory as a catch-all. How fast it does so depends on its
+ * {@link ExtractorTier}: each tier is its own registered block.
  */
 public class ExtractorPipeBlock extends PipeBlock {
 
-    public ExtractorPipeBlock(BlockBehaviour.Properties properties) {
+    private final ExtractorTier tier;
+
+    public ExtractorPipeBlock(BlockBehaviour.Properties properties, ExtractorTier tier) {
         super(properties);
+        this.tier = tier;
         registerDefaultState(defaultBlockState().setValue(CONNECTION_STATUS, 0).setValue(SOCKET, Socket.NONE).setValue(SOCKET_EXTENDED, false));
+    }
+
+    public ExtractorTier tier() {
+        return tier;
     }
 
     @Override

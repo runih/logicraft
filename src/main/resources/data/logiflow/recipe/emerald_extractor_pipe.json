@@ -1,0 +1,9 @@
+{
+  "type": "logiflow:pipe_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "logiflow:diamond_extractor_pipe" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:emerald" }, "count": 2 }
+  ],
+  "result": { "id": "logiflow:emerald_extractor_pipe", "count": 1 },
+  "rf_cost": 140
+}

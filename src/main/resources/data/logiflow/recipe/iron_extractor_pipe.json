@@ -3,11 +3,8 @@
   "ingredients": [
     { "ingredient": { "item": "logiflow:routing_pipe" }, "count": 1 },
     { "ingredient": { "item": "minecraft:hopper" }, "count": 1 },
-    { "ingredient": { "item": "minecraft:sticky_piston" }, "count": 1 }
+    { "ingredient": { "item": "minecraft:iron_ingot" }, "count": 2 }
   ],
-  "result": {
-    "id": "logiflow:extractor_pipe",
-    "count": 1
-  },
+  "result": { "id": "logiflow:iron_extractor_pipe", "count": 1 },
   "rf_cost": 40
 }

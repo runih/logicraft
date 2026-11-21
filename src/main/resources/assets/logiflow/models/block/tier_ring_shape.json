@@ -1,0 +1,41 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "#ring"
+  },
+  "elements": [
+    {
+      "from": [5.5, 5.5, 2.5], "to": [10.5, 6, 4],
+      "faces": {
+        "down": { "uv": [0, 0, 16, 16], "texture": "#ring" }, "up": { "uv": [0, 0, 16, 16], "texture": "#ring" },
+        "north": { "uv": [0, 0, 16, 16], "texture": "#ring" }, "south": { "uv": [0, 0, 16, 16], "texture": "#ring" },
+        "west": { "uv": [0, 0, 16, 16], "texture": "#ring" }, "east": { "uv": [0, 0, 16, 16], "texture": "#ring" }
+      }
+    },
+    {
+      "from": [5.5, 10, 2.5], "to": [10.5, 10.5, 4],
+      "faces": {
+        "down": { "uv": [0, 0, 16, 16], "texture": "#ring" }, "up": { "uv": [0, 0, 16, 16], "texture": "#ring" },
+        "north": { "uv": [0, 0, 16, 16], "texture": "#ring" }, "south": { "uv": [0, 0, 16, 16], "texture": "#ring" },
+        "west": { "uv": [0, 0, 16, 16], "texture": "#ring" }, "east": { "uv": [0, 0, 16, 16], "texture": "#ring" }
+      }
+    },
+    {
+      "from": [5.5, 6, 2.5], "to": [6, 10, 4],
+      "faces": {
+        "down": { "uv": [0, 0, 16, 16], "texture": "#ring" }, "up": { "uv": [0, 0, 16, 16], "texture": "#ring" },
+        "north": { "uv": [0, 0, 16, 16], "texture": "#ring" }, "south": { "uv": [0, 0, 16, 16], "texture": "#ring" },
+        "west": { "uv": [0, 0, 16, 16], "texture": "#ring" }, "east": { "uv": [0, 0, 16, 16], "texture": "#ring" }
+      }
+    },
+    {
+      "from": [10, 6, 2.5], "to": [10.5, 10, 4],
+      "faces": {
+        "down": { "uv": [0, 0, 16, 16], "texture": "#ring" }, "up": { "uv": [0, 0, 16, 16], "texture": "#ring" },
+        "north": { "uv": [0, 0, 16, 16], "texture": "#ring" }, "south": { "uv": [0, 0, 16, 16], "texture": "#ring" },
+        "west": { "uv": [0, 0, 16, 16], "texture": "#ring" }, "east": { "uv": [0, 0, 16, 16], "texture": "#ring" }
+      }
+    }
+  ]
+}

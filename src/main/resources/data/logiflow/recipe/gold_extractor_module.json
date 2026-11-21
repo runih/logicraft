@@ -1,0 +1,9 @@
+{
+  "type": "logiflow:module_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "logiflow:iron_extractor_module" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:gold_ingot" }, "count": 2 }
+  ],
+  "result": { "id": "logiflow:gold_extractor_module", "count": 1 },
+  "rf_cost": 45
+}

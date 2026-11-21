@@ -6,6 +6,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.LogiFlowMod;
+import net.okkara.logiflow.block.pipe.ExtractorTier;
 
 public final class ModCreativeTabs {
 
@@ -21,7 +22,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.ROUTING_PIPE.get());
                         output.accept(ModItems.REQUEST_PIPE.get());
                         output.accept(ModItems.SUPPLY_PIPE.get());
-                        output.accept(ModItems.EXTRACTOR_PIPE.get());
+                        for (ExtractorTier tier : ExtractorTier.values()) {
+                            output.accept(ModItems.EXTRACTOR_PIPES.get(tier).get());
+                        }
                         output.accept(ModItems.BASIC_PIPE.get());
                         output.accept(ModItems.WITHDRAW_PIPE.get());
                         output.accept(ModItems.CRAFTING_PIPE.get());
@@ -31,7 +34,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.MODULAR_PIPE_MK4.get());
                         output.accept(ModItems.REQUEST_MODULE.get());
                         output.accept(ModItems.SUPPLY_MODULE.get());
-                        output.accept(ModItems.EXTRACTOR_MODULE.get());
+                        for (ExtractorTier tier : ExtractorTier.values()) {
+                            output.accept(ModItems.EXTRACTOR_MODULES.get(tier).get());
+                        }
                         output.accept(ModItems.BASIC_MODULE.get());
                         output.accept(ModItems.WITHDRAW_MODULE.get());
                         output.accept(ModItems.POLYMORPH_MODULE.get());

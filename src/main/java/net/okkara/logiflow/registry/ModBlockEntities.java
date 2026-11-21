@@ -1,5 +1,6 @@
 package net.okkara.logiflow.registry;
 
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -51,7 +52,8 @@ public final class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ExtractorPipeBlockEntity>> EXTRACTOR_PIPE =
             BLOCK_ENTITY_TYPES.register("extractor_pipe",
-                    () -> BlockEntityType.Builder.of(ExtractorPipeBlockEntity::new, ModBlocks.EXTRACTOR_PIPE.get()).build(null));
+                    () -> BlockEntityType.Builder.of(ExtractorPipeBlockEntity::new,
+                            ModBlocks.EXTRACTOR_PIPES.values().stream().map(h -> h.get()).toArray(Block[]::new)).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BasicPipeBlockEntity>> BASIC_PIPE =
             BLOCK_ENTITY_TYPES.register("basic_pipe",

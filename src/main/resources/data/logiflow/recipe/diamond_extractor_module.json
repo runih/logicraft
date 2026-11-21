@@ -1,0 +1,9 @@
+{
+  "type": "logiflow:module_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "logiflow:gold_extractor_module" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:diamond" }, "count": 1 }
+  ],
+  "result": { "id": "logiflow:diamond_extractor_module", "count": 1 },
+  "rf_cost": 70
+}

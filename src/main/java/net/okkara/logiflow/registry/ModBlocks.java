@@ -2,6 +2,8 @@ package net.okkara.logiflow.registry;
 
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import java.util.EnumMap;
+import java.util.Map;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -17,6 +19,7 @@ import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.CraftingPipeBlock;
 import net.okkara.logiflow.block.pipe.BasicPipeBlock;
 import net.okkara.logiflow.block.pipe.ExtractorPipeBlock;
+import net.okkara.logiflow.block.pipe.ExtractorTier;
 import net.okkara.logiflow.block.pipe.ModularPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.block.pipe.RequestPipeBlock;
@@ -69,13 +72,21 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(WithdrawPipeBlock.POWERED) ? 4 : 0)));
 
-    public static final DeferredHolder<Block, Block> EXTRACTOR_PIPE = BLOCKS.register("extractor_pipe",
-            () -> new ExtractorPipeBlock(BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.METAL)
-                    .strength(1.5f)
-                    .sound(SoundType.METAL)
-                    .noOcclusion()
-                    .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
+    public static final Map<ExtractorTier, DeferredHolder<Block, Block>> EXTRACTOR_PIPES = registerExtractorPipes();
+
+    private static Map<ExtractorTier, DeferredHolder<Block, Block>> registerExtractorPipes() {
+        Map<ExtractorTier, DeferredHolder<Block, Block>> map = new EnumMap<>(ExtractorTier.class);
+        for (ExtractorTier tier : ExtractorTier.values()) {
+            map.put(tier, BLOCKS.register(tier.id() + "_extractor_pipe",
+                    () -> new ExtractorPipeBlock(BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.METAL)
+                            .strength(1.5f)
+                            .sound(SoundType.METAL)
+                            .noOcclusion()
+                            .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0), tier)));
+        }
+        return map;
+    }
 
     public static final DeferredHolder<Block, Block> BASIC_PIPE = BLOCKS.register("basic_pipe",
             () -> new BasicPipeBlock(BlockBehaviour.Properties.of()

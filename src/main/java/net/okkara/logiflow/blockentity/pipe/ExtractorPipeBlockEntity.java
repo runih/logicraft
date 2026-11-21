@@ -8,6 +8,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.block.state.BlockState;
+import net.okkara.logiflow.block.pipe.ExtractorPipeBlock;
+import net.okkara.logiflow.block.pipe.ExtractorTier;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.menu.PipeInfoMenu;
@@ -15,13 +17,19 @@ import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
 
-/** Active endpoint, tier 1: every tick, pushes a single item from its attached inventory into the network. */
+/**
+ * Active endpoint: every {@link ExtractorTier#intervalTicks()} ticks, pushes a batch of items from
+ * its attached inventory into the network. The tier comes from the block, so all four tiers share
+ * this one block entity type.
+ */
 public class ExtractorPipeBlockEntity extends PipeBlockEntity implements MenuProvider {
 
-    private static final int ITEMS_PER_TICK = 1;
+    private final ExtractorTier tier;
+    private int cooldown;
 
     public ExtractorPipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.EXTRACTOR_PIPE.get(), pos, state);
+        this.tier = ((ExtractorPipeBlock) state.getBlock()).tier();
     }
 
     public void tick() {
@@ -33,16 +41,21 @@ public class ExtractorPipeBlockEntity extends PipeBlockEntity implements MenuPro
         updateConnectionStatus();
         tickInfoSnapshot(serverLevel);
 
+        if (--cooldown > 0) {
+            return;
+        }
+        cooldown = tier.intervalTicks();
+
         LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
         if (network == null) {
             return;
         }
-        PipeTransferLogic.tryExtract(worldPosition, network, ITEMS_PER_TICK);
+        PipeTransferLogic.tryExtract(worldPosition, network, tier.batchSize());
     }
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.logiflow.extractor_pipe");
+        return getBlockState().getBlock().getName();
     }
 
     @Nullable

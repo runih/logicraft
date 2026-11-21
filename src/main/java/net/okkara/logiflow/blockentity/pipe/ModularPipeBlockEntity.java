@@ -45,6 +45,8 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
 
     private final ItemStackHandler moduleSlots;
     private final ItemStackHandler requestFilters;
+    /** Fractional items an Extractor module has earned but not yet sent, so slow tiers can run below one item per cycle. */
+    private final double[] extractBudget;
     private int tickCooldown;
 
     public ModularPipeBlockEntity(BlockPos pos, BlockState state) {
@@ -70,6 +72,20 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
                 setChanged();
             }
         };
+        this.extractBudget = new double[slots];
+    }
+
+    private void tickExtractorModule(int slot, @Nullable IItemHandler inventory, LogisticsNetwork network) {
+        if (!(moduleSlots.getStackInSlot(slot).getItem() instanceof PipeModuleItem module) || module.extractorTier() == null) {
+            return;
+        }
+        double perRun = module.extractorTier().itemsPerSecond() * TICK_INTERVAL / 20.0;
+        extractBudget[slot] = Math.min(extractBudget[slot] + perRun, Math.max(1.0, perRun));
+        int allowed = (int) extractBudget[slot];
+        if (allowed <= 0 || inventory == null) {
+            return;
+        }
+        extractBudget[slot] -= PipeTransferLogic.pushUpTo(inventory, worldPosition, network, allowed);
     }
 
     public int moduleSlotCount() {
@@ -271,7 +287,7 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
                         }
                     }
                 }
-                case EXTRACTOR -> PipeTransferLogic.tryPush(inventory, worldPosition, network, 1);
+                case EXTRACTOR -> tickExtractorModule(i, inventory, network);
                 case POLYMORPH -> {
                     if (!polymorphHandled) {
                         tickPolymorph(inventory, network);

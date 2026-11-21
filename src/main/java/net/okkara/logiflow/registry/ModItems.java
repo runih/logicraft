@@ -1,7 +1,11 @@
 package net.okkara.logiflow.registry;
 
 import net.minecraft.world.item.BlockItem;
+import java.util.EnumMap;
+import java.util.Map;
 import net.minecraft.world.item.Item;
+import net.okkara.logiflow.block.pipe.ExtractorTier;
+import net.okkara.logiflow.item.ExtractorPipeItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -30,8 +34,7 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> WITHDRAW_PIPE = ITEMS.register("withdraw_pipe",
             () -> new BlockItem(ModBlocks.WITHDRAW_PIPE.get(), new Item.Properties()));
 
-    public static final DeferredHolder<Item, Item> EXTRACTOR_PIPE = ITEMS.register("extractor_pipe",
-            () -> new BlockItem(ModBlocks.EXTRACTOR_PIPE.get(), new Item.Properties()));
+    public static final Map<ExtractorTier, DeferredHolder<Item, Item>> EXTRACTOR_PIPES = registerExtractorPipes();
 
     public static final DeferredHolder<Item, Item> BASIC_PIPE = ITEMS.register("basic_pipe",
             () -> new BlockItem(ModBlocks.BASIC_PIPE.get(), new Item.Properties()));
@@ -57,8 +60,7 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> SUPPLY_MODULE = ITEMS.register("supply_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.SUPPLY));
 
-    public static final DeferredHolder<Item, Item> EXTRACTOR_MODULE = ITEMS.register("extractor_module",
-            () -> new PipeModuleItem(new Item.Properties(), ModuleType.EXTRACTOR));
+    public static final Map<ExtractorTier, DeferredHolder<Item, Item>> EXTRACTOR_MODULES = registerExtractorModules();
 
     public static final DeferredHolder<Item, Item> BASIC_MODULE = ITEMS.register("basic_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.BASIC));
@@ -89,6 +91,24 @@ public final class ModItems {
 
     public static final DeferredHolder<Item, Item> DEBUG_GOGGLES = ITEMS.register("debug_goggles",
             () -> new DebugGogglesItem(new Item.Properties().durability(200)));
+
+    private static Map<ExtractorTier, DeferredHolder<Item, Item>> registerExtractorPipes() {
+        Map<ExtractorTier, DeferredHolder<Item, Item>> map = new EnumMap<>(ExtractorTier.class);
+        for (ExtractorTier tier : ExtractorTier.values()) {
+            map.put(tier, ITEMS.register(tier.id() + "_extractor_pipe",
+                    () -> new ExtractorPipeItem(ModBlocks.EXTRACTOR_PIPES.get(tier).get(), new Item.Properties(), tier)));
+        }
+        return map;
+    }
+
+    private static Map<ExtractorTier, DeferredHolder<Item, Item>> registerExtractorModules() {
+        Map<ExtractorTier, DeferredHolder<Item, Item>> map = new EnumMap<>(ExtractorTier.class);
+        for (ExtractorTier tier : ExtractorTier.values()) {
+            map.put(tier, ITEMS.register(tier.id() + "_extractor_module",
+                    () -> new PipeModuleItem(new Item.Properties(), tier)));
+        }
+        return map;
+    }
 
     private ModItems() {
     }

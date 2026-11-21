@@ -100,10 +100,10 @@ public final class PipeTransferLogic {
      * {@code maxItems} of one stack from the inventory attached at {@code extractorPos} and routes
      * it to whichever Request pipe in the network currently has an unmet deficit for that item
      * ({@link RequestPipeBlockEntity#deficitFor}), or — if nothing wants it — to a Basic pipe's
-     * attached inventory as a catch-all. Returns true if something moved.
+     * attached inventory as a catch-all. Returns how many items were sent.
      */
-    public static boolean tryExtract(BlockPos extractorPos, LogisticsNetwork network, int maxItems) {
-        return tryPush(network.inventoryAt(extractorPos), extractorPos, network, maxItems);
+    public static int tryExtract(BlockPos extractorPos, LogisticsNetwork network, int maxItems) {
+        return pushUpTo(network.inventoryAt(extractorPos), extractorPos, network, maxItems);
     }
 
     /**
@@ -116,10 +116,20 @@ public final class PipeTransferLogic {
      * finds room.
      */
     public static boolean tryPush(@Nullable IItemHandler source, BlockPos sourcePos, LogisticsNetwork network, int maxItems) {
-        if (source == null || !network.hasPowerAt(sourcePos)) {
-            return false;
+        return pushUpTo(source, sourcePos, network, maxItems) > 0;
+    }
+
+    /**
+     * Like {@link #tryPush}, but keeps moving stacks from further slots until {@code maxItems}
+     * items in total have been sent, so a high-throughput extractor isn't capped by how many
+     * items happen to sit in a single slot. Returns how many items were actually sent.
+     */
+    public static int pushUpTo(@Nullable IItemHandler source, BlockPos sourcePos, LogisticsNetwork network, int maxItems) {
+        if (source == null || maxItems <= 0 || !network.hasPowerAt(sourcePos)) {
+            return 0;
         }
-        for (int slot = 0; slot < source.getSlots(); slot++) {
+        int moved = 0;
+        for (int slot = 0; slot < source.getSlots() && moved < maxItems; slot++) {
             ItemStack existing = source.getStackInSlot(slot);
             if (existing.isEmpty()) {
                 continue;
@@ -133,13 +143,11 @@ public final class PipeTransferLogic {
                 continue;
             }
             if (!network.tryConsumeEnergy(LogiFlowConfig.transferCostRF())) {
-                return false;
+                break;
             }
-            if (moveFromSlot(source, destinationInventory, slot, maxItems, sourcePos, destinationPos, network)) {
-                return true;
-            }
+            moved += moveFromSlot(source, destinationInventory, slot, maxItems - moved, sourcePos, destinationPos, network);
         }
-        return false;
+        return moved;
     }
 
     /**
@@ -195,7 +203,7 @@ public final class PipeTransferLogic {
             if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, template)) {
                 continue;
             }
-            if (moveFromSlot(from, to, slot, maxItems, fromPos, toPos, network)) {
+            if (moveFromSlot(from, to, slot, maxItems, fromPos, toPos, network) > 0) {
                 return true;
             }
         }
@@ -207,29 +215,30 @@ public final class PipeTransferLogic {
      * drawn from the network), then — once a real route through the pipe network is confirmed —
      * commits the extraction and hands the physical stack off to a {@link
      * net.okkara.logiflow.logistics.PipeItemTransit} instead of inserting it immediately. The
-     * actual insert happens only once that transit visibly arrives at {@code toPos}.
+     * actual insert happens only once that transit visibly arrives at {@code toPos}. Returns how
+     * many items were sent (0 if nothing was).
      */
-    private static boolean moveFromSlot(IItemHandler from, IItemHandler to, int slot, int maxItems,
-                                         BlockPos fromPos, BlockPos toPos, LogisticsNetwork network) {
+    private static int moveFromSlot(IItemHandler from, IItemHandler to, int slot, int maxItems,
+                                     BlockPos fromPos, BlockPos toPos, LogisticsNetwork network) {
         ItemStack simulated = from.extractItem(slot, maxItems, true);
         if (simulated.isEmpty()) {
-            return false;
+            return 0;
         }
         ItemStack leftover = ItemHandlerHelper.insertItemStacked(to, simulated, true);
         int acceptable = simulated.getCount() - leftover.getCount();
         if (acceptable <= 0) {
-            return false;
+            return 0;
         }
         List<BlockPos> path = network.pathBetween(fromPos, toPos);
         if (path.size() < 2) {
-            return false;
+            return 0;
         }
         ItemStack extracted = from.extractItem(slot, acceptable, false);
         if (extracted.isEmpty()) {
-            return false;
+            return 0;
         }
         network.beginTransit(path, extracted, toPos, false);
-        return true;
+        return extracted.getCount();
     }
 
     /**
