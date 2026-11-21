@@ -2,28 +2,35 @@ package net.okkara.logiflow.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.core.NonNullList;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.okkara.logiflow.blockentity.crafting.AutocrafterBlockEntity;
+import org.joml.Matrix4f;
 
 /**
  * Renders the Autocrafter's recipe inside its glass-walled shell, stacked top to bottom so it
  * reads as one composition looking in through any glass side: the 3x3 grid lying flat near the
  * top (a real item at full brightness where one's actually present, a dimmed "ghost" of the
  * remembered pattern where it's still missing — same empty/filled distinction the screen's 2D
- * ghosts use), a darker glass divider just beneath it to separate "the recipe" from "the result,"
- * and the result itself slowly spinning in place further down. Right after a craft actually
- * happens ({@link AutocrafterBlockEntity#lastCraftGameTime}), a brief bright pulse travels down
- * from the divider to the result, like a laser marking the moment a new item appears.
+ * ghosts use), a darker glass divider just beneath it — drawn with a 3x3 grid of glowing lines so it
+ * reads as a crafting grid — to separate "the recipe" from "the result," and the result itself
+ * slowly spinning in place further down. Right after a craft actually happens ({@link
+ * AutocrafterBlockEntity#lastCraftGameTime}), a bright scan plane sweeps from the top of the block
+ * to the bottom, like the recipe being scanned and the item created.
  *
  * <p>Everything sits at a fixed depth along whichever horizontal axis {@link
  * net.okkara.logiflow.block.crafting.AutocrafterBlock#FACING} <em>isn't</em> on, since that's the
@@ -44,21 +51,32 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
     private static final double RESULT_Y = 0.30;
     private static final float RESULT_SPIN_DEGREES_PER_TICK = 1.5F;
 
-    /** How long the creation pulse plays for, in ticks, after {@link AutocrafterBlockEntity#lastCraftGameTime}. */
-    private static final int PULSE_DURATION_TICKS = 10;
-    private static final double PULSE_TOP_Y = DIVIDER_Y - 0.06;
-    private static final double PULSE_BOTTOM_Y = RESULT_Y + 0.12;
-    private static final float PULSE_WIDTH = 0.18F;
-    private static final float PULSE_HEIGHT = 0.07F;
-    /** Full sky+block light, so the pulse reads as genuinely glowing rather than lit by its surroundings. */
-    private static final int FULL_BRIGHT = 0xF000F0;
+    /** How long the scan sweep plays for, in ticks, after {@link AutocrafterBlockEntity#lastCraftGameTime}. */
+    private static final int PULSE_DURATION_TICKS = 16;
+    /** The sweep covers the whole interior: from just under the top of the block to just above its floor. */
+    private static final float SCAN_TOP_Y = 0.97F;
+    private static final float SCAN_BOTTOM_Y = 0.05F;
+    private static final float SCAN_MIN = 0.03F;
+    private static final float SCAN_MAX = 0.97F;
+    /** How far the fading "already scanned" glow trails behind the leading plane. */
+    private static final float SCAN_TRAIL = 0.16F;
+    private static final float DIVIDER_GRID_LINE = 0.012F;
+    private static final float DIVIDER_GRID_INSET = 0.003F;
+
+    private static final int BUFFER_MAX_MINIS = 16;
+    private static final float BUFFER_MINI_SCALE = 0.15F;
+    private static final double BUFFER_MINI_SPACING = 0.17;
+    private static final double BUFFER_FLOOR_Y = 0.12;
+    private static final double BUFFER_LABEL_Y = 0.52;
 
     private final ItemRenderer itemRenderer;
     private final BlockRenderDispatcher blockRenderDispatcher;
+    private final Font font;
 
     public AutocrafterRenderer(BlockEntityRendererProvider.Context context) {
         this.itemRenderer = context.getItemRenderer();
         this.blockRenderDispatcher = context.getBlockRenderDispatcher();
+        this.font = context.getFont();
     }
 
     @Override
@@ -117,12 +135,16 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
         blockRenderDispatcher.renderSingleBlock(Blocks.TINTED_GLASS.defaultBlockState(), poseStack, bufferSource, packedLight, packedOverlay);
         poseStack.popPose();
 
+        renderDividerGrid(grid, poseStack, bufferSource);
+
+        renderBufferIndicator(autocrafter.outputStack(), level, poseStack, bufferSource, packedLight, packedOverlay);
+
         ItemStack result = autocrafter.displayedResult();
         if (result.isEmpty()) {
             return;
         }
 
-        renderCreationPulse(autocrafter, level, partialTick, poseStack, bufferSource);
+        renderScanSweep(autocrafter, level, partialTick, poseStack, bufferSource);
 
         float spin = (level.getGameTime() + partialTick) * RESULT_SPIN_DEGREES_PER_TICK % 360;
         poseStack.pushPose();
@@ -135,13 +157,89 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
     }
 
     /**
-     * A short, bright flattened-glowstone pulse that travels from just under the divider down to
-     * the result over {@link #PULSE_DURATION_TICKS} ticks, starting the instant {@link
-     * AutocrafterBlockEntity#lastCraftGameTime} changes — a visual "something was just made" cue,
-     * nothing more; it never affects whether a craft can actually happen.
+     * Shows what's still waiting in the output buffer: one small flat copy of the item on the
+     * floor per remaining item (up to {@link #BUFFER_MAX_MINIS}), plus an "xN" label floating above
+     * the result with the exact count — so a craft that made 9 nuggets visibly drains as they're taken out.
      */
-    private void renderCreationPulse(AutocrafterBlockEntity autocrafter, Level level, float partialTick,
-                                       PoseStack poseStack, MultiBufferSource bufferSource) {
+    private void renderBufferIndicator(ItemStack buffered, Level level, PoseStack poseStack,
+                                        MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        if (buffered.isEmpty()) {
+            return;
+        }
+        int count = buffered.getCount();
+        int minis = Math.min(count, BUFFER_MAX_MINIS);
+        for (int i = 0; i < minis; i++) {
+            int col = i % 4;
+            int row = i / 4;
+            poseStack.pushPose();
+            poseStack.translate(0.5 + (1.5 - col) * BUFFER_MINI_SPACING, BUFFER_FLOOR_Y, 0.5 + (1.5 - row) * BUFFER_MINI_SPACING);
+            poseStack.mulPose(Axis.XP.rotationDegrees(90));
+            poseStack.scale(BUFFER_MINI_SCALE, BUFFER_MINI_SCALE, BUFFER_MINI_SCALE);
+            itemRenderer.renderStatic(buffered, ItemDisplayContext.FIXED, packedLight, packedOverlay,
+                    poseStack, bufferSource, level, 0);
+            poseStack.popPose();
+        }
+
+        if (count > 1) {
+            Component label = Component.literal("x" + count);
+            poseStack.pushPose();
+            poseStack.translate(0.5, BUFFER_LABEL_Y, 0.5);
+            poseStack.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
+            poseStack.scale(-0.02F, -0.02F, 0.02F);
+            font.drawInBatch(label, -font.width(label) / 2F, 0, 0xFFFFFFFF, false, poseStack.last().pose(),
+                    bufferSource, Font.DisplayMode.SEE_THROUGH, 0x66000000, 0xF000F0);
+            poseStack.popPose();
+        }
+    }
+
+    /**
+     * A 3x3 grid of thin glowing lines laid on both faces of the divider, lined up with the item
+     * cells above it, so the divider reads as a crafting grid rather than a plain glass slab. Each
+     * cell whose slot actually holds an item is also filled in green, so you can see at a glance
+     * how close the recipe is to being fully stocked.
+     */
+    private void renderDividerGrid(NonNullList<ItemStack> grid, PoseStack poseStack, MultiBufferSource bufferSource) {
+        Matrix4f pose = poseStack.last().pose();
+        float half = (float) (CELL_SPACING * 1.5);
+        float topY = (float) DIVIDER_Y + DIVIDER_THICKNESS / 2 + DIVIDER_GRID_INSET;
+        float bottomY = (float) DIVIDER_Y - DIVIDER_THICKNESS / 2 - DIVIDER_GRID_INSET;
+        float halfLine = DIVIDER_GRID_LINE / 2;
+
+        float cellHalf = (float) (CELL_SPACING / 2) - halfLine;
+        VertexConsumer fill = bufferSource.getBuffer(RenderType.debugQuads());
+        for (int i = 0; i < grid.size(); i++) {
+            if (grid.get(i).isEmpty()) {
+                continue;
+            }
+            // Same (1 - col) / (1 - row) mapping the items above use, so each highlight sits under its own item.
+            float cx = (float) (0.5 + (1 - i % 3) * CELL_SPACING);
+            float cz = (float) (0.5 + (1 - i / 3) * CELL_SPACING);
+            // Normal alpha blending (not the additive glow of the lines), so it reads as a solid tint rather than a bright flare.
+            flatQuad(fill, pose, topY + 0.001F, cx - cellHalf, cx + cellHalf, cz - cellHalf, cz + cellHalf, 0.12F, 0.62F, 0.25F, 0.22F);
+            flatQuad(fill, pose, bottomY - 0.001F, cx - cellHalf, cx + cellHalf, cz - cellHalf, cz + cellHalf, 0.12F, 0.62F, 0.25F, 0.22F);
+        }
+        // Fetching the glow buffer after the blended fill flushes the fill first, so the lines draw on top of it.
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.lightning());
+
+        for (int i = 0; i <= 3; i++) {
+            float offset = (float) (-half + i * CELL_SPACING);
+            for (float y : new float[] {topY, bottomY}) {
+                // line running along X, then along Z
+                horizontalQuad(consumer, pose, y, 0.5F - half, 0.5F + half, 0.5F + offset - halfLine, 0.5F + offset + halfLine, 0.55F, 0.95F, 0.9F, 0.55F);
+                horizontalQuad(consumer, pose, y, 0.5F + offset - halfLine, 0.5F + offset + halfLine, 0.5F - half, 0.5F + half, 0.55F, 0.95F, 0.9F, 0.55F);
+            }
+        }
+    }
+
+    /**
+     * A bright scan plane covering the whole interior that sweeps from the top of the block to the
+     * bottom over {@link #PULSE_DURATION_TICKS} ticks, trailing a fading glow up the four inner
+     * walls behind it — like the recipe being scanned and the item being built — starting the
+     * instant {@link AutocrafterBlockEntity#lastCraftGameTime} changes. A visual cue only; it never
+     * affects whether a craft can actually happen.
+     */
+    private void renderScanSweep(AutocrafterBlockEntity autocrafter, Level level, float partialTick,
+                                  PoseStack poseStack, MultiBufferSource bufferSource) {
         long lastCraft = autocrafter.lastCraftGameTime();
         if (lastCraft < 0) {
             return;
@@ -151,13 +249,66 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
             return;
         }
         float progress = elapsedTicks / PULSE_DURATION_TICKS;
-        double centerY = PULSE_TOP_Y + (PULSE_BOTTOM_Y - PULSE_TOP_Y) * progress;
+        float y = SCAN_TOP_Y + (SCAN_BOTTOM_Y - SCAN_TOP_Y) * progress;
+        float trailTop = Math.min(SCAN_TOP_Y, y + SCAN_TRAIL);
+        // Fades out over the last stretch so it doesn't just pop off at the floor.
+        float fade = progress > 0.85F ? (1F - progress) / 0.15F : 1F;
 
-        poseStack.pushPose();
-        poseStack.translate(0.5, centerY, 0.5);
-        poseStack.scale(PULSE_WIDTH, PULSE_HEIGHT, PULSE_WIDTH);
-        poseStack.translate(-0.5, -0.5, -0.5);
-        blockRenderDispatcher.renderSingleBlock(Blocks.GLOWSTONE.defaultBlockState(), poseStack, bufferSource, FULL_BRIGHT, 0);
-        poseStack.popPose();
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.lightning());
+        Matrix4f pose = poseStack.last().pose();
+
+        // The leading plane itself: a thin hot core with a wider, softer halo around it.
+        horizontalQuad(consumer, pose, y, SCAN_MIN, SCAN_MAX, SCAN_MIN, SCAN_MAX, 0.75F, 1F, 1F, 0.8F * fade);
+        horizontalQuad(consumer, pose, y + 0.012F, SCAN_MIN, SCAN_MAX, SCAN_MIN, SCAN_MAX, 0.3F, 0.9F, 1F, 0.35F * fade);
+        horizontalQuad(consumer, pose, y - 0.012F, SCAN_MIN, SCAN_MAX, SCAN_MIN, SCAN_MAX, 0.3F, 0.9F, 1F, 0.35F * fade);
+
+        // The trail: a gradient on each inner wall, brightest at the plane and fading upward.
+        float a = 0.45F * fade;
+        wallQuad(consumer, pose, SCAN_MIN, SCAN_MIN, SCAN_MAX, SCAN_MIN, y, trailTop, a);
+        wallQuad(consumer, pose, SCAN_MIN, SCAN_MAX, SCAN_MAX, SCAN_MAX, y, trailTop, a);
+        wallQuad(consumer, pose, SCAN_MIN, SCAN_MIN, SCAN_MIN, SCAN_MAX, y, trailTop, a);
+        wallQuad(consumer, pose, SCAN_MAX, SCAN_MIN, SCAN_MAX, SCAN_MAX, y, trailTop, a);
+    }
+
+    /** A flat quad at height {@code y}, single winding — for render types that don't cull. */
+    private static void flatQuad(VertexConsumer consumer, Matrix4f pose, float y,
+                                  float x1, float x2, float z1, float z2,
+                                  float r, float g, float b, float a) {
+        vertex(consumer, pose, x1, y, z1, r, g, b, a);
+        vertex(consumer, pose, x1, y, z2, r, g, b, a);
+        vertex(consumer, pose, x2, y, z2, r, g, b, a);
+        vertex(consumer, pose, x2, y, z1, r, g, b, a);
+    }
+
+    /** A flat quad at height {@code y}, emitted with both windings so culling never hides it. */
+    private static void horizontalQuad(VertexConsumer consumer, Matrix4f pose, float y,
+                                        float x1, float x2, float z1, float z2,
+                                        float r, float g, float b, float a) {
+        vertex(consumer, pose, x1, y, z1, r, g, b, a);
+        vertex(consumer, pose, x1, y, z2, r, g, b, a);
+        vertex(consumer, pose, x2, y, z2, r, g, b, a);
+        vertex(consumer, pose, x2, y, z1, r, g, b, a);
+        vertex(consumer, pose, x2, y, z1, r, g, b, a);
+        vertex(consumer, pose, x2, y, z2, r, g, b, a);
+        vertex(consumer, pose, x1, y, z2, r, g, b, a);
+        vertex(consumer, pose, x1, y, z1, r, g, b, a);
+    }
+
+    /** A vertical quad between two floor points, bright at {@code yBottom} and transparent at {@code yTop}; both windings. */
+    private static void wallQuad(VertexConsumer consumer, Matrix4f pose, float x1, float z1, float x2, float z2,
+                                  float yBottom, float yTop, float alpha) {
+        vertex(consumer, pose, x1, yBottom, z1, 0.4F, 0.9F, 1F, alpha);
+        vertex(consumer, pose, x2, yBottom, z2, 0.4F, 0.9F, 1F, alpha);
+        vertex(consumer, pose, x2, yTop, z2, 0.4F, 0.9F, 1F, 0F);
+        vertex(consumer, pose, x1, yTop, z1, 0.4F, 0.9F, 1F, 0F);
+        vertex(consumer, pose, x1, yTop, z1, 0.4F, 0.9F, 1F, 0F);
+        vertex(consumer, pose, x2, yTop, z2, 0.4F, 0.9F, 1F, 0F);
+        vertex(consumer, pose, x2, yBottom, z2, 0.4F, 0.9F, 1F, alpha);
+        vertex(consumer, pose, x1, yBottom, z1, 0.4F, 0.9F, 1F, alpha);
+    }
+
+    private static void vertex(VertexConsumer consumer, Matrix4f pose, float x, float y, float z,
+                                float r, float g, float b, float a) {
+        consumer.addVertex(pose, x, y, z).setColor(r, g, b, a);
     }
 }

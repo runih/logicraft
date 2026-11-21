@@ -110,7 +110,8 @@
   "gui.logiflow.autocrafter.status_locked": "Locked — crafting",
   "gui.logiflow.autocrafter.status_unlocked": "Unlocked — set up your recipe",
   "gui.logiflow.autocrafter.locked_error": "Unlock the Autocrafter first",
-  "gui.logiflow.autocrafter.collect_on": "Collect: On",
-  "gui.logiflow.autocrafter.collect_off": "Collect: Off",
-  "gui.logiflow.autocrafter.collect.tooltip": "When on, right-clicking crafts one item and gives it to you directly instead of opening this screen. Shift-right-click always opens this screen."
+  "gui.logiflow.autocrafter.output_mode.network": "Out: Network",
+  "gui.logiflow.autocrafter.output_mode.collect": "Out: Collect",
+  "gui.logiflow.autocrafter.output_mode.drop": "Out: Drop",
+  "gui.logiflow.autocrafter.output_mode.tooltip": "Network: a Crafting pipe triggers crafts and the result goes into the pipe network.\nCollect: right-click crafts one item and gives it to you instead of opening this screen (shift-right-click still opens it).\nDrop: crafts by itself whenever the grid is stocked and puts the result into an inventory below (e.g. a hopper), or drops it below the block.\nClick to cycle."
 }

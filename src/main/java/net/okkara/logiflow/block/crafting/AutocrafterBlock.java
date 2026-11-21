@@ -11,6 +11,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -20,6 +22,8 @@ import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.BlockHitResult;
 import net.okkara.logiflow.blockentity.crafting.AutocrafterBlockEntity;
+import net.okkara.logiflow.blockentity.crafting.AutocrafterOutputMode;
+import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
 
@@ -70,17 +74,25 @@ public class AutocrafterBlock extends Block implements EntityBlock {
         return new AutocrafterBlockEntity(pos, state);
     }
 
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return !level.isClientSide && type == ModBlockEntities.AUTOCRAFTER.get()
+                ? (lvl, pos, st, be) -> ((AutocrafterBlockEntity) be).serverTick()
+                : null;
+    }
+
     /**
-     * A plain right-click opens the GUI, unless {@link AutocrafterBlockEntity#isCollectOnRightClick}
-     * is on, in which case it instead crafts once and hands the result straight to the player — see
+     * A plain right-click opens the GUI, unless the output mode is {@code COLLECT}, in which case
+     * it instead crafts once and hands the result straight to the player — see
      * {@link AutocrafterBlockEntity#tryManualCollect}. Shift-right-click always opens the GUI
-     * either way, since that toggle itself only lives inside it.
+     * either way, since the mode button itself only lives inside it.
      */
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof AutocrafterBlockEntity autocrafter
                 && player instanceof ServerPlayer serverPlayer) {
-            if (!player.isShiftKeyDown() && autocrafter.isCollectOnRightClick()) {
+            if (!player.isShiftKeyDown() && autocrafter.outputMode() == AutocrafterOutputMode.COLLECT) {
                 autocrafter.tryManualCollect(serverPlayer);
             } else {
                 serverPlayer.openMenu(autocrafter, buf -> buf.writeBlockPos(pos));

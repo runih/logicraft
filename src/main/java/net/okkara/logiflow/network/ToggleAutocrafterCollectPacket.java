@@ -11,7 +11,7 @@ import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.menu.AutocrafterMenu;
 
 /**
- * Client -> server: the player clicked the Autocrafter's "collect on right-click" toggle.
+ * Client -> server: the player clicked the Autocrafter's output mode button (cycles Network / Collect / Drop).
  * Re-validated against the sender's own open menu, same as every other action a player's screen
  * can trigger here.
  */
@@ -50,7 +50,7 @@ public class ToggleAutocrafterCollectPacket implements CustomPacketPayload {
             if (!(player.containerMenu instanceof AutocrafterMenu menu) || !autocrafterPos.equals(menu.autocrafter().getBlockPos())) {
                 return;
             }
-            menu.autocrafter().setCollectOnRightClick(!menu.autocrafter().isCollectOnRightClick());
+            menu.autocrafter().cycleOutputMode();
         });
     }
 }

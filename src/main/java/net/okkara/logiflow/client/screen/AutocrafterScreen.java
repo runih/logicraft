@@ -61,7 +61,7 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
                 .build());
         collectButton = addRenderableWidget(Button.builder(collectButtonLabel(), btn -> toggleCollect())
                 .bounds(leftPos + 8, topPos + COLLECT_BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)
-                .tooltip(Tooltip.create(Component.translatable("gui.logiflow.autocrafter.collect.tooltip")))
+                .tooltip(Tooltip.create(Component.translatable("gui.logiflow.autocrafter.output_mode.tooltip")))
                 .build());
     }
 
@@ -72,9 +72,7 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
     }
 
     private Component collectButtonLabel() {
-        return menu.autocrafter().isCollectOnRightClick()
-                ? Component.translatable("gui.logiflow.autocrafter.collect_on")
-                : Component.translatable("gui.logiflow.autocrafter.collect_off");
+        return Component.translatable("gui.logiflow.autocrafter.output_mode." + menu.autocrafter().outputMode().id());
     }
 
     private void toggleLock() {

@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Containers;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -27,7 +28,9 @@ import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logiflow.block.crafting.AutocrafterBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
@@ -65,6 +68,7 @@ import java.util.Optional;
 public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider, NetworkCraftable {
 
     public static final int GRID_SIZE = 9;
+    private static final int DROP_INTERVAL_TICKS = 10;
 
     private final NonNullList<ItemStack> grid = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
 
@@ -123,15 +127,18 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private boolean locked;
 
     /**
-     * When true, a Crafting Pipe/Module is never allowed to trigger a craft here either — {@link
-     * #tryAutoCraft} (reached through {@link #autoCraftTick}) becomes a no-op, so a
-     * fully-satisfied grid just sits there ready and waiting instead of ejecting anywhere. A plain
+     * Where a finished craft goes — see {@link AutocrafterOutputMode}. In {@code COLLECT}, a
+     * Crafting Pipe/Module is never allowed to trigger a craft here either — {@link #autoCraftTick}
+     * becomes a no-op, so a fully-satisfied grid just sits there ready and waiting. A plain
      * right-click is then the only thing that crafts it, skipping the GUI entirely and handing the
      * result straight to whoever clicked — see {@link AutocrafterBlock#useWithoutItem} and {@link
      * #tryManualCollect}. Shift-right-click always still opens the GUI regardless, since that's the
-     * only way to reach the toggle that turns this back off.
+     * only way to reach the button that changes the mode. In {@code DROP}, {@link #serverTick}
+     * crafts by itself and {@link #autoCraftTick} is ignored, so a Crafting Pipe only feeds ingredients.
      */
-    private boolean collectOnRightClick;
+    private AutocrafterOutputMode outputMode = AutocrafterOutputMode.NETWORK;
+
+    private int dropCooldown;
 
     public AutocrafterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.AUTOCRAFTER.get(), pos, state);
@@ -210,12 +217,12 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         return locked;
     }
 
-    public boolean isCollectOnRightClick() {
-        return collectOnRightClick;
+    public AutocrafterOutputMode outputMode() {
+        return outputMode;
     }
 
-    public void setCollectOnRightClick(boolean collectOnRightClick) {
-        this.collectOnRightClick = collectOnRightClick;
+    public void cycleOutputMode() {
+        this.outputMode = outputMode.next();
         syncToClients();
     }
 
@@ -341,7 +348,48 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     @Override
     public void autoCraftTick() {
-        tryAutoCraft();
+        if (outputMode == AutocrafterOutputMode.NETWORK) {
+            tryAutoCraft();
+        }
+    }
+
+    /** Only does anything in {@code DROP} mode: crafts by itself every {@value #DROP_INTERVAL_TICKS} ticks. */
+    public void serverTick() {
+        if (outputMode != AutocrafterOutputMode.DROP || !locked || !(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        if (--dropCooldown > 0) {
+            return;
+        }
+        dropCooldown = DROP_INTERVAL_TICKS;
+        ItemStack result = matchCurrentGrid();
+        if (result.isEmpty()) {
+            return;
+        }
+        consumeGrid();
+        dropBelow(serverLevel, result);
+        lastCraftGameTime = serverLevel.getGameTime();
+        syncToClients();
+    }
+
+    /**
+     * Hands the result to an inventory directly below (a hopper, chest, ...) if there is one;
+     * whatever it can't take — or everything, with nothing there — is spawned just under the block
+     * with no initial velocity, so it simply falls out.
+     */
+    private void dropBelow(ServerLevel serverLevel, ItemStack result) {
+        BlockPos below = worldPosition.below();
+        IItemHandler target = serverLevel.getCapability(Capabilities.ItemHandler.BLOCK, below, Direction.UP);
+        if (target != null) {
+            result = ItemHandlerHelper.insertItem(target, result, false);
+            if (result.isEmpty()) {
+                return;
+            }
+        }
+        ItemEntity entity = new ItemEntity(serverLevel, worldPosition.getX() + 0.5, worldPosition.getY() - 0.3, worldPosition.getZ() + 0.5, result);
+        entity.setDeltaMovement(0, 0, 0);
+        entity.setDefaultPickUpDelay();
+        serverLevel.addFreshEntity(entity);
     }
 
     /**
@@ -355,10 +403,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
      * a hopper or the world on its own.
      */
     private void tryAutoCraft() {
-        // In collect mode the grid is allowed to sit there fully satisfied, ready and waiting — see
-        // the class doc on #collectOnRightClick — only a right-click (tryManualCollect) actually
-        // consumes it and hands the result to whoever clicked, so this never fires automatically.
-        if (!locked || collectOnRightClick || !(level instanceof ServerLevel serverLevel)) {
+        if (!locked || !(level instanceof ServerLevel serverLevel)) {
             return;
         }
         ItemStack result = matchCurrentGrid();
@@ -387,7 +432,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     /**
      * The manual counterpart to {@link #tryAutoCraft}, triggered by a plain right-click while
-     * {@link #collectOnRightClick} is on (see {@link AutocrafterBlock#useWithoutItem}): crafts once
+     * the output mode is {@code COLLECT} (see {@link AutocrafterBlock#useWithoutItem}): crafts once
      * if the locked pattern is fully satisfied, and hands the result straight to {@code player}
      * instead of running it through {@link #ejectResult} — the whole point is to skip needing a
      * pipe or a hopper underneath at all.
@@ -499,7 +544,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         tag.put("OutputBuffer", outputBuffer.serializeNBT(registries));
         tag.putLong("LastCraftGameTime", lastCraftGameTime);
         tag.putBoolean("Locked", locked);
-        tag.putBoolean("CollectOnRightClick", collectOnRightClick);
+        tag.putInt("OutputMode", outputMode.ordinal());
     }
 
     @Override
@@ -524,7 +569,11 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
         lastCraftGameTime = tag.contains("LastCraftGameTime") ? tag.getLong("LastCraftGameTime") : -1;
         locked = tag.getBoolean("Locked");
-        collectOnRightClick = tag.getBoolean("CollectOnRightClick");
+        if (tag.contains("OutputMode")) {
+            outputMode = AutocrafterOutputMode.byOrdinal(tag.getInt("OutputMode"));
+        } else {
+            outputMode = tag.getBoolean("CollectOnRightClick") ? AutocrafterOutputMode.COLLECT : AutocrafterOutputMode.NETWORK;
+        }
     }
 
     @Override
