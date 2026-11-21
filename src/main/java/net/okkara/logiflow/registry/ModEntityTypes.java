@@ -26,7 +26,7 @@ public final class ModEntityTypes {
             () -> EntityType.Builder.<PipeItemEntity>of(PipeItemEntity::new, MobCategory.MISC)
                     .sized(0.25F, 0.25F)
                     .clientTrackingRange(6)
-                    .updateInterval(20)
+                    .updateInterval(1)
                     .build("pipe_item"));
 
     private ModEntityTypes() {

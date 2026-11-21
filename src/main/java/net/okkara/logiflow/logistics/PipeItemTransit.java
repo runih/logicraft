@@ -5,6 +5,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
@@ -24,16 +25,23 @@ import java.util.concurrent.atomic.AtomicLong;
  * {@link ItemEntity} finishes the trip, so nothing is double-counted or lost in between.
  *
  * <p>The route isn't fixed up front: at every plain Connection pipe the transit decides its next
- * hop live. A straight run or a dead end has no real choice to make, but an actual junction (3+
+ * hop live. A straight run has no real choice to make, but an actual junction (3+
  * live links) is picked blind — Connection pipes have no idea which way is "correct". A {@link
  * RoutingPipeBlock} always looks up the real route instead, as long as it currently has power; out
  * of range of any relay, it refuses to forward at all. A broken link mid-route, or nowhere left to
- * go, drops the item on the spot; a destination that can't take it sends it back the way it came;
+ * go, drops the item on the spot; a Connection pipe with no functional link beyond it spills the
+ * item out of its open end; a destination that can't take it sends it back the way it came;
  * a source that can't take it back either drops it into the world as a last resort.
  */
 final class PipeItemTransit {
 
-    private static final double SPEED_PER_TICK = 0.12;
+    /** 0.05 blocks/tick = one block per second. */
+    private static final double MAX_SPEED_PER_TICK = 0.05;
+    private static final double START_SPEED_PER_TICK = 0.015;
+    private static final double ACCELERATION_PER_TICK = 0.004;
+    private static final int MAX_HOPS_PER_TICK = 8;
+    private static final double DEAD_END_EJECT_SPEED = 0.1;
+    private static final int DEAD_END_PICKUP_DELAY_TICKS = 20;
     private static final AtomicLong NEXT_ID = new AtomicLong();
 
     /** Stable across ticks (unlike list position) — how the Power Controller's requests view lets a player cancel one specific transit. */
@@ -46,6 +54,10 @@ final class PipeItemTransit {
     private BlockPos currentPos;
     private BlockPos nextPos;
     private boolean returning;
+    private double speed = START_SPEED_PER_TICK;
+    /** Set once a Connection pipe turns out to be a dead end: the item rides on out of the open end and drops there. */
+    @Nullable
+    private Direction exitDirection;
 
     /**
      * @param terminal true for a Withdraw pipe's order: arriving with nowhere to put the stack
@@ -116,35 +128,75 @@ final class PipeItemTransit {
             return true;
         }
 
-        Vec3 target = anchorPosition(nextPos);
-        Vec3 toTarget = target.subtract(entity.position());
-        double distance = toTarget.length();
-        if (distance > SPEED_PER_TICK) {
-            entity.setDeltaMovement(toTarget.scale(SPEED_PER_TICK / distance));
-            return false;
-        }
+        speed = Math.min(MAX_SPEED_PER_TICK, speed + ACCELERATION_PER_TICK);
+        double remaining = speed;
+        // Leftover movement carries through pipe centres so the item never pauses at a node.
+        for (int hops = 0; hops < MAX_HOPS_PER_TICK; hops++) {
+            Vec3 target = exitDirection != null ? exitPoint(currentPos, exitDirection) : anchorPosition(nextPos);
+            Vec3 position = entity.position();
+            Vec3 toTarget = target.subtract(position);
+            double distance = toTarget.length();
+            if (distance > remaining) {
+                Vec3 moved = position.add(toTarget.scale(remaining / distance));
+                entity.setPos(moved.x, moved.y, moved.z);
+                return false;
+            }
 
-        entity.setPos(target.x, target.y, target.z);
-        entity.setDeltaMovement(Vec3.ZERO);
-        previousPos = currentPos;
-        currentPos = nextPos;
-        if (level.getBlockEntity(currentPos) instanceof PipeBlockEntity pipeBE) {
-            pipeBE.recordItemsRouted(entity.getItem().getCount());
-        }
+            entity.setPos(target.x, target.y, target.z);
+            remaining -= distance;
 
-        BlockPos deliveryTarget = returning ? sourcePipePos : destinationPipePos;
-        if (currentPos.equals(deliveryTarget)) {
-            return returning ? arriveAtSource(level) : arriveAtDestination(level);
-        }
+            if (exitDirection != null) {
+                dropOutOfOpenEnd(level);
+                return true;
+            }
 
-        BlockPos chosen = decideNextHop(level, currentPos, previousPos, deliveryTarget);
-        if (chosen == null) {
-            dropHere(level, currentPos, entity.getItem());
-            entity.discard();
-            return true;
+            previousPos = currentPos;
+            currentPos = nextPos;
+            if (level.getBlockEntity(currentPos) instanceof PipeBlockEntity pipeBE) {
+                pipeBE.recordItemsRouted(entity.getItem().getCount());
+            }
+
+            BlockPos deliveryTarget = returning ? sourcePipePos : destinationPipePos;
+            if (currentPos.equals(deliveryTarget)) {
+                if (returning ? arriveAtSource(level) : arriveAtDestination(level)) {
+                    return true;
+                }
+                continue;
+            }
+
+            BlockPos chosen = decideNextHop(level, currentPos, previousPos, deliveryTarget);
+            if (chosen != null) {
+                nextPos = chosen;
+            } else if (exitDirection == null) {
+                dropHere(level, currentPos, entity.getItem());
+                entity.discard();
+                return true;
+            }
         }
-        nextPos = chosen;
         return false;
+    }
+
+    /** Where the carrier stops at the pipe's open end before it spills out; the pipe centre if something solid blocks that end. */
+    private Vec3 exitPoint(BlockPos pipePos, Direction direction) {
+        Vec3 anchor = anchorPosition(pipePos);
+        return isOpenEnd(entity.level(), pipePos, direction) ? anchor.relative(direction, 0.5) : anchor;
+    }
+
+    private static boolean isOpenEnd(Level level, BlockPos pipePos, Direction direction) {
+        BlockPos outside = pipePos.relative(direction);
+        return level.getBlockState(outside).getCollisionShape(level, outside).isEmpty();
+    }
+
+    private void dropOutOfOpenEnd(ServerLevel level) {
+        Vec3 pos = entity.position();
+        Direction direction = exitDirection;
+        Vec3 push = isOpenEnd(level, currentPos, direction)
+                ? new Vec3(direction.getStepX(), direction.getStepY(), direction.getStepZ()).scale(DEAD_END_EJECT_SPEED)
+                : Vec3.ZERO;
+        ItemEntity dropped = new ItemEntity(level, pos.x, pos.y, pos.z, entity.getItem(), push.x, push.y, push.z);
+        dropped.setPickUpDelay(DEAD_END_PICKUP_DELAY_TICKS);
+        level.addFreshEntity(dropped);
+        entity.discard();
     }
 
     /**
@@ -182,8 +234,9 @@ final class PipeItemTransit {
         Direction cameFromDir = cameFrom == null ? null : directionBetween(at, cameFrom);
         List<Direction> forward = live.stream().filter(d -> !d.equals(cameFromDir)).toList();
         if (forward.isEmpty()) {
-            // Dead end: the only way out is back the way we came.
-            forward = List.copyOf(live);
+            // Dead end: nothing functional beyond this pipe, so the item spills out of its open end.
+            exitDirection = cameFromDir == null ? Direction.DOWN : cameFromDir.getOpposite();
+            return null;
         }
         Direction chosen = forward.size() == 1 ? forward.get(0) : forward.get(level.getRandom().nextInt(forward.size()));
         return at.relative(chosen);
@@ -245,6 +298,7 @@ final class PipeItemTransit {
         this.previousPos = currentPos;
         this.nextPos = retraceTo;
         this.returning = true;
+        this.speed = START_SPEED_PER_TICK;
     }
 
     private static void dropHere(ServerLevel level, BlockPos pos, ItemStack stack) {

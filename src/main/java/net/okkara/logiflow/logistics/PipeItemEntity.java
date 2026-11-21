@@ -2,6 +2,7 @@ package net.okkara.logiflow.logistics;
 
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 
 /**
@@ -11,10 +12,24 @@ import net.minecraft.world.level.Level;
  * forcibly shoves it toward the nearest open air pocket before {@link PipeItemTransit}'s own
  * velocity gets applied — which is why items never travelled past wherever they first spawned:
  * they were being rescued back out of the pipe every tick instead of moving through it.
- * Overriding just this one hook (rather than all of {@code tick()}) leaves every other vanilla
- * behavior — bobbing animation, network sync, merge/despawn guards — untouched.
+ *
+ * <p>The server moves it by teleporting it a little every tick (see {@link PipeItemTransit}), so on
+ * the client it replaces vanilla's physics tick: it takes each synced position as the new tick
+ * position and keeps the previous one, which gives the renderer a clean per-tick path to
+ * interpolate. It also tracks a smoothed travel heading so the item turns gently at corners.
  */
 public class PipeItemEntity extends ItemEntity {
+
+    private static final float MAX_TURN_DEGREES_PER_TICK = 18.0F;
+    private static final double MIN_HEADING_SPEED_SQR = 1.0E-6;
+
+    private double syncedX;
+    private double syncedY;
+    private double syncedZ;
+    private boolean hasSyncedPosition;
+    private float heading;
+    private float previousHeading;
+    private boolean hasHeading;
 
     public PipeItemEntity(EntityType<? extends ItemEntity> entityType, Level level) {
         super(entityType, level);
@@ -23,5 +38,53 @@ public class PipeItemEntity extends ItemEntity {
     @Override
     protected void moveTowardsClosestSpace(double x, double y, double z) {
         // Intentionally does nothing — see class javadoc.
+    }
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        if (!level().isClientSide) {
+            super.lerpTo(x, y, z, yRot, xRot, steps);
+            return;
+        }
+        syncedX = x;
+        syncedY = y;
+        syncedZ = z;
+        hasSyncedPosition = true;
+    }
+
+    @Override
+    public void tick() {
+        if (!level().isClientSide) {
+            super.tick();
+            return;
+        }
+        xo = getX();
+        yo = getY();
+        zo = getZ();
+        xOld = xo;
+        yOld = yo;
+        zOld = zo;
+        if (hasSyncedPosition) {
+            setPos(syncedX, syncedY, syncedZ);
+        }
+        previousHeading = heading;
+        double dx = getX() - xo;
+        double dz = getZ() - zo;
+        if (dx * dx + dz * dz > MIN_HEADING_SPEED_SQR) {
+            float target = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI));
+            if (hasHeading) {
+                heading += Mth.clamp(Mth.wrapDegrees(target - heading), -MAX_TURN_DEGREES_PER_TICK, MAX_TURN_DEGREES_PER_TICK);
+            } else {
+                heading = target;
+                previousHeading = target;
+                hasHeading = true;
+            }
+        }
+        tickCount++;
+    }
+
+    /** Client-only: the direction of travel in degrees (atan2 of z over x), interpolated between ticks. */
+    public float headingDegrees(float partialTicks) {
+        return previousHeading + Mth.wrapDegrees(heading - previousHeading) * partialTicks;
     }
 }
