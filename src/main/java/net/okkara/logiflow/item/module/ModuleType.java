@@ -13,8 +13,8 @@ public enum ModuleType {
     SUPPLY,
     /** Actively pushes items out of the attached inventory, same role as an Extractor Pipe. */
     EXTRACTOR,
-    /** Passive catch-all destination for anything no Request wants, same role as a Default Pipe. */
-    DEFAULT,
+    /** Passive catch-all destination for anything no Request wants, same role as a Basic Pipe. */
+    BASIC,
     /** Opens a network browse/withdraw panel in this pipe's own GUI, same role as a Withdraw Pipe. */
     WITHDRAW,
     /** No manual filter: keeps restocking whatever item types already sit in the attached inventory. */

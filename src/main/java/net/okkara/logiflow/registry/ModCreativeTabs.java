@@ -22,7 +22,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.REQUEST_PIPE.get());
                         output.accept(ModItems.SUPPLY_PIPE.get());
                         output.accept(ModItems.EXTRACTOR_PIPE.get());
-                        output.accept(ModItems.DEFAULT_PIPE.get());
+                        output.accept(ModItems.BASIC_PIPE.get());
                         output.accept(ModItems.WITHDRAW_PIPE.get());
                         output.accept(ModItems.CRAFTING_PIPE.get());
                         output.accept(ModItems.MODULAR_PIPE_MK1.get());
@@ -32,7 +32,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.REQUEST_MODULE.get());
                         output.accept(ModItems.SUPPLY_MODULE.get());
                         output.accept(ModItems.EXTRACTOR_MODULE.get());
-                        output.accept(ModItems.DEFAULT_MODULE.get());
+                        output.accept(ModItems.BASIC_MODULE.get());
                         output.accept(ModItems.WITHDRAW_MODULE.get());
                         output.accept(ModItems.POLYMORPH_MODULE.get());
                         output.accept(ModItems.CRAFTING_MODULE.get());

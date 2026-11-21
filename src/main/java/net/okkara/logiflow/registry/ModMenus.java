@@ -8,6 +8,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.menu.AutocrafterMenu;
 import net.okkara.logiflow.menu.CraftingPipeMenu;
+import net.okkara.logiflow.menu.BasicPipeMenu;
 import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
 import net.okkara.logiflow.menu.ModularPipeMenu;
 import net.okkara.logiflow.menu.ModuleFabricatorMenu;
@@ -24,6 +25,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<RequestPipeMenu>> REQUEST_PIPE = MENU_TYPES.register("request_pipe",
             () -> IMenuTypeExtension.create(RequestPipeMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<BasicPipeMenu>> BASIC_PIPE = MENU_TYPES.register("basic_pipe",
+            () -> IMenuTypeExtension.create(BasicPipeMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<WithdrawPipeMenu>> WITHDRAW_PIPE = MENU_TYPES.register("withdraw_pipe",
             () -> IMenuTypeExtension.create(WithdrawPipeMenu::new));

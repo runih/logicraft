@@ -11,7 +11,7 @@ import net.okkara.logiflow.network.AdjustPriorityPacket;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * The read-only inspector for Routing/Supply/Extractor/Default pipes — no functional slots of its
+ * The read-only inspector for Routing/Supply/Extractor pipes — no functional slots of its
  * own, just the routing table, priority stepper, and pass-through counter every "smart" pipe now
  * exposes. Hand-drawn with flat fills, same style as {@code WithdrawPipeScreen}.
  */

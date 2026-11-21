@@ -182,8 +182,8 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
     }
 
     @Override
-    public boolean actsAsDefaultEndpoint() {
-        return hasModule(ModuleType.DEFAULT);
+    public boolean actsAsBasicEndpoint() {
+        return hasModule(ModuleType.BASIC);
     }
 
     /**
@@ -284,7 +284,7 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
                         craftingHandled = true;
                     }
                 }
-                case SUPPLY, DEFAULT, WITHDRAW -> {
+                case SUPPLY, BASIC, WITHDRAW -> {
                     // Passive: handled by the endpoint-role flags and (for Withdraw) this pipe's own GUI.
                 }
             }

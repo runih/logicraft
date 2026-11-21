@@ -46,7 +46,7 @@ public final class LogisticsNetwork {
     private final Map<BlockPos, Set<Direction>> connections = new HashMap<>();
     private final List<BlockPos> requestEndpoints = new ArrayList<>();
     private final List<BlockPos> supplyEndpoints = new ArrayList<>();
-    private final List<BlockPos> defaultEndpoints = new ArrayList<>();
+    private final List<BlockPos> basicEndpoints = new ArrayList<>();
     // Source block position -> the side of that source block facing the adjacent pipe.
     // Any pipe type adjacent to an RF-producing block counts, not just a dedicated controller.
     private final Map<BlockPos, Direction> powerSources = new LinkedHashMap<>();
@@ -88,11 +88,11 @@ public final class LogisticsNetwork {
     }
 
     /**
-     * Default pipes: the network's fallback destination for anything no Request pipe claims.
+     * Basic pipes: the network's fallback destination for anything no Request pipe claims.
      * Highest {@link PipeBlockEntity#priority()} first, in case more than one is in the network.
      */
-    public List<BlockPos> defaultEndpoints() {
-        return sortedByPriorityDescending(defaultEndpoints);
+    public List<BlockPos> basicEndpoints() {
+        return sortedByPriorityDescending(basicEndpoints);
     }
 
     /**
@@ -110,8 +110,8 @@ public final class LogisticsNetwork {
     }
 
     /** @see #requestEndpointsNear */
-    public List<BlockPos> defaultEndpointsNear(BlockPos origin) {
-        return sortedByPriorityThenDistance(defaultEndpoints, origin);
+    public List<BlockPos> basicEndpointsNear(BlockPos origin) {
+        return sortedByPriorityThenDistance(basicEndpoints, origin);
     }
 
     /**
@@ -205,13 +205,14 @@ public final class LogisticsNetwork {
     }
 
     /**
-     * The attached-inventory handler for a pipe at the given position, if any — delegates to the
-     * pipe's own {@link PipeBlockEntity#currentInventory()}, so a Supply pipe's combined view across
-     * every side it's attached on works here automatically, same as everywhere else that calls this.
+     * The handler items for a pipe at the given position are inserted into/taken from, if any —
+     * delegates to the pipe's own {@link PipeBlockEntity#deliveryInventory()}, so a Supply pipe's
+     * combined view across every side it's attached on works here automatically, same as
+     * everywhere else that calls this.
      */
     @Nullable
     public IItemHandler inventoryAt(BlockPos pipePos) {
-        return level.getBlockEntity(pipePos) instanceof PipeBlockEntity pipeBE ? pipeBE.currentInventory() : null;
+        return level.getBlockEntity(pipePos) instanceof PipeBlockEntity pipeBE ? pipeBE.deliveryInventory() : null;
     }
 
     /** @see #storageStats() */
@@ -608,8 +609,8 @@ public final class LogisticsNetwork {
         supplyEndpoints.add(pos);
     }
 
-    void addDefaultEndpoint(BlockPos pos) {
-        defaultEndpoints.add(pos);
+    void addBasicEndpoint(BlockPos pos) {
+        basicEndpoints.add(pos);
     }
 
     void addPowerSource(BlockPos pos, Direction sideFacingPipe) {

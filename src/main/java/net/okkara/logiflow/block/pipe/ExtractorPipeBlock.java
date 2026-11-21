@@ -22,7 +22,7 @@ import javax.annotation.Nullable;
  * Attaches to one inventory and actively pushes its contents into the network — the push
  * counterpart to the Supply pipe's passive "available to be pulled" role. Each cycle it grabs one
  * stack and routes it to whichever Request pipe currently has an unmet deficit for that item, or,
- * if nothing wants it, to a Default pipe's attached inventory as a catch-all.
+ * if nothing wants it, to a Basic pipe's attached inventory as a catch-all.
  */
 public class ExtractorPipeBlock extends PipeBlock {
 

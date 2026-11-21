@@ -20,6 +20,7 @@ import net.okkara.logiflow.client.screen.ModuleFabricatorScreen;
 import net.okkara.logiflow.client.screen.PipeFabricatorScreen;
 import net.okkara.logiflow.client.screen.PipeInfoScreen;
 import net.okkara.logiflow.client.screen.PowerControllerScreen;
+import net.okkara.logiflow.client.screen.BasicPipeScreen;
 import net.okkara.logiflow.client.screen.RequestPipeScreen;
 import net.okkara.logiflow.client.screen.WithdrawPipeScreen;
 import net.okkara.logiflow.registry.ModBlockEntities;
@@ -37,6 +38,7 @@ public final class LogiFlowClientSetup {
     @SubscribeEvent
     public static void onRegisterScreens(RegisterMenuScreensEvent event) {
         event.register(ModMenus.REQUEST_PIPE.get(), RequestPipeScreen::new);
+        event.register(ModMenus.BASIC_PIPE.get(), BasicPipeScreen::new);
         event.register(ModMenus.WITHDRAW_PIPE.get(), WithdrawPipeScreen::new);
         event.register(ModMenus.IMPROVED_CRAFTING_GRID.get(), ImprovedCraftingGridScreen::new);
         event.register(ModMenus.PIPE_INFO.get(), PipeInfoScreen::new);

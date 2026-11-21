@@ -13,7 +13,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.phys.BlockHitResult;
-import net.okkara.logiflow.blockentity.pipe.DefaultPipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.BasicPipeBlockEntity;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
@@ -23,9 +23,9 @@ import javax.annotation.Nullable;
  * pipe pushes an item that no Request pipe currently wants, it lands here instead of being stuck.
  * Passive otherwise — same shape as Supply/Request pipes, just a different role in the network.
  */
-public class DefaultPipeBlock extends PipeBlock {
+public class BasicPipeBlock extends PipeBlock {
 
-    public DefaultPipeBlock(BlockBehaviour.Properties properties) {
+    public BasicPipeBlock(BlockBehaviour.Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(CONNECTION_STATUS, 0).setValue(SOCKET, Socket.NONE).setValue(SOCKET_EXTENDED, false));
     }
@@ -49,14 +49,14 @@ public class DefaultPipeBlock extends PipeBlock {
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new DefaultPipeBlockEntity(pos, state);
+        return new BasicPipeBlockEntity(pos, state);
     }
 
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return type == ModBlockEntities.DEFAULT_PIPE.get()
-                ? (lvl, pos, st, be) -> ((DefaultPipeBlockEntity) be).tick()
+        return type == ModBlockEntities.BASIC_PIPE.get()
+                ? (lvl, pos, st, be) -> ((BasicPipeBlockEntity) be).tick()
                 : null;
     }
 
@@ -66,7 +66,7 @@ public class DefaultPipeBlock extends PipeBlock {
         if (priorityResult != InteractionResult.PASS) {
             return priorityResult;
         }
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof DefaultPipeBlockEntity pipe
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof BasicPipeBlockEntity pipe
                 && player instanceof ServerPlayer serverPlayer) {
             serverPlayer.openMenu(pipe, pos);
         }

@@ -261,6 +261,11 @@ final class PipeItemTransit {
      */
     private boolean arriveAtDestination(ServerLevel level) {
         LogisticsNetwork network = LogisticsNetworkManager.get(level).networkAt(destinationPipePos);
+        if (network != null && level.getBlockEntity(destinationPipePos) instanceof PipeBlockEntity pipeBE
+                && pipeBE.dropsDeliveriesIntoWorld()) {
+            exitDirection = chooseExitDirection(level, network);
+            return false;
+        }
         IItemHandler destination = network == null ? null : network.inventoryAt(destinationPipePos);
         ItemStack stack = entity.getItem();
         ItemStack leftover = destination == null ? stack : ItemHandlerHelper.insertItemStacked(destination, stack, false);
@@ -276,6 +281,22 @@ final class PipeItemTransit {
         entity.setItem(leftover);
         beginReturnTrip();
         return false;
+    }
+
+    /** Keeps going the way the item was travelling if that end is open; otherwise the first open end with no pipe link. */
+    private Direction chooseExitDirection(ServerLevel level, LogisticsNetwork network) {
+        Direction arrivedFrom = previousPos == null ? null : directionBetween(currentPos, previousPos);
+        Direction straight = arrivedFrom == null ? Direction.DOWN : arrivedFrom.getOpposite();
+        Set<Direction> linked = network.connectionsOf(currentPos);
+        if (!linked.contains(straight) && isOpenEnd(level, currentPos, straight)) {
+            return straight;
+        }
+        for (Direction candidate : Direction.values()) {
+            if (!candidate.equals(arrivedFrom) && !linked.contains(candidate) && isOpenEnd(level, currentPos, candidate)) {
+                return candidate;
+            }
+        }
+        return straight;
     }
 
     /** Tries to hand the returned stack back to the source inventory; drops it for real if even that fails. */

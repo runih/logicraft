@@ -1,6 +1,6 @@
 {
   "parent": "logiflow:block/pipe_connector_shape_extended",
   "textures": {
-    "pipe": "logiflow:block/default_pipe"
+    "pipe": "logiflow:block/basic_pipe"
   }
 }

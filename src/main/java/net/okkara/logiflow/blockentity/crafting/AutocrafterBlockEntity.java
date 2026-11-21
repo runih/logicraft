@@ -59,7 +59,7 @@ import java.util.Optional;
  * ingredients or reach its output; every other face is plain, opaque casing. A finished result
  * lands in {@link #outputBuffer} — real, extractable network supply, so a Request/Withdraw pipe
  * elsewhere can pull it on its own, the same way it would from any ordinary chest — or, failing
- * that, directly at whatever in the network still wants it or the network's Default pipe; it never
+ * that, directly at whatever in the network still wants it or the network's Basic pipe; it never
  * falls any further than that, so it can never end up dropped in the world or stuck in a hopper.
  */
 public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider, NetworkCraftable {
@@ -350,7 +350,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
      * (see {@link #ejectResult}) and almost always has room, but if it's backed up — the previous
      * result hasn't been collected yet — this also checks whether the network itself currently has
      * anywhere else willing to take the whole result (a Request/Withdraw pipe's outstanding want,
-     * or a Default pipe). If neither does, the craft is held off entirely rather than consuming
+     * or a Basic pipe). If neither does, the craft is held off entirely rather than consuming
      * ingredients for a result that would have nowhere to go — this block never drops anything into
      * a hopper or the world on its own.
      */
@@ -450,7 +450,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
      * front; this is the normal case and almost always has room. Only when the buffer itself is
      * backed up (the previous result hasn't been collected yet) does this fall back to the pipe
      * network's own active delivery — a Request/Withdraw pipe's outstanding want, or the network's
-     * Default pipe. Nothing falls any further than that: {@link #tryAutoCraft}'s own pre-check
+     * Basic pipe. Nothing falls any further than that: {@link #tryAutoCraft}'s own pre-check
      * already confirmed one of these two has room before any ingredient was consumed, so this never
      * needs — and never has — a hopper-below or world-drop fallback.
      */

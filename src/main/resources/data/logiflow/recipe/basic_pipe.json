@@ -5,7 +5,7 @@
     { "ingredient": { "item": "minecraft:hopper" }, "count": 1 }
   ],
   "result": {
-    "id": "logiflow:default_pipe",
+    "id": "logiflow:basic_pipe",
     "count": 1
   },
   "rf_cost": 30

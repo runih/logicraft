@@ -200,7 +200,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
             return;
         }
         int status;
-        if (currentInventory() == null) {
+        if (deliveryInventory() == null) {
             status = 0;
         } else {
             LogisticsNetwork network = level instanceof ServerLevel serverLevel
@@ -232,7 +232,38 @@ public abstract class PipeBlockEntity extends BlockEntity {
     }
 
     /** @see #actsAsRequestEndpoint() */
-    public boolean actsAsDefaultEndpoint() {
+    public boolean actsAsBasicEndpoint() {
+        return false;
+    }
+
+    /**
+     * Whether this Basic endpoint is the specific, configured destination for {@code stack} —
+     * checked before any catch-all. False for every pipe type with no per-item configuration.
+     */
+    public boolean isBasicDestinationFor(ItemStack stack) {
+        return false;
+    }
+
+    /** Whether this Basic endpoint takes anything no Request pipe and no specific Basic destination claims. */
+    public boolean isBasicCatchAll() {
+        return actsAsBasicEndpoint();
+    }
+
+    /**
+     * Where items routed to this pipe get inserted. Same as {@link #currentInventory()} except for
+     * a pipe that has somewhere else for them to go when nothing is attached (the Basic pipe drops
+     * them into the world instead).
+     */
+    @Nullable
+    public IItemHandler deliveryInventory() {
+        return currentInventory();
+    }
+
+    /**
+     * True when items delivered here should keep flowing out of an open end of the pipe and drop
+     * there, rather than being inserted into an inventory.
+     */
+    public boolean dropsDeliveriesIntoWorld() {
         return false;
     }
 

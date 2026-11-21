@@ -12,7 +12,7 @@ import net.okkara.logiflow.blockentity.fabricator.ModuleFabricatorBlockEntity;
 import net.okkara.logiflow.blockentity.fabricator.PipeFabricatorBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.ConnectionPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.CraftingPipeBlockEntity;
-import net.okkara.logiflow.blockentity.pipe.DefaultPipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.BasicPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.ExtractorPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
@@ -53,9 +53,9 @@ public final class ModBlockEntities {
             BLOCK_ENTITY_TYPES.register("extractor_pipe",
                     () -> BlockEntityType.Builder.of(ExtractorPipeBlockEntity::new, ModBlocks.EXTRACTOR_PIPE.get()).build(null));
 
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DefaultPipeBlockEntity>> DEFAULT_PIPE =
-            BLOCK_ENTITY_TYPES.register("default_pipe",
-                    () -> BlockEntityType.Builder.of(DefaultPipeBlockEntity::new, ModBlocks.DEFAULT_PIPE.get()).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BasicPipeBlockEntity>> BASIC_PIPE =
+            BLOCK_ENTITY_TYPES.register("basic_pipe",
+                    () -> BlockEntityType.Builder.of(BasicPipeBlockEntity::new, ModBlocks.BASIC_PIPE.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ModularPipeBlockEntity>> MODULAR_PIPE =
             BLOCK_ENTITY_TYPES.register("modular_pipe",

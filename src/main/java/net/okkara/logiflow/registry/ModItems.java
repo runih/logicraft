@@ -33,8 +33,8 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> EXTRACTOR_PIPE = ITEMS.register("extractor_pipe",
             () -> new BlockItem(ModBlocks.EXTRACTOR_PIPE.get(), new Item.Properties()));
 
-    public static final DeferredHolder<Item, Item> DEFAULT_PIPE = ITEMS.register("default_pipe",
-            () -> new BlockItem(ModBlocks.DEFAULT_PIPE.get(), new Item.Properties()));
+    public static final DeferredHolder<Item, Item> BASIC_PIPE = ITEMS.register("basic_pipe",
+            () -> new BlockItem(ModBlocks.BASIC_PIPE.get(), new Item.Properties()));
 
     public static final DeferredHolder<Item, Item> CRAFTING_PIPE = ITEMS.register("crafting_pipe",
             () -> new BlockItem(ModBlocks.CRAFTING_PIPE.get(), new Item.Properties()));
@@ -60,8 +60,8 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> EXTRACTOR_MODULE = ITEMS.register("extractor_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.EXTRACTOR));
 
-    public static final DeferredHolder<Item, Item> DEFAULT_MODULE = ITEMS.register("default_module",
-            () -> new PipeModuleItem(new Item.Properties(), ModuleType.DEFAULT));
+    public static final DeferredHolder<Item, Item> BASIC_MODULE = ITEMS.register("basic_module",
+            () -> new PipeModuleItem(new Item.Properties(), ModuleType.BASIC));
 
     public static final DeferredHolder<Item, Item> WITHDRAW_MODULE = ITEMS.register("withdraw_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.WITHDRAW));

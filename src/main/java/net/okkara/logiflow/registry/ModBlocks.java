@@ -15,7 +15,7 @@ import net.okkara.logiflow.block.fabricator.ModuleFabricatorBlock;
 import net.okkara.logiflow.block.fabricator.PipeFabricatorBlock;
 import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.CraftingPipeBlock;
-import net.okkara.logiflow.block.pipe.DefaultPipeBlock;
+import net.okkara.logiflow.block.pipe.BasicPipeBlock;
 import net.okkara.logiflow.block.pipe.ExtractorPipeBlock;
 import net.okkara.logiflow.block.pipe.ModularPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
@@ -77,8 +77,8 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(PipeBlock.CONNECTION_STATUS) == 2 ? 4 : 0)));
 
-    public static final DeferredHolder<Block, Block> DEFAULT_PIPE = BLOCKS.register("default_pipe",
-            () -> new DefaultPipeBlock(BlockBehaviour.Properties.of()
+    public static final DeferredHolder<Block, Block> BASIC_PIPE = BLOCKS.register("basic_pipe",
+            () -> new BasicPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(1.5f)
                     .sound(SoundType.METAL)

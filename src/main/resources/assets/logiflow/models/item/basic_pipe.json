@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "logiflow:item/default_module"
+    "layer0": "logiflow:item/basic_pipe"
   }
 }

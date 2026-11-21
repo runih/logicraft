@@ -99,7 +99,7 @@ public final class PipeTransferLogic {
      * Active push counterpart to {@link #tryPullMatching}, used by the Extractor pipe: grabs up to
      * {@code maxItems} of one stack from the inventory attached at {@code extractorPos} and routes
      * it to whichever Request pipe in the network currently has an unmet deficit for that item
-     * ({@link RequestPipeBlockEntity#deficitFor}), or — if nothing wants it — to a Default pipe's
+     * ({@link RequestPipeBlockEntity#deficitFor}), or — if nothing wants it — to a Basic pipe's
      * attached inventory as a catch-all. Returns true if something moved.
      */
     public static boolean tryExtract(BlockPos extractorPos, LogisticsNetwork network, int maxItems) {
@@ -111,7 +111,7 @@ public final class PipeTransferLogic {
      * push the Improved Crafting Grid's dedicated "insert to network" slot — a handler that isn't
      * the block's generically attached inventory, so it can't be reached through {@code
      * network.inventoryAt(sourcePos)} the way an Extractor pipe's source can. If nothing in the
-     * network currently has room for the item (no Request pipe deficit and no reachable Default
+     * network currently has room for the item (no Request pipe deficit and no reachable Basic
      * pipe), nothing is extracted and the item simply stays in {@code source} until a later call
      * finds room.
      */
@@ -143,10 +143,10 @@ public final class PipeTransferLogic {
     }
 
     /**
-     * Prefers a Request pipe with an unmet deficit over a Default pipe's catch-all, same as
+     * Prefers a Request pipe with an unmet deficit over a Basic pipe's catch-all, same as
      * before — but within each tier, highest {@link PipeBlockEntity#priority()} wins, and a
      * priority tie goes to whichever candidate is closest to {@code fromPos} (see {@link
-     * LogisticsNetwork#requestEndpointsNear}/{@link LogisticsNetwork#defaultEndpointsNear}).
+     * LogisticsNetwork#requestEndpointsNear}/{@link LogisticsNetwork#basicEndpointsNear}).
      */
     @Nullable
     private static BlockPos findDestination(ItemStack template, LogisticsNetwork network, BlockPos fromPos) {
@@ -156,10 +156,25 @@ public final class PipeTransferLogic {
                 return requestPos;
             }
         }
-        for (BlockPos defaultPos : network.defaultEndpointsNear(fromPos)) {
-            return defaultPos;
+        List<BlockPos> basics = network.basicEndpointsNear(fromPos);
+        for (BlockPos basicPos : basics) {
+            if (network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe
+                    && pipe.isBasicDestinationFor(template) && hasRoomFor(template, network, basicPos)) {
+                return basicPos;
+            }
+        }
+        for (BlockPos basicPos : basics) {
+            if (network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe
+                    && pipe.isBasicCatchAll() && hasRoomFor(template, network, basicPos)) {
+                return basicPos;
+            }
         }
         return null;
+    }
+
+    private static boolean hasRoomFor(ItemStack template, LogisticsNetwork network, BlockPos pipePos) {
+        IItemHandler inventory = network.inventoryAt(pipePos);
+        return inventory != null && ItemHandlerHelper.insertItemStacked(inventory, template.copyWithCount(1), true).isEmpty();
     }
 
     static int countMatching(IItemHandler inventory, ItemStack template) {
@@ -343,7 +358,7 @@ public final class PipeTransferLogic {
     /**
      * Non-committing counterpart to {@link #tryDeliverCrafted}: true if the network currently has
      * somewhere {@code result} could go in full right now — a Request endpoint with an outstanding
-     * deficit, or a Default pipe — without actually moving anything or spending power the way the
+     * deficit, or a Basic pipe — without actually moving anything or spending power the way the
      * real delivery does. Used by {@code AutocrafterBlockEntity} to decide, before it even consumes
      * ingredients, whether a craft has anywhere to land at all.
      */
