@@ -80,9 +80,10 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
             for (PipeBlockEntity.PowerLine line : lines) {
                 if (i == line.from() || (line.outArms() & (1 << i)) != 0) {
                     using.add(line);
-                    if (line.flowing()) {
+                    boolean incoming = i == line.from();
+                    if (incoming ? line.flowing() : (line.flowArms() & (1 << i)) != 0) {
                         armFlowing[i] = true;
-                        if (i == line.from()) {
+                        if (incoming) {
                             pulseIn[i] = true;
                         } else {
                             pulseOut[i] = true;

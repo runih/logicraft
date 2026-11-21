@@ -37,23 +37,27 @@ public class PowerConverterRenderer implements BlockEntityRenderer<PowerConverte
         float g = (rgb >> 8 & 0xFF) / 255F;
         float b = (rgb & 0xFF) / 255F;
         boolean flowing = converter.getBlockState().getValue(PowerConverterBlock.ACTIVE);
-        float dim = flowing ? 1F : PowerConduitRenderer.IDLE_BRIGHTNESS;
+        float cubeDim = flowing ? 1F : PowerConduitRenderer.IDLE_BRIGHTNESS;
 
         VertexConsumer solid = bufferSource.getBuffer(RenderType.debugQuads());
         // Lines first, then the cube's solid core, then the see-through shell, so each blends over what's inside it.
         int mask = converter.lineMask();
-        float radius = flowing ? PowerConduitRenderer.LINE_RADIUS_FLOWING : PowerConduitRenderer.LINE_RADIUS;
+        int flowMask = converter.flowMask();
         for (Direction dir : Direction.values()) {
-            if ((mask & (1 << dir.get3DDataValue())) != 0) {
+            int bit = 1 << dir.get3DDataValue();
+            if ((mask & bit) != 0) {
+                boolean armFlowing = (flowMask & bit) != 0;
+                float dim = armFlowing ? 1F : PowerConduitRenderer.IDLE_BRIGHTNESS;
+                float radius = armFlowing ? PowerConduitRenderer.LINE_RADIUS_FLOWING : PowerConduitRenderer.LINE_RADIUS;
                 PowerConduitRenderer.armBox(solid, pose, dir, 0F, 0.5F, radius, r * dim, g * dim, b * dim, 1F);
             }
         }
         PowerConduitRenderer.box(solid, pose, 0.5F - CORE_HALF, 0.5F - CORE_HALF, 0.5F - CORE_HALF,
-                0.5F + CORE_HALF, 0.5F + CORE_HALF, 0.5F + CORE_HALF, r * dim, g * dim, b * dim, 0.9F);
+                0.5F + CORE_HALF, 0.5F + CORE_HALF, 0.5F + CORE_HALF, r * cubeDim, g * cubeDim, b * cubeDim, 0.9F);
         PowerConduitRenderer.box(solid, pose, 0.5F - CUBE_HALF, 0.5F - CUBE_HALF, 0.5F - CUBE_HALF,
                 0.5F + CUBE_HALF, 0.5F + CUBE_HALF, 0.5F + CUBE_HALF, r, g, b, 0.3F);
 
-        if (!flowing || mask == 0) {
+        if (flowMask == 0) {
             return;
         }
         // Every pulse is "outgoing" here: it leaves the cube's centre exactly where the pipe's own
@@ -72,7 +76,7 @@ public class PowerConverterRenderer implements BlockEntityRenderer<PowerConverte
                 continue;
             }
             for (Direction dir : Direction.values()) {
-                if ((mask & (1 << dir.get3DDataValue())) != 0) {
+                if ((flowMask & (1 << dir.get3DDataValue())) != 0) {
                     PowerConduitRenderer.armBox(glow, pose, dir, from, to, PowerConduitRenderer.PULSE_RADIUS, r, g, b, 0.9F);
                 }
             }

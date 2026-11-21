@@ -66,7 +66,8 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
     private static final int NO_DYE = -1;
     private static final int NEUTRAL_COLOR = 0xD0D4DC;
 
-    private record Target(BlockPos pos, Direction face) {
+    /** A machine a paired module delivers to: the machine, the face it's fed from, and the Modular pipe doing the feeding. */
+    private record Target(BlockPos pos, Direction face, BlockPos pipePos) {
     }
 
     private UUID linkId = UUID.randomUUID();
@@ -112,7 +113,11 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
     private int dyeColor = NO_DYE;
     /** Sides (bit per Direction data value) with a line leaving the converter towards a pipe, for the client renderer. */
     private int lineMask;
+    /** The subset of {@link #lineMask} sides along which RF is actually flowing. */
+    private int flowMask;
     private final List<Target> targets = new ArrayList<>();
+    /** Game tick each target last actually accepted RF, so only routes to machines that are drawing power animate. */
+    private final Map<Target, Long> lastReceived = new HashMap<>();
     private int refreshCooldown;
     private long lastDeliveryTick = Long.MIN_VALUE / 2;
     private int lastDelivered;
@@ -131,6 +136,10 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
 
     public int lineMask() {
         return lineMask;
+    }
+
+    public int flowMask() {
+        return flowMask;
     }
 
     private void setDyeColor(int rgb) {
@@ -176,7 +185,7 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
             stampModules();
             refreshReach();
             boolean flowing = level.getGameTime() - lastDeliveryTick <= FLOW_HOLD_TICKS;
-            applyFlow(flowing);
+            applyFlow();
             BlockState state = getBlockState();
             if (state.getValue(PowerConverterBlock.ACTIVE) != flowing) {
                 level.setBlockAndUpdate(worldPosition, state.setValue(PowerConverterBlock.ACTIVE, flowing));
@@ -231,7 +240,11 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
                     continue;
                 }
                 int share = Math.max(1, remaining / (targets.size() - i));
-                remaining -= sink.receiveEnergy(Math.min(share, remaining), false);
+                int accepted = sink.receiveEnergy(Math.min(share, remaining), false);
+                if (accepted > 0) {
+                    remaining -= accepted;
+                    lastReceived.put(target, level.getGameTime());
+                }
             }
         }
         int moved = budget - remaining;
@@ -310,7 +323,7 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
                 }
                 IEnergyStorage sink = level.getCapability(Capabilities.EnergyStorage.BLOCK, neighborPos, dir.getOpposite());
                 if (sink != null && sink.canReceive()) {
-                    targets.add(new Target(neighborPos, dir.getOpposite()));
+                    targets.add(new Target(neighborPos, dir.getOpposite(), pipePos));
                     arms |= 1 << dir.get3DDataValue();
                 }
             }
@@ -344,7 +357,7 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         lit.putAll(newLit);
     }
 
-    private void applyFlow(boolean flowing) {
+    private void applyFlow() {
         int color = colorRgb();
         int mask = 0;
         for (Direction dir : Direction.values()) {
@@ -352,14 +365,43 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
                 mask |= 1 << dir.get3DDataValue();
             }
         }
-        if (mask != lineMask) {
+
+        // Only routes leading to a machine that took RF recently animate; the rest of the network stays idle.
+        long now = level.getGameTime();
+        lastReceived.keySet().retainAll(targets);
+        Map<BlockPos, Integer> flowArms = new HashMap<>();
+        int newFlowMask = 0;
+        for (Target target : targets) {
+            Long last = lastReceived.get(target);
+            if (last == null || now - last > FLOW_HOLD_TICKS) {
+                continue;
+            }
+            flowArms.merge(target.pipePos(), 1 << target.face().getOpposite().get3DDataValue(), (a, b) -> a | b);
+            BlockPos current = target.pipePos();
+            while (true) {
+                Direction towardsParent = reached.get(current);
+                BlockPos parent = current.relative(towardsParent);
+                int bit = 1 << towardsParent.getOpposite().get3DDataValue();
+                if (parent.equals(worldPosition)) {
+                    newFlowMask |= bit;
+                    break;
+                }
+                if ((flowArms.getOrDefault(parent, 0) & bit) != 0) {
+                    break;
+                }
+                flowArms.merge(parent, bit, (a, b) -> a | b);
+                current = parent;
+            }
+        }
+        if (mask != lineMask || newFlowMask != flowMask) {
             lineMask = mask;
+            flowMask = newFlowMask;
             syncToClients();
         }
         for (Map.Entry<BlockPos, Integer> entry : lit.entrySet()) {
             if (level.getBlockEntity(entry.getKey()) instanceof PipeBlockEntity pipe) {
                 Direction from = reached.get(entry.getKey());
-                pipe.setPowerLine(linkId, new PipeBlockEntity.PowerLine(color, from.get3DDataValue(), entry.getValue(), flowing));
+                pipe.setPowerLine(linkId, new PipeBlockEntity.PowerLine(color, from.get3DDataValue(), entry.getValue(), flowArms.getOrDefault(entry.getKey(), 0)));
             }
         }
     }
@@ -382,7 +424,9 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         lit.clear();
         reached.clear();
         targets.clear();
+        lastReceived.clear();
         lineMask = 0;
+        flowMask = 0;
     }
 
     @Override
@@ -399,6 +443,7 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         CompoundTag tag = super.getUpdateTag(registries);
         tag.putInt(COLOR_KEY, dyeColor);
         tag.putInt("LineMask", lineMask);
+        tag.putInt("FlowMask", flowMask);
         return tag;
     }
 
@@ -416,6 +461,7 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         energy.set(tag.getInt("Energy"));
         dyeColor = tag.contains(COLOR_KEY) ? tag.getInt(COLOR_KEY) : NO_DYE;
         lineMask = tag.getInt("LineMask");
+        flowMask = tag.getInt("FlowMask");
         if (tag.contains("ModuleSlot")) {
             moduleSlot.deserializeNBT(registries, tag.getCompound("ModuleSlot"));
         }

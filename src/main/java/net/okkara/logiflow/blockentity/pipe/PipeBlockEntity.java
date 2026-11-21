@@ -113,11 +113,15 @@ public abstract class PipeBlockEntity extends BlockEntity {
 
     /**
      * One converter's conduit through this pipe: its colour index, the side its power arrives from
-     * (-1 if none), the sides it leaves through (bit per Direction data value) and whether RF is
-     * moving right now. A pipe only carries a line for a converter that actually has a paired
+     * (-1 if none), the sides it leaves through and the subset of those that RF is actually moving
+     * out of right now (bit per Direction data value). A pipe only carries a line for a converter that actually has a paired
      * Power module somewhere downstream.
      */
-    public record PowerLine(int color, int from, int outArms, boolean flowing) {
+    public record PowerLine(int color, int from, int outArms, int flowArms) {
+        /** Whether RF is moving through this pipe right now (on any of the arms this line leaves through). */
+        public boolean flowing() {
+            return flowArms != 0;
+        }
     }
 
     /** The conduits to draw in this pipe, one per converter, in a stable order so each keeps its lane. */
@@ -200,7 +204,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag entry = list.getCompound(i);
                 powerLines.put(entry.getUUID("Link"),
-                        new PowerLine(entry.getInt("Color"), entry.getInt("From"), entry.getInt("Out"), entry.getBoolean("Flowing")));
+                        new PowerLine(entry.getInt("Color"), entry.getInt("From"), entry.getInt("Out"), entry.getInt("Flow")));
             }
         }
     }
@@ -215,7 +219,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
             entry.putInt("Color", line.color());
             entry.putInt("From", line.from());
             entry.putInt("Out", line.outArms());
-            entry.putBoolean("Flowing", line.flowing());
+            entry.putInt("Flow", line.flowArms());
             lines.add(entry);
         });
         tag.put("PowerLines", lines);
