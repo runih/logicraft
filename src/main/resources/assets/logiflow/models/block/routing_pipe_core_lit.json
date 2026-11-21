@@ -1,6 +1,6 @@
 {
   "parent": "logiflow:block/pipe_core_shape",
   "textures": {
-    "pipe": "logiflow:block/routing_pipe_lit"
+    "pipe": "logiflow:block/routing_pipe_core_powered"
   }
 }

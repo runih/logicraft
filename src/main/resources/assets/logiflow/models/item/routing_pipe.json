@@ -1,3 +1,6 @@
 {
-  "parent": "logiflow:block/routing_pipe_core_unlit"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "logiflow:item/routing_pipe"
+  }
 }

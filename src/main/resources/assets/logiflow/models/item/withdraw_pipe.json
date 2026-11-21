@@ -1,3 +1,6 @@
 {
-  "parent": "logiflow:block/withdraw_pipe_core_unlit"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "logiflow:item/withdraw_pipe"
+  }
 }

@@ -1,0 +1,6 @@
+{
+  "parent": "logiflow:block/pipe_cap_shape",
+  "textures": {
+    "pipe": "logiflow:block/default_pipe"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "parent": "minecraft:block/block",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "#pipe"
+  },
+  "elements": [
+    {
+      "from": [6, 6, 6], "to": [10, 7, 7],
+      "faces": {
+        "down": { "texture": "#pipe" }, "up": { "texture": "#pipe" },
+        "north": { "texture": "#pipe" }, "south": { "texture": "#pipe" },
+        "west": { "texture": "#pipe" }, "east": { "texture": "#pipe" }
+      }
+    },
+    {
+      "from": [6, 9, 6], "to": [10, 10, 7],
+      "faces": {
+        "down": { "texture": "#pipe" }, "up": { "texture": "#pipe" },
+        "north": { "texture": "#pipe" }, "south": { "texture": "#pipe" },
+        "west": { "texture": "#pipe" }, "east": { "texture": "#pipe" }
+      }
+    },
+    {
+      "from": [6, 7, 6], "to": [7, 9, 7],
+      "faces": {
+        "north": { "texture": "#pipe" }, "south": { "texture": "#pipe" },
+        "west": { "texture": "#pipe" }, "east": { "texture": "#pipe" }
+      }
+    },
+    {
+      "from": [9, 7, 6], "to": [10, 9, 7],
+      "faces": {
+        "north": { "texture": "#pipe" }, "south": { "texture": "#pipe" },
+        "west": { "texture": "#pipe" }, "east": { "texture": "#pipe" }
+      }
+    }
+  ]
+}

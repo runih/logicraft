@@ -1,6 +1,6 @@
 {
-  "parent": "logiflow:block/pipe_arm_shape",
+  "parent": "logiflow:block/pipe_frame_arm_shape",
   "textures": {
-    "pipe": "logiflow:block/connection_pipe_unlit"
+    "pipe": "logiflow:block/connection_pipe_frame"
   }
 }

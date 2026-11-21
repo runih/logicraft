@@ -1,3 +1,6 @@
 {
-  "parent": "logiflow:block/crafting_pipe_core_unpowered"
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "logiflow:item/crafting_pipe"
+  }
 }
