@@ -1,0 +1,29 @@
+{
+  "replace": false,
+  "values": [
+    "logiflow:connection_pipe",
+    "logiflow:routing_pipe",
+    "logiflow:request_pipe",
+    "logiflow:supply_pipe",
+    "logiflow:withdraw_pipe",
+    "logiflow:iron_extractor_pipe",
+    "logiflow:gold_extractor_pipe",
+    "logiflow:diamond_extractor_pipe",
+    "logiflow:emerald_extractor_pipe",
+    "logiflow:basic_pipe",
+    "logiflow:crafting_pipe",
+    "logiflow:modular_pipe_mk1",
+    "logiflow:modular_pipe_mk2",
+    "logiflow:modular_pipe_mk3",
+    "logiflow:modular_pipe_mk4",
+    "logiflow:power_controller",
+    "logiflow:improved_crafting_grid",
+    "logiflow:pipe_fabricator",
+    "logiflow:module_fabricator",
+    "logiflow:autocrafter",
+    {
+      "id": "logiflow:create_dynamo",
+      "required": false
+    }
+  ]
+}
