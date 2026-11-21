@@ -11,6 +11,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.block.controller.PowerControllerBlock;
+import net.okkara.logiflow.block.converter.PowerConverterBlock;
 import net.okkara.logiflow.block.crafting.AutocrafterBlock;
 import net.okkara.logiflow.block.crafting.ImprovedCraftingGridBlock;
 import net.okkara.logiflow.block.fabricator.ModuleFabricatorBlock;
@@ -142,6 +143,14 @@ public final class ModBlocks {
                     .strength(3.0f, 5.0f)
                     .sound(SoundType.METAL)
                     .lightLevel(state -> state.getValue(PowerControllerBlock.CHARGE) / 2)));
+
+    public static final DeferredHolder<Block, Block> POWER_CONVERTER = BLOCKS.register("power_converter",
+            () -> new PowerConverterBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0f, 5.0f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(PowerConverterBlock.ACTIVE) ? 8 : 0)));
 
     public static final DeferredHolder<Block, Block> IMPROVED_CRAFTING_GRID = BLOCKS.register("improved_crafting_grid",
             () -> new ImprovedCraftingGridBlock(BlockBehaviour.Properties.of()

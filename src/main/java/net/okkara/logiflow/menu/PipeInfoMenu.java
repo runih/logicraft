@@ -9,6 +9,8 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logiflow.blockentity.pipe.RoutingPipeBlockEntity;
+import net.neoforged.neoforge.items.SlotItemHandler;
 import net.okkara.logiflow.logistics.RouteEntry;
 import net.okkara.logiflow.registry.ModMenus;
 
@@ -29,6 +31,10 @@ public class PipeInfoMenu extends AbstractContainerMenu implements PipeInfoCapab
     private int priority;
     private int itemsRouted;
     private List<RouteEntry> routingTable = List.of();
+    private boolean hasUpgradeSlot;
+
+    public static final int UPGRADE_SLOT_X = 8;
+    public static final int UPGRADE_SLOT_Y = 104;
 
     public PipeInfoMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, resolvePipe(playerInventory, extraData.readBlockPos()));
@@ -49,6 +55,15 @@ public class PipeInfoMenu extends AbstractContainerMenu implements PipeInfoCapab
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(playerInventory, col, 8 + col * 18, 198));
         }
+        if (pipeBlockEntity instanceof RoutingPipeBlockEntity routing) {
+            hasUpgradeSlot = true;
+            addSlot(new SlotItemHandler(routing.upgradeSlot(), 0, UPGRADE_SLOT_X + 1, UPGRADE_SLOT_Y + 1));
+        }
+    }
+
+    /** Only the Routing pipe has one — it's where a Power Upgrade goes. */
+    public boolean hasUpgradeSlot() {
+        return hasUpgradeSlot;
     }
 
     private static PipeBlockEntity resolvePipe(Inventory inventory, BlockPos pos) {
@@ -87,7 +102,28 @@ public class PipeInfoMenu extends AbstractContainerMenu implements PipeInfoCapab
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        return ItemStack.EMPTY;
+        if (!hasUpgradeSlot) {
+            return ItemStack.EMPTY;
+        }
+        Slot slot = slots.get(index);
+        if (!slot.hasItem()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = slot.getItem();
+        ItemStack original = stack.copy();
+        int upgradeIndex = slots.size() - 1;
+        boolean moved = index == upgradeIndex
+                ? moveItemStackTo(stack, 0, upgradeIndex, true)
+                : moveItemStackTo(stack, upgradeIndex, upgradeIndex + 1, false);
+        if (!moved) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        return original;
     }
 
     @Override

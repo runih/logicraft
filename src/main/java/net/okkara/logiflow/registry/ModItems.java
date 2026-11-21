@@ -10,6 +10,8 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.LogiFlowMod;
+import net.okkara.logiflow.item.PipePlugItem;
+import net.okkara.logiflow.item.PowerUpgradeItem;
 import net.okkara.logiflow.item.goggles.DebugGogglesItem;
 import net.okkara.logiflow.item.module.ModuleType;
 import net.okkara.logiflow.item.module.PipeModuleItem;
@@ -73,6 +75,18 @@ public final class ModItems {
 
     public static final DeferredHolder<Item, Item> CRAFTING_MODULE = ITEMS.register("crafting_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.CRAFTING));
+
+    public static final DeferredHolder<Item, Item> POWER_MODULE = ITEMS.register("power_module",
+            () -> new PipeModuleItem(new Item.Properties(), ModuleType.POWER));
+
+    public static final DeferredHolder<Item, Item> POWER_UPGRADE = ITEMS.register("power_upgrade",
+            () -> new PowerUpgradeItem(new Item.Properties()));
+
+    public static final DeferredHolder<Item, Item> PIPE_PLUG = ITEMS.register("pipe_plug",
+            () -> new PipePlugItem(new Item.Properties()));
+
+    public static final DeferredHolder<Item, Item> POWER_CONVERTER = ITEMS.register("power_converter",
+            () -> new BlockItem(ModBlocks.POWER_CONVERTER.get(), new Item.Properties()));
 
     public static final DeferredHolder<Item, Item> POWER_CONTROLLER = ITEMS.register("power_controller",
             () -> new BlockItem(ModBlocks.POWER_CONTROLLER.get(), new Item.Properties()));

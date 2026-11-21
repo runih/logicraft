@@ -41,6 +41,10 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.WITHDRAW_MODULE.get());
                         output.accept(ModItems.POLYMORPH_MODULE.get());
                         output.accept(ModItems.CRAFTING_MODULE.get());
+                        output.accept(ModItems.POWER_MODULE.get());
+                        output.accept(ModItems.POWER_UPGRADE.get());
+                        output.accept(ModItems.PIPE_PLUG.get());
+                        output.accept(ModItems.POWER_CONVERTER.get());
                         output.accept(ModItems.POWER_CONTROLLER.get());
                         output.accept(ModItems.IMPROVED_CRAFTING_GRID.get());
                         output.accept(ModItems.PIPE_FABRICATOR.get());

@@ -1,14 +1,21 @@
 package net.okkara.logiflow.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logiflow.block.pipe.RoutingPipeBlock;
+import net.okkara.logiflow.item.PowerUpgradeItem;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.menu.PipeInfoMenu;
@@ -18,8 +25,51 @@ import javax.annotation.Nullable;
 
 public class RoutingPipeBlockEntity extends PipeBlockEntity implements MenuProvider {
 
+    private final ItemStackHandler upgradeSlot = new ItemStackHandler(1) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return stack.getItem() instanceof PowerUpgradeItem;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 1;
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            setChanged();
+            setPowerUpgraded(!getStackInSlot(slot).isEmpty());
+        }
+    };
+
     public RoutingPipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.ROUTING_PIPE.get(), pos, state);
+    }
+
+    /** Holds the Power Upgrade that lets this Routing pipe carry RF — empty by default, so it doesn't. */
+    public ItemStackHandler upgradeSlot() {
+        return upgradeSlot;
+    }
+
+    @Override
+    public void dropContents(Level level, BlockPos pos) {
+        Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, upgradeSlot.getStackInSlot(0));
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.put("UpgradeSlot", upgradeSlot.serializeNBT(registries));
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        if (tag.contains("UpgradeSlot")) {
+            upgradeSlot.deserializeNBT(registries, tag.getCompound("UpgradeSlot"));
+        }
+        powerUpgraded = !upgradeSlot.getStackInSlot(0).isEmpty();
     }
 
     public void tick() {

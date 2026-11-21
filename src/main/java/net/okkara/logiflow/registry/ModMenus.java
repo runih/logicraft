@@ -15,6 +15,7 @@ import net.okkara.logiflow.menu.ModuleFabricatorMenu;
 import net.okkara.logiflow.menu.PipeFabricatorMenu;
 import net.okkara.logiflow.menu.PipeInfoMenu;
 import net.okkara.logiflow.menu.PowerControllerMenu;
+import net.okkara.logiflow.menu.PowerConverterMenu;
 import net.okkara.logiflow.menu.RequestPipeMenu;
 import net.okkara.logiflow.menu.WithdrawPipeMenu;
 
@@ -43,6 +44,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<PowerControllerMenu>> POWER_CONTROLLER = MENU_TYPES.register("power_controller",
             () -> IMenuTypeExtension.create(PowerControllerMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<PowerConverterMenu>> POWER_CONVERTER = MENU_TYPES.register("power_converter",
+            () -> IMenuTypeExtension.create(PowerConverterMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<PipeFabricatorMenu>> PIPE_FABRICATOR = MENU_TYPES.register("pipe_fabricator",
             () -> IMenuTypeExtension.create(PipeFabricatorMenu::new));

@@ -113,5 +113,22 @@
   "gui.logiflow.autocrafter.output_mode.network": "Out: Network",
   "gui.logiflow.autocrafter.output_mode.collect": "Out: Collect",
   "gui.logiflow.autocrafter.output_mode.drop": "Out: Drop",
-  "gui.logiflow.autocrafter.output_mode.tooltip": "Network: a Crafting pipe triggers crafts and the result goes into the pipe network.\nCollect: right-click crafts one item and gives it to you instead of opening this screen (shift-right-click still opens it).\nDrop: crafts by itself whenever the grid is stocked and puts the result into an inventory below (e.g. a hopper), or drops it below the block.\nClick to cycle."
+  "gui.logiflow.autocrafter.output_mode.tooltip": "Network: a Crafting pipe triggers crafts and the result goes into the pipe network.\nCollect: right-click crafts one item and gives it to you instead of opening this screen (shift-right-click still opens it).\nDrop: crafts by itself whenever the grid is stocked and puts the result into an inventory below (e.g. a hopper), or drops it below the block.\nClick to cycle.",
+  "block.logiflow.power_converter": "Power Converter",
+  "item.logiflow.power_converter": "Power Converter",
+  "item.logiflow.power_module": "Power Module",
+  "item.logiflow.power_module.unlinked": "Not linked — put it in a Power Converter",
+  "item.logiflow.power_module.linked": "Linked to converter %s",
+  "item.logiflow.pipe_plug": "Pipe Plug",
+  "item.logiflow.pipe_plug.tooltip": "Right-click a pipe side to stop it linking there. Sneak + empty hand to remove",
+  "item.logiflow.power_upgrade": "Power Upgrade",
+  "item.logiflow.power_upgrade.tooltip": "Lets a Routing pipe carry RF",
+  "gui.logiflow.pipe_info.power_upgrade": "Power Upgrade",
+  "gui.logiflow.power_converter.energy": "Buffered RF",
+  "gui.logiflow.power_converter.energy_value": "%s / %s RF",
+  "gui.logiflow.power_converter.link": "Link: %s",
+  "gui.logiflow.power_converter.receivers": "Receivers: %s",
+  "gui.logiflow.power_converter.output": "Output: %s RF/t",
+  "gui.logiflow.power_converter.dye_hint": "A Power module to pair, or a dye to colour this converter (the dye is used up)",
+  "gui.logiflow.power_converter.hint": "Module: pairs it  |  Dye: sets colour"
 }

@@ -4,6 +4,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.Containers;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -19,10 +27,16 @@ import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.logistics.RouteEntry;
 import net.okkara.logiflow.menu.PipeInfoCapableMenu;
+import net.okkara.logiflow.registry.ModItems;
 import net.okkara.logiflow.network.PipeInfoPacket;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /** Shared base for every pipe block entity: tracks which single side (if any) has an attached inventory. */
 public abstract class PipeBlockEntity extends BlockEntity {
@@ -37,6 +51,11 @@ public abstract class PipeBlockEntity extends BlockEntity {
     private int priority;
     private int itemsRouted;
     private int infoSnapshotCooldown;
+    protected boolean powerUpgraded;
+    @Nullable
+    private final Map<UUID, PowerLine> powerLines = new LinkedHashMap<>();
+    /** Sides with a Pipe Plug on them (bit per Direction data value): no link is made across a plugged side. */
+    private int plugMask;
 
     protected PipeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -74,11 +93,98 @@ public abstract class PipeBlockEntity extends BlockEntity {
         setChanged();
     }
 
+    /** Whether this pipe currently relays RF from a Power Converter — Modular and Connection always do, Routing only once upgraded. */
+    public boolean isPowerConductor() {
+        return powerUpgraded;
+    }
+
+    public boolean isPowerUpgraded() {
+        return powerUpgraded;
+    }
+
+    public void setPowerUpgraded(boolean upgraded) {
+        if (powerUpgraded == upgraded) {
+            return;
+        }
+        powerUpgraded = upgraded;
+        setChanged();
+        syncToClients();
+    }
+
+    /**
+     * One converter's conduit through this pipe: its colour index, the side its power arrives from
+     * (-1 if none), the sides it leaves through (bit per Direction data value) and whether RF is
+     * moving right now. A pipe only carries a line for a converter that actually has a paired
+     * Power module somewhere downstream.
+     */
+    public record PowerLine(int color, int from, int outArms, boolean flowing) {
+    }
+
+    /** The conduits to draw in this pipe, one per converter, in a stable order so each keeps its lane. */
+    public List<PowerLine> powerLines() {
+        List<PowerLine> lines = new ArrayList<>(powerLines.values());
+        lines.sort(Comparator.comparingInt(PowerLine::color));
+        return lines;
+    }
+
+    public boolean isPlugged(Direction dir) {
+        return (plugMask & (1 << dir.get3DDataValue())) != 0;
+    }
+
+    public int plugMask() {
+        return plugMask;
+    }
+
+    /** Only flips the flag and syncs it — the caller re-links the pipe afterwards (see {@code PipeBlock#refreshLinks}). */
+    public void setPlugged(Direction dir, boolean plugged) {
+        int bit = 1 << dir.get3DDataValue();
+        int updated = plugged ? plugMask | bit : plugMask & ~bit;
+        if (updated != plugMask) {
+            plugMask = updated;
+            setChanged();
+            syncToClients();
+        }
+    }
+
+    /** Drops one Pipe Plug item per plugged side when the pipe is broken. */
+    public void dropPlugs(Level level, BlockPos pos) {
+        for (Direction dir : Direction.values()) {
+            if (isPlugged(dir)) {
+                Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, new ItemStack(ModItems.PIPE_PLUG.get()));
+            }
+        }
+    }
+
+    /** Called by the owning Power Converter; only syncs when something actually changed. */
+    public void setPowerLine(UUID link, PowerLine line) {
+        if (!line.equals(powerLines.put(link, line))) {
+            syncToClients();
+        }
+    }
+
+    public void removePowerLine(UUID link) {
+        if (powerLines.remove(link) != null) {
+            syncToClients();
+        }
+    }
+
+    private void syncToClients() {
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** Drops whatever this pipe physically holds (modules, upgrades) when its block is broken. */
+    public void dropContents(Level level, BlockPos pos) {
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.putInt("Priority", priority);
         tag.putInt("ItemsRouted", itemsRouted);
+        tag.putBoolean("PowerUpgraded", powerUpgraded);
+        tag.putInt("Plugs", plugMask);
     }
 
     @Override
@@ -86,6 +192,39 @@ public abstract class PipeBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         priority = tag.getInt("Priority");
         itemsRouted = tag.getInt("ItemsRouted");
+        powerUpgraded = tag.getBoolean("PowerUpgraded");
+        plugMask = tag.getInt("Plugs");
+        if (tag.contains("PowerLines")) {
+            powerLines.clear();
+            ListTag list = tag.getList("PowerLines", Tag.TAG_COMPOUND);
+            for (int i = 0; i < list.size(); i++) {
+                CompoundTag entry = list.getCompound(i);
+                powerLines.put(entry.getUUID("Link"),
+                        new PowerLine(entry.getInt("Color"), entry.getInt("From"), entry.getInt("Out"), entry.getBoolean("Flowing")));
+            }
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = saveWithoutMetadata(registries);
+        ListTag lines = new ListTag();
+        powerLines.forEach((link, line) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putUUID("Link", link);
+            entry.putInt("Color", line.color());
+            entry.putInt("From", line.from());
+            entry.putInt("Out", line.outArms());
+            entry.putBoolean("Flowing", line.flowing());
+            lines.add(entry);
+        });
+        tag.put("PowerLines", lines);
+        return tag;
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     /**
@@ -165,27 +304,27 @@ public abstract class PipeBlockEntity extends BlockEntity {
         if (level == null || !(getBlockState().getBlock() instanceof PipeBlock pipeBlock) || !pipeBlock.supportsInventoryAttachment()) {
             return;
         }
-        if (inventorySide != null && hasInventory(inventorySide)) {
-            return;
-        }
-        Direction found = null;
-        for (Direction dir : Direction.values()) {
-            if (hasInventory(dir)) {
-                found = dir;
-                break;
+        boolean inventoryChanged = false;
+        if (inventorySide == null || !hasInventory(inventorySide)) {
+            Direction found = null;
+            for (Direction dir : Direction.values()) {
+                if (hasInventory(dir)) {
+                    found = dir;
+                    break;
+                }
             }
-        }
-        if (found != inventorySide) {
+            inventoryChanged = found != inventorySide;
             inventorySide = found;
-            BlockState state = getBlockState();
-            PipeBlock.Socket socket = PipeBlock.Socket.fromDirection(found);
-            boolean extended = found != null && PipeBlock.neighborIsInset(level, worldPosition.relative(found), found.getOpposite());
-            if (state.getValue(PipeBlock.SOCKET) != socket || state.getValue(PipeBlock.SOCKET_EXTENDED) != extended) {
-                level.setBlockAndUpdate(worldPosition, state.setValue(PipeBlock.SOCKET, socket).setValue(PipeBlock.SOCKET_EXTENDED, extended));
-            }
-            if (level instanceof ServerLevel serverLevel) {
-                LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
-            }
+        }
+
+        BlockState state = getBlockState();
+        PipeBlock.Socket socket = PipeBlock.Socket.fromDirection(inventorySide);
+        boolean extended = inventorySide != null && PipeBlock.neighborIsInset(level, worldPosition.relative(inventorySide), inventorySide.getOpposite());
+        if (state.getValue(PipeBlock.SOCKET) != socket || state.getValue(PipeBlock.SOCKET_EXTENDED) != extended) {
+            level.setBlockAndUpdate(worldPosition, state.setValue(PipeBlock.SOCKET, socket).setValue(PipeBlock.SOCKET_EXTENDED, extended));
+        }
+        if (inventoryChanged && level instanceof ServerLevel serverLevel) {
+            LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
         }
     }
 
@@ -298,7 +437,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
             return false;
         }
         BlockPos neighborPos = worldPosition.relative(dir);
-        if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
+        if (isPlugged(dir) || level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
             return false;
         }
         return level.getCapability(Capabilities.ItemHandler.BLOCK, neighborPos, dir.getOpposite()) != null;

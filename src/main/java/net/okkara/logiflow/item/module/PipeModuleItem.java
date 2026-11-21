@@ -1,5 +1,6 @@
 package net.okkara.logiflow.item.module;
 
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -8,6 +9,7 @@ import net.okkara.logiflow.block.pipe.ExtractorTier;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.UUID;
 
 /** A card that gives a Modular Pipe one extra simultaneous behavior once slotted into it. */
 public class PipeModuleItem extends Item {
@@ -46,6 +48,12 @@ public class PipeModuleItem extends Item {
         super.appendHoverText(stack, context, tooltip, flag);
         if (extractorTier != null) {
             tooltip.add(extractorTier.rateTooltip());
+        }
+        if (type == ModuleType.POWER) {
+            UUID link = PowerLink.get(stack);
+            tooltip.add(link == null
+                    ? Component.translatable("item.logiflow.power_module.unlinked").withStyle(ChatFormatting.GRAY)
+                    : Component.translatable("item.logiflow.power_module.linked", PowerLink.shortId(link)).withStyle(ChatFormatting.GOLD));
         }
     }
 }

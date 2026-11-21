@@ -13,6 +13,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
+import net.okkara.logiflow.block.converter.PowerConverterBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -107,6 +108,15 @@ public abstract class PipeBlock extends Block implements EntityBlock {
         }
     }
 
+    /** A Pipe Plug's footprint on each side, indexed by Direction data value. */
+    private static final VoxelShape[] PLUG_SHAPES = {
+            Block.box(6, 4.5, 6, 10, 6, 10),   // DOWN
+            Block.box(6, 10, 6, 10, 11.5, 10), // UP
+            Block.box(6, 6, 4.5, 10, 10, 6),   // NORTH
+            Block.box(6, 6, 10, 10, 10, 11.5), // SOUTH
+            Block.box(4.5, 6, 6, 6, 10, 10),   // WEST
+            Block.box(10, 6, 6, 11.5, 10, 10), // EAST
+    };
     private static final VoxelShape CORE_SHAPE = Block.box(6, 6, 6, 10, 10, 10);
     private static final VoxelShape ARM_NORTH = Block.box(6, 6, 0, 10, 10, 6);
     private static final VoxelShape ARM_SOUTH = Block.box(6, 6, 10, 10, 10, 16);
@@ -140,6 +150,15 @@ public abstract class PipeBlock extends Block implements EntityBlock {
 
     /** Whether this pipe type may attach directly to a plain inventory, not just another pipe. */
     public abstract boolean supportsInventoryAttachment();
+
+    /**
+     * Whether this pipe type always conducts RF, so it draws a normal arm towards an adjacent Power
+     * Converter. Routing pipes only conduct with a Power Upgrade (a block-entity flag), so they
+     * can't promise an arm from blockstate alone.
+     */
+    protected boolean linksToPowerConverter() {
+        return false;
+    }
 
     /** Whether this pipe type may attach directly to a Power Controller — Supply pipes only. */
     public abstract boolean supportsControllerAttachment();
@@ -217,8 +236,14 @@ public abstract class PipeBlock extends Block implements EntityBlock {
      * only): power has to enter the network through a Supply pipe, same as items do.
      */
     protected boolean canLinkTowards(BlockGetter level, BlockPos pos, Direction direction) {
+        if (isPlugged(level, pos, direction)) {
+            return false;
+        }
         BlockPos neighborPos = pos.relative(direction);
         if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
+            return !isPlugged(level, neighborPos, direction.getOpposite());
+        }
+        if (linksToPowerConverter() && level.getBlockState(neighborPos).getBlock() instanceof PowerConverterBlock) {
             return true;
         }
         // Capability lookups need the full Level, not just BlockGetter — but both call sites
@@ -232,6 +257,33 @@ public abstract class PipeBlock extends Block implements EntityBlock {
         }
         return supportsControllerAttachment()
                 && realLevel.getCapability(Capabilities.EnergyStorage.BLOCK, neighborPos, direction.getOpposite()) != null;
+    }
+
+    /** Whether the pipe at {@code pos} (if any) has a Pipe Plug on {@code side}. */
+    public static boolean isPlugged(BlockGetter level, BlockPos pos, Direction side) {
+        return level.getBlockEntity(pos) instanceof PipeBlockEntity pipe && pipe.isPlugged(side);
+    }
+
+    /**
+     * Re-derives every link of the pipe at {@code pos} from scratch — used after a Pipe Plug is
+     * added or removed, since a plug lives in the block entity, not the blockstate, so no neighbour
+     * update fires on its own.
+     */
+    public static void refreshLinks(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof PipeBlock pipeBlock)) {
+            return;
+        }
+        BlockState updated = state;
+        for (Direction dir : Direction.values()) {
+            updated = updated.setValue(propertyFor(dir), pipeBlock.canLinkTowards(level, pos, dir));
+        }
+        if (updated != state) {
+            level.setBlock(pos, updated, Block.UPDATE_ALL);
+        }
+        if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE) {
+            pipeBE.recomputeInventoryAttachment();
+        }
     }
 
     @Override
@@ -248,6 +300,10 @@ public abstract class PipeBlock extends Block implements EntityBlock {
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (state.getBlock() != newState.getBlock()) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE) {
+                pipeBE.dropPlugs(level, pos);
+                pipeBE.dropContents(level, pos);
+            }
             if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
                 LogisticsNetworkManager.get(serverLevel).onPipeRemoved(pos);
             }
@@ -284,6 +340,13 @@ public abstract class PipeBlock extends Block implements EntityBlock {
         if (state.getValue(WEST)) shape = Shapes.or(shape, ARM_WEST);
         if (state.getValue(UP)) shape = Shapes.or(shape, ARM_UP);
         if (state.getValue(DOWN)) shape = Shapes.or(shape, ARM_DOWN);
+        if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe && pipe.plugMask() != 0) {
+            for (Direction dir : Direction.values()) {
+                if (pipe.isPlugged(dir)) {
+                    shape = Shapes.or(shape, PLUG_SHAPES[dir.get3DDataValue()]);
+                }
+            }
+        }
         return shape;
     }
 }

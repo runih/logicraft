@@ -7,6 +7,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.blockentity.controller.PowerControllerBlockEntity;
+import net.okkara.logiflow.blockentity.converter.PowerConverterBlockEntity;
 import net.okkara.logiflow.blockentity.crafting.AutocrafterBlockEntity;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.blockentity.fabricator.ModuleFabricatorBlockEntity;
@@ -41,6 +42,10 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PowerControllerBlockEntity>> POWER_CONTROLLER =
             BLOCK_ENTITY_TYPES.register("power_controller",
                     () -> BlockEntityType.Builder.of(PowerControllerBlockEntity::new, ModBlocks.POWER_CONTROLLER.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PowerConverterBlockEntity>> POWER_CONVERTER =
+            BLOCK_ENTITY_TYPES.register("power_converter",
+                    () -> BlockEntityType.Builder.of(PowerConverterBlockEntity::new, ModBlocks.POWER_CONVERTER.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WithdrawPipeBlockEntity>> WITHDRAW_PIPE =
             BLOCK_ENTITY_TYPES.register("withdraw_pipe",

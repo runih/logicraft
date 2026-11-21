@@ -70,6 +70,9 @@ public class PipeInfoScreen extends AbstractContainerScreen<PipeInfoMenu> {
         for (int col = 0; col < 9; col++) {
             drawSlotCell(graphics, leftPos + 8 + col * 18, topPos + 198);
         }
+        if (menu.hasUpgradeSlot()) {
+            drawSlotCell(graphics, leftPos + PipeInfoMenu.UPGRADE_SLOT_X, topPos + PipeInfoMenu.UPGRADE_SLOT_Y);
+        }
     }
 
     private void drawSlotCell(GuiGraphics graphics, int x, int y) {
@@ -82,5 +85,10 @@ public class PipeInfoScreen extends AbstractContainerScreen<PipeInfoMenu> {
         super.render(graphics, mouseX, mouseY, partialTick);
         PipeInfoPanelRenderer.renderPriorityLabel(graphics, font, leftPos + 28, topPos + 52, menu.priority());
         PipeInfoPanelRenderer.renderItemsRouted(graphics, font, leftPos + 8, topPos + 68, menu.itemsRouted());
+        if (menu.hasUpgradeSlot()) {
+            graphics.drawString(font, Component.translatable("gui.logiflow.pipe_info.power_upgrade"),
+                    leftPos + PipeInfoMenu.UPGRADE_SLOT_X + 24, topPos + PipeInfoMenu.UPGRADE_SLOT_Y + 5, 0xFFE0A040, false);
+        }
+        renderTooltip(graphics, mouseX, mouseY);
     }
 }

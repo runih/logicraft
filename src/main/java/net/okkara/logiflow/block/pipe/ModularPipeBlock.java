@@ -71,6 +71,11 @@ public class ModularPipeBlock extends PipeBlock {
         return false;
     }
 
+    @Override
+    protected boolean linksToPowerConverter() {
+        return true;
+    }
+
     @Nullable
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {

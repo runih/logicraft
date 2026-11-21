@@ -25,5 +25,10 @@ public enum ModuleType {
      * Fabricator, or a vanilla Furnace/Smoker/Blast Furnace (configure what to feed it via this
      * module's own filter slot — see {@code FurnaceNetworkCraftable}).
      */
-    CRAFTING
+    CRAFTING,
+    /**
+     * Delivers RF into whatever energy-capable block touches this Modular Pipe, drawn from the
+     * Power Converter this module is paired with — see {@link PowerLink}.
+     */
+    POWER
 }

@@ -14,6 +14,12 @@ public class ConnectionPipeBlockEntity extends PipeBlockEntity {
         super(ModBlockEntities.CONNECTION_PIPE.get(), pos, state);
     }
 
+    /** Connection pipes always relay RF from a Power Converter; only Routing pipes need an upgrade. */
+    @Override
+    public boolean isPowerConductor() {
+        return true;
+    }
+
     public void tick() {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;

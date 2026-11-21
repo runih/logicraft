@@ -10,7 +10,9 @@ import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -20,12 +22,14 @@ import net.okkara.logiflow.block.pipe.ModularPipeBlock;
 import net.okkara.logiflow.blockentity.NetworkCraftable;
 import net.okkara.logiflow.item.module.ModuleType;
 import net.okkara.logiflow.item.module.PipeModuleItem;
+import net.okkara.logiflow.item.module.PowerLink;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.menu.ModularPipeMenu;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
+import java.util.UUID;
 
 /**
  * One Modular Pipe of any tier. {@link #moduleSlotCount} comes from the block itself (each tier
@@ -112,6 +116,29 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
             }
         }
         return false;
+    }
+
+    @Override
+    public boolean isPowerConductor() {
+        return true;
+    }
+
+    /** Whether this pipe holds a Power module paired with the Power Converter owning {@code linkId}. */
+    public boolean hasPowerModuleLinkedTo(UUID linkId) {
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            ItemStack stack = moduleSlots.getStackInSlot(i);
+            if (moduleTypeAt(i) == ModuleType.POWER && PowerLink.isLinkedTo(stack, linkId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void dropContents(Level level, BlockPos pos) {
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, moduleSlots.getStackInSlot(i));
+        }
     }
 
     /** Plugs {@code moduleStack} (1 copy) into the first empty slot; returns false if the pipe is full. */
@@ -300,8 +327,8 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
                         craftingHandled = true;
                     }
                 }
-                case SUPPLY, BASIC, WITHDRAW -> {
-                    // Passive: handled by the endpoint-role flags and (for Withdraw) this pipe's own GUI.
+                case SUPPLY, BASIC, WITHDRAW, POWER -> {
+                    // Passive: handled by the endpoint-role flags, this pipe's own GUI (Withdraw), or the paired Power Converter (Power).
                 }
             }
         }

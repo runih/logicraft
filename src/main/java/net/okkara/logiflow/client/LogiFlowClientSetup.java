@@ -20,6 +20,7 @@ import net.okkara.logiflow.client.screen.ModuleFabricatorScreen;
 import net.okkara.logiflow.client.screen.PipeFabricatorScreen;
 import net.okkara.logiflow.client.screen.PipeInfoScreen;
 import net.okkara.logiflow.client.screen.PowerControllerScreen;
+import net.okkara.logiflow.client.screen.PowerConverterScreen;
 import net.okkara.logiflow.client.screen.BasicPipeScreen;
 import net.okkara.logiflow.client.screen.RequestPipeScreen;
 import net.okkara.logiflow.client.screen.WithdrawPipeScreen;
@@ -44,6 +45,7 @@ public final class LogiFlowClientSetup {
         event.register(ModMenus.PIPE_INFO.get(), PipeInfoScreen::new);
         event.register(ModMenus.MODULAR_PIPE.get(), ModularPipeScreen::new);
         event.register(ModMenus.POWER_CONTROLLER.get(), PowerControllerScreen::new);
+        event.register(ModMenus.POWER_CONVERTER.get(), PowerConverterScreen::new);
         event.register(ModMenus.PIPE_FABRICATOR.get(), PipeFabricatorScreen::new);
         event.register(ModMenus.MODULE_FABRICATOR.get(), ModuleFabricatorScreen::new);
         event.register(ModMenus.AUTOCRAFTER.get(), AutocrafterScreen::new);
@@ -60,6 +62,17 @@ public final class LogiFlowClientSetup {
         event.registerEntityRenderer(ModEntityTypes.PIPE_ITEM.get(), PipeItemRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.IMPROVED_CRAFTING_GRID.get(), ImprovedCraftingGridRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.AUTOCRAFTER.get(), AutocrafterRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.POWER_CONVERTER.get(), PowerConverterRenderer::new);
+        // Every pipe type: power lines and Pipe Plugs are drawn by the same renderer.
+        event.registerBlockEntityRenderer(ModBlockEntities.CONNECTION_PIPE.get(), PowerConduitRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.ROUTING_PIPE.get(), PowerConduitRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.MODULAR_PIPE.get(), PowerConduitRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.REQUEST_PIPE.get(), PowerConduitRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.SUPPLY_PIPE.get(), PowerConduitRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.WITHDRAW_PIPE.get(), PowerConduitRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.EXTRACTOR_PIPE.get(), PowerConduitRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.BASIC_PIPE.get(), PowerConduitRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.CRAFTING_PIPE.get(), PowerConduitRenderer::new);
     }
 
     /**

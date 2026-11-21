@@ -42,6 +42,11 @@ public class ConnectionPipeBlock extends PipeBlock {
     }
 
     @Override
+    protected boolean linksToPowerConverter() {
+        return true;
+    }
+
+    @Override
     public boolean routesDeterministically() {
         return false;
     }

@@ -24,6 +24,8 @@ public final class ModCapabilities {
                 (be, side) -> be.buffer());
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.POWER_CONTROLLER.get(),
                 (be, side) -> be.energyStorage());
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.POWER_CONVERTER.get(),
+                (be, side) -> be.inputOnlyEnergy());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.PIPE_FABRICATOR.get(),
                 (be, side) -> be.itemHandler());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.MODULE_FABRICATOR.get(),
