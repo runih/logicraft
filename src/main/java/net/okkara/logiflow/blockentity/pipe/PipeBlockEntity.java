@@ -5,6 +5,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -22,6 +23,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.item.ItemStack;
+import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.blockentity.NetworkCraftable;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
@@ -34,9 +36,11 @@ import net.okkara.logiflow.network.PipeInfoPacket;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Shared base for every pipe block entity: tracks which single side (if any) has an attached inventory. */
@@ -55,6 +59,8 @@ public abstract class PipeBlockEntity extends BlockEntity {
     protected boolean powerUpgraded;
     @Nullable
     private final Map<UUID, PowerLine> powerLines = new LinkedHashMap<>();
+    /** Converters (with a paired Power module in reach) whose conductive pipes this one belongs to, route or not. */
+    private final Set<UUID> powerReach = new HashSet<>();
     /** Sides with a Pipe Plug on them (bit per Direction data value): no link is made across a plugged side. */
     private int plugMask;
 
@@ -204,13 +210,23 @@ public abstract class PipeBlockEntity extends BlockEntity {
         }
     }
 
+    public boolean isPowerReached() {
+        return !powerReach.isEmpty();
+    }
+
+    public void setPowerReached(UUID link, boolean reached) {
+        if (reached ? powerReach.add(link) : powerReach.remove(link)) {
+            syncToClients();
+        }
+    }
+
     public void removePowerLine(UUID link) {
         if (powerLines.remove(link) != null) {
             syncToClients();
         }
     }
 
-    private void syncToClients() {
+    protected void syncToClients() {
         if (level != null && !level.isClientSide) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
@@ -240,6 +256,12 @@ public abstract class PipeBlockEntity extends BlockEntity {
         if (tag.contains("CraftBuffer")) {
             craftBuffer.deserializeNBT(registries, tag.getCompound("CraftBuffer"));
         }
+        if (tag.contains("PowerReach")) {
+            powerReach.clear();
+            for (Tag entry : tag.getList("PowerReach", Tag.TAG_INT_ARRAY)) {
+                powerReach.add(NbtUtils.loadUUID(entry));
+            }
+        }
         if (tag.contains("PowerLines")) {
             powerLines.clear();
             ListTag list = tag.getList("PowerLines", Tag.TAG_COMPOUND);
@@ -265,6 +287,9 @@ public abstract class PipeBlockEntity extends BlockEntity {
             lines.add(entry);
         });
         tag.put("PowerLines", lines);
+        ListTag reach = new ListTag();
+        powerReach.forEach(link -> reach.add(NbtUtils.createUUID(link)));
+        tag.put("PowerReach", reach);
         return tag;
     }
 
@@ -342,6 +367,23 @@ public abstract class PipeBlockEntity extends BlockEntity {
         if (level instanceof ServerLevel serverLevel
                 && LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition) == null) {
             LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
+        }
+        updateLinkPowered();
+    }
+
+    /** Keeps {@link ConnectionPipeBlock#LINK_POWERED} in sync with the network's power, checked twice a second. */
+    private void updateLinkPowered() {
+        if (!(level instanceof ServerLevel serverLevel) || (level.getGameTime() + worldPosition.hashCode()) % 10 != 0) {
+            return;
+        }
+        BlockState state = getBlockState();
+        if (!state.hasProperty(ConnectionPipeBlock.LINK_POWERED)) {
+            return;
+        }
+        LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
+        boolean powered = network != null && network.hasPowerAt(worldPosition);
+        if (state.getValue(ConnectionPipeBlock.LINK_POWERED) != powered) {
+            level.setBlockAndUpdate(worldPosition, state.setValue(ConnectionPipeBlock.LINK_POWERED, powered));
         }
     }
 

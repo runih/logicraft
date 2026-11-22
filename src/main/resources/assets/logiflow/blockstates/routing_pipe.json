@@ -12,13 +12,23 @@
     { "apply": { "model": "logiflow:block/routing_pipe_cap", "y": 270 },      "when": { "OR": [ { "west": "false", "east": "true" }, { "north": "false", "east": "false", "south": "false", "west": "false", "up": "false", "down": "false" } ] } },
     { "apply": { "model": "logiflow:block/routing_pipe_cap", "x": 270 },      "when": { "OR": [ { "up": "false", "down": "true" }, { "north": "false", "east": "false", "south": "false", "west": "false", "up": "false", "down": "false" } ] } },
     { "apply": { "model": "logiflow:block/routing_pipe_cap", "x": 90 },       "when": { "OR": [ { "down": "false", "up": "true" }, { "north": "false", "east": "false", "south": "false", "west": "false", "up": "false", "down": "false" } ] } },
-    { "apply": { "model": "logiflow:block/routing_pipe_core_unlit" }, "when": { "lit": "false" } },
-    { "apply": { "model": "logiflow:block/routing_pipe_core_lit" },   "when": { "lit": "true" } },
     { "apply": { "model": "logiflow:block/routing_pipe_arm" },                 "when": { "north": "true" } },
     { "apply": { "model": "logiflow:block/routing_pipe_arm", "y": 90 },        "when": { "east": "true" } },
     { "apply": { "model": "logiflow:block/routing_pipe_arm", "y": 180 },       "when": { "south": "true" } },
     { "apply": { "model": "logiflow:block/routing_pipe_arm", "y": 270 },       "when": { "west": "true" } },
     { "apply": { "model": "logiflow:block/routing_pipe_arm", "x": 270 },       "when": { "up": "true" } },
-    { "apply": { "model": "logiflow:block/routing_pipe_arm", "x": 90 },        "when": { "down": "true" } }
+    { "apply": { "model": "logiflow:block/routing_pipe_arm", "x": 90 },        "when": { "down": "true" } },
+    {"apply": {"model": "logiflow:block/pipe_link_diode_on"}, "when": {"north": "true", "lit": "true"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_off"}, "when": {"north": "true", "lit": "false"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_on", "y": 90}, "when": {"east": "true", "lit": "true"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_off", "y": 90}, "when": {"east": "true", "lit": "false"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_on", "y": 180}, "when": {"south": "true", "lit": "true"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_off", "y": 180}, "when": {"south": "true", "lit": "false"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_on", "y": 270}, "when": {"west": "true", "lit": "true"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_off", "y": 270}, "when": {"west": "true", "lit": "false"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_on", "x": 270}, "when": {"up": "true", "lit": "true"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_off", "x": 270}, "when": {"up": "true", "lit": "false"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_on", "x": 90}, "when": {"down": "true", "lit": "true"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_off", "x": 90}, "when": {"down": "true", "lit": "false"}}
   ]
 }

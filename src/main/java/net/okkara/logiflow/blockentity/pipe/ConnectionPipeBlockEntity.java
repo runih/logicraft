@@ -27,15 +27,19 @@ public class ConnectionPipeBlockEntity extends PipeBlockEntity {
         ensureNetworkMembership();
 
         BlockState state = getBlockState();
+        BlockState updated = state;
         boolean connected = false;
         for (Direction dir : Direction.values()) {
-            if (state.getValue(PipeBlock.propertyFor(dir))) {
-                connected = true;
-                break;
-            }
+            boolean linked = state.getValue(PipeBlock.propertyFor(dir));
+            connected |= linked;
+            boolean function = linked
+                    && level.getBlockState(worldPosition.relative(dir)).getBlock() instanceof PipeBlock neighbour
+                    && !(neighbour instanceof ConnectionPipeBlock);
+            updated = updated.setValue(ConnectionPipeBlock.functionPropertyFor(dir), function);
         }
-        if (state.getValue(ConnectionPipeBlock.CONNECTED) != connected) {
-            level.setBlockAndUpdate(worldPosition, state.setValue(ConnectionPipeBlock.CONNECTED, connected));
+        updated = updated.setValue(ConnectionPipeBlock.CONNECTED, connected);
+        if (updated != state) {
+            level.setBlockAndUpdate(worldPosition, updated);
         }
     }
 }

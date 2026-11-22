@@ -40,6 +40,7 @@ neoForge {
     runs {
         client {
             client()
+            jvmArguments.add '-Xmx4G'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 

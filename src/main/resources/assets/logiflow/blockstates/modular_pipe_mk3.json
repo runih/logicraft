@@ -12,9 +12,6 @@
     { "apply": { "model": "logiflow:block/modular_pipe_mk3_cap", "y": 270 },      "when": { "OR": [ { "west": "false", "east": "true" }, { "north": "false", "east": "false", "south": "false", "west": "false", "up": "false", "down": "false" } ] } },
     { "apply": { "model": "logiflow:block/modular_pipe_mk3_cap", "x": 270 },      "when": { "OR": [ { "up": "false", "down": "true" }, { "north": "false", "east": "false", "south": "false", "west": "false", "up": "false", "down": "false" } ] } },
     { "apply": { "model": "logiflow:block/modular_pipe_mk3_cap", "x": 90 },       "when": { "OR": [ { "down": "false", "up": "true" }, { "north": "false", "east": "false", "south": "false", "west": "false", "up": "false", "down": "false" } ] } },
-    { "apply": { "model": "logiflow:block/modular_pipe_mk3_core_disconnected" }, "when": { "connection_status": "0" } },
-    { "apply": { "model": "logiflow:block/modular_pipe_mk3_core_unpowered" },    "when": { "connection_status": "1" } },
-    { "apply": { "model": "logiflow:block/modular_pipe_mk3_core_powered" },      "when": { "connection_status": "2" } },
 
     { "apply": { "model": "logiflow:block/modular_pipe_mk3_arm" },                               "when": { "north": "true", "socket": "none|south|east|west|up|down" } },
     { "apply": { "model": "logiflow:block/modular_pipe_mk3_arm_socket" },                        "when": { "north": "true", "socket": "north", "socket_extended": "false" } },
@@ -33,6 +30,18 @@
     { "apply": { "model": "logiflow:block/modular_pipe_mk3_arm_socket_extended", "x": 270 },     "when": { "up": "true", "socket": "up", "socket_extended": "true" } },
     { "apply": { "model": "logiflow:block/modular_pipe_mk3_arm", "x": 90 },                      "when": { "down": "true", "socket": "none|north|south|east|west|up" } },
     { "apply": { "model": "logiflow:block/modular_pipe_mk3_arm_socket", "x": 90 },               "when": { "down": "true", "socket": "down", "socket_extended": "false" } },
-    { "apply": { "model": "logiflow:block/modular_pipe_mk3_arm_socket_extended", "x": 90 },      "when": { "down": "true", "socket": "down", "socket_extended": "true" } }
+    { "apply": { "model": "logiflow:block/modular_pipe_mk3_arm_socket_extended", "x": 90 },      "when": { "down": "true", "socket": "down", "socket_extended": "true" } },
+    {"apply": {"model": "logiflow:block/pipe_link_diode_on"}, "when": {"north": "true", "socket": "none|south|east|west|up|down", "connection_status": "2"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_off"}, "when": {"north": "true", "socket": "none|south|east|west|up|down", "connection_status": "0|1"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_on", "y": 90}, "when": {"east": "true", "socket": "none|north|south|west|up|down", "connection_status": "2"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_off", "y": 90}, "when": {"east": "true", "socket": "none|north|south|west|up|down", "connection_status": "0|1"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_on", "y": 180}, "when": {"south": "true", "socket": "none|north|east|west|up|down", "connection_status": "2"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_off", "y": 180}, "when": {"south": "true", "socket": "none|north|east|west|up|down", "connection_status": "0|1"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_on", "y": 270}, "when": {"west": "true", "socket": "none|north|south|east|up|down", "connection_status": "2"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_off", "y": 270}, "when": {"west": "true", "socket": "none|north|south|east|up|down", "connection_status": "0|1"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_on", "x": 270}, "when": {"up": "true", "socket": "none|north|south|east|west|down", "connection_status": "2"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_off", "x": 270}, "when": {"up": "true", "socket": "none|north|south|east|west|down", "connection_status": "0|1"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_on", "x": 90}, "when": {"down": "true", "socket": "none|north|south|east|west|up", "connection_status": "2"}},
+    {"apply": {"model": "logiflow:block/pipe_link_diode_off", "x": 90}, "when": {"down": "true", "socket": "none|north|south|east|west|up", "connection_status": "0|1"}}
   ]
 }

@@ -40,8 +40,10 @@ import java.util.ArrayList;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -109,6 +111,8 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
     private final Map<BlockPos, Integer> pipeArms = new HashMap<>();
     /** Pipes on a route from this converter to a paired Power module, mapped to the sides that route leaves through. */
     private final Map<BlockPos, Integer> lit = new HashMap<>();
+    /** Pipes currently told they're in this converter's reach (only while a paired Power module exists). */
+    private final Set<BlockPos> publishedReach = new HashSet<>();
     /** RGB set by a dye, or {@link #NO_DYE} — the converter has no colour of its own until it's dyed. */
     private int dyeColor = NO_DYE;
     /** Sides (bit per Direction data value) with a line leaving the converter towards a pipe, for the client renderer. */
@@ -355,6 +359,23 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         }
         lit.clear();
         lit.putAll(newLit);
+
+        Set<BlockPos> reachNow = pipeArms.isEmpty() ? Set.of() : reached.keySet();
+        publishedReach.removeIf(pos -> {
+            if (reachNow.contains(pos)) {
+                return false;
+            }
+            if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
+                pipe.setPowerReached(linkId, false);
+            }
+            return true;
+        });
+        for (BlockPos pos : reachNow) {
+            if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
+                pipe.setPowerReached(linkId, true);
+                publishedReach.add(pos);
+            }
+        }
     }
 
     private void applyFlow() {
@@ -421,6 +442,12 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
                 pipe.removePowerLine(linkId);
             }
         }
+        for (BlockPos pos : publishedReach) {
+            if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
+                pipe.setPowerReached(linkId, false);
+            }
+        }
+        publishedReach.clear();
         lit.clear();
         reached.clear();
         targets.clear();

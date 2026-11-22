@@ -11,9 +11,13 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
+import net.okkara.logiflow.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logiflow.item.module.ModuleType;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
@@ -63,6 +67,29 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
             }
         }
         List<PipeBlockEntity.PowerLine> lines = pipe.powerLines();
+        BlockState pipeState = pipe.getBlockState();
+        boolean hasPowerModule = pipe instanceof ModularPipeBlockEntity modular && modular.hasModule(ModuleType.POWER);
+        if (!(pipeState.getBlock() instanceof ConnectionPipeBlock)) {
+            int usedArms = 0;
+            for (PipeBlockEntity.PowerLine line : lines) {
+                usedArms |= line.outArms() | (line.from() >= 0 ? 1 << line.from() : 0);
+            }
+            boolean reached = !lines.isEmpty() || pipe.isPowerReached();
+            VertexConsumer lamps = bufferSource.getBuffer(RenderType.debugQuads());
+            for (Direction dir : Direction.values()) {
+                if (!hasLinkRing(pipe, pipeState, dir)) {
+                    continue;
+                }
+                if ((usedArms & (1 << dir.get3DDataValue())) != 0) {
+                    lamp(lamps, pose, dir, UPPER_LAMP_Y, GREEN);
+                } else if (reached) {
+                    lamp(lamps, pose, dir, UPPER_LAMP_Y, RED);
+                }
+                if (hasPowerModule) {
+                    lamp(lamps, pose, dir, LOWER_LAMP_Y, AMBER);
+                }
+            }
+        }
         if (lines.isEmpty()) {
             return;
         }
@@ -153,6 +180,60 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
                 }
             }
         }
+    }
+
+    /**
+     * Whether the pipe's blockstate draws a link-diode band on the arm towards {@code dir}: a plain
+     * arm to another pipe, except between two Connection pipes (mirrors the diode entries in the
+     * blockstates).
+     */
+    private static boolean hasLinkRing(PipeBlockEntity pipe, BlockState state, Direction dir) {
+        if (!(state.getBlock() instanceof PipeBlock) || !state.getValue(PipeBlock.propertyFor(dir))) {
+            return false;
+        }
+        if (state.hasProperty(PipeBlock.SOCKET) && state.getValue(PipeBlock.SOCKET).getSerializedName().equals(dir.getSerializedName())) {
+            return false;
+        }
+        Block neighbour = pipe.getLevel().getBlockState(pipe.getBlockPos().relative(dir)).getBlock();
+        return neighbour instanceof PipeBlock
+                && !(state.getBlock() instanceof ConnectionPipeBlock && neighbour instanceof ConnectionPipeBlock);
+    }
+
+    private static final float UPPER_LAMP_Y = 8.5F;
+    private static final float LOWER_LAMP_Y = 7F;
+    private static final float[] AMBER = {1F, 0.65F, 0.1F};
+    private static final float[] GREEN = {0.2F, 0.9F, 0.3F};
+    private static final float[] RED = {0.95F, 0.15F, 0.1F};
+
+    /**
+     * Lights one of the two small lamps on the side bar of the link-diode band of the arm towards
+     * {@code dir}; an unlit lamp is just the baked dark dot. Built in the north-facing frame of
+     * pipe_link_diode_*.json and rotated like the blockstate rotates that model.
+     */
+    private static void lamp(VertexConsumer consumer, Matrix4f pose, Direction dir, float yLo, float[] color) {
+        float[] p0 = rotateToArm(dir, 9.95F, yLo - 0.05F, 0.15F);
+        float[] p1 = rotateToArm(dir, 10.2F, yLo + 0.55F, 0.55F);
+        box(consumer, pose, Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1]), Math.min(p0[2], p1[2]),
+                Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1]), Math.max(p0[2], p1[2]), color[0], color[1], color[2], 1F);
+    }
+
+    /** A point (1/16 units) of the north-facing arm frame, rotated onto the arm towards {@code dir} and returned in block units. */
+    private static float[] rotateToArm(Direction dir, float x, float y, float z) {
+        float dx = x - 8F;
+        float dy = y - 8F;
+        float dz = z - 8F;
+        float rx = dx;
+        float ry = dy;
+        float rz = dz;
+        switch (dir) {
+            case EAST -> { rx = -dz; rz = dx; }
+            case SOUTH -> { rx = -dx; rz = -dz; }
+            case WEST -> { rx = dz; rz = -dx; }
+            case UP -> { ry = -dz; rz = dy; }
+            case DOWN -> { ry = dz; rz = -dy; }
+            default -> { }
+        }
+        return new float[]{(8F + rx) / 16F, (8F + ry) / 16F, (8F + rz) / 16F};
     }
 
     /** A Pipe Plug: a small black rubber square pressed against the pipe's side. */

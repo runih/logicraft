@@ -65,6 +65,7 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
             @Override
             protected void onContentsChanged(int slot) {
                 setChanged();
+                syncToClients();
                 if (level instanceof ServerLevel serverLevel) {
                     LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
                 }
