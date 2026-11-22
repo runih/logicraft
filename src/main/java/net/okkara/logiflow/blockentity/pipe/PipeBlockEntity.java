@@ -168,6 +168,15 @@ public abstract class PipeBlockEntity extends BlockEntity {
         }
     }
 
+    /** Consecutive crafting passes with nothing to build; transient. */
+    private int idleCraftPasses;
+
+    /** Counts one more idle pass and returns how many in a row there have been; {@code false} resets it. */
+    public int noteCraftIdle(boolean idle) {
+        idleCraftPasses = idle ? idleCraftPasses + 1 : 0;
+        return idleCraftPasses;
+    }
+
     public ItemStackHandler craftBuffer() {
         return craftBuffer;
     }

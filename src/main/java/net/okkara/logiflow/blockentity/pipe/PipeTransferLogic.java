@@ -7,6 +7,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.blockentity.NetworkCraftable;
 import net.okkara.logiflow.config.LogiFlowConfig;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
@@ -302,6 +303,9 @@ public final class PipeTransferLogic {
      * supply — this method's only job is making sure there's something there to pull in the first
      * place, never pushing it anywhere itself.
      */
+    /** Idle crafting passes (10 ticks each) before a crafter sends its leftover ingredients back — long enough to ride out gaps between orders. */
+    private static final int RETURN_AFTER_IDLE_PASSES = 20;
+
     public static boolean tryCraftOnDemand(BlockPos pipePos, @Nullable NetworkCraftable craftable, LogisticsNetwork network) {
         if (craftable == null) {
             return false;
@@ -338,16 +342,25 @@ public final class PipeTransferLogic {
         int stock = countNetworkStock(product, network);
         int demand = totalOutstandingDemand(product, network, true);
         int toBuild = Math.max(demand - stock, craftable.plannedOutput(now));
+        PipeBlockEntity self = network.blockEntityAt(pipePos) instanceof PipeBlockEntity pipe ? pipe : null;
         if (toBuild <= 0) {
-            if (craftable.plannedOutput(now) <= 0) {
-                // Nothing wants it any more: whatever ingredients are still staged go back into
-                // the network like an Extractor's, but only where something will take them.
-                tryPush(craftable.returnableIngredients(), pipePos, network, 64);
-                if (craftable.usesPipeBuffer() && network.blockEntityAt(pipePos) instanceof PipeBlockEntity pipe) {
-                    tryPush(pipe.craftBuffer(), pipePos, network, 64);
+            int idle = self == null ? 0 : self.noteCraftIdle(craftable.plannedOutput(now) <= 0);
+            if (craftable.plannedOutput(now) <= 0 && idle >= RETURN_AFTER_IDLE_PASSES) {
+                // Nothing has wanted it for a while: whatever ingredients are still staged go back
+                // into the network like an Extractor's, but only where something will take them.
+                int returned = pushUpTo(craftable.returnableIngredients(), pipePos, network, 64);
+                if (craftable.usesPipeBuffer() && self != null) {
+                    returned += pushUpTo(self.craftBuffer(), pipePos, network, 64);
+                }
+                if (returned > 0) {
+                    LogiFlowMod.LOGGER.info("LogiFlow: crafter at {} ({}) idle, returned {} leftover ingredient(s) to the network",
+                            pipePos, product.getHoverName().getString(), returned);
                 }
             }
             return false;
+        }
+        if (self != null) {
+            self.noteCraftIdle(false);
         }
         if (craftable.plannedOutput(now) <= 0) {
             // Wanted by another crafter rather than from outside: switch it on for the build.
@@ -481,7 +494,12 @@ public final class PipeTransferLogic {
             if (!ItemHandlerHelper.insertItemStacked(sink, one, true).isEmpty()) {
                 continue;
             }
-            pulled |= tryPullMatching(new ItemStack(entry.getKey(), entry.getValue() * crafts), sink, pipePos, network);
+            boolean sent = tryPullMatching(new ItemStack(entry.getKey(), entry.getValue() * crafts), sink, pipePos, network);
+            if (sent) {
+                LogiFlowMod.LOGGER.info("LogiFlow: crafter at {} ({}) prefetching for {} more item(s): {}x {}", pipePos,
+                        craftable.displayedResult().getHoverName().getString(), itemsWanted, entry.getValue() * crafts, one.getHoverName().getString());
+            }
+            pulled |= sent;
         }
         return pulled;
     }

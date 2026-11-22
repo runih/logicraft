@@ -65,6 +65,11 @@ public class RoutingTableScreen extends Screen {
     }
 
     @Override
+    public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        // Screen.render() calls this after our panel is drawn; the vanilla version would blur the panel text.
+    }
+
+    @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         // Not renderBackground(...): that triggers vanilla's actual background-blur post-effect
         // plus a full-window tiled dirt texture, blurring the parent screen that's still visible
