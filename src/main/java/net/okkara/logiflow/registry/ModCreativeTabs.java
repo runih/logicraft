@@ -6,7 +6,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.LogiFlowMod;
-import net.okkara.logiflow.block.pipe.ExtractorTier;
+import net.okkara.logiflow.block.pipe.PipeTier;
 
 public final class ModCreativeTabs {
 
@@ -20,21 +20,29 @@ public final class ModCreativeTabs {
                     .displayItems((parameters, output) -> {
                         output.accept(ModItems.CONNECTION_PIPE.get());
                         output.accept(ModItems.ROUTING_PIPE.get());
-                        output.accept(ModItems.REQUEST_PIPE.get());
-                        output.accept(ModItems.SUPPLY_PIPE.get());
-                        for (ExtractorTier tier : ExtractorTier.values()) {
+                        for (PipeTier tier : PipeTier.values()) {
+                            output.accept(ModItems.REQUEST_PIPES.get(tier).get());
+                        }
+                        for (PipeTier tier : PipeTier.values()) {
+                            output.accept(ModItems.SUPPLY_PIPES.get(tier).get());
+                        }
+                        for (PipeTier tier : PipeTier.values()) {
                             output.accept(ModItems.EXTRACTOR_PIPES.get(tier).get());
                         }
                         output.accept(ModItems.BASIC_PIPE.get());
-                        output.accept(ModItems.WITHDRAW_PIPE.get());
-                        output.accept(ModItems.CRAFTING_PIPE.get());
+                        for (PipeTier tier : PipeTier.values()) {
+                            output.accept(ModItems.WITHDRAW_PIPES.get(tier).get());
+                        }
+                        for (PipeTier tier : PipeTier.values()) {
+                            output.accept(ModItems.CRAFTING_PIPES.get(tier).get());
+                        }
                         output.accept(ModItems.MODULAR_PIPE_MK1.get());
                         output.accept(ModItems.MODULAR_PIPE_MK2.get());
                         output.accept(ModItems.MODULAR_PIPE_MK3.get());
                         output.accept(ModItems.MODULAR_PIPE_MK4.get());
                         output.accept(ModItems.REQUEST_MODULE.get());
                         output.accept(ModItems.SUPPLY_MODULE.get());
-                        for (ExtractorTier tier : ExtractorTier.values()) {
+                        for (PipeTier tier : PipeTier.values()) {
                             output.accept(ModItems.EXTRACTOR_MODULES.get(tier).get());
                         }
                         output.accept(ModItems.BASIC_MODULE.get());

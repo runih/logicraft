@@ -14,6 +14,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logiflow.LogiFlowMod;
+import net.okkara.logiflow.block.pipe.RequestPipeBlock;
+import net.okkara.logiflow.block.pipe.PipeTier;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.menu.RequestPipeMenu;
@@ -21,7 +23,7 @@ import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
 
-public class RequestPipeBlockEntity extends PipeBlockEntity implements MenuProvider {
+public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
 
     public static final int FILTER_SLOT_COUNT = 3;
     private static final int TRANSFER_INTERVAL_TICKS = 10;
@@ -33,19 +35,57 @@ public class RequestPipeBlockEntity extends PipeBlockEntity implements MenuProvi
      */
     private final ItemStackHandler filterSlots = new ItemStackHandler(FILTER_SLOT_COUNT);
 
+    private final PipeTier tier;
     private int tickCooldown;
+    private boolean dropsToWorld;
 
     public RequestPipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.REQUEST_PIPE.get(), pos, state);
+        this.tier = ((RequestPipeBlock) state.getBlock()).tier();
+    }
+
+    public PipeTier tier() {
+        return tier;
     }
 
     public ItemStackHandler filterSlots() {
         return filterSlots;
     }
 
+    /** @see #setDropsToWorld */
+    public boolean dropsToWorld() {
+        return dropsToWorld;
+    }
+
+    /**
+     * Opt-in: with nothing attached, a plain Request pipe simply stops requesting (see {@link
+     * #deliveryInventory()}) rather than risk silently losing something a player expected to land
+     * in a chest. Turning this on instead makes it behave like a Basic pipe with no inventory
+     * attached — it keeps pulling its filtered targets and drops each delivery at the pipe.
+     */
+    public void setDropsToWorld(boolean dropsToWorld) {
+        this.dropsToWorld = dropsToWorld;
+        setChanged();
+    }
+
     @Override
     public boolean actsAsRequestEndpoint() {
         return true;
+    }
+
+    @Nullable
+    @Override
+    public IItemHandler deliveryInventory() {
+        IItemHandler attached = currentInventory();
+        if (attached != null || level == null || !dropsToWorld) {
+            return attached;
+        }
+        return new WorldDropHandler(level, worldPosition);
+    }
+
+    @Override
+    public boolean dropsDeliveriesIntoWorld() {
+        return dropsToWorld && currentInventory() == null;
     }
 
     /**
@@ -56,7 +96,7 @@ public class RequestPipeBlockEntity extends PipeBlockEntity implements MenuProvi
      */
     @Override
     public int deficitFor(ItemStack template, LogisticsNetwork network) {
-        IItemHandler inventory = currentInventory();
+        IItemHandler inventory = deliveryInventory();
         if (inventory == null) {
             return 0;
         }
@@ -78,13 +118,14 @@ public class RequestPipeBlockEntity extends PipeBlockEntity implements MenuProvi
         ensureNetworkMembership();
         recomputeInventoryAttachment();
         updateConnectionStatus();
+        syncLitProperty(RequestPipeBlock.POWERED, connectionStatus() == 2);
         tickInfoSnapshot(serverLevel);
         if (--tickCooldown > 0) {
             return;
         }
         tickCooldown = TRANSFER_INTERVAL_TICKS;
 
-        IItemHandler inventory = currentInventory();
+        IItemHandler inventory = deliveryInventory();
         if (inventory == null) {
             return;
         }
@@ -114,6 +155,7 @@ public class RequestPipeBlockEntity extends PipeBlockEntity implements MenuProvi
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.put("FilterSlots", filterSlots.serializeNBT(registries));
+        tag.putBoolean("DropsToWorld", dropsToWorld);
     }
 
     @Override
@@ -122,6 +164,7 @@ public class RequestPipeBlockEntity extends PipeBlockEntity implements MenuProvi
         if (tag.contains("FilterSlots")) {
             filterSlots.deserializeNBT(registries, tag.getCompound("FilterSlots"));
         }
+        dropsToWorld = tag.getBoolean("DropsToWorld");
     }
 
     @Override

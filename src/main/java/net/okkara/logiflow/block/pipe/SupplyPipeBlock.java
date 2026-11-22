@@ -12,6 +12,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.okkara.logiflow.blockentity.pipe.SupplyPipeBlockEntity;
 import net.okkara.logiflow.registry.ModBlockEntities;
@@ -23,27 +25,41 @@ import javax.annotation.Nullable;
  * type, which is limited to one) and makes all of their contents available for the network to
  * pull from via a combined view — see {@link SupplyPipeBlockEntity#currentInventory()}.
  *
- * <p>The socket facade itself still only shows on one side at a time, the same shared {@link
- * PipeBlock#SOCKET}/{@link PipeBlock#SOCKET_EXTENDED} properties every other pipe type uses — an
- * earlier version gave every side its own independent socket property, which multiplied this
- * block's possible states past 1.9 million and blew the heap just building the state permutation
- * table at startup. A multi-socket facade needs a renderer that reads per-side state from the
- * block entity instead of from more block-state properties; until that exists, this is the
- * functional fix without the memory cost.
+ * <p>The item-socket facade is block-entity-driven, not a blockstate property — see {@link
+ * net.okkara.logiflow.client.PowerConduitRenderer} — for the same reason {@link #POWER_SOCKET}
+ * still is one: an earlier version gave every side its own independent socket property, which
+ * multiplied this block's possible states past 1.9 million and blew the heap just building the
+ * state permutation table at startup. {@link #POWERED} is the one cheap boolean kept in
+ * blockstate, purely because light emission can only ever read blockstate.
  */
-public class SupplyPipeBlock extends PipeBlock {
+public class SupplyPipeBlock extends RoutingPipeBlock {
 
-    public SupplyPipeBlock(BlockBehaviour.Properties properties) {
+    public static final BooleanProperty POWERED = BlockStateProperties.LIT;
+
+    private final PipeTier tier;
+
+    public SupplyPipeBlock(BlockBehaviour.Properties properties, PipeTier tier) {
         super(properties);
+        this.tier = tier;
         registerDefaultState(defaultBlockState()
-                .setValue(CONNECTION_STATUS, 0).setValue(SOCKET, Socket.NONE).setValue(SOCKET_EXTENDED, false)
+                .setValue(POWERED, false)
                 .setValue(POWER_SOCKET, Socket.NONE).setValue(POWER_SOCKET_EXTENDED, false));
     }
 
+    public PipeTier tier() {
+        return tier;
+    }
+
+    @Override
+    public String facadeModelPrefix() {
+        return "supply_pipe";
+    }
+
+    /** Bypasses Connection/Routing's own rendering-only properties — see {@link PipeBlock#addCoreStateProperties}. */
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder);
-        builder.add(CONNECTION_STATUS, SOCKET, SOCKET_EXTENDED, POWER_SOCKET, POWER_SOCKET_EXTENDED);
+        addCoreStateProperties(builder);
+        builder.add(POWERED, POWER_SOCKET, POWER_SOCKET_EXTENDED);
     }
 
     @Override
@@ -53,6 +69,11 @@ public class SupplyPipeBlock extends PipeBlock {
 
     @Override
     public boolean supportsControllerAttachment() {
+        return true;
+    }
+
+    @Override
+    public boolean supportsPriority() {
         return true;
     }
 
@@ -72,7 +93,7 @@ public class SupplyPipeBlock extends PipeBlock {
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        InteractionResult priorityResult = super.useWithoutItem(state, level, pos, player, hit);
+        InteractionResult priorityResult = tryPriorityCycle(state, level, pos, player);
         if (priorityResult != InteractionResult.PASS) {
             return priorityResult;
         }

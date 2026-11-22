@@ -3,6 +3,7 @@ package net.okkara.logiflow.blockentity.pipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
@@ -11,7 +12,12 @@ import net.okkara.logiflow.registry.ModBlockEntities;
 public class ConnectionPipeBlockEntity extends PipeBlockEntity {
 
     public ConnectionPipeBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.CONNECTION_PIPE.get(), pos, state);
+        this(ModBlockEntities.CONNECTION_PIPE.get(), pos, state);
+    }
+
+    /** Lets every pipe type built on Connection (Routing and, through it, every functional pipe) pass its own registered type up. */
+    protected ConnectionPipeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
     }
 
     /** Connection pipes always relay RF from a Power Converter; only Routing pipes need an upgrade. */
@@ -34,7 +40,7 @@ public class ConnectionPipeBlockEntity extends PipeBlockEntity {
             connected |= linked;
             boolean function = linked
                     && level.getBlockState(worldPosition.relative(dir)).getBlock() instanceof PipeBlock neighbour
-                    && !(neighbour instanceof ConnectionPipeBlock);
+                    && !neighbour.isBareConnectionPipe();
             updated = updated.setValue(ConnectionPipeBlock.functionPropertyFor(dir), function);
         }
         updated = updated.setValue(ConnectionPipeBlock.CONNECTED, connected);

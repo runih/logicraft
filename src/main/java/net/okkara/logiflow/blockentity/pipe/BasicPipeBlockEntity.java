@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.okkara.logiflow.block.pipe.BasicPipeBlock;
 import net.okkara.logiflow.menu.BasicPipeMenu;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
@@ -23,7 +24,7 @@ import javax.annotation.Nullable;
  * a toggle makes it the default for everything instead. With no inventory attached it drops what
  * arrives into the world.
  */
-public class BasicPipeBlockEntity extends PipeBlockEntity implements MenuProvider {
+public class BasicPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
 
     public static final int FILTER_SLOT_COUNT = 6;
 
@@ -57,6 +58,7 @@ public class BasicPipeBlockEntity extends PipeBlockEntity implements MenuProvide
         ensureNetworkMembership();
         recomputeInventoryAttachment();
         updateConnectionStatus();
+        syncLitProperty(BasicPipeBlock.POWERED, connectionStatus() == 2);
         if (level instanceof ServerLevel serverLevel) {
             tickInfoSnapshot(serverLevel);
         }

@@ -12,6 +12,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.okkara.logiflow.blockentity.pipe.CraftingPipeBlockEntity;
 import net.okkara.logiflow.registry.ModBlockEntities;
@@ -21,19 +23,38 @@ import javax.annotation.Nullable;
 /**
  * Attaches to an Improved Crafting Grid or a Fabricator and unlocks their network side: without
  * one attached, both blocks still work exactly as they always have (manual placement,
- * manual/redstone-triggered crafting) — see {@code CraftingPipeBlockEntity}.
+ * manual/redstone-triggered crafting) — see {@code CraftingPipeBlockEntity}. The socket facade and
+ * per-arm link-diode are block-entity-driven, not blockstate properties — see {@link
+ * net.okkara.logiflow.client.PowerConduitRenderer} — to avoid multiplying this block's state count.
+ * {@link #POWERED} is the one cheap boolean kept in blockstate, purely because light emission can
+ * only ever read blockstate.
  */
-public class CraftingPipeBlock extends PipeBlock {
+public class CraftingPipeBlock extends RoutingPipeBlock {
 
-    public CraftingPipeBlock(BlockBehaviour.Properties properties) {
+    public static final BooleanProperty POWERED = BlockStateProperties.LIT;
+
+    private final PipeTier tier;
+
+    public CraftingPipeBlock(BlockBehaviour.Properties properties, PipeTier tier) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(CONNECTION_STATUS, 0).setValue(SOCKET, Socket.NONE).setValue(SOCKET_EXTENDED, false));
+        this.tier = tier;
+        registerDefaultState(defaultBlockState().setValue(POWERED, false));
+    }
+
+    public PipeTier tier() {
+        return tier;
     }
 
     @Override
+    public String facadeModelPrefix() {
+        return "crafting_pipe";
+    }
+
+    /** Bypasses Connection/Routing's own rendering-only properties — see {@link PipeBlock#addCoreStateProperties}. */
+    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder);
-        builder.add(CONNECTION_STATUS, SOCKET, SOCKET_EXTENDED);
+        addCoreStateProperties(builder);
+        builder.add(POWERED);
     }
 
     @Override
@@ -44,6 +65,11 @@ public class CraftingPipeBlock extends PipeBlock {
     @Override
     public boolean supportsControllerAttachment() {
         return false;
+    }
+
+    @Override
+    public boolean supportsPriority() {
+        return true;
     }
 
     @Nullable
@@ -62,7 +88,7 @@ public class CraftingPipeBlock extends PipeBlock {
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        InteractionResult priorityResult = super.useWithoutItem(state, level, pos, player, hit);
+        InteractionResult priorityResult = tryPriorityCycle(state, level, pos, player);
         if (priorityResult != InteractionResult.PASS) {
             return priorityResult;
         }

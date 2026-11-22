@@ -12,24 +12,50 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
 
-/** Attaches to one inventory and pulls items from the network into it. */
-public class RequestPipeBlock extends PipeBlock {
+/**
+ * Attaches to one inventory and pulls items from the network into it. Each material tier is its
+ * own registered block. The socket facade and the per-arm link-diode on/off model used to be
+ * blockstate properties ({@code SOCKET}/{@code SOCKET_EXTENDED}/{@code CONNECTION_STATUS}) — that
+ * multiplied every one of these blocks' state count ~42x (64 × 3 × 7 × 2), which is
+ * exactly what blew up client-side model baking once there were four tiers of it. Both are now
+ * drawn procedurally from {@code RequestPipeBlockEntity}'s own fields instead — see {@link
+ * net.okkara.logiflow.client.PowerConduitRenderer}. {@link #POWERED} is the one cheap boolean kept
+ * in blockstate, purely because light emission can only ever read blockstate.
+ */
+public class RequestPipeBlock extends RoutingPipeBlock {
 
-    public RequestPipeBlock(BlockBehaviour.Properties properties) {
+    public static final BooleanProperty POWERED = BlockStateProperties.LIT;
+
+    private final PipeTier tier;
+
+    public RequestPipeBlock(BlockBehaviour.Properties properties, PipeTier tier) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(CONNECTION_STATUS, 0).setValue(SOCKET, Socket.NONE).setValue(SOCKET_EXTENDED, false));
+        this.tier = tier;
+        registerDefaultState(defaultBlockState().setValue(POWERED, false));
+    }
+
+    public PipeTier tier() {
+        return tier;
     }
 
     @Override
+    public String facadeModelPrefix() {
+        return "request_pipe";
+    }
+
+    /** Bypasses Connection/Routing's own rendering-only properties — see {@link PipeBlock#addCoreStateProperties}. */
+    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder);
-        builder.add(CONNECTION_STATUS, SOCKET, SOCKET_EXTENDED);
+        addCoreStateProperties(builder);
+        builder.add(POWERED);
     }
 
     @Override
@@ -40,6 +66,11 @@ public class RequestPipeBlock extends PipeBlock {
     @Override
     public boolean supportsControllerAttachment() {
         return false;
+    }
+
+    @Override
+    public boolean supportsPriority() {
+        return true;
     }
 
     @Nullable
@@ -58,7 +89,7 @@ public class RequestPipeBlock extends PipeBlock {
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        InteractionResult priorityResult = super.useWithoutItem(state, level, pos, player, hit);
+        InteractionResult priorityResult = tryPriorityCycle(state, level, pos, player);
         if (priorityResult != InteractionResult.PASS) {
             return priorityResult;
         }

@@ -3,11 +3,11 @@
   "ingredients": [
     { "ingredient": { "item": "logiflow:routing_pipe" }, "count": 1 },
     { "ingredient": { "item": "minecraft:hopper" }, "count": 1 },
-    { "ingredient": { "item": "minecraft:paper" }, "count": 1 }
+    { "ingredient": { "item": "minecraft:redstone" }, "count": 1 }
   ],
   "result": {
-    "id": "logiflow:request_pipe",
+    "id": "logiflow:iron_crafting_pipe",
     "count": 1
   },
-  "rf_cost": 40
+  "rf_cost": 45
 }

@@ -9,7 +9,6 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.minecraft.world.level.block.Block;
-import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.blockentity.NetworkCraftable;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
@@ -189,7 +188,7 @@ public final class LogisticsNetwork {
                 continue;
             }
             Block block = level.getBlockState(pos).getBlock();
-            if (block instanceof ConnectionPipeBlock) {
+            if (block instanceof PipeBlock pipeBlock && pipeBlock.isBareConnectionPipe()) {
                 continue;
             }
             table.add(new RouteEntry(pos, block.getDescriptionId(), entry.getValue(), firstHop.get(pos)));

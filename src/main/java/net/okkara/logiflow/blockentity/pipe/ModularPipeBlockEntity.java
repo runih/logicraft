@@ -43,7 +43,7 @@ import java.util.UUID;
  * filter is "this pipe's business", not something that should travel with the item if it's ever
  * removed and placed in a different pipe.
  */
-public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvider {
+public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
 
     private static final int TICK_INTERVAL = 10;
 
@@ -137,6 +137,7 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
 
     @Override
     public void dropContents(Level level, BlockPos pos) {
+        super.dropContents(level, pos);
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
             Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, moduleSlots.getStackInSlot(i));
         }
@@ -294,6 +295,7 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
         ensureNetworkMembership();
         recomputeInventoryAttachment();
         updateConnectionStatus();
+        syncLitProperty(ModularPipeBlock.POWERED, connectionStatus() == 2);
         tickInfoSnapshot(serverLevel);
 
         if (--tickCooldown > 0) {

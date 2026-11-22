@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logiflow.block.pipe.PipeTier;
 import net.okkara.logiflow.block.pipe.WithdrawPipeBlock;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
@@ -26,7 +27,7 @@ import net.okkara.logiflow.registry.ModBlockEntities;
 import javax.annotation.Nullable;
 import java.util.List;
 
-public class WithdrawPipeBlockEntity extends PipeBlockEntity implements MenuProvider {
+public class WithdrawPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
 
     private static final int SNAPSHOT_INTERVAL_TICKS = 10;
     private static final int INSERT_ITEMS_PER_TICK = 1;
@@ -44,9 +45,15 @@ public class WithdrawPipeBlockEntity extends PipeBlockEntity implements MenuProv
      * actually has enough, the deficit this computes just naturally drops to zero on its own.
      */
     private ItemStack pendingWant = ItemStack.EMPTY;
+    private final PipeTier tier;
 
     public WithdrawPipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.WITHDRAW_PIPE.get(), pos, state);
+        this.tier = ((WithdrawPipeBlock) state.getBlock()).tier();
+    }
+
+    public PipeTier tier() {
+        return tier;
     }
 
     public void setPendingWant(ItemStack wanted) {

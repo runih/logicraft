@@ -18,6 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -52,7 +53,21 @@ public abstract class PipeBlockEntity extends BlockEntity {
     private static final int INFO_SNAPSHOT_INTERVAL_TICKS = 10;
 
     @Nullable
-    private Direction inventorySide;
+    protected Direction inventorySide;
+    /**
+     * Whether {@link #inventorySide}'s neighbor is inset (a chest, a hopper, ...), so the client
+     * knows to draw the gap-bridging socket connector instead of the flush one. Synced as a plain
+     * field rather than a blockstate property — see {@link net.okkara.logiflow.block.pipe.PipeBlock#SOCKET}.
+     * {@code protected} so {@link SupplyPipeBlockEntity}'s own multi-side override can set it too
+     * (purely for facade rendering — its real attachment side set is {@code inventorySides}).
+     */
+    protected boolean socketExtended;
+    /**
+     * 0 = not attached to an inventory, 1 = attached but the network has no power, 2 = attached and
+     * powered — see {@link #updateConnectionStatus()}. Synced as a plain field rather than a
+     * blockstate property, for the same reason as {@link #socketExtended}.
+     */
+    protected int connectionStatus;
     private int priority;
     private int itemsRouted;
     private int infoSnapshotCooldown;
@@ -243,6 +258,11 @@ public abstract class PipeBlockEntity extends BlockEntity {
         tag.putInt("ItemsRouted", itemsRouted);
         tag.putBoolean("PowerUpgraded", powerUpgraded);
         tag.putInt("Plugs", plugMask);
+        if (inventorySide != null) {
+            tag.putString("InventorySide", inventorySide.getSerializedName());
+        }
+        tag.putBoolean("SocketExtended", socketExtended);
+        tag.putInt("ConnectionStatus", connectionStatus);
         tag.put("CraftBuffer", craftBuffer.serializeNBT(registries));
     }
 
@@ -253,6 +273,9 @@ public abstract class PipeBlockEntity extends BlockEntity {
         itemsRouted = tag.getInt("ItemsRouted");
         powerUpgraded = tag.getBoolean("PowerUpgraded");
         plugMask = tag.getInt("Plugs");
+        inventorySide = tag.contains("InventorySide") ? Direction.byName(tag.getString("InventorySide")) : null;
+        socketExtended = tag.getBoolean("SocketExtended");
+        connectionStatus = tag.getInt("ConnectionStatus");
         if (tag.contains("CraftBuffer")) {
             craftBuffer.deserializeNBT(registries, tag.getCompound("CraftBuffer"));
         }
@@ -335,6 +358,16 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return inventorySide;
     }
 
+    /** @see #socketExtended */
+    public boolean socketExtended() {
+        return socketExtended;
+    }
+
+    /** @see #connectionStatus */
+    public int connectionStatus() {
+        return connectionStatus;
+    }
+
     /** The inventory this pipe is attached to, if any. */
     @Nullable
     public IItemHandler currentInventory() {
@@ -405,11 +438,11 @@ public abstract class PipeBlockEntity extends BlockEntity {
             inventorySide = found;
         }
 
-        BlockState state = getBlockState();
-        PipeBlock.Socket socket = PipeBlock.Socket.fromDirection(inventorySide);
         boolean extended = inventorySide != null && PipeBlock.neighborIsInset(level, worldPosition.relative(inventorySide), inventorySide.getOpposite());
-        if (state.getValue(PipeBlock.SOCKET) != socket || state.getValue(PipeBlock.SOCKET_EXTENDED) != extended) {
-            level.setBlockAndUpdate(worldPosition, state.setValue(PipeBlock.SOCKET, socket).setValue(PipeBlock.SOCKET_EXTENDED, extended));
+        if (inventoryChanged || extended != socketExtended) {
+            socketExtended = extended;
+            setChanged();
+            syncToClients();
         }
         if (inventoryChanged && level instanceof ServerLevel serverLevel) {
             LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
@@ -417,10 +450,10 @@ public abstract class PipeBlockEntity extends BlockEntity {
     }
 
     /**
-     * Updates the shared {@link PipeBlock#CONNECTION_STATUS} indicator (0 = not attached to an
-     * inventory, 1 = attached but unpowered, 2 = attached and powered) from current network state.
-     * Used by Request/Supply (and, later, Modular) pipes — not Connection pipes, which have no
-     * inventory attachment to be "disconnected" from.
+     * Updates {@link #connectionStatus} (0 = not attached to an inventory, 1 = attached but the
+     * network has no power, 2 = attached and powered) from current network state. Used by
+     * Request/Supply/Withdraw/Crafting/Extractor/Basic/Modular pipes — not Connection/Routing
+     * pipes, which have no inventory attachment to be "disconnected" from.
      */
     protected void updateConnectionStatus() {
         if (level == null) {
@@ -436,9 +469,28 @@ public abstract class PipeBlockEntity extends BlockEntity {
             status = (network != null && network.hasPowerAt(worldPosition)) ? 2 : 1;
         }
 
+        if (status != connectionStatus) {
+            connectionStatus = status;
+            setChanged();
+            syncToClients();
+        }
+    }
+
+    /**
+     * Pushes {@code value} onto one leaf-specific "lit" blockstate boolean, only touching the
+     * block if it actually changed. Light emission ({@code BlockBehaviour.Properties#lightLevel})
+     * can only ever read blockstate, never a block entity field directly, so a single cheap boolean
+     * is kept in blockstate for that purpose alone — everything else about {@link #connectionStatus}
+     * (the socket facade, the per-arm link-diode on/off model) is block-entity-driven only, via
+     * {@link net.okkara.logiflow.client.PowerConduitRenderer}.
+     */
+    protected void syncLitProperty(BooleanProperty property, boolean value) {
+        if (level == null) {
+            return;
+        }
         BlockState state = getBlockState();
-        if (state.getValue(PipeBlock.CONNECTION_STATUS) != status) {
-            level.setBlockAndUpdate(worldPosition, state.setValue(PipeBlock.CONNECTION_STATUS, status));
+        if (state.hasProperty(property) && state.getValue(property) != value) {
+            level.setBlockAndUpdate(worldPosition, state.setValue(property, value));
         }
     }
 

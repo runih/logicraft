@@ -13,7 +13,6 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.okkara.logiflow.block.pipe.ConnectionPipeBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
@@ -69,7 +68,7 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
         List<PipeBlockEntity.PowerLine> lines = pipe.powerLines();
         BlockState pipeState = pipe.getBlockState();
         boolean hasPowerModule = pipe instanceof ModularPipeBlockEntity modular && modular.hasModule(ModuleType.POWER);
-        if (!(pipeState.getBlock() instanceof ConnectionPipeBlock)) {
+        if (!(pipeState.getBlock() instanceof PipeBlock pipeBlock) || !pipeBlock.isBareConnectionPipe()) {
             int usedArms = 0;
             for (PipeBlockEntity.PowerLine line : lines) {
                 usedArms |= line.outArms() | (line.from() >= 0 ? 1 << line.from() : 0);
@@ -183,20 +182,23 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
     }
 
     /**
-     * Whether the pipe's blockstate draws a link-diode band on the arm towards {@code dir}: a plain
-     * arm to another pipe, except between two Connection pipes (mirrors the diode entries in the
-     * blockstates).
+     * Whether this arm is where the old blockstate-driven link-diode band used to sit: a plain arm
+     * to another pipe, except between two Connection pipes, and except on the one side (if any)
+     * attached to an inventory instead of another pipe — the socket connector's own spot, not a
+     * pipe-to-pipe link. {@code SOCKET} isn't a blockstate property any more — see {@link
+     * PipeBlock#facadeModelPrefix} — so this reads the block entity's own synced attachment side(s)
+     * instead of a blockstate value.
      */
     private static boolean hasLinkRing(PipeBlockEntity pipe, BlockState state, Direction dir) {
         if (!(state.getBlock() instanceof PipeBlock) || !state.getValue(PipeBlock.propertyFor(dir))) {
             return false;
         }
-        if (state.hasProperty(PipeBlock.SOCKET) && state.getValue(PipeBlock.SOCKET).getSerializedName().equals(dir.getSerializedName())) {
+        if (pipe.attachedInventorySides().contains(dir)) {
             return false;
         }
         Block neighbour = pipe.getLevel().getBlockState(pipe.getBlockPos().relative(dir)).getBlock();
-        return neighbour instanceof PipeBlock
-                && !(state.getBlock() instanceof ConnectionPipeBlock && neighbour instanceof ConnectionPipeBlock);
+        return neighbour instanceof PipeBlock pipeNeighbour
+                && !(((PipeBlock) state.getBlock()).isBareConnectionPipe() && pipeNeighbour.isBareConnectionPipe());
     }
 
     private static final float UPPER_LAMP_Y = 8.5F;

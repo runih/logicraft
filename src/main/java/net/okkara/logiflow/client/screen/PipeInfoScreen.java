@@ -1,24 +1,16 @@
 package net.okkara.logiflow.client.screen;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.network.chat.Component;
 import net.okkara.logiflow.menu.PipeInfoMenu;
-import net.okkara.logiflow.network.AdjustPriorityPacket;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * The read-only inspector for Routing/Supply/Extractor pipes — no functional slots of its
- * own, just the routing table, priority stepper, and pass-through counter every "smart" pipe now
- * exposes. Hand-drawn with flat fills, same style as {@code WithdrawPipeScreen}.
+ * The read-only inspector for Routing/Supply/Extractor pipes — no functional slots of its own
+ * beyond the Power Upgrade slot every pipe built on Routing now has, just that, the routing
+ * table, priority stepper, and pass-through counter.
  */
-public class PipeInfoScreen extends AbstractContainerScreen<PipeInfoMenu> {
-
-    private static final int PANEL_BG = 0xC0101010;
-    private static final int PANEL_BORDER = 0xFF3A3A3A;
+public class PipeInfoScreen extends RoutingPipeScreen<PipeInfoMenu> {
 
     public PipeInfoScreen(PipeInfoMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -34,33 +26,12 @@ public class PipeInfoScreen extends AbstractContainerScreen<PipeInfoMenu> {
         this.inventoryLabelX = 8;
         this.inventoryLabelY = 132;
 
-        addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.pipe_info.view_routing_table"), btn -> openRoutingTable())
-                .bounds(leftPos + 8, topPos + 20, 144, 16)
-                .build());
-
-        addRenderableWidget(Button.builder(Component.literal("-"), btn -> adjustPriority(-1))
-                .bounds(leftPos + 8, topPos + 48, 16, 16)
-                .build());
-        addRenderableWidget(Button.builder(Component.literal("+"), btn -> adjustPriority(1))
-                .bounds(leftPos + 100, topPos + 48, 16, 16)
-                .build());
-    }
-
-    private void openRoutingTable() {
-        Minecraft.getInstance().setScreen(new RoutingTableScreen(this, menu.routingTable()));
-    }
-
-    private void adjustPriority(int delta) {
-        PacketDistributor.sendToServer(new AdjustPriorityPacket(menu.pipePos(), delta));
+        addRoutingControls(leftPos + 8, topPos + 20);
     }
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, PANEL_BG);
-        graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + 1, PANEL_BORDER);
-        graphics.fill(leftPos, topPos + imageHeight - 1, leftPos + imageWidth, topPos + imageHeight, PANEL_BORDER);
-        graphics.fill(leftPos, topPos, leftPos + 1, topPos + imageHeight, PANEL_BORDER);
-        graphics.fill(leftPos + imageWidth - 1, topPos, leftPos + imageWidth, topPos + imageHeight, PANEL_BORDER);
+        fillPanel(graphics, leftPos, topPos, imageWidth, imageHeight);
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
@@ -70,25 +41,14 @@ public class PipeInfoScreen extends AbstractContainerScreen<PipeInfoMenu> {
         for (int col = 0; col < 9; col++) {
             drawSlotCell(graphics, leftPos + 8 + col * 18, topPos + 198);
         }
-        if (menu.hasUpgradeSlot()) {
-            drawSlotCell(graphics, leftPos + PipeInfoMenu.UPGRADE_SLOT_X, topPos + PipeInfoMenu.UPGRADE_SLOT_Y);
-        }
-    }
-
-    private void drawSlotCell(GuiGraphics graphics, int x, int y) {
-        graphics.fill(x, y, x + 18, y + 18, 0xFF8B8B8B);
-        graphics.fill(x + 1, y + 1, x + 17, y + 17, 0xFF373737);
+        drawUpgradeSlotCell(graphics, leftPos + PipeInfoMenu.UPGRADE_SLOT_X, topPos + PipeInfoMenu.UPGRADE_SLOT_Y);
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
-        PipeInfoPanelRenderer.renderPriorityLabel(graphics, font, leftPos + 28, topPos + 52, menu.priority());
-        PipeInfoPanelRenderer.renderItemsRouted(graphics, font, leftPos + 8, topPos + 68, menu.itemsRouted());
-        if (menu.hasUpgradeSlot()) {
-            graphics.drawString(font, Component.translatable("gui.logiflow.pipe_info.power_upgrade"),
-                    leftPos + PipeInfoMenu.UPGRADE_SLOT_X + 24, topPos + PipeInfoMenu.UPGRADE_SLOT_Y + 5, 0xFFE0A040, false);
-        }
+        renderRoutingLabels(graphics, leftPos + 8, topPos + 20);
+        renderUpgradeSlotLabel(graphics, leftPos + PipeInfoMenu.UPGRADE_SLOT_X, topPos + PipeInfoMenu.UPGRADE_SLOT_Y);
         renderTooltip(graphics, mouseX, mouseY);
     }
 }

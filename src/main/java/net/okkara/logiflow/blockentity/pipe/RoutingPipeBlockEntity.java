@@ -12,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logiflow.block.pipe.RoutingPipeBlock;
@@ -23,7 +24,7 @@ import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
 
-public class RoutingPipeBlockEntity extends PipeBlockEntity implements MenuProvider {
+public class RoutingPipeBlockEntity extends ConnectionPipeBlockEntity implements MenuProvider {
 
     private final ItemStackHandler upgradeSlot = new ItemStackHandler(1) {
         @Override
@@ -44,12 +45,26 @@ public class RoutingPipeBlockEntity extends PipeBlockEntity implements MenuProvi
     };
 
     public RoutingPipeBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.ROUTING_PIPE.get(), pos, state);
+        this(ModBlockEntities.ROUTING_PIPE.get(), pos, state);
+    }
+
+    /** Lets every functional pipe built on Routing pass its own registered type up. */
+    protected RoutingPipeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
     }
 
     /** Holds the Power Upgrade that lets this Routing pipe carry RF — empty by default, so it doesn't. */
     public ItemStackHandler upgradeSlot() {
         return upgradeSlot;
+    }
+
+    /**
+     * Unlike a bare Connection pipe (always a conductor), Routing — and every functional pipe built
+     * on it — only conducts once upgraded.
+     */
+    @Override
+    public boolean isPowerConductor() {
+        return isPowerUpgraded();
     }
 
     @Override

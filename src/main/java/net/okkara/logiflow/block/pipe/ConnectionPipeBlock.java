@@ -55,7 +55,15 @@ public class ConnectionPipeBlock extends PipeBlock {
 
     public ConnectionPipeBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(CONNECTED, false).setValue(LINK_POWERED, false));
+        // Only when this is a bare Connection pipe: a subclass (Routing, and everything built on
+        // it) overrides createBlockStateDefinition to skip these rendering-only properties — see
+        // PipeBlock#addCoreStateProperties — so its actual state definition never has them, even
+        // though this constructor still runs for it via the super() chain.
+        BlockState state = defaultBlockState();
+        if (state.hasProperty(CONNECTED)) {
+            state = state.setValue(CONNECTED, false).setValue(LINK_POWERED, false);
+        }
+        registerDefaultState(state);
     }
 
     @Override
@@ -76,6 +84,11 @@ public class ConnectionPipeBlock extends PipeBlock {
     @Override
     public boolean routesDeterministically() {
         return false;
+    }
+
+    @Override
+    public boolean isBareConnectionPipe() {
+        return true;
     }
 
     @Override

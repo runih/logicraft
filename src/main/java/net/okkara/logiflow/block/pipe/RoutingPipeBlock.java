@@ -30,14 +30,25 @@ import javax.annotation.Nullable;
  * instead of picking blind, as long as it currently has power. Out of range of any relay (see
  * {@link net.okkara.logiflow.config.LogiFlowConfig#maxConnectionPipeRun()}), it shows unpowered and
  * refuses to forward anything at all.
+ *
+ * <p>Base of every functional pipe type — the shared GUI (routing table, priority, pass-through
+ * counter, Power Upgrade slot) every "smart" pipe shows comes from here.
  */
-public class RoutingPipeBlock extends PipeBlock {
+public class RoutingPipeBlock extends ConnectionPipeBlock {
 
     public static final BooleanProperty POWERED = BlockStateProperties.LIT;
 
     public RoutingPipeBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(POWERED, false));
+        // Only when this is a bare Routing pipe: every functional pipe built on it overrides
+        // createBlockStateDefinition to skip this rendering-only property too — see
+        // PipeBlock#addCoreStateProperties — so its actual state definition never has it, even
+        // though this constructor still runs for it via the super() chain.
+        BlockState state = defaultBlockState();
+        if (state.hasProperty(POWERED)) {
+            state = state.setValue(POWERED, false);
+        }
+        registerDefaultState(state);
     }
 
     @Override
@@ -55,9 +66,31 @@ public class RoutingPipeBlock extends PipeBlock {
         return false;
     }
 
+    /** Unlike a bare Connection pipe, Routing is trusted to look up the real route at a junction. */
+    @Override
+    public boolean routesDeterministically() {
+        return true;
+    }
+
+    /**
+     * Unlike a bare Connection pipe, Routing only conducts RF once upgraded (a block-entity flag),
+     * so it can't promise a power arm from blockstate alone.
+     */
+    @Override
+    protected boolean linksToPowerConverter() {
+        return false;
+    }
+
+    /** Routing is a smart pipe, not a bare Connection relay — see {@link PipeBlock#isBareConnectionPipe}. */
+    @Override
+    public boolean isBareConnectionPipe() {
+        return false;
+    }
+
+    /** Bypasses {@link ConnectionPipeBlock}'s own rendering-only properties — see {@link PipeBlock#addCoreStateProperties}. */
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder);
+        addCoreStateProperties(builder);
         builder.add(POWERED);
     }
 
@@ -93,7 +126,7 @@ public class RoutingPipeBlock extends PipeBlock {
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        InteractionResult priorityResult = super.useWithoutItem(state, level, pos, player, hit);
+        InteractionResult priorityResult = tryPriorityCycle(state, level, pos, player);
         if (priorityResult != InteractionResult.PASS) {
             return priorityResult;
         }

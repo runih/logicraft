@@ -189,13 +189,44 @@ public abstract class PipeBlock extends Block implements EntityBlock {
     }
 
     /**
+     * True only for a bare {@link ConnectionPipeBlock} — not {@link RoutingPipeBlock}, nor any
+     * functional pipe built on it. Needed specifically because those now extend
+     * {@code ConnectionPipeBlock} for behavioral reuse, so a plain {@code instanceof
+     * ConnectionPipeBlock} check — written back when Connection was a leaf sibling, meaning "this
+     * is specifically a dumb relay, as opposed to any smart pipe" — would now match every smart
+     * pipe too. Anywhere that distinction matters (the function-pipe-neighbor diode flag, the
+     * power-conduit lamps/diode rendering, the routing-table GUI's dumb-relay filter) should call
+     * this instead of {@code instanceof}.
+     */
+    public boolean isBareConnectionPipe() {
+        return false;
+    }
+
+    /**
+     * The shared prefix this pipe's facade models are registered under — e.g. {@code
+     * "request_pipe"} for every tier of Request pipe, since they all reuse the same model set.
+     * {@code null} for pipe types with no socket facade or link-diode to draw (Connection, Routing).
+     * Used by {@link net.okkara.logiflow.client.PowerConduitRenderer} to look up the standalone
+     * models registered via {@code ModelEvent.RegisterAdditional} (see {@link
+     * net.okkara.logiflow.client.LogiFlowClientSetup}) — those models are no longer reachable
+     * through blockstate at all, since adding {@code SOCKET}/{@code SOCKET_EXTENDED}/{@code
+     * CONNECTION_STATUS} back to blockstate is exactly what multiplied every tiered pipe's state
+     * count ~42x and blew up client-side model baking.
+     */
+    @Nullable
+    public String facadeModelPrefix() {
+        return null;
+    }
+
+    /**
      * Sneak + right-click cycles this pipe's priority instead of whatever a plain right-click would
      * normally do, so it never conflicts with a pipe type's own GUI-opening {@code use()} override —
-     * those call this first and only proceed with their own logic once this returns {@link
-     * InteractionResult#PASS}.
+     * those call this directly (never {@code super.useWithoutItem(...)}, which would instead resolve
+     * to whichever intermediate class in the chain — e.g. {@link RoutingPipeBlock} — overrides {@code
+     * useWithoutItem} to open its own default menu, swallowing the click before it reaches the leaf's
+     * own menu) and only proceed with their own logic once this returns {@link InteractionResult#PASS}.
      */
-    @Override
-    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+    protected final InteractionResult tryPriorityCycle(BlockState state, Level level, BlockPos pos, Player player) {
         if (supportsPriority() && player.isShiftKeyDown() && level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE) {
             if (!level.isClientSide) {
                 int newPriority = pipeBE.cyclePriority();
@@ -207,8 +238,32 @@ public abstract class PipeBlock extends Block implements EntityBlock {
     }
 
     @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        return tryPriorityCycle(state, level, pos, player);
+    }
+
+    /**
+     * Adds just the six directional link properties every pipe type needs. Deliberately NOT
+     * reached via {@code super.createBlockStateDefinition(...)} chaining once the pipe class
+     * hierarchy got deeper than one level — that chains through every ancestor's own override,
+     * and {@link ConnectionPipeBlock} and {@link RoutingPipeBlock} each add several more
+     * properties of their own, purely for their own rendering. A deep chain of "+N more
+     * properties" compounds multiplicatively (each boolean doubles the state count), not
+     * additively, so a pipe five classes deep would multiply in every ancestor's rendering-only
+     * properties it has no use for — the exact "blew the heap building the permutation table"
+     * failure {@link SupplyPipeBlock}'s own class doc already warns about, just reached through
+     * the class hierarchy instead of a single block's own property count. Every concrete leaf
+     * type calls this directly instead of its immediate superclass's override, and adds only its
+     * own properties on top — so blockstate size always matches what that one leaf actually
+     * renders, regardless of how deep its class sits in the Java hierarchy.
+     */
+    protected static void addCoreStateProperties(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(NORTH, EAST, SOUTH, WEST, UP, DOWN);
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        addCoreStateProperties(builder);
     }
 
     @Override

@@ -17,6 +17,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.okkara.logiflow.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logiflow.item.module.ModuleType;
@@ -29,17 +31,24 @@ import javax.annotation.Nullable;
  * running whatever {@link PipeModuleItem} is plugged into it, so a single block can combine
  * several basic pipe types' jobs at once (e.g. a Request module and a Supply module together).
  * Right-clicking with a module in hand plugs it into the first empty slot; right-clicking with an
- * empty hand (or anything that isn't a module) opens the management GUI instead.
+ * empty hand (or anything that isn't a module) opens the management GUI instead. The socket facade
+ * and per-arm link-diode are block-entity-driven, not blockstate properties — see {@link
+ * net.okkara.logiflow.client.PowerConduitRenderer} — to avoid multiplying this block's state count
+ * across all four mk tiers. {@link #POWERED} is the one cheap boolean kept in blockstate, purely
+ * because light emission can only ever read blockstate.
  */
-public class ModularPipeBlock extends PipeBlock {
+public class ModularPipeBlock extends RoutingPipeBlock {
+
+    public static final BooleanProperty POWERED = BlockStateProperties.LIT;
 
     private final int moduleSlotCount;
+    private final String facadeModelPrefix;
 
-    public ModularPipeBlock(BlockBehaviour.Properties properties, int moduleSlotCount) {
+    public ModularPipeBlock(BlockBehaviour.Properties properties, int moduleSlotCount, String facadeModelPrefix) {
         super(properties);
         this.moduleSlotCount = moduleSlotCount;
-        registerDefaultState(defaultBlockState()
-                .setValue(CONNECTION_STATUS, 0).setValue(SOCKET, Socket.NONE).setValue(SOCKET_EXTENDED, false));
+        this.facadeModelPrefix = facadeModelPrefix;
+        registerDefaultState(defaultBlockState().setValue(POWERED, false));
     }
 
     public int moduleSlotCount() {
@@ -47,9 +56,15 @@ public class ModularPipeBlock extends PipeBlock {
     }
 
     @Override
+    public String facadeModelPrefix() {
+        return facadeModelPrefix;
+    }
+
+    /** Bypasses Connection/Routing's own rendering-only properties — see {@link PipeBlock#addCoreStateProperties}. */
+    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder);
-        builder.add(CONNECTION_STATUS, SOCKET, SOCKET_EXTENDED);
+        addCoreStateProperties(builder);
+        builder.add(POWERED);
     }
 
     @Override
@@ -73,6 +88,11 @@ public class ModularPipeBlock extends PipeBlock {
 
     @Override
     protected boolean linksToPowerConverter() {
+        return true;
+    }
+
+    @Override
+    public boolean supportsPriority() {
         return true;
     }
 
@@ -121,7 +141,7 @@ public class ModularPipeBlock extends PipeBlock {
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        InteractionResult priorityResult = super.useWithoutItem(state, level, pos, player, hit);
+        InteractionResult priorityResult = tryPriorityCycle(state, level, pos, player);
         if (priorityResult != InteractionResult.PASS) {
             return priorityResult;
         }

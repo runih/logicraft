@@ -1,10 +1,8 @@
 package net.okkara.logiflow.client.screen;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -13,7 +11,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logiflow.menu.ModularPipeMenu;
-import net.okkara.logiflow.network.AdjustPriorityPacket;
 import net.okkara.logiflow.network.WithdrawRequestPacket;
 
 import javax.annotation.Nullable;
@@ -21,12 +18,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One module slot + filter slot per row on the right, the shared pipe-info panel (routing table
- * button, priority stepper, pass-through counter) on the left, and — only when this pipe
- * currently holds a Withdraw module — the same network browse/withdraw grid {@code
- * WithdrawPipeScreen} uses, inside that same left panel.
+ * The Power Upgrade slot every pipe built on Routing now has, then one module slot + filter slot
+ * per row, the shared pipe-info panel (routing table button, priority stepper, pass-through
+ * counter) on the left, and — only when this pipe currently holds a Withdraw module — the same
+ * network browse/withdraw grid {@code WithdrawPipeScreen} uses, inside that same left panel.
  */
-public class ModularPipeScreen extends AbstractContainerScreen<ModularPipeMenu> {
+public class ModularPipeScreen extends RoutingPipeScreen<ModularPipeMenu> {
 
     private static final int PANEL_WIDTH = 160;
     private static final int PANEL_GAP = 8;
@@ -38,10 +35,10 @@ public class ModularPipeScreen extends AbstractContainerScreen<ModularPipeMenu> 
     private static final int GRID_X = 8;
     private static final int GRID_Y = 92;
 
-    private static final int PANEL_BG = 0xC0101010;
-    private static final int PANEL_BORDER = 0xFF3A3A3A;
     private static final int CELL_BG = 0xFF2A2A2A;
     private static final int CELL_SELECTED = 0xFF4A6A3A;
+
+    private static final int ROUTING_CONTROLS_Y = 8;
 
     @Nullable
     private EditBox searchBox;
@@ -68,16 +65,7 @@ public class ModularPipeScreen extends AbstractContainerScreen<ModularPipeMenu> 
         this.inventoryLabelX = this.titleLabelX;
         this.inventoryLabelY = 17 + menu.moduleSlotCount() * 20 + 10;
 
-        addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.pipe_info.view_routing_table"), btn -> openRoutingTable())
-                .bounds(leftPos + 8, topPos + 8, 144, 16)
-                .build());
-
-        addRenderableWidget(Button.builder(Component.literal("-"), btn -> adjustPriority(-1))
-                .bounds(leftPos + 8, topPos + 32, 16, 16)
-                .build());
-        addRenderableWidget(Button.builder(Component.literal("+"), btn -> adjustPriority(1))
-                .bounds(leftPos + 100, topPos + 32, 16, 16)
-                .build());
+        addRoutingControls(leftPos + 8, topPos + ROUTING_CONTROLS_Y);
 
         if (!menu.hasWithdrawModule()) {
             return;
@@ -102,22 +90,15 @@ public class ModularPipeScreen extends AbstractContainerScreen<ModularPipeMenu> 
                 .build());
     }
 
-    private void openRoutingTable() {
-        Minecraft.getInstance().setScreen(new RoutingTableScreen(this, menu.routingTable()));
-    }
-
-    private void adjustPriority(int delta) {
-        PacketDistributor.sendToServer(new AdjustPriorityPacket(menu.pipePos(), delta));
-    }
-
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         if (menu.hasWithdrawModule()) {
             refreshFiltered();
         }
         super.render(graphics, mouseX, mouseY, partialTick);
-        PipeInfoPanelRenderer.renderPriorityLabel(graphics, font, leftPos + 28, topPos + 36, menu.priority());
-        PipeInfoPanelRenderer.renderItemsRouted(graphics, font, leftPos + 8, topPos + 52, menu.itemsRouted());
+        renderRoutingLabels(graphics, leftPos + 8, topPos + ROUTING_CONTROLS_Y);
+        Slot upgradeSlot = menu.slots.get(ModularPipeMenu.MODULE_SLOT_START - 1);
+        renderUpgradeSlotLabel(graphics, leftPos + upgradeSlot.x - 1, topPos + upgradeSlot.y - 1);
         if (menu.hasWithdrawModule()) {
             renderGrid(graphics, mouseX, mouseY);
         }
@@ -125,21 +106,12 @@ public class ModularPipeScreen extends AbstractContainerScreen<ModularPipeMenu> 
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, PANEL_BG);
-        graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + 1, PANEL_BORDER);
-        graphics.fill(leftPos, topPos + imageHeight - 1, leftPos + imageWidth, topPos + imageHeight, PANEL_BORDER);
-        graphics.fill(leftPos, topPos, leftPos + 1, topPos + imageHeight, PANEL_BORDER);
-        graphics.fill(leftPos + imageWidth - 1, topPos, leftPos + imageWidth, topPos + imageHeight, PANEL_BORDER);
+        fillPanel(graphics, leftPos, topPos, imageWidth, imageHeight);
         graphics.fill(leftPos + PANEL_WIDTH, topPos, leftPos + PANEL_WIDTH + 1, topPos + imageHeight, PANEL_BORDER);
 
         for (Slot slot : menu.slots) {
-            drawSlotCell(graphics, leftPos + slot.x, topPos + slot.y);
+            drawSlotCell(graphics, leftPos + slot.x - 1, topPos + slot.y - 1);
         }
-    }
-
-    private void drawSlotCell(GuiGraphics graphics, int x, int y) {
-        graphics.fill(x - 1, y - 1, x + 17, y + 17, 0xFF8B8B8B);
-        graphics.fill(x, y, x + 16, y + 16, 0xFF373737);
     }
 
     private void refreshFiltered() {

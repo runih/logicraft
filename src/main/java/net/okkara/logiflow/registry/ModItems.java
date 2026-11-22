@@ -1,11 +1,12 @@
 package net.okkara.logiflow.registry;
 
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.Block;
 import java.util.EnumMap;
 import java.util.Map;
 import net.minecraft.world.item.Item;
-import net.okkara.logiflow.block.pipe.ExtractorTier;
-import net.okkara.logiflow.item.ExtractorPipeItem;
+import net.okkara.logiflow.block.pipe.PipeTier;
+import net.okkara.logiflow.item.TieredPipeItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -27,22 +28,23 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> ROUTING_PIPE = ITEMS.register("routing_pipe",
             () -> new BlockItem(ModBlocks.ROUTING_PIPE.get(), new Item.Properties()));
 
-    public static final DeferredHolder<Item, Item> REQUEST_PIPE = ITEMS.register("request_pipe",
-            () -> new BlockItem(ModBlocks.REQUEST_PIPE.get(), new Item.Properties()));
+    public static final Map<PipeTier, DeferredHolder<Item, Item>> REQUEST_PIPES =
+            registerTieredPipeItems("request_pipe", ModBlocks.REQUEST_PIPES);
 
-    public static final DeferredHolder<Item, Item> SUPPLY_PIPE = ITEMS.register("supply_pipe",
-            () -> new BlockItem(ModBlocks.SUPPLY_PIPE.get(), new Item.Properties()));
+    public static final Map<PipeTier, DeferredHolder<Item, Item>> SUPPLY_PIPES =
+            registerTieredPipeItems("supply_pipe", ModBlocks.SUPPLY_PIPES);
 
-    public static final DeferredHolder<Item, Item> WITHDRAW_PIPE = ITEMS.register("withdraw_pipe",
-            () -> new BlockItem(ModBlocks.WITHDRAW_PIPE.get(), new Item.Properties()));
+    public static final Map<PipeTier, DeferredHolder<Item, Item>> WITHDRAW_PIPES =
+            registerTieredPipeItems("withdraw_pipe", ModBlocks.WITHDRAW_PIPES);
 
-    public static final Map<ExtractorTier, DeferredHolder<Item, Item>> EXTRACTOR_PIPES = registerExtractorPipes();
+    public static final Map<PipeTier, DeferredHolder<Item, Item>> EXTRACTOR_PIPES =
+            registerTieredPipeItems("extractor_pipe", ModBlocks.EXTRACTOR_PIPES);
 
     public static final DeferredHolder<Item, Item> BASIC_PIPE = ITEMS.register("basic_pipe",
             () -> new BlockItem(ModBlocks.BASIC_PIPE.get(), new Item.Properties()));
 
-    public static final DeferredHolder<Item, Item> CRAFTING_PIPE = ITEMS.register("crafting_pipe",
-            () -> new BlockItem(ModBlocks.CRAFTING_PIPE.get(), new Item.Properties()));
+    public static final Map<PipeTier, DeferredHolder<Item, Item>> CRAFTING_PIPES =
+            registerTieredPipeItems("crafting_pipe", ModBlocks.CRAFTING_PIPES);
 
     public static final DeferredHolder<Item, Item> MODULAR_PIPE_MK1 = ITEMS.register("modular_pipe_mk1",
             () -> new BlockItem(ModBlocks.MODULAR_PIPE_MK1.get(), new Item.Properties()));
@@ -62,7 +64,7 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> SUPPLY_MODULE = ITEMS.register("supply_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.SUPPLY));
 
-    public static final Map<ExtractorTier, DeferredHolder<Item, Item>> EXTRACTOR_MODULES = registerExtractorModules();
+    public static final Map<PipeTier, DeferredHolder<Item, Item>> EXTRACTOR_MODULES = registerExtractorModules();
 
     public static final DeferredHolder<Item, Item> BASIC_MODULE = ITEMS.register("basic_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.BASIC));
@@ -106,18 +108,20 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> DEBUG_GOGGLES = ITEMS.register("debug_goggles",
             () -> new DebugGogglesItem(new Item.Properties().durability(200)));
 
-    private static Map<ExtractorTier, DeferredHolder<Item, Item>> registerExtractorPipes() {
-        Map<ExtractorTier, DeferredHolder<Item, Item>> map = new EnumMap<>(ExtractorTier.class);
-        for (ExtractorTier tier : ExtractorTier.values()) {
-            map.put(tier, ITEMS.register(tier.id() + "_extractor_pipe",
-                    () -> new ExtractorPipeItem(ModBlocks.EXTRACTOR_PIPES.get(tier).get(), new Item.Properties(), tier)));
+    /** One {@link TieredPipeItem} per tier of {@code blocks}, registered as {@code <tier>_<roleSuffix>}. */
+    private static Map<PipeTier, DeferredHolder<Item, Item>> registerTieredPipeItems(
+            String roleSuffix, Map<PipeTier, DeferredHolder<Block, Block>> blocks) {
+        Map<PipeTier, DeferredHolder<Item, Item>> map = new EnumMap<>(PipeTier.class);
+        for (PipeTier tier : PipeTier.values()) {
+            map.put(tier, ITEMS.register(tier.id() + "_" + roleSuffix,
+                    () -> new TieredPipeItem(blocks.get(tier).get(), new Item.Properties(), tier)));
         }
         return map;
     }
 
-    private static Map<ExtractorTier, DeferredHolder<Item, Item>> registerExtractorModules() {
-        Map<ExtractorTier, DeferredHolder<Item, Item>> map = new EnumMap<>(ExtractorTier.class);
-        for (ExtractorTier tier : ExtractorTier.values()) {
+    private static Map<PipeTier, DeferredHolder<Item, Item>> registerExtractorModules() {
+        Map<PipeTier, DeferredHolder<Item, Item>> map = new EnumMap<>(PipeTier.class);
+        for (PipeTier tier : PipeTier.values()) {
             map.put(tier, ITEMS.register(tier.id() + "_extractor_module",
                     () -> new PipeModuleItem(new Item.Properties(), tier)));
         }

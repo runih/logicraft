@@ -16,6 +16,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.okkara.logiflow.block.pipe.CraftingPipeBlock;
+import net.okkara.logiflow.block.pipe.PipeTier;
 import net.okkara.logiflow.blockentity.NetworkCraftable;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
@@ -37,7 +39,7 @@ import javax.annotation.Nullable;
  * it's still missing (so an Extractor pipe elsewhere can push ingredients toward it), both driven
  * by {@link #deficitFor} rather than a player-set filter.
  */
-public class CraftingPipeBlockEntity extends PipeBlockEntity implements MenuProvider {
+public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
 
     private static final int TICK_INTERVAL = 10;
 
@@ -56,8 +58,15 @@ public class CraftingPipeBlockEntity extends PipeBlockEntity implements MenuProv
         }
     };
 
+    private final PipeTier tier;
+
     public CraftingPipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CRAFTING_PIPE.get(), pos, state);
+        this.tier = ((CraftingPipeBlock) state.getBlock()).tier();
+    }
+
+    public PipeTier tier() {
+        return tier;
     }
 
     public ItemStackHandler ingredientFilter() {
@@ -142,6 +151,7 @@ public class CraftingPipeBlockEntity extends PipeBlockEntity implements MenuProv
         ensureNetworkMembership();
         recomputeInventoryAttachment();
         updateConnectionStatus();
+        syncLitProperty(CraftingPipeBlock.POWERED, connectionStatus() == 2);
         tickInfoSnapshot(serverLevel);
         if (--tickCooldown > 0) {
             return;

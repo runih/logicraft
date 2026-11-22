@@ -33,11 +33,13 @@ public final class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RequestPipeBlockEntity>> REQUEST_PIPE =
             BLOCK_ENTITY_TYPES.register("request_pipe",
-                    () -> BlockEntityType.Builder.of(RequestPipeBlockEntity::new, ModBlocks.REQUEST_PIPE.get()).build(null));
+                    () -> BlockEntityType.Builder.of(RequestPipeBlockEntity::new,
+                            ModBlocks.REQUEST_PIPES.values().stream().map(h -> h.get()).toArray(Block[]::new)).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SupplyPipeBlockEntity>> SUPPLY_PIPE =
             BLOCK_ENTITY_TYPES.register("supply_pipe",
-                    () -> BlockEntityType.Builder.of(SupplyPipeBlockEntity::new, ModBlocks.SUPPLY_PIPE.get()).build(null));
+                    () -> BlockEntityType.Builder.of(SupplyPipeBlockEntity::new,
+                            ModBlocks.SUPPLY_PIPES.values().stream().map(h -> h.get()).toArray(Block[]::new)).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PowerControllerBlockEntity>> POWER_CONTROLLER =
             BLOCK_ENTITY_TYPES.register("power_controller",
@@ -49,7 +51,8 @@ public final class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WithdrawPipeBlockEntity>> WITHDRAW_PIPE =
             BLOCK_ENTITY_TYPES.register("withdraw_pipe",
-                    () -> BlockEntityType.Builder.of(WithdrawPipeBlockEntity::new, ModBlocks.WITHDRAW_PIPE.get()).build(null));
+                    () -> BlockEntityType.Builder.of(WithdrawPipeBlockEntity::new,
+                            ModBlocks.WITHDRAW_PIPES.values().stream().map(h -> h.get()).toArray(Block[]::new)).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ImprovedCraftingGridBlockEntity>> IMPROVED_CRAFTING_GRID =
             BLOCK_ENTITY_TYPES.register("improved_crafting_grid",
@@ -76,7 +79,8 @@ public final class ModBlockEntities {
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<CraftingPipeBlockEntity>> CRAFTING_PIPE =
             BLOCK_ENTITY_TYPES.register("crafting_pipe",
-                    () -> BlockEntityType.Builder.of(CraftingPipeBlockEntity::new, ModBlocks.CRAFTING_PIPE.get()).build(null));
+                    () -> BlockEntityType.Builder.of(CraftingPipeBlockEntity::new,
+                            ModBlocks.CRAFTING_PIPES.values().stream().map(h -> h.get()).toArray(Block[]::new)).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PipeFabricatorBlockEntity>> PIPE_FABRICATOR =
             BLOCK_ENTITY_TYPES.register("pipe_fabricator",

@@ -4,11 +4,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 
 /**
- * Throughput tiers shared by the Extractor pipes and Extractor modules. Items are sent in small
- * batches rather than one at a time so a fast tier doesn't spawn a carrier entity per item:
+ * Material tiers shared by every functional pipe type except the Basic pipe. Items are sent in
+ * small batches rather than one at a time so a fast tier doesn't spawn a carrier entity per item:
  * {@code batchSize} items every {@code intervalTicks} ticks adds up to {@code itemsPerSecond}.
  */
-public enum ExtractorTier {
+public enum PipeTier {
 
     IRON("iron", 1, 20, 1, 0xCDD0D6),
     GOLD("gold", 16, 5, 4, 0xFAC83C),
@@ -21,7 +21,7 @@ public enum ExtractorTier {
     private final int batchSize;
     private final int color;
 
-    ExtractorTier(String id, int itemsPerSecond, int intervalTicks, int batchSize, int color) {
+    PipeTier(String id, int itemsPerSecond, int intervalTicks, int batchSize, int color) {
         this.id = id;
         this.itemsPerSecond = itemsPerSecond;
         this.intervalTicks = intervalTicks;

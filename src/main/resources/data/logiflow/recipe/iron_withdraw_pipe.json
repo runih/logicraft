@@ -6,7 +6,7 @@
     { "ingredient": { "item": "minecraft:paper" }, "count": 1 }
   ],
   "result": {
-    "id": "logiflow:withdraw_pipe",
+    "id": "logiflow:iron_withdraw_pipe",
     "count": 1
   },
   "rf_cost": 40

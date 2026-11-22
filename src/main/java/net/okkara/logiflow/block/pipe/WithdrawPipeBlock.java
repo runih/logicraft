@@ -27,13 +27,25 @@ import javax.annotation.Nullable;
  * this pipe has one (same single-inventory-side mechanism as Request/Supply), otherwise dropped
  * in the world at this pipe — see {@code PipeItemTransit#complete} for the destination logic.
  */
-public class WithdrawPipeBlock extends PipeBlock {
+public class WithdrawPipeBlock extends RoutingPipeBlock {
 
     public static final BooleanProperty POWERED = BlockStateProperties.LIT;
 
-    public WithdrawPipeBlock(BlockBehaviour.Properties properties) {
+    private final PipeTier tier;
+
+    public WithdrawPipeBlock(BlockBehaviour.Properties properties, PipeTier tier) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(POWERED, false).setValue(SOCKET, Socket.NONE).setValue(SOCKET_EXTENDED, false));
+        this.tier = tier;
+        registerDefaultState(defaultBlockState().setValue(POWERED, false));
+    }
+
+    public PipeTier tier() {
+        return tier;
+    }
+
+    @Override
+    public String facadeModelPrefix() {
+        return "withdraw_pipe";
     }
 
     @Override
@@ -47,9 +59,20 @@ public class WithdrawPipeBlock extends PipeBlock {
     }
 
     @Override
+    public boolean supportsPriority() {
+        return true;
+    }
+
+    /**
+     * Bypasses Connection/Routing's own rendering-only properties — see {@link
+     * PipeBlock#addCoreStateProperties}. The socket facade is block-entity-driven, not a
+     * blockstate property — see {@link net.okkara.logiflow.client.PowerConduitRenderer} — to
+     * avoid multiplying this block's state count across all four tiers.
+     */
+    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder);
-        builder.add(POWERED, SOCKET, SOCKET_EXTENDED);
+        addCoreStateProperties(builder);
+        builder.add(POWERED);
     }
 
     @Nullable
@@ -68,7 +91,7 @@ public class WithdrawPipeBlock extends PipeBlock {
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        InteractionResult priorityResult = super.useWithoutItem(state, level, pos, player, hit);
+        InteractionResult priorityResult = tryPriorityCycle(state, level, pos, player);
         if (priorityResult != InteractionResult.PASS) {
             return priorityResult;
         }

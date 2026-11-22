@@ -166,6 +166,14 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private boolean awaitingItems;
     private long collectDueTick;
 
+    /**
+     * Game time a network- or drop-triggered craft currently animating will actually complete at,
+     * or {@code -1} if none is in progress — same idea as {@link #collectDueTick}, but for a craft
+     * nobody right-clicked for. Set by {@link #startAutoCraftAnimation}, consumed by {@link
+     * #serverTick}; see {@link #finishAutoCraft} for why the grid is only touched once this is due.
+     */
+    private long pendingAutoCraftDueTick = -1;
+
     public AutocrafterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.AUTOCRAFTER.get(), pos, state);
     }
@@ -453,7 +461,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
     }
 
-    /** Only does anything in {@code DROP} mode: crafts by itself every {@value #DROP_INTERVAL_TICKS} ticks. */
+    /** Only does anything in {@code DROP} mode: starts the creation animation by itself every {@value #DROP_INTERVAL_TICKS} ticks; the craft itself happens when it finishes ({@link #finishAutoCraft}). */
     public void serverTick() {
         if (pendingCollector != null && level instanceof ServerLevel pendingLevel) {
             if (awaitingItems) {
@@ -462,6 +470,12 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
                 finishManualCollect(pendingLevel);
             }
         }
+        if (level instanceof ServerLevel serverLevel && pendingAutoCraftDueTick >= 0) {
+            if (serverLevel.getGameTime() >= pendingAutoCraftDueTick) {
+                finishAutoCraft(serverLevel);
+            }
+            return;
+        }
         if (outputMode != AutocrafterOutputMode.DROP || !locked || !(level instanceof ServerLevel serverLevel)) {
             return;
         }
@@ -469,14 +483,10 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
             return;
         }
         dropCooldown = DROP_INTERVAL_TICKS;
-        ItemStack result = matchCurrentGrid();
-        if (result.isEmpty()) {
+        if (matchCurrentGrid().isEmpty()) {
             return;
         }
-        consumeGrid();
-        dropBelow(serverLevel, result);
-        lastCraftGameTime = serverLevel.getGameTime();
-        syncToClients();
+        startAutoCraftAnimation(serverLevel);
     }
 
     /**
@@ -501,16 +511,18 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     /**
      * Only ever reached externally (see {@link #autoCraftTick}) — this block never calls it on its
-     * own. Checked *before* consuming anything: the output buffer is where a result normally lands
-     * (see {@link #ejectResult}) and almost always has room, but if it's backed up — the previous
-     * result hasn't been collected yet — this also checks whether the network itself currently has
-     * anywhere else willing to take the whole result (a Request/Withdraw pipe's outstanding want,
-     * or a Basic pipe). If neither does, the craft is held off entirely rather than consuming
-     * ingredients for a result that would have nowhere to go — this block never drops anything into
-     * a hopper or the world on its own.
+     * own. Checked *before* starting the animation: the output buffer is where a result normally
+     * lands (see {@link #ejectResult}) and almost always has room, but if it's backed up — the
+     * previous result hasn't been collected yet — this also checks whether the network itself
+     * currently has anywhere else willing to take the whole result (a Request/Withdraw pipe's
+     * outstanding want, or a Basic pipe). If neither does, the craft is held off entirely rather
+     * than starting an animation for a result that would have nowhere to go once it finished — this
+     * block never drops anything into a hopper or the world on its own. A no-op while a previous
+     * auto-craft is still animating, so repeated calls (this runs inside {@code
+     * PipeTransferLogic#tryCraftOnDemand}'s own loop) don't restart or stack the wait.
      */
     private void tryAutoCraft() {
-        if (!locked || !(level instanceof ServerLevel serverLevel)) {
+        if (!locked || pendingAutoCraftDueTick >= 0 || !(level instanceof ServerLevel serverLevel)) {
             return;
         }
         ItemStack result = matchCurrentGrid();
@@ -520,10 +532,41 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (!outputBuffer.insertItem(0, result, true).isEmpty() && !hasNetworkRoomFor(serverLevel, result)) {
             return;
         }
+        startAutoCraftAnimation(serverLevel);
+    }
+
+    /** Starts the creation animation for a network- or drop-triggered craft; the craft itself happens when it finishes ({@link #finishAutoCraft}). */
+    private void startAutoCraftAnimation(ServerLevel serverLevel) {
+        pendingAutoCraftDueTick = serverLevel.getGameTime() + COLLECT_ANIMATION_TICKS;
+        lastCraftGameTime = serverLevel.getGameTime();
+        syncToClients();
+    }
+
+    /**
+     * Re-checks the grid and, for Network mode, the delivery room — both may have changed during
+     * the wait — then crafts and sends the result on its way: dropped below in {@code DROP} mode,
+     * or through {@link #ejectResult} otherwise. A no-op, quietly abandoning the animation, if
+     * either check now fails; the next {@link #tryAutoCraft}/{@link #serverTick} call starts a
+     * fresh one once conditions are right again.
+     */
+    private void finishAutoCraft(ServerLevel serverLevel) {
+        pendingAutoCraftDueTick = -1;
+        ItemStack result = matchCurrentGrid();
+        if (result.isEmpty()) {
+            return;
+        }
+        if (outputMode == AutocrafterOutputMode.DROP) {
+            consumeGrid();
+            dropBelow(serverLevel, result);
+            syncToClients();
+            return;
+        }
+        if (!outputBuffer.insertItem(0, result, true).isEmpty() && !hasNetworkRoomFor(serverLevel, result)) {
+            return;
+        }
         consumeGrid();
         producedTotal += result.getCount();
         ejectResult(serverLevel, result);
-        lastCraftGameTime = serverLevel.getGameTime();
         syncToClients();
     }
 

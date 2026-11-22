@@ -12,6 +12,8 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.okkara.logiflow.blockentity.pipe.ExtractorPipeBlockEntity;
 import net.okkara.logiflow.registry.ModBlockEntities;
@@ -23,26 +25,38 @@ import javax.annotation.Nullable;
  * counterpart to the Supply pipe's passive "available to be pulled" role. Routes what it takes to
  * whichever Request pipe currently has an unmet deficit for that item, or, if nothing wants it, to
  * a Basic pipe's attached inventory as a catch-all. How fast it does so depends on its
- * {@link ExtractorTier}: each tier is its own registered block.
+ * {@link PipeTier}: each tier is its own registered block. The socket facade and per-arm
+ * link-diode are block-entity-driven, not blockstate properties — see {@link
+ * net.okkara.logiflow.client.PowerConduitRenderer} — to avoid multiplying this block's state count
+ * by another 42x across all four tiers. {@link #POWERED} is the one cheap boolean kept in
+ * blockstate, purely because light emission can only ever read blockstate.
  */
-public class ExtractorPipeBlock extends PipeBlock {
+public class ExtractorPipeBlock extends RoutingPipeBlock {
 
-    private final ExtractorTier tier;
+    public static final BooleanProperty POWERED = BlockStateProperties.LIT;
 
-    public ExtractorPipeBlock(BlockBehaviour.Properties properties, ExtractorTier tier) {
+    private final PipeTier tier;
+
+    public ExtractorPipeBlock(BlockBehaviour.Properties properties, PipeTier tier) {
         super(properties);
         this.tier = tier;
-        registerDefaultState(defaultBlockState().setValue(CONNECTION_STATUS, 0).setValue(SOCKET, Socket.NONE).setValue(SOCKET_EXTENDED, false));
+        registerDefaultState(defaultBlockState().setValue(POWERED, false));
     }
 
-    public ExtractorTier tier() {
+    public PipeTier tier() {
         return tier;
     }
 
     @Override
+    public String facadeModelPrefix() {
+        return "extractor_pipe";
+    }
+
+    /** Bypasses Connection/Routing's own rendering-only properties — see {@link PipeBlock#addCoreStateProperties}. */
+    @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        super.createBlockStateDefinition(builder);
-        builder.add(CONNECTION_STATUS, SOCKET, SOCKET_EXTENDED);
+        addCoreStateProperties(builder);
+        builder.add(POWERED);
     }
 
     @Override
@@ -53,6 +67,11 @@ public class ExtractorPipeBlock extends PipeBlock {
     @Override
     public boolean supportsControllerAttachment() {
         return false;
+    }
+
+    @Override
+    public boolean supportsPriority() {
+        return true;
     }
 
     @Nullable
@@ -71,7 +90,7 @@ public class ExtractorPipeBlock extends PipeBlock {
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        InteractionResult priorityResult = super.useWithoutItem(state, level, pos, player, hit);
+        InteractionResult priorityResult = tryPriorityCycle(state, level, pos, player);
         if (priorityResult != InteractionResult.PASS) {
             return priorityResult;
         }

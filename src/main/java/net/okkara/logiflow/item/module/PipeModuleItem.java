@@ -5,7 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
-import net.okkara.logiflow.block.pipe.ExtractorTier;
+import net.okkara.logiflow.block.pipe.PipeTier;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -16,18 +16,18 @@ public class PipeModuleItem extends Item {
 
     private final ModuleType type;
     @Nullable
-    private final ExtractorTier extractorTier;
+    private final PipeTier extractorTier;
 
     public PipeModuleItem(Properties properties, ModuleType type) {
         this(properties, type, null);
     }
 
     /** An Extractor module of a specific throughput tier. */
-    public PipeModuleItem(Properties properties, ExtractorTier extractorTier) {
+    public PipeModuleItem(Properties properties, PipeTier extractorTier) {
         this(properties, ModuleType.EXTRACTOR, extractorTier);
     }
 
-    private PipeModuleItem(Properties properties, ModuleType type, @Nullable ExtractorTier extractorTier) {
+    private PipeModuleItem(Properties properties, ModuleType type, @Nullable PipeTier extractorTier) {
         super(properties);
         this.type = type;
         this.extractorTier = extractorTier;
@@ -39,7 +39,7 @@ public class PipeModuleItem extends Item {
 
     /** Only set on Extractor modules. */
     @Nullable
-    public ExtractorTier extractorTier() {
+    public PipeTier extractorTier() {
         return extractorTier;
     }
 

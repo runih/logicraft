@@ -1,10 +1,8 @@
 package net.okkara.logiflow.client.screen;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.core.component.DataComponents;
@@ -14,7 +12,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logiflow.logistics.NetworkRecipe;
 import net.okkara.logiflow.menu.WithdrawCapableMenu;
 import net.okkara.logiflow.menu.WithdrawPipeMenu;
-import net.okkara.logiflow.network.AdjustPriorityPacket;
 import net.okkara.logiflow.network.WithdrawRequestPacket;
 
 import javax.annotation.Nullable;
@@ -22,14 +19,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * No background texture — the whole panel is hand-drawn with flat fills, since this isn't a fixed
- * slot layout a vanilla GUI atlas would already cover. A searchable grid of everything the
- * network's Supply pipes hold sits above the player's own inventory; clicking an entry selects it,
- * then a quantity box and a Withdraw button send a request for that many. A second panel to the
- * right shows the routing table/priority/pass-through-counter every "smart" pipe now has — same
- * panel {@link PipeInfoScreen} uses on its own; see {@link PipeInfoPanelRenderer}.
+ * A searchable grid of everything the network's Supply pipes hold sits above the player's own
+ * inventory; clicking an entry selects it, then a quantity box and a Withdraw button send a
+ * request for that many. A second panel to the right shows the Power Upgrade slot every pipe
+ * built on Routing now has, plus the routing table/priority/pass-through-counter panel.
  */
-public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu> {
+public class WithdrawPipeScreen extends RoutingPipeScreen<WithdrawPipeMenu> {
 
     private static final int GRID_COLS = 8;
     private static final int GRID_ROWS = 4;
@@ -41,10 +36,12 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
     private static final int PANEL_GAP = 8;
     private static final int INFO_PANEL_WIDTH = 160;
 
-    private static final int PANEL_BG = 0xC0101010;
-    private static final int PANEL_BORDER = 0xFF3A3A3A;
     private static final int CELL_BG = 0xFF2A2A2A;
     private static final int CELL_SELECTED = 0xFF4A6A3A;
+
+    private static final int UPGRADE_SLOT_X = 8;
+    private static final int UPGRADE_SLOT_Y = 8;
+    private static final int ROUTING_CONTROLS_Y = 36;
 
     private EditBox searchBox;
     private EditBox quantityBox;
@@ -94,24 +91,7 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
                 .build());
 
         int panelX = leftPos + BASE_WIDTH + PANEL_GAP;
-        addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.pipe_info.view_routing_table"), btn -> openRoutingTable())
-                .bounds(panelX + 8, topPos + 8, 144, 16)
-                .build());
-
-        addRenderableWidget(Button.builder(Component.literal("-"), btn -> adjustPriority(-1))
-                .bounds(panelX + 8, topPos + 32, 16, 16)
-                .build());
-        addRenderableWidget(Button.builder(Component.literal("+"), btn -> adjustPriority(1))
-                .bounds(panelX + 100, topPos + 32, 16, 16)
-                .build());
-    }
-
-    private void openRoutingTable() {
-        Minecraft.getInstance().setScreen(new RoutingTableScreen(this, menu.routingTable()));
-    }
-
-    private void adjustPriority(int delta) {
-        PacketDistributor.sendToServer(new AdjustPriorityPacket(menu.pipePos(), delta));
+        addRoutingControls(panelX + 8, topPos + ROUTING_CONTROLS_Y);
     }
 
     private Component recipesToggleLabel() {
@@ -134,9 +114,9 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
         } else {
             renderGrid(graphics, mouseX, mouseY);
         }
-        int panelX = leftPos + BASE_WIDTH + PANEL_GAP + 8;
-        PipeInfoPanelRenderer.renderPriorityLabel(graphics, font, panelX, topPos + 36, menu.priority());
-        PipeInfoPanelRenderer.renderItemsRouted(graphics, font, panelX, topPos + 52, menu.itemsRouted());
+        int panelX = leftPos + BASE_WIDTH + PANEL_GAP;
+        renderUpgradeSlotLabel(graphics, panelX + UPGRADE_SLOT_X, topPos + UPGRADE_SLOT_Y);
+        renderRoutingLabels(graphics, panelX + 8, topPos + ROUTING_CONTROLS_Y);
     }
 
     private void renderRecipes(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -159,18 +139,11 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-        graphics.fill(leftPos, topPos, leftPos + BASE_WIDTH, topPos + imageHeight, PANEL_BG);
-        graphics.fill(leftPos, topPos, leftPos + BASE_WIDTH, topPos + 1, PANEL_BORDER);
-        graphics.fill(leftPos, topPos + imageHeight - 1, leftPos + BASE_WIDTH, topPos + imageHeight, PANEL_BORDER);
-        graphics.fill(leftPos, topPos, leftPos + 1, topPos + imageHeight, PANEL_BORDER);
-        graphics.fill(leftPos + BASE_WIDTH - 1, topPos, leftPos + BASE_WIDTH, topPos + imageHeight, PANEL_BORDER);
+        fillPanel(graphics, leftPos, topPos, BASE_WIDTH, imageHeight);
 
         int panelX = leftPos + BASE_WIDTH + PANEL_GAP;
-        graphics.fill(panelX, topPos, panelX + INFO_PANEL_WIDTH, topPos + imageHeight, PANEL_BG);
-        graphics.fill(panelX, topPos, panelX + INFO_PANEL_WIDTH, topPos + 1, PANEL_BORDER);
-        graphics.fill(panelX, topPos + imageHeight - 1, panelX + INFO_PANEL_WIDTH, topPos + imageHeight, PANEL_BORDER);
-        graphics.fill(panelX, topPos, panelX + 1, topPos + imageHeight, PANEL_BORDER);
-        graphics.fill(panelX + INFO_PANEL_WIDTH - 1, topPos, panelX + INFO_PANEL_WIDTH, topPos + imageHeight, PANEL_BORDER);
+        fillPanel(graphics, panelX, topPos, INFO_PANEL_WIDTH, imageHeight);
+        drawUpgradeSlotCell(graphics, panelX + UPGRADE_SLOT_X, topPos + UPGRADE_SLOT_Y);
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
@@ -180,11 +153,6 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
         for (int col = 0; col < 9; col++) {
             drawSlotCell(graphics, leftPos + 8 + col * 18, topPos + 198);
         }
-    }
-
-    private void drawSlotCell(GuiGraphics graphics, int x, int y) {
-        graphics.fill(x, y, x + 18, y + 18, 0xFF8B8B8B);
-        graphics.fill(x + 1, y + 1, x + 17, y + 17, 0xFF373737);
     }
 
     private void refreshFiltered() {
@@ -258,11 +226,11 @@ public class WithdrawPipeScreen extends AbstractContainerScreen<WithdrawPipeMenu
     }
 
     /**
-     * {@link AbstractContainerScreen#mouseClicked} always returns true once its own slot-click
-     * handling runs — even for a click that hit no real {@code Slot} at all — so checking it
-     * first and only handling the grid on a {@code false} result never actually reached the grid.
-     * Hit-test the grid first instead, and only defer to {@code super} (widgets, real slots, the
-     * player inventory) for clicks outside it.
+     * {@link net.minecraft.client.gui.screens.inventory.AbstractContainerScreen#mouseClicked}
+     * always returns true once its own slot-click handling runs — even for a click that hit no
+     * real {@code Slot} at all — so checking it first and only handling the grid on a {@code
+     * false} result never actually reached the grid. Hit-test the grid first instead, and only
+     * defer to {@code super} (widgets, real slots, the player inventory) for clicks outside it.
      */
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {

@@ -12,6 +12,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.okkara.logiflow.block.pipe.PipeBlock;
+import net.okkara.logiflow.block.pipe.PipeTier;
+import net.okkara.logiflow.block.pipe.SupplyPipeBlock;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
 import net.okkara.logiflow.menu.PipeInfoMenu;
 import net.okkara.logiflow.registry.ModBlockEntities;
@@ -32,18 +34,25 @@ import java.util.Set;
  * other pipe type — giving every attached side its own facade needs a renderer driven by block
  * entity data, not more block-state properties; see {@link net.okkara.logiflow.block.pipe.SupplyPipeBlock}.
  */
-public class SupplyPipeBlockEntity extends PipeBlockEntity implements MenuProvider {
+public class SupplyPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
 
     private final Set<Direction> inventorySides = EnumSet.noneOf(Direction.class);
+    private final PipeTier tier;
 
     public SupplyPipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.SUPPLY_PIPE.get(), pos, state);
+        this.tier = ((SupplyPipeBlock) state.getBlock()).tier();
+    }
+
+    public PipeTier tier() {
+        return tier;
     }
 
     public void tick() {
         ensureNetworkMembership();
         recomputeInventoryAttachment();
         updateConnectionStatus();
+        syncLitProperty(SupplyPipeBlock.POWERED, connectionStatus() == 2);
         if (level instanceof ServerLevel serverLevel) {
             tickInfoSnapshot(serverLevel);
         }
@@ -83,11 +92,12 @@ public class SupplyPipeBlockEntity extends PipeBlockEntity implements MenuProvid
         inventorySides.addAll(found);
 
         Direction facade = found.isEmpty() ? null : found.iterator().next();
-        BlockState state = getBlockState();
-        PipeBlock.Socket socket = PipeBlock.Socket.fromDirection(facade);
         boolean extended = facade != null && PipeBlock.neighborIsInset(level, worldPosition.relative(facade), facade.getOpposite());
-        if (state.getValue(PipeBlock.SOCKET) != socket || state.getValue(PipeBlock.SOCKET_EXTENDED) != extended) {
-            level.setBlockAndUpdate(worldPosition, state.setValue(PipeBlock.SOCKET, socket).setValue(PipeBlock.SOCKET_EXTENDED, extended));
+        if (inventorySide != facade || extended != socketExtended) {
+            inventorySide = facade;
+            socketExtended = extended;
+            setChanged();
+            syncToClients();
         }
 
         if (level instanceof ServerLevel serverLevel) {

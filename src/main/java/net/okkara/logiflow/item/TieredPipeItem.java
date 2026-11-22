@@ -5,16 +5,16 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.block.Block;
-import net.okkara.logiflow.block.pipe.ExtractorTier;
+import net.okkara.logiflow.block.pipe.PipeTier;
 
 import java.util.List;
 
-/** The item form of a tiered Extractor pipe: same as a plain block item, plus its throughput in the tooltip. */
-public class ExtractorPipeItem extends BlockItem {
+/** The item form of any tiered pipe: same as a plain block item, plus its throughput in the tooltip. */
+public class TieredPipeItem extends BlockItem {
 
-    private final ExtractorTier tier;
+    private final PipeTier tier;
 
-    public ExtractorPipeItem(Block block, Properties properties, ExtractorTier tier) {
+    public TieredPipeItem(Block block, Properties properties, PipeTier tier) {
         super(block, properties);
         this.tier = tier;
     }

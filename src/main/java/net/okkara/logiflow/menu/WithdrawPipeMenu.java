@@ -4,52 +4,41 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
 import net.okkara.logiflow.logistics.NetworkRecipe;
-import net.okkara.logiflow.logistics.RouteEntry;
 import net.okkara.logiflow.registry.ModMenus;
 
 import java.util.List;
 
 /**
- * No real item slots — this is a browse-and-withdraw terminal, not something you drag items
- * through. The player inventory below it is shown purely for reference. The searchable item list
- * itself lives client-side only, pushed by {@link WithdrawPipeBlockEntity#sendInventorySnapshot}
- * and read by the screen, since it has no fixed slot count to model as real {@link Slot}s.
+ * The Power Upgrade slot every pipe built on Routing has (see {@link RoutingPipeMenu}), then the
+ * player inventory shown purely for reference — this is a browse-and-withdraw terminal, not
+ * something you drag items through otherwise. The searchable item list itself lives client-side
+ * only, pushed by {@link WithdrawPipeBlockEntity#sendInventorySnapshot} and read by the screen,
+ * since it has no fixed slot count to model as real {@link Slot}s.
  */
-public class WithdrawPipeMenu extends AbstractContainerMenu implements WithdrawCapableMenu, PipeInfoCapableMenu {
+public class WithdrawPipeMenu extends RoutingPipeMenu implements WithdrawCapableMenu {
+
+    private static final int UPGRADE_SLOT = 0;
+    private static final int PLAYER_INV_START = 1;
+    private static final int PLAYER_INV_END = PLAYER_INV_START + 27;
+    private static final int HOTBAR_END = PLAYER_INV_END + 9;
 
     private final BlockPos pipePos;
-    private final WithdrawPipeBlockEntity pipeBlockEntity;
     private List<ItemStack> networkInventory = List.of();
     private List<NetworkRecipe> networkRecipes = List.of();
-    private int priority;
-    private int itemsRouted;
-    private List<RouteEntry> routingTable = List.of();
 
     public WithdrawPipeMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, resolvePipe(playerInventory, extraData.readBlockPos()));
     }
 
     public WithdrawPipeMenu(int containerId, Inventory playerInventory, WithdrawPipeBlockEntity pipeBlockEntity) {
-        super(ModMenus.WITHDRAW_PIPE.get(), containerId);
+        super(ModMenus.WITHDRAW_PIPE.get(), containerId, pipeBlockEntity);
         this.pipePos = pipeBlockEntity.getBlockPos();
-        this.pipeBlockEntity = pipeBlockEntity;
-        this.priority = pipeBlockEntity.priority();
-        this.itemsRouted = pipeBlockEntity.itemsRouted();
-
-        for (int row = 0; row < 3; row++) {
-            for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, 140 + row * 18));
-            }
-        }
-        for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(playerInventory, col, 8 + col * 18, 198));
-        }
+        addUpgradeSlot(8, 80);
+        addPlayerInventory(playerInventory, 140);
     }
 
     private static WithdrawPipeBlockEntity resolvePipe(Inventory inventory, BlockPos pos) {
@@ -57,10 +46,6 @@ public class WithdrawPipeMenu extends AbstractContainerMenu implements WithdrawC
             return pipe;
         }
         throw new IllegalStateException("No WithdrawPipeBlockEntity at " + pos);
-    }
-
-    public BlockPos pipePos() {
-        return pipePos;
     }
 
     @Override
@@ -88,36 +73,26 @@ public class WithdrawPipeMenu extends AbstractContainerMenu implements WithdrawC
         return networkRecipes;
     }
 
-    @Override
-    public void setPipeInfo(int priority, int itemsRouted, List<RouteEntry> routingTable) {
-        this.priority = priority;
-        this.itemsRouted = itemsRouted;
-        this.routingTable = routingTable;
-    }
-
-    @Override
-    public int priority() {
-        return priority;
-    }
-
-    @Override
-    public int itemsRouted() {
-        return itemsRouted;
-    }
-
-    @Override
-    public List<RouteEntry> routingTable() {
-        return routingTable;
-    }
-
+    /** Shift-clicking the Power Upgrade moves it to the player's inventory; nothing else here is draggable. */
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        return ItemStack.EMPTY;
-    }
-
-    @Override
-    public boolean stillValid(Player player) {
-        return stillValid(ContainerLevelAccess.create(pipeBlockEntity.getLevel(), pipeBlockEntity.getBlockPos()),
-                player, pipeBlockEntity.getBlockState().getBlock());
+        if (index != UPGRADE_SLOT) {
+            return ItemStack.EMPTY;
+        }
+        Slot slot = slots.get(index);
+        if (!slot.hasItem()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = slot.getItem();
+        ItemStack original = stack.copy();
+        if (!moveItemStackTo(stack, PLAYER_INV_START, HOTBAR_END, true)) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        return original;
     }
 }
