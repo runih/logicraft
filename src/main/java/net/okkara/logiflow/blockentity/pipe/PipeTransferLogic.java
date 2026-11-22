@@ -1,6 +1,8 @@
 package net.okkara.logiflow.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -39,14 +41,19 @@ public final class PipeTransferLogic {
         if (deficit <= 0 || !network.hasPowerAt(requesterPipePos) || !network.tryConsumeEnergy(LogiFlowConfig.transferCostRF())) {
             return false;
         }
+        // Takes the whole shortfall in one go, drawing on further slots and supply pipes when a
+        // single stack doesn't cover it, so a multi-item need isn't trickled in a stack at a time.
+        int remaining = deficit;
         for (BlockPos supplyPos : network.supplyEndpointsNear(requesterPipePos)) {
             IItemHandler supplyInventory = network.inventoryAt(supplyPos);
-            if (supplyInventory != null
-                    && tryMoveMatchingStack(supplyInventory, requesterInventory, template, deficit, supplyPos, requesterPipePos, network)) {
-                return true;
+            if (supplyInventory != null) {
+                remaining -= moveMatching(supplyInventory, requesterInventory, template, remaining, supplyPos, requesterPipePos, network);
+                if (remaining <= 0) {
+                    break;
+                }
             }
         }
-        return false;
+        return remaining < deficit;
     }
 
     /**
@@ -196,18 +203,17 @@ public final class PipeTransferLogic {
         return count;
     }
 
-    private static boolean tryMoveMatchingStack(IItemHandler from, IItemHandler to, ItemStack template, int maxItems,
-                                                 BlockPos fromPos, BlockPos toPos, LogisticsNetwork network) {
-        for (int slot = 0; slot < from.getSlots(); slot++) {
+    private static int moveMatching(IItemHandler from, IItemHandler to, ItemStack template, int maxItems,
+                                     BlockPos fromPos, BlockPos toPos, LogisticsNetwork network) {
+        int moved = 0;
+        for (int slot = 0; slot < from.getSlots() && moved < maxItems; slot++) {
             ItemStack existing = from.getStackInSlot(slot);
             if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, template)) {
                 continue;
             }
-            if (moveFromSlot(from, to, slot, maxItems, fromPos, toPos, network) > 0) {
-                return true;
-            }
+            moved += moveFromSlot(from, to, slot, maxItems - moved, fromPos, toPos, network);
         }
-        return false;
+        return moved;
     }
 
     /**
@@ -300,30 +306,68 @@ public final class PipeTransferLogic {
         if (craftable == null) {
             return false;
         }
+        if (craftable.keepsGridStocked()) {
+            keepGridStocked(pipePos, craftable, network);
+            return false;
+        }
         ItemStack product = craftable.displayedResult();
         if (product.isEmpty()) {
             return false;
         }
-        int demand = totalOutstandingDemand(product, network);
-        if (demand <= 0) {
-            return false;
+        long now = network.gameTime();
+        // Something outside the crafters wants this: plan the whole chain behind it now, so every
+        // crafter upstream starts building and buffering its share right away.
+        // Delivering first keeps the plan's stock figures valid for the rest of this call.
+        if (totalOutstandingDemand(product, network, false) > 0) {
+            deliverFinished(pipePos, craftable, product, network);
+        }
+        int externalDemand = totalOutstandingDemand(product, network, false);
+        if (externalDemand > 0) {
+            CraftingPlanner.plan(network, product.getItem(), externalDemand).apply(pipePos, now);
+        }
+        if (externalDemand <= 0) {
+            // Nobody outside wants it any more: drop every standing order this pipe placed, here
+            // and upstream, before working out the target, or a stale one would be mistaken for
+            // fresh demand and built again.
+            for (BlockPos pos : network.pipePositions()) {
+                if (network.blockEntityAt(pos) instanceof PipeBlockEntity other && other.networkCraftable() != null) {
+                    other.networkCraftable().setPlannedOutput(pipePos, 0, 0);
+                }
+            }
         }
         int stock = countNetworkStock(product, network);
+        int demand = totalOutstandingDemand(product, network, true);
+        int toBuild = Math.max(demand - stock, craftable.plannedOutput(now));
+        if (toBuild <= 0) {
+            if (craftable.plannedOutput(now) <= 0) {
+                // Nothing wants it any more: whatever ingredients are still staged go back into
+                // the network like an Extractor's, but only where something will take them.
+                tryPush(craftable.returnableIngredients(), pipePos, network, 64);
+                if (craftable.usesPipeBuffer() && network.blockEntityAt(pipePos) instanceof PipeBlockEntity pipe) {
+                    tryPush(pipe.craftBuffer(), pipePos, network, 64);
+                }
+            }
+            return false;
+        }
+        if (craftable.plannedOutput(now) <= 0) {
+            // Wanted by another crafter rather than from outside: switch it on for the build.
+            craftable.setPlannedOutput(pipePos, toBuild, now + CraftingPlanner.PLAN_TTL_TICKS);
+        }
         boolean craftedAnything = false;
         int guard = 64;
-        while (stock < demand && guard-- > 0) {
-            boolean pulled = false;
-            for (Map.Entry<Item, Integer> entry : craftable.pendingIngredientNeed().entrySet()) {
-                ItemStack ingredientTemplate = new ItemStack(entry.getKey(), entry.getValue());
-                pulled |= tryPullMatching(ingredientTemplate, craftable.ingredientInputHandler(), pipePos, network);
-            }
+        while (toBuild > 0 && guard-- > 0) {
+            boolean fed = feedGridFromBuffer(pipePos, craftable, network);
+            boolean pulled = pullPendingIngredients(pipePos, craftable, network);
+            pulled |= prefetchIngredients(pipePos, craftable, network, toBuild);
             craftable.autoCraftTick();
             int newStock = countNetworkStock(product, network);
-            if (newStock > stock) {
+            int newToBuild = Math.max(demand - newStock, craftable.plannedOutput(now));
+            if (newStock > stock || newToBuild < toBuild) {
                 craftedAnything = true;
             }
-            boolean progressed = pulled || newStock > stock;
+            boolean progressed = fed || pulled || newStock > stock || newToBuild < toBuild;
             stock = newStock;
+            toBuild = newToBuild;
             if (!progressed) {
                 break;
             }
@@ -332,16 +376,148 @@ public final class PipeTransferLogic {
     }
 
     /**
+     * Sends finished product sitting in the crafter's done buffer straight to whichever
+     * outside request still lacks it, so the last items of an order never depend on the requester
+     * managing to pull them. What's already in flight is subtracted by {@code deficitFor}.
+     */
+    private static void deliverFinished(BlockPos pipePos, NetworkCraftable craftable, ItemStack product, LogisticsNetwork network) {
+        IItemHandler output = craftable.outputInventory();
+        if (output == null || countMatching(output, product) <= 0 || !network.hasPowerAt(pipePos)) {
+            return;
+        }
+        for (BlockPos requestPos : network.requestEndpointsNear(pipePos)) {
+            if (!(network.blockEntityAt(requestPos) instanceof PipeBlockEntity requestPipe) || requestPipe.networkCraftable() != null) {
+                continue;
+            }
+            int deficit = requestPipe.deficitFor(product, network);
+            IItemHandler destination = network.inventoryAt(requestPos);
+            if (deficit <= 0 || destination == null || !network.tryConsumeEnergy(LogiFlowConfig.transferCostRF())) {
+                continue;
+            }
+            moveMatching(output, destination, product, deficit, pipePos, requestPos, network);
+            if (countMatching(output, product) <= 0) {
+                return;
+            }
+        }
+    }
+
+    /**
+     * Keeps a crafter that {@link NetworkCraftable#keepsGridStocked} (an Autocrafter in Collect or
+     * Drop mode) loaded with everything its pattern needs, ready for whatever triggers the craft:
+     * plans everything it's missing (other crafters' products included), orders the whole chain at
+     * once and pulls whatever's already available. If a player is waiting on it and the network
+     * can't supply something with nothing on its way, that wait is failed with the reason;
+     * otherwise the crafter itself finishes it once the grid is complete. Never crafts itself.
+     */
+    private static void keepGridStocked(BlockPos pipePos, NetworkCraftable craftable, LogisticsNetwork network) {
+        CraftingPlanner.Plan plan = CraftingPlanner.planCrafts(network, pipePos, craftable, 1);
+        plan.apply(pipePos, network.gameTime());
+        Map<Item, Integer> pending = craftable.pendingIngredientNeed();
+        if (pending.isEmpty()) {
+            return;
+        }
+        boolean activity = pullPendingIngredients(pipePos, craftable, network);
+        for (Item item : pending.keySet()) {
+            activity |= network.countInFlightTo(pipePos, new ItemStack(item)) > 0;
+        }
+        if (activity) {
+            return;
+        }
+        if (!plan.missing().isEmpty()) {
+            MutableComponent list = Component.empty();
+            for (Map.Entry<Item, Integer> entry : plan.missing().entrySet()) {
+                if (!list.getSiblings().isEmpty()) {
+                    list.append(", ");
+                }
+                list.append(entry.getValue() + "x ").append(entry.getKey().getDescription());
+            }
+            craftable.failManualRequest(Component.translatable("message.logiflow.autocrafter.missing", list));
+        } else if (!plan.hasUpstream(pipePos)) {
+            craftable.failManualRequest(Component.translatable("message.logiflow.autocrafter.unavailable"));
+        }
+    }
+
+    /** Moves what the grid is missing out of the pipe's ingredient buffer into the grid itself. */
+    private static boolean feedGridFromBuffer(BlockPos pipePos, NetworkCraftable craftable, LogisticsNetwork network) {
+        if (!craftable.usesPipeBuffer() || !(network.blockEntityAt(pipePos) instanceof PipeBlockEntity pipe)) {
+            return false;
+        }
+        Map<Item, Integer> need = craftable.pendingIngredientNeed();
+        if (need.isEmpty()) {
+            return false;
+        }
+        IItemHandler grid = craftable.ingredientInputHandler();
+        IItemHandler buffer = pipe.craftBuffer();
+        boolean moved = false;
+        for (int slot = 0; slot < buffer.getSlots(); slot++) {
+            ItemStack stack = buffer.getStackInSlot(slot);
+            if (stack.isEmpty() || !need.containsKey(stack.getItem())) {
+                continue;
+            }
+            ItemStack probe = buffer.extractItem(slot, 9, true);
+            int accepted = probe.getCount() - ItemHandlerHelper.insertItemStacked(grid, probe, true).getCount();
+            if (accepted > 0) {
+                ItemHandlerHelper.insertItemStacked(grid, buffer.extractItem(slot, accepted, false), false);
+                moved = true;
+            }
+        }
+        return moved;
+    }
+
+    /**
+     * Orders ingredients for every craft still to do ({@code itemsWanted} of the result) into the
+     * pipe's buffer at once, as far as there's room, so later crafts needn't wait on a fresh
+     * request each. Counts what's already in the grid, the buffer and in flight toward them.
+     */
+    private static boolean prefetchIngredients(BlockPos pipePos, NetworkCraftable craftable, LogisticsNetwork network, int itemsWanted) {
+        if (!craftable.usesPipeBuffer() || !(network.blockEntityAt(pipePos) instanceof PipeBlockEntity pipe)) {
+            return false;
+        }
+        int crafts = (itemsWanted + Math.max(1, craftable.displayedResult().getCount()) - 1) / Math.max(1, craftable.displayedResult().getCount());
+        IItemHandler sink = pipe.ingredientSink(craftable);
+        boolean pulled = false;
+        for (Map.Entry<Item, Integer> entry : craftable.recipeIngredients().entrySet()) {
+            ItemStack one = new ItemStack(entry.getKey());
+            if (!ItemHandlerHelper.insertItemStacked(sink, one, true).isEmpty()) {
+                continue;
+            }
+            pulled |= tryPullMatching(new ItemStack(entry.getKey(), entry.getValue() * crafts), sink, pipePos, network);
+        }
+        return pulled;
+    }
+
+    /**
+     * Pulls whatever {@code craftable}'s pattern is still missing from the network's supply into
+     * its ingredient buffer. {@link NetworkCraftable#pendingIngredientNeed} is what's still
+     * missing, while {@link #tryPullMatching} wants a stock target, so what's already in the
+     * buffer is added back on.
+     */
+    public static boolean pullPendingIngredients(BlockPos pipePos, NetworkCraftable craftable, LogisticsNetwork network) {
+        IItemHandler buffer = network.blockEntityAt(pipePos) instanceof PipeBlockEntity pipe
+                ? pipe.ingredientSink(craftable) : craftable.ingredientInputHandler();
+        boolean pulled = false;
+        for (Map.Entry<Item, Integer> entry : craftable.pendingIngredientNeed().entrySet()) {
+            ItemStack target = new ItemStack(entry.getKey(), entry.getValue() + countMatching(buffer, new ItemStack(entry.getKey())));
+            pulled |= tryPullMatching(target, buffer, pipePos, network);
+        }
+        return pulled;
+    }
+
+    /**
      * Sum of every request-capable pipe's outstanding {@link PipeBlockEntity#deficitFor} for
      * {@code product} — how much of it is genuinely still wanted somewhere in the network right
      * now, net of whatever's already sitting at each destination or already in flight toward it.
      * Zero means nobody's actually asking for it at the moment, which is what keeps {@link
-     * #tryCraftOnDemand} passive the rest of the time.
+     * #tryCraftOnDemand} passive the rest of the time. {@code includeCrafters} false leaves out
+     * the ingredient needs of crafting pipes themselves, leaving only what's wanted from outside.
      */
-    private static int totalOutstandingDemand(ItemStack product, LogisticsNetwork network) {
+    private static int totalOutstandingDemand(ItemStack product, LogisticsNetwork network, boolean includeCrafters) {
         int total = 0;
         for (BlockPos pos : network.requestEndpoints()) {
             if (network.blockEntityAt(pos) instanceof PipeBlockEntity requestPipe) {
+                if (!includeCrafters && requestPipe.networkCraftable() != null) {
+                    continue;
+                }
                 total += Math.max(0, requestPipe.deficitFor(product, network));
             }
         }
@@ -353,15 +529,28 @@ public final class PipeTransferLogic {
      * — never counts anything a Crafting pipe could still make but hasn't yet, unlike {@link
      * net.okkara.logiflow.logistics.LogisticsNetwork#aggregatedInventory()}'s own listing.
      */
-    private static int countNetworkStock(ItemStack template, LogisticsNetwork network) {
+    static int countNetworkStock(ItemStack template, LogisticsNetwork network) {
         int total = 0;
         for (BlockPos supplyPos : network.supplyEndpoints()) {
-            IItemHandler inventory = network.inventoryAt(supplyPos);
+            IItemHandler inventory = stockInventory(supplyPos, network);
             if (inventory != null) {
                 total += countMatching(inventory, template);
             }
         }
         return total;
+    }
+
+    /** A crafter's finished results only — its ingredient buffer isn't stock, even though a pipe sees it as part of the same inventory. */
+    @Nullable
+    private static IItemHandler stockInventory(BlockPos supplyPos, LogisticsNetwork network) {
+        if (network.blockEntityAt(supplyPos) instanceof PipeBlockEntity pipe) {
+            NetworkCraftable craftable = pipe.networkCraftable();
+            IItemHandler output = craftable == null ? null : craftable.outputInventory();
+            if (output != null) {
+                return output;
+            }
+        }
+        return network.inventoryAt(supplyPos);
     }
 
     /**

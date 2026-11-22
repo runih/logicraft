@@ -19,6 +19,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logiflow.block.pipe.PipeBlock;
@@ -56,6 +57,14 @@ public abstract class PipeBlockEntity extends BlockEntity {
     private final Map<UUID, PowerLine> powerLines = new LinkedHashMap<>();
     /** Sides with a Pipe Plug on them (bit per Direction data value): no link is made across a plugged side. */
     private int plugMask;
+
+    /** Hopper-sized stock of ingredients for a crafter this pipe feeds, so several crafts' worth can be requested up front. */
+    private final ItemStackHandler craftBuffer = new ItemStackHandler(5) {
+        @Override
+        protected void onContentsChanged(int slot) {
+            setChanged();
+        }
+    };
 
     protected PipeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -159,6 +168,26 @@ public abstract class PipeBlockEntity extends BlockEntity {
         }
     }
 
+    public ItemStackHandler craftBuffer() {
+        return craftBuffer;
+    }
+
+    /** {@code crafter}'s own handler followed by {@link #craftBuffer}; hidden from supply scans unless {@code visible}. */
+    protected IItemHandler withCraftBuffer(@Nullable IItemHandler crafter, boolean visible) {
+        return crafter == null ? null : new CraftingIngredientView(crafter, craftBuffer, visible);
+    }
+
+    /** What this pipe pulls ingredients into for {@code craftable}: its input handler plus the buffer when it uses one. */
+    public IItemHandler ingredientSink(NetworkCraftable craftable) {
+        return craftable.usesPipeBuffer() ? withCraftBuffer(craftable.ingredientInputHandler(), true) : craftable.ingredientInputHandler();
+    }
+
+    public void dropCraftBuffer(Level level, BlockPos pos) {
+        for (int i = 0; i < craftBuffer.getSlots(); i++) {
+            Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, craftBuffer.getStackInSlot(i));
+        }
+    }
+
     /** Called by the owning Power Converter; only syncs when something actually changed. */
     public void setPowerLine(UUID link, PowerLine line) {
         if (!line.equals(powerLines.put(link, line))) {
@@ -189,6 +218,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
         tag.putInt("ItemsRouted", itemsRouted);
         tag.putBoolean("PowerUpgraded", powerUpgraded);
         tag.putInt("Plugs", plugMask);
+        tag.put("CraftBuffer", craftBuffer.serializeNBT(registries));
     }
 
     @Override
@@ -198,6 +228,9 @@ public abstract class PipeBlockEntity extends BlockEntity {
         itemsRouted = tag.getInt("ItemsRouted");
         powerUpgraded = tag.getBoolean("PowerUpgraded");
         plugMask = tag.getInt("Plugs");
+        if (tag.contains("CraftBuffer")) {
+            craftBuffer.deserializeNBT(registries, tag.getCompound("CraftBuffer"));
+        }
         if (tag.contains("PowerLines")) {
             powerLines.clear();
             ListTag list = tag.getList("PowerLines", Tag.TAG_COMPOUND);

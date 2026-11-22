@@ -35,6 +35,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logiflow.block.crafting.AutocrafterBlock;
 import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.blockentity.NetworkCraftable;
+import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.PipeTransferLogic;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
@@ -44,10 +45,12 @@ import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * A single-purpose, standalone auto-crafter: a bare 3x3 grid (no buffer, no output slot) that
@@ -139,6 +142,29 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private AutocrafterOutputMode outputMode = AutocrafterOutputMode.NETWORK;
 
     private int dropCooldown;
+
+    private record PlannedOutput(int units, long expiresAt, long producedAtOrder) {
+    }
+
+    /** Build orders currently steering this crafter, per originating request; transient and self-expiring. */
+    private final Map<BlockPos, PlannedOutput> plannedOutputs = new HashMap<>();
+
+    /** Items made through the network since loading — what build orders count down against. */
+    private long producedTotal;
+
+    /** Length of the creation animation a manual collect waits out — keep in step with {@code AutocrafterRenderer}'s scan sweep. */
+    private static final int COLLECT_ANIMATION_TICKS = 16;
+    /** How long a manual collect keeps waiting for requested ingredients to arrive from the network. */
+    private static final int COLLECT_REQUEST_TIMEOUT_TICKS = 1200;
+    /**
+     * Who right-clicked to collect, and what stage it's at; transient, so a reload simply cancels
+     * it. While {@link #awaitingItems} the grid is still short and {@link #collectDueTick} is the
+     * give-up deadline; afterwards it's the moment the creation animation ends and the result is due.
+     */
+    @Nullable
+    private UUID pendingCollector;
+    private boolean awaitingItems;
+    private long collectDueTick;
 
     public AutocrafterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.AUTOCRAFTER.get(), pos, state);
@@ -315,8 +341,26 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
     }
 
+    /**
+     * The grid is meant to sit empty until something actually wants what it makes: only while a
+     * request is steering it (see {@link #plannedOutput}) does it ask the network for anything, and
+     * then for every missing slot at once.
+     */
+    @Override
+    public boolean usesPipeBuffer() {
+        return true;
+    }
+
     @Override
     public Map<Item, Integer> pendingIngredientNeed() {
+        if (level == null || plannedOutput(level.getGameTime()) <= 0) {
+            return Map.of();
+        }
+        return missingIngredients();
+    }
+
+    /** Every item the locked pattern still lacks in the grid, one per empty slot, whether or not anything's asking for it. */
+    private Map<Item, Integer> missingIngredients() {
         if (!locked) {
             return Map.of();
         }
@@ -328,6 +372,62 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
             }
         }
         return need;
+    }
+
+    @Override
+    public void setPlannedOutput(BlockPos source, int units, long expiresAtGameTime) {
+        if (units <= 0) {
+            plannedOutputs.remove(source);
+        } else {
+            plannedOutputs.put(source, new PlannedOutput(units, expiresAtGameTime, producedTotal));
+        }
+    }
+
+    @Override
+    public int plannedOutput(long gameTime) {
+        plannedOutputs.values().removeIf(order -> order.expiresAt() <= gameTime);
+        int largest = 0;
+        for (PlannedOutput order : plannedOutputs.values()) {
+            largest = Math.max(largest, order.units() - (int) Math.min(Integer.MAX_VALUE, producedTotal - order.producedAtOrder()));
+        }
+        return largest;
+    }
+
+    @Override
+    public Map<Item, Integer> recipeIngredients() {
+        if (!locked) {
+            return Map.of();
+        }
+        Map<Item, Integer> recipe = new LinkedHashMap<>();
+        for (ItemStack template : slotTemplate) {
+            // A damageable ingredient is a catalyst that's never consumed — see consumeGrid.
+            if (!template.isEmpty() && !template.isDamageableItem()) {
+                recipe.merge(template.getItem(), 1, Integer::sum);
+            }
+        }
+        return recipe;
+    }
+
+    @Override
+    public Map<Item, Integer> stagedIngredients() {
+        Map<Item, Integer> staged = new HashMap<>();
+        for (ItemStack stack : grid) {
+            if (!stack.isEmpty()) {
+                staged.merge(stack.getItem(), stack.getCount(), Integer::sum);
+            }
+        }
+        return staged;
+    }
+
+    /** Only in Network mode does a finished result land where the rest of the network can draw on it. */
+    @Override
+    public boolean suppliesNetwork() {
+        return outputMode == AutocrafterOutputMode.NETWORK;
+    }
+
+    @Override
+    public IItemHandler outputInventory() {
+        return outputBuffer;
     }
 
     @Override
@@ -355,6 +455,13 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     /** Only does anything in {@code DROP} mode: crafts by itself every {@value #DROP_INTERVAL_TICKS} ticks. */
     public void serverTick() {
+        if (pendingCollector != null && level instanceof ServerLevel pendingLevel) {
+            if (awaitingItems) {
+                tickManualRequest(pendingLevel);
+            } else if (pendingLevel.getGameTime() >= collectDueTick) {
+                finishManualCollect(pendingLevel);
+            }
+        }
         if (outputMode != AutocrafterOutputMode.DROP || !locked || !(level instanceof ServerLevel serverLevel)) {
             return;
         }
@@ -414,6 +521,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
             return;
         }
         consumeGrid();
+        producedTotal += result.getCount();
         ejectResult(serverLevel, result);
         lastCraftGameTime = serverLevel.getGameTime();
         syncToClients();
@@ -438,7 +546,157 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
      * pipe or a hopper underneath at all.
      */
     public void tryManualCollect(ServerPlayer player) {
-        if (!locked || !(level instanceof ServerLevel)) {
+        if (pendingCollector != null || !(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        // Anything already finished and waiting in the done buffer comes first.
+        ItemStack done = outputBuffer.getStackInSlot(0);
+        if (!done.isEmpty()) {
+            hand(serverLevel, player, outputBuffer.extractItem(0, done.getCount(), false), 1.1);
+            return;
+        }
+        if (!locked) {
+            return;
+        }
+        if (!matchCurrentGrid().isEmpty()) {
+            pendingCollector = player.getUUID();
+            startCollectAnimation(serverLevel);
+            return;
+        }
+        if (missingIngredients().isEmpty()) {
+            // Nothing missing — the pattern just doesn't make anything.
+            return;
+        }
+        // Short of ingredients: only an attached Crafting pipe/module can fetch them (see
+        // PipeTransferLogic#keepGridStocked); this just leaves your click waiting on it.
+        if (!hasCraftingPipe(serverLevel)) {
+            player.displayClientMessage(Component.translatable("message.logiflow.autocrafter.no_crafter"), true);
+            return;
+        }
+        pendingCollector = player.getUUID();
+        awaitingItems = true;
+        collectDueTick = serverLevel.getGameTime() + COLLECT_REQUEST_TIMEOUT_TICKS;
+        player.displayClientMessage(Component.translatable("message.logiflow.autocrafter.requesting"), true);
+    }
+
+    private void hand(ServerLevel serverLevel, @Nullable ServerPlayer player, ItemStack stack, double dropHeight) {
+        if (player == null || player.level() != serverLevel || !player.getInventory().add(stack)) {
+            Containers.dropItemStack(serverLevel, worldPosition.getX() + 0.5, worldPosition.getY() + dropHeight, worldPosition.getZ() + 0.5, stack);
+        }
+    }
+
+    /** Whether a Crafting pipe, or a Modular pipe with a Crafting module, sits on the connector face and is driving this block. */
+    private boolean hasCraftingPipe(ServerLevel serverLevel) {
+        BlockPos pipePos = worldPosition.relative(getBlockState().getValue(AutocrafterBlock.FACING));
+        return serverLevel.getBlockEntity(pipePos) instanceof PipeBlockEntity pipe && pipe.networkCraftable() == this;
+    }
+
+    /** Starts the creation animation; the craft itself happens when it finishes ({@link #finishManualCollect}). */
+    private void startCollectAnimation(ServerLevel serverLevel) {
+        awaitingItems = false;
+        collectDueTick = serverLevel.getGameTime() + COLLECT_ANIMATION_TICKS;
+        lastCraftGameTime = serverLevel.getGameTime();
+        syncToClients();
+    }
+
+    /** Waits on the Crafting pipe/module to bring in what's missing; starts the creation animation once the grid is complete, or gives up on timeout. */
+    private void tickManualRequest(ServerLevel serverLevel) {
+        if (!locked) {
+            cancelCollect(serverLevel, null);
+        } else if (!matchCurrentGrid().isEmpty()) {
+            startCollectAnimation(serverLevel);
+        } else if (serverLevel.getGameTime() >= collectDueTick) {
+            cancelCollect(serverLevel, Component.translatable("message.logiflow.autocrafter.unavailable"));
+        }
+    }
+
+    /**
+     * In Collect and Drop mode nothing on the network ever "wants" the result, so the pipe keeps
+     * the grid stocked regardless: ready and waiting for a right-click, or feeding its own timer.
+     * Network mode stays empty until something requests the result.
+     */
+    @Override
+    public boolean keepsGridStocked() {
+        return locked && (outputMode == AutocrafterOutputMode.COLLECT || outputMode == AutocrafterOutputMode.DROP);
+    }
+
+    /** Extractable view of the grid's ingredients; catalysts (never consumed) are left out so they stay put. */
+    private final IItemHandler returnView = new IItemHandler() {
+        @Override
+        public int getSlots() {
+            return GRID_SIZE;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            ItemStack stack = grid.get(slot);
+            return stack.isDamageableItem() ? ItemStack.EMPTY : stack;
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            return stack;
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            ItemStack stack = grid.get(slot);
+            if (stack.isEmpty() || stack.isDamageableItem() || amount <= 0) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack out = stack.copyWithCount(Math.min(amount, stack.getCount()));
+            if (!simulate) {
+                stack.shrink(out.getCount());
+                if (stack.isEmpty()) {
+                    grid.set(slot, ItemStack.EMPTY);
+                }
+                onGridChanged();
+            }
+            return out;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 1;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return false;
+        }
+    };
+
+    /** Only a locked grid in Network mode: a hand-filled, unlocked grid is the player's own, and Collect/Drop keep theirs stocked on purpose. */
+    @Override
+    @Nullable
+    public IItemHandler returnableIngredients() {
+        return locked && !keepsGridStocked() ? returnView : null;
+    }
+
+    @Override
+    public void failManualRequest(Component message) {
+        if (awaitingItems && level instanceof ServerLevel serverLevel) {
+            cancelCollect(serverLevel, message);
+        }
+    }
+
+    private void cancelCollect(ServerLevel serverLevel, @Nullable Component message) {
+        UUID collector = pendingCollector;
+        pendingCollector = null;
+        awaitingItems = false;
+        if (message != null && collector != null) {
+            ServerPlayer player = serverLevel.getServer().getPlayerList().getPlayer(collector);
+            if (player != null) {
+                player.displayClientMessage(message, true);
+            }
+        }
+    }
+
+    /** Second half of {@link #tryManualCollect}: re-checks the grid (it may have changed meanwhile), then crafts and hands over the result. */
+    private void finishManualCollect(ServerLevel serverLevel) {
+        UUID collector = pendingCollector;
+        pendingCollector = null;
+        if (!locked) {
             return;
         }
         ItemStack result = matchCurrentGrid();
@@ -446,11 +704,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
             return;
         }
         consumeGrid();
-        if (!player.getInventory().add(result)) {
-            player.drop(result, false);
-        }
-        lastCraftGameTime = level.getGameTime();
         syncToClients();
+        hand(serverLevel, serverLevel.getServer().getPlayerList().getPlayer(collector), result, 1.1);
     }
 
     /**

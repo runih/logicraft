@@ -2,7 +2,11 @@ package net.okkara.logiflow.blockentity;
 
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.items.IItemHandler;
+
+import javax.annotation.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -47,5 +51,75 @@ public interface NetworkCraftable {
      */
     default List<ItemStack> displayedIngredients() {
         return List.of();
+    }
+
+    /**
+     * What one craft of the current pattern consumes, per item type. Together with {@link
+     * #suppliesNetwork()} this is what lets {@code CraftingPlanner} treat this as a producer in a
+     * multi-step build order. Empty if nothing's set up or this implementation can't be planned through.
+     */
+    default Map<Item, Integer> recipeIngredients() {
+        return Map.of();
+    }
+
+    /** What's already sitting in the ingredient buffer, per item type — counted as available by the planner. */
+    default Map<Item, Integer> stagedIngredients() {
+        return Map.of();
+    }
+
+    /** Whether finished results end up as network supply, i.e. whether the planner may count on this to make an ingredient for something else. */
+    default boolean suppliesNetwork() {
+        return true;
+    }
+
+    /**
+     * The inventory holding only finished results, when it's separate from the ingredient buffer —
+     * so the network's stock count never mistakes ingredients waiting in a grid for finished goods.
+     * {@code null} means the whole attached inventory counts.
+     */
+    @Nullable
+    default IItemHandler outputInventory() {
+        return null;
+    }
+
+    /**
+     * True when the Crafting pipe/module should keep this one's ingredients stocked on its own,
+     * rather than only while something wants what it makes — for a crafter that's triggered some
+     * other way than by network demand (a player's right-click, or its own timer).
+     */
+    default boolean keepsGridStocked() {
+        return false;
+    }
+
+    /**
+     * The ingredients currently sitting in the grid, exposed extractably — what the Crafting
+     * pipe/module sends back into the network once nothing wants this crafter's result any more.
+     * {@code null} where that doesn't apply (the default).
+     */
+    @Nullable
+    default IItemHandler returnableIngredients() {
+        return null;
+    }
+
+    /** Whether the Crafting pipe/module may stock several crafts' worth of ingredients in its own buffer and feed them in as the grid empties. */
+    default boolean usesPipeBuffer() {
+        return false;
+    }
+
+    /** Called by the Crafting pipe/module when it can't supply what a waiting player is after; ends that wait and tells them why. */
+    default void failManualRequest(Component message) {
+    }
+
+    /**
+     * Records that a build order started at {@code source} wants {@code units} more of this
+     * pattern's result made, until {@code expiresAtGameTime} — the crafter counts down what it
+     * makes against it, and only asks for ingredients while an order has anything left. A no-op by default.
+     */
+    default void setPlannedOutput(BlockPos source, int units, long expiresAtGameTime) {
+    }
+
+    /** The most still left to make on any unexpired {@link #setPlannedOutput} order; 0 when nothing's asking. */
+    default int plannedOutput(long gameTime) {
+        return 0;
     }
 }

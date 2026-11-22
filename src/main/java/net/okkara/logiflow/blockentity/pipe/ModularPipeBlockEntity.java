@@ -224,6 +224,14 @@ public class ModularPipeBlockEntity extends PipeBlockEntity implements MenuProvi
         return super.currentInventory();
     }
 
+    @Nullable
+    @Override
+    public IItemHandler deliveryInventory() {
+        IItemHandler inventory = currentInventory();
+        NetworkCraftable craftable = networkCraftable();
+        return craftable != null && craftable.usesPipeBuffer() ? withCraftBuffer(inventory, false) : inventory;
+    }
+
     @Override
     public boolean actsAsBasicEndpoint() {
         return hasModule(ModuleType.BASIC);

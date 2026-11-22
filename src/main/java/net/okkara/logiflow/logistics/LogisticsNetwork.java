@@ -69,6 +69,10 @@ public final class LogisticsNetwork {
         return connections.size();
     }
 
+    public long gameTime() {
+        return level.getGameTime();
+    }
+
     public Set<BlockPos> pipePositions() {
         return Collections.unmodifiableSet(connections.keySet());
     }

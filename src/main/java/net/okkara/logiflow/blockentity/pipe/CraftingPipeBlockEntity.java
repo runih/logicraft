@@ -127,6 +127,14 @@ public class CraftingPipeBlockEntity extends PipeBlockEntity implements MenuProv
         return super.currentInventory();
     }
 
+    @Nullable
+    @Override
+    public IItemHandler deliveryInventory() {
+        NetworkCraftable craftable = networkCraftable();
+        IItemHandler inventory = currentInventory();
+        return craftable != null && craftable.usesPipeBuffer() ? withCraftBuffer(inventory, false) : inventory;
+    }
+
     public void tick() {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;

@@ -302,6 +302,7 @@ public abstract class PipeBlock extends Block implements EntityBlock {
         if (state.getBlock() != newState.getBlock()) {
             if (!level.isClientSide && level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE) {
                 pipeBE.dropPlugs(level, pos);
+                pipeBE.dropCraftBuffer(level, pos);
                 pipeBE.dropContents(level, pos);
             }
             if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
