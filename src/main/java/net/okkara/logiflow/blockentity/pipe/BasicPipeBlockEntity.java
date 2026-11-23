@@ -26,7 +26,7 @@ import javax.annotation.Nullable;
  */
 public class BasicPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
 
-    public static final int FILTER_SLOT_COUNT = 6;
+    public static final int FILTER_SLOT_COUNT = 9;
 
     /** Phantom slots: only the item type matters, the stacks are never taken from or given to anyone. */
     private final ItemStackHandler filterSlots = new ItemStackHandler(FILTER_SLOT_COUNT) {
@@ -111,7 +111,12 @@ public class BasicPipeBlockEntity extends RoutingPipeBlockEntity implements Menu
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         if (tag.contains("FilterSlots")) {
-            filterSlots.deserializeNBT(registries, tag.getCompound("FilterSlots"));
+            // ItemStackHandler adopts the saved "Size", so a pipe saved with fewer slots would shrink this one.
+            ItemStackHandler saved = new ItemStackHandler();
+            saved.deserializeNBT(registries, tag.getCompound("FilterSlots"));
+            for (int slot = 0; slot < FILTER_SLOT_COUNT; slot++) {
+                filterSlots.setStackInSlot(slot, slot < saved.getSlots() ? saved.getStackInSlot(slot) : ItemStack.EMPTY);
+            }
         }
         acceptsEverything = tag.getBoolean("AcceptsEverything");
     }

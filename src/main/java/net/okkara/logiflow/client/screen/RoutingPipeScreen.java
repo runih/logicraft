@@ -3,6 +3,7 @@ package net.okkara.logiflow.client.screen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -25,6 +26,16 @@ public abstract class RoutingPipeScreen<T extends RoutingPipeMenu> extends Abstr
     protected static final int PANEL_BG = 0xC0101010;
     protected static final int PANEL_BORDER = 0xFF3A3A3A;
 
+    /** Dark label text for the light-grey vanilla-style panels. */
+    protected static final int LABEL_COLOR = 0xFF404040;
+    protected static final int LEFT_EDGE = 8;
+    protected static final int RIGHT_EDGE = 169;
+    private static final int STEPPER_BUTTON_WIDTH = 12;
+    private static final int STEPPER_VALUE_WIDTH = 18;
+    private static final int STEPPER_X = RIGHT_EDGE - (2 * STEPPER_BUTTON_WIDTH + STEPPER_VALUE_WIDTH);
+    private static final int LABEL_GAP = 4;
+    private static final int ROUTES_WIDTH = 46;
+
     protected RoutingPipeScreen(T menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
     }
@@ -46,11 +57,40 @@ public abstract class RoutingPipeScreen<T extends RoutingPipeMenu> extends Abstr
                 .build());
     }
 
-    private void openRoutingTable() {
+    /**
+     * The compact routing controls of the light-grey panels: a priority -/+ stepper right-aligned
+     * on the row at {@code priorityY}, and a right-aligned "Routes" button on the row at {@code
+     * routedY} (both panel-relative; the "Routed" counter shares that row on the left). Pair with
+     * {@link #renderCompactRoutingLabels} at the same rows.
+     */
+    protected final void addCompactRoutingControls(int priorityY, int routedY) {
+        addRenderableWidget(Button.builder(Component.literal("-"), btn -> adjustPriority(-1))
+                .bounds(leftPos + STEPPER_X, topPos + priorityY, STEPPER_BUTTON_WIDTH, 14)
+                .build());
+        addRenderableWidget(Button.builder(Component.literal("+"), btn -> adjustPriority(1))
+                .bounds(leftPos + STEPPER_X + STEPPER_BUTTON_WIDTH + STEPPER_VALUE_WIDTH, topPos + priorityY, STEPPER_BUTTON_WIDTH, 14)
+                .build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.pipe_routes.button"), btn -> openRoutingTable())
+                .bounds(leftPos + RIGHT_EDGE - ROUTES_WIDTH, topPos + routedY, ROUTES_WIDTH, 14)
+                .tooltip(Tooltip.create(Component.translatable("gui.logiflow.pipe_info.view_routing_table")))
+                .build());
+    }
+
+    /** Call from {@code renderLabels} (panel-relative coordinates). */
+    protected final void renderCompactRoutingLabels(GuiGraphics graphics, int priorityY, int routedY) {
+        Component priorityLabel = Component.translatable("gui.logiflow.pipe_routes.priority");
+        graphics.drawString(font, priorityLabel, STEPPER_X - LABEL_GAP - font.width(priorityLabel), priorityY + 3, LABEL_COLOR, false);
+        graphics.drawCenteredString(font, Integer.toString(menu.priority()),
+                STEPPER_X + STEPPER_BUTTON_WIDTH + STEPPER_VALUE_WIDTH / 2, priorityY + 3, 0xFFFFFFFF);
+        graphics.drawString(font, Component.translatable("gui.logiflow.pipe_routes.routed", menu.itemsRouted()),
+                LEFT_EDGE, routedY + 3, 0xFF707070, false);
+    }
+
+    protected final void openRoutingTable() {
         Minecraft.getInstance().setScreen(new RoutingTableScreen(this, menu.routingTable()));
     }
 
-    private void adjustPriority(int delta) {
+    protected final void adjustPriority(int delta) {
         PacketDistributor.sendToServer(new AdjustPriorityPacket(menu.pipePos(), delta));
     }
 

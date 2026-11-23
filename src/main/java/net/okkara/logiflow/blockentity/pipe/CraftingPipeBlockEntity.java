@@ -25,11 +25,16 @@ import net.okkara.logiflow.menu.CraftingPipeMenu;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Attaches to an Improved Crafting Grid, a Fabricator, or a vanilla Furnace/Smoker/Blast Furnace
- * (via {@link FurnaceNetworkCraftable} — see {@link #ingredientFilter}) and drives its {@link
- * NetworkCraftable} side — passively: see {@link PipeTransferLogic#tryCraftOnDemand}. It never
+ * (via {@link FurnaceNetworkCraftable}) and drives its {@link NetworkCraftable} side. Which of the
+ * two families it drives is the pipe's {@link #furnaceMode()}: in crafting mode the phantom
+ * {@link #craftingPattern()} is handed to an attached Improved Crafting Grid every pass (see
+ * {@link NetworkCraftable#applyPattern}), in furnace mode the phantom {@link #ingredientFilter}
+ * is what gets fed to the furnace's input slot — passively: see {@link PipeTransferLogic#tryCraftOnDemand}. It never
  * pulls an ingredient or triggers a craft on its own; only when something elsewhere in the
  * network currently wants the item {@code target} produces, and the network's real stock can't
  * already cover that want, does it pull what's missing in and let a craft happen — repeating that
@@ -43,13 +48,27 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
 
     private static final int TICK_INTERVAL = 10;
 
+    public static final int PATTERN_SIZE = 9;
+
     private int tickCooldown;
+    private boolean furnaceMode;
 
     /**
-     * What to feed a vanilla Furnace/Smoker/Blast Furnace's input slot — meaningless, and ignored,
-     * when the attached block is one of our own {@link NetworkCraftable}s instead, since those
-     * already track their own pattern. A plain template, never consumed from here directly: the
-     * item just sits in this slot as configuration, the same way a Request pipe's filter does.
+     * The 3x3 recipe, row-major, a crafting-mode pipe hands to an attached Improved Crafting Grid.
+     * Phantom markers like {@link #ingredientFilter}: nothing is ever consumed from here. While
+     * every slot is empty the attached block keeps whatever pattern it already has.
+     */
+    private final ItemStackHandler craftingPattern = new ItemStackHandler(PATTERN_SIZE) {
+        @Override
+        protected void onContentsChanged(int slot) {
+            setChanged();
+        }
+    };
+
+    /**
+     * What to feed a vanilla Furnace/Smoker/Blast Furnace's input slot while in furnace mode. A
+     * plain template, never consumed from here directly: the item just sits in this slot as
+     * configuration, the same way a Request pipe's filter does.
      */
     private final ItemStackHandler ingredientFilter = new ItemStackHandler(1) {
         @Override
@@ -71,6 +90,22 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
 
     public ItemStackHandler ingredientFilter() {
         return ingredientFilter;
+    }
+
+    public ItemStackHandler craftingPattern() {
+        return craftingPattern;
+    }
+
+    /** True when this pipe drives a furnace-type block instead of a crafting grid. */
+    public boolean furnaceMode() {
+        return furnaceMode;
+    }
+
+    public void setFurnaceMode(boolean furnaceMode) {
+        if (this.furnaceMode != furnaceMode) {
+            this.furnaceMode = furnaceMode;
+            setChanged();
+        }
     }
 
     @Override
@@ -99,23 +134,21 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
     }
 
     /**
-     * {@link #attachedCraftable()} resolved to a {@link NetworkCraftable} — directly, if it's
-     * already one of our own blocks, or adapted on the fly via {@link FurnaceNetworkCraftable} if
-     * it's a vanilla Furnace/Smoker/Blast Furnace instead ({@link #ingredientFilter} supplies what
-     * {@code FurnaceNetworkCraftable} would otherwise have no way to know). {@code null} if
-     * neither applies.
+     * {@link #attachedCraftable()} resolved to a {@link NetworkCraftable} for the current mode: in
+     * furnace mode only a vanilla Furnace/Smoker/Blast Furnace (adapted on the fly via {@link
+     * FurnaceNetworkCraftable}, fed from {@link #ingredientFilter}), in crafting mode any of our
+     * own {@link NetworkCraftable} blocks. {@code null} if the attached block doesn't fit the mode.
      */
     @Nullable
     @Override
     public NetworkCraftable networkCraftable() {
         BlockEntity target = attachedCraftable();
-        if (target instanceof NetworkCraftable craftable) {
-            return craftable;
+        if (furnaceMode) {
+            return target instanceof AbstractFurnaceBlockEntity furnace
+                    ? new FurnaceNetworkCraftable(furnace, ingredientFilter.getStackInSlot(0))
+                    : null;
         }
-        if (target instanceof AbstractFurnaceBlockEntity furnace) {
-            return new FurnaceNetworkCraftable(furnace, ingredientFilter.getStackInSlot(0));
-        }
-        return null;
+        return target instanceof NetworkCraftable craftable ? craftable : null;
     }
 
     /**
@@ -130,7 +163,7 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
     @Nullable
     @Override
     public IItemHandler currentInventory() {
-        if (attachedCraftable() instanceof AbstractFurnaceBlockEntity furnace) {
+        if (furnaceMode && attachedCraftable() instanceof AbstractFurnaceBlockEntity furnace) {
             return new FurnaceNetworkCraftable(furnace, ingredientFilter.getStackInSlot(0)).ingredientInputHandler();
         }
         return super.currentInventory();
@@ -162,13 +195,32 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
         if (network == null) {
             return;
         }
-        PipeTransferLogic.tryCraftOnDemand(worldPosition, networkCraftable(), network);
+        NetworkCraftable craftable = networkCraftable();
+        if (craftable != null && !furnaceMode) {
+            applyCraftingPattern(craftable);
+        }
+        PipeTransferLogic.tryCraftOnDemand(worldPosition, craftable, network);
+    }
+
+    private void applyCraftingPattern(NetworkCraftable craftable) {
+        List<ItemStack> grid = new ArrayList<>(PATTERN_SIZE);
+        boolean any = false;
+        for (int i = 0; i < PATTERN_SIZE; i++) {
+            ItemStack stack = craftingPattern.getStackInSlot(i);
+            any |= !stack.isEmpty();
+            grid.add(stack);
+        }
+        if (any) {
+            craftable.applyPattern(grid);
+        }
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.put("IngredientFilter", ingredientFilter.serializeNBT(registries));
+        tag.put("CraftingPattern", craftingPattern.serializeNBT(registries));
+        tag.putBoolean("FurnaceMode", furnaceMode);
     }
 
     @Override
@@ -177,6 +229,15 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
         if (tag.contains("IngredientFilter")) {
             ingredientFilter.deserializeNBT(registries, tag.getCompound("IngredientFilter"));
         }
+        if (tag.contains("CraftingPattern")) {
+            ItemStackHandler saved = new ItemStackHandler(PATTERN_SIZE);
+            saved.deserializeNBT(registries, tag.getCompound("CraftingPattern"));
+            for (int i = 0; i < PATTERN_SIZE && i < saved.getSlots(); i++) {
+                craftingPattern.setStackInSlot(i, saved.getStackInSlot(i));
+            }
+        }
+        // Saves from before the mode existed: a configured furnace ingredient meant "drives a furnace".
+        furnaceMode = tag.contains("FurnaceMode") ? tag.getBoolean("FurnaceMode") : !ingredientFilter.getStackInSlot(0).isEmpty();
     }
 
     @Override

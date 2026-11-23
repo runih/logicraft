@@ -194,6 +194,35 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         syncToClients();
     }
 
+    /**
+     * Makes {@code grid} (a Crafting Pipe's phantom pattern) this block's pattern: every slot whose
+     * remembered template differs has its template replaced, and anything sitting in the wrong
+     * slot is moved to the buffer (if there's room) so the next craft isn't built from it.
+     */
+    @Override
+    public void applyPattern(List<ItemStack> grid) {
+        boolean changed = false;
+        for (int i = 0; i < GRID_SIZE && i < grid.size(); i++) {
+            ItemStack wanted = grid.get(i).isEmpty() ? ItemStack.EMPTY : grid.get(i).copyWithCount(1);
+            ItemStack inSlot = craftingGrid.get(i);
+            if (!inSlot.isEmpty() && !ItemStack.isSameItemSameComponents(inSlot, wanted)) {
+                if (!ItemHandlerHelper.insertItemStacked(buffer, inSlot, true).isEmpty()) {
+                    continue;
+                }
+                ItemHandlerHelper.insertItemStacked(buffer, inSlot, false);
+                craftingGrid.set(i, ItemStack.EMPTY);
+                changed = true;
+            }
+            if (!ItemStack.isSameItemSameComponents(slotTemplate.get(i), wanted)) {
+                slotTemplate.set(i, wanted);
+                changed = true;
+            }
+        }
+        if (changed) {
+            syncToClients();
+        }
+    }
+
     private void refreshSlotTemplate() {
         for (int i = 0; i < GRID_SIZE; i++) {
             ItemStack stack = craftingGrid.get(i);

@@ -118,6 +118,15 @@ public interface NetworkCraftable {
     default void setPlannedOutput(BlockPos source, int units, long expiresAtGameTime) {
     }
 
+    /**
+     * Hands this crafter the 3x3 pattern (row-major, 9 stacks, empty = unused) a Crafting Pipe is
+     * configured with, so it reproduces that instead of whatever it was last set up with by hand.
+     * Called repeatedly by the pipe, so it must be idempotent. A no-op by default — implementations
+     * whose pattern comes from somewhere else (a Fabricator's selected recipe) ignore it.
+     */
+    default void applyPattern(List<ItemStack> grid) {
+    }
+
     /** The most still left to make on any unexpired {@link #setPlannedOutput} order; 0 when nothing's asking. */
     default int plannedOutput(long gameTime) {
         return 0;
