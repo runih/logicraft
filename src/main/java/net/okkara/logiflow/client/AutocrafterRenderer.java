@@ -69,6 +69,9 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
     private static final double BUFFER_FLOOR_Y = 0.12;
     private static final double BUFFER_LABEL_Y = 0.52;
 
+    /** The whole recipe layout is turned once to the left (counter-clockwise seen from above). */
+    private static final float GRID_TURN_DEGREES = 90F;
+
     private final ItemRenderer itemRenderer;
     private final BlockRenderDispatcher blockRenderDispatcher;
     private final Font font;
@@ -99,16 +102,9 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
                 continue;
             }
 
-            int col = i % 3;
-            int row = i / 3;
-            // (1 - col), not (col - 1): a flat item icon reads mirrored from the side its texture's
-            // "back" faces, so the column order is flipped here to read correctly from either side
-            // of this axis.
-            double x = 0.5 + (1 - col) * CELL_SPACING;
-            double z = 0.5 + (1 - row) * CELL_SPACING;
-
             poseStack.pushPose();
-            poseStack.translate(x, GRID_Y, z);
+            poseStack.translate(cellX(i), GRID_Y, cellZ(i));
+            poseStack.mulPose(Axis.YP.rotationDegrees(GRID_TURN_DEGREES));
             // Lying flat, not standing upright — a block-entity renderer's own transform has no
             // rotation of its own to undo, so this simply tips a normally-vertical FIXED-context
             // item onto its back, face up.
@@ -154,6 +150,18 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
         itemRenderer.renderStatic(result, ItemDisplayContext.FIXED, packedLight, packedOverlay,
                 poseStack, bufferSource, level, 0);
         poseStack.popPose();
+    }
+
+    /**
+     * (1 - col), not (col - 1): a flat item icon reads mirrored from the side its texture's "back"
+     * faces. The result is then turned 90 degrees counter-clockwise: (dx, dz) becomes (dz, -dx).
+     */
+    private static double cellX(int slot) {
+        return 0.5 + (1 - slot / 3) * CELL_SPACING;
+    }
+
+    private static double cellZ(int slot) {
+        return 0.5 - (1 - slot % 3) * CELL_SPACING;
     }
 
     /**
@@ -211,9 +219,8 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
             if (grid.get(i).isEmpty()) {
                 continue;
             }
-            // Same (1 - col) / (1 - row) mapping the items above use, so each highlight sits under its own item.
-            float cx = (float) (0.5 + (1 - i % 3) * CELL_SPACING);
-            float cz = (float) (0.5 + (1 - i / 3) * CELL_SPACING);
+            float cx = (float) cellX(i);
+            float cz = (float) cellZ(i);
             // Normal alpha blending (not the additive glow of the lines), so it reads as a solid tint rather than a bright flare.
             flatQuad(fill, pose, topY + 0.001F, cx - cellHalf, cx + cellHalf, cz - cellHalf, cz + cellHalf, 0.12F, 0.62F, 0.25F, 0.22F);
             flatQuad(fill, pose, bottomY - 0.001F, cx - cellHalf, cx + cellHalf, cz - cellHalf, cz + cellHalf, 0.12F, 0.62F, 0.25F, 0.22F);
