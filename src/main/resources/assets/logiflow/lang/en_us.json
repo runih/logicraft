@@ -207,5 +207,22 @@
   "gui.logiflow.power_converter.receivers": "Receivers: %s",
   "gui.logiflow.power_converter.output": "Output: %s RF/t",
   "gui.logiflow.power_converter.dye_hint": "A Power module to pair, or a dye to colour this converter (the dye is used up)",
-  "gui.logiflow.power_converter.hint": "Module: pairs it  |  Dye: sets colour"
+  "gui.logiflow.power_converter.hint": "Module: pairs it  |  Dye: sets colour",
+  "item.logiflow.recipe_memory_mk1": "Recipe Memory Mk. I",
+  "item.logiflow.recipe_memory_mk2": "Recipe Memory Mk. II",
+  "item.logiflow.recipe_memory_mk3": "Recipe Memory Mk. III",
+  "item.logiflow.recipe_memory_mk4": "Recipe Memory Mk. IV",
+  "item.logiflow.recipe_memory.stored": "%s / %s recipes saved",
+  "item.logiflow.recipe_memory.hint": "Place in an Improved Crafting Grid to save and load recipes",
+  "gui.logiflow.improved_crafting_grid.memory_slot": "Recipe Memory",
+  "gui.logiflow.improved_crafting_grid.memory_slot_hint": "Insert a Recipe Memory to save recipes",
+  "gui.logiflow.improved_crafting_grid.memory_title": "Recipes %s/%s",
+  "gui.logiflow.improved_crafting_grid.memory_save": "Save recipe",
+  "gui.logiflow.improved_crafting_grid.memory_save_full": "The memory is full",
+  "gui.logiflow.improved_crafting_grid.memory_save_empty": "Nothing to save",
+  "gui.logiflow.improved_crafting_grid.memory_save_duplicate": "Already saved",
+  "gui.logiflow.improved_crafting_grid.memory_load": "Left-click to load",
+  "gui.logiflow.improved_crafting_grid.memory_delete": "Right-click to delete",
+  "gui.logiflow.improved_crafting_grid.memory_needs": "%sx %s",
+  "gui.logiflow.improved_crafting_grid.real_item_hint": "Real item: used up when crafting"
 }

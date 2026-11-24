@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
@@ -72,7 +73,7 @@ public class ImprovedCraftingGridBlock extends Block implements EntityBlock {
 
     /**
      * The buffer and insert slot hold real player items (unlike a plain pipe), so breaking this
-     * block must drop them explicitly. The crafting grid is only a phantom pattern and drops nothing.
+     * block must drop them explicitly. The phantom crafting pattern drops nothing, but real items placed in the grid and the memory chip do.
      */
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
@@ -82,6 +83,10 @@ public class ImprovedCraftingGridBlock extends Block implements EntityBlock {
                     Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), terminal.buffer().getStackInSlot(slot));
                 }
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), terminal.insertSlot().getStackInSlot(0));
+                for (ItemStack real : terminal.realGrid()) {
+                    Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), real);
+                }
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), terminal.memorySlot().getStackInSlot(0));
             }
             super.onRemove(state, level, pos, newState, isMoving);
         }

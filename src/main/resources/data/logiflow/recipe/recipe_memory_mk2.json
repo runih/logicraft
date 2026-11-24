@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "E": {
+      "item": "minecraft:gold_ingot"
+    },
+    "M": {
+      "item": "minecraft:quartz"
+    }
+  },
+  "pattern": [
+    "RER",
+    "EME",
+    "RER"
+  ],
+  "result": {
+    "id": "logiflow:recipe_memory_mk2",
+    "count": 1
+  }
+}

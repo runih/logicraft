@@ -2,7 +2,9 @@ package net.okkara.logiflow.registry;
 
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.Block;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.world.item.Item;
 import net.okkara.logiflow.block.pipe.PipeTier;
@@ -14,6 +16,7 @@ import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.item.PipePlugItem;
 import net.okkara.logiflow.item.PowerUpgradeItem;
 import net.okkara.logiflow.item.goggles.DebugGogglesItem;
+import net.okkara.logiflow.item.memory.RecipeMemoryItem;
 import net.okkara.logiflow.item.module.ModuleType;
 import net.okkara.logiflow.item.module.PipeModuleItem;
 
@@ -102,6 +105,9 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> AUTOCRAFTER = ITEMS.register("autocrafter",
             () -> new BlockItem(ModBlocks.AUTOCRAFTER.get(), new Item.Properties()));
 
+    /** Recipe memory chips for the Improved Crafting Grid, Mk. I to Mk. IV. */
+    public static final List<DeferredHolder<Item, Item>> RECIPE_MEMORIES = registerRecipeMemories();
+
     public static final DeferredHolder<Item, Item> DEBUG_GOGGLES = ITEMS.register("debug_goggles",
             () -> new DebugGogglesItem(new Item.Properties().durability(200)));
 
@@ -123,6 +129,16 @@ public final class ModItems {
                     () -> new PipeModuleItem(new Item.Properties().stacksTo(1), tier)));
         }
         return map;
+    }
+
+    private static List<DeferredHolder<Item, Item>> registerRecipeMemories() {
+        List<DeferredHolder<Item, Item>> memories = new ArrayList<>();
+        for (int tier = 0; tier < RecipeMemoryItem.TIER_CAPACITY.length; tier++) {
+            int t = tier;
+            memories.add(ITEMS.register("recipe_memory_mk" + (tier + 1),
+                    () -> new RecipeMemoryItem(new Item.Properties().stacksTo(1), t)));
+        }
+        return memories;
     }
 
     private ModItems() {

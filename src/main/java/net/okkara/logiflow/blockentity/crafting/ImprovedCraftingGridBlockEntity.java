@@ -30,6 +30,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logiflow.blockentity.NetworkCraftable;
 import net.okkara.logiflow.block.crafting.ImprovedCraftingGridBlock;
 import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
+import net.okkara.logiflow.item.memory.RecipeMemoryItem;
 import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
 import net.okkara.logiflow.menu.PersistentCraftingContainer;
 import net.okkara.logiflow.registry.ModBlockEntities;
@@ -52,6 +53,31 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
      * into. Crafting takes the real ingredients from the {@link #buffer} instead.
      */
     private final NonNullList<ItemStack> craftingGrid = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
+    /**
+     * Real items placed straight into the grid, like in a Crafting Table: a cell holding one uses it
+     * up when crafting, instead of taking its pattern item from the {@link #buffer}.
+     */
+    private final NonNullList<ItemStack> realGrid = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
+    /** What each cell actually crafts with: the real item if there is one, else the pattern item. Rebuilt by {@link #refreshEffective}. */
+    private final NonNullList<ItemStack> effectiveGrid = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
+    /** Holds a Recipe Memory chip; the saved recipes live on the chip itself, so it can move between grids. */
+    private final ItemStackHandler memorySlot = new ItemStackHandler(1) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return stack.getItem() instanceof RecipeMemoryItem;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 1;
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            syncToClients();
+        }
+    };
+    private List<ItemStack> pendingRemainders = List.of();
     private final ItemStackHandler buffer = new ItemStackHandler(BUFFER_SIZE) {
         @Override
         protected void onContentsChanged(int slot) {
@@ -79,7 +105,7 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
      * hovering result item — never mutated, so its {@code onChange} callback is a no-op. Cached
      * alongside the last grid snapshot it was computed from, recomputed only when that changes.
      */
-    private final PersistentCraftingContainer matchingView = new PersistentCraftingContainer(() -> { }, 3, 3, craftingGrid);
+    private final PersistentCraftingContainer matchingView = new PersistentCraftingContainer(() -> { }, 3, 3, effectiveGrid);
     private final NonNullList<ItemStack> lastMatchedSnapshot = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
     private ItemStack cachedResult = ItemStack.EMPTY;
 
@@ -119,6 +145,53 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         return craftingGrid;
     }
 
+    /** The real items sitting in the grid cells — see {@link #realGrid}. */
+    public NonNullList<ItemStack> realGrid() {
+        return realGrid;
+    }
+
+    /** What each cell crafts with — see {@link #effectiveGrid}. */
+    public NonNullList<ItemStack> effectiveGrid() {
+        return effectiveGrid;
+    }
+
+    public boolean isRealCell(int cell) {
+        return !realGrid.get(cell).isEmpty();
+    }
+
+    /** Must be called after any change to {@link #craftingGrid} or {@link #realGrid}. */
+    public void refreshEffective() {
+        for (int i = 0; i < GRID_SIZE; i++) {
+            ItemStack real = realGrid.get(i);
+            effectiveGrid.set(i, real.isEmpty() ? craftingGrid.get(i) : real.copyWithCount(1));
+        }
+    }
+
+    public ItemStackHandler memorySlot() {
+        return memorySlot;
+    }
+
+    /** Hands every real grid item to the buffer, or failing that to {@code player} / the world. */
+    public void returnRealItems(@Nullable Player player) {
+        for (int i = 0; i < GRID_SIZE; i++) {
+            ItemStack real = realGrid.get(i);
+            if (real.isEmpty()) {
+                continue;
+            }
+            realGrid.set(i, ItemStack.EMPTY);
+            ItemStack overflow = ItemHandlerHelper.insertItemStacked(buffer, real, false);
+            if (overflow.isEmpty()) {
+                continue;
+            }
+            if (player != null) {
+                player.getInventory().placeItemBackInInventory(overflow);
+            } else if (level != null) {
+                Block.popResource(level, worldPosition, overflow);
+            }
+        }
+        refreshEffective();
+    }
+
     /** The small chest storage pipes can attach to. */
     public ItemStackHandler buffer() {
         return buffer;
@@ -140,7 +213,7 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         }
         boolean changed = false;
         for (int i = 0; i < GRID_SIZE; i++) {
-            if (!ItemStack.matches(craftingGrid.get(i), lastMatchedSnapshot.get(i))) {
+            if (!ItemStack.matches(effectiveGrid.get(i), lastMatchedSnapshot.get(i))) {
                 changed = true;
                 break;
             }
@@ -149,7 +222,7 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
             return cachedResult;
         }
         for (int i = 0; i < GRID_SIZE; i++) {
-            lastMatchedSnapshot.set(i, craftingGrid.get(i).copy());
+            lastMatchedSnapshot.set(i, effectiveGrid.get(i).copy());
         }
         Optional<RecipeHolder<CraftingRecipe>> match = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, matchingView.asCraftInput(), level);
         cachedResult = match.map(holder -> holder.value().assemble(matchingView.asCraftInput(), level.registryAccess())).orElse(ItemStack.EMPTY);
@@ -159,8 +232,9 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     /** How many of each item one craft of the pattern consumes. */
     private Map<Item, Integer> requiredPerCraft() {
         Map<Item, Integer> required = new LinkedHashMap<>();
-        for (ItemStack stack : craftingGrid) {
-            if (!stack.isEmpty()) {
+        for (int i = 0; i < GRID_SIZE; i++) {
+            ItemStack stack = craftingGrid.get(i);
+            if (!stack.isEmpty() && realGrid.get(i).isEmpty()) {
                 required.merge(stack.getItem(), 1, Integer::sum);
             }
         }
@@ -198,7 +272,7 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     @Override
     public List<ItemStack> displayedIngredients() {
         List<ItemStack> ingredients = new ArrayList<>();
-        for (ItemStack stack : craftingGrid) {
+        for (ItemStack stack : effectiveGrid) {
             if (!stack.isEmpty() && ingredients.stream().noneMatch(existing -> ItemStack.isSameItemSameComponents(existing, stack))) {
                 ingredients.add(stack.copyWithCount(1));
             }
@@ -222,7 +296,13 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         for (int slot = 0; slot < left.length; slot++) {
             left[slot] = buffer.getStackInSlot(slot).getCount();
         }
-        for (ItemStack wanted : craftingGrid) {
+        boolean[] realUsed = new boolean[GRID_SIZE];
+        for (int cell = 0; cell < GRID_SIZE; cell++) {
+            if (!realGrid.get(cell).isEmpty()) {
+                realUsed[cell] = true;
+                continue;
+            }
+            ItemStack wanted = craftingGrid.get(cell);
             if (wanted.isEmpty()) {
                 continue;
             }
@@ -239,11 +319,22 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
             }
         }
         if (!simulate) {
+            // Worked out before anything is consumed, since using up a real item changes what the grid matches.
+            pendingRemainders = craftingRemainders();
             for (int slot = 0; slot < used.length; slot++) {
                 if (used[slot] > 0) {
                     buffer.extractItem(slot, used[slot], false);
                 }
             }
+            for (int cell = 0; cell < GRID_SIZE; cell++) {
+                if (realUsed[cell]) {
+                    realGrid.get(cell).shrink(1);
+                    if (realGrid.get(cell).isEmpty()) {
+                        realGrid.set(cell, ItemStack.EMPTY);
+                    }
+                }
+            }
+            refreshEffective();
         }
         return true;
     }
@@ -258,7 +349,9 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
 
     /** Puts a craft's leftover items in the buffer, or — if that's full — hands them to {@code player} or drops them. */
     public void keepRemainders(@Nullable Player player) {
-        for (ItemStack remainder : craftingRemainders()) {
+        List<ItemStack> remainders = pendingRemainders;
+        pendingRemainders = List.of();
+        for (ItemStack remainder : remainders) {
             if (remainder.isEmpty()) {
                 continue;
             }
@@ -311,6 +404,7 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
             }
         }
         if (changed) {
+            refreshEffective();
             syncToClients();
         }
     }
@@ -372,6 +466,10 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         ContainerHelper.saveAllItems(tag, craftingGrid, registries);
+        CompoundTag realTag = new CompoundTag();
+        ContainerHelper.saveAllItems(realTag, realGrid, registries);
+        tag.put("RealGrid", realTag);
+        tag.put("Memory", memorySlot.serializeNBT(registries));
         tag.put("Buffer", buffer.serializeNBT(registries));
         tag.put("InsertSlot", insertSlot.serializeNBT(registries));
         tag.putLong("LinkGameTime", linkGameTime);
@@ -380,7 +478,17 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        // loadAllItems skips empty slots, so clear first or a client would keep stale cells.
+        craftingGrid.clear();
+        realGrid.clear();
         ContainerHelper.loadAllItems(tag, craftingGrid, registries);
+        if (tag.contains("RealGrid")) {
+            ContainerHelper.loadAllItems(tag.getCompound("RealGrid"), realGrid, registries);
+        }
+        memorySlot.setStackInSlot(0, ItemStack.EMPTY);
+        if (tag.contains("Memory")) {
+            memorySlot.deserializeNBT(registries, tag.getCompound("Memory"));
+        }
         if (tag.contains("Buffer")) {
             buffer.deserializeNBT(registries, tag.getCompound("Buffer"));
         }
@@ -403,6 +511,7 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
                 stack.setCount(1);
             }
         }
+        refreshEffective();
     }
 
     @Override

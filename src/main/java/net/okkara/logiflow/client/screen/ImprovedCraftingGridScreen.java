@@ -14,6 +14,10 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.okkara.logiflow.item.memory.RecipeMemory;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logiflow.config.LogiFlowClientConfig;
 import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
@@ -55,8 +59,21 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     private static final int GHOST_COLOR = 0xFF5A5A5A;
     private static final int SHORTAGE_TINT = 0x80FF4040;
 
+    private static final int POPOUT_COLUMNS = 5;
+    private static final int POPOUT_PADDING = 8;
+    private static final int POPOUT_TITLE_HEIGHT = 14;
+    private static final int POPOUT_WIDTH = POPOUT_COLUMNS * CELL + POPOUT_PADDING * 2;
+    private static final int POPOUT_GAP = 2;
+    private static final int SAVE_HEIGHT = 16;
+    private static final int POPOUT_FOOTER = SAVE_HEIGHT + 6;
+
     @Nullable
     private NetworkTerminalPanel network;
+    private Button saveButton;
+    /** The memory chip whose recipes {@link #savedPatterns} was decoded from; re-decoded when it changes. */
+    private ItemStack decodedMemory = ItemStack.EMPTY;
+    private List<List<ItemStack>> savedPatterns = List.of();
+    private List<ItemStack> savedResults = List.of();
     private EditBox craftCountBox;
     private int craftCount = 1;
     private Set<Integer> shortageSlotIndices = Set.of();
@@ -88,6 +105,10 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         menu.layoutPlayerInventory(ImprovedCraftingGridMenu.INVENTORY_Y + dy);
 
         addCraftDestinationButton();
+        saveButton = addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.improved_crafting_grid.memory_save"),
+                        btn -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, ImprovedCraftingGridMenu.BUTTON_MEMORY_SAVE))
+                .bounds(popoutX() + POPOUT_PADDING, popoutY() + popoutHeight() - POPOUT_FOOTER, POPOUT_WIDTH - POPOUT_PADDING * 2, SAVE_HEIGHT).build());
+        decodedMemory = ItemStack.EMPTY;
 
         if (!menu.hasWithdrawPipe()) {
             return;
@@ -143,6 +164,167 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         craftCountBox.setValue(Integer.toString(craftCount));
     }
 
+    // ---- recipe memory ----
+
+    private ItemStack memoryStack() {
+        return menu.slots.get(ImprovedCraftingGridMenu.MEMORY_SLOT_INDEX).getItem();
+    }
+
+    private boolean hasMemory() {
+        return !memoryStack().isEmpty();
+    }
+
+    private int popoutX() {
+        return leftPos + imageWidth + POPOUT_GAP;
+    }
+
+    private int popoutY() {
+        return topPos;
+    }
+
+    private int popoutRows() {
+        return Math.max(1, (RecipeMemory.capacity(memoryStack()) + POPOUT_COLUMNS - 1) / POPOUT_COLUMNS);
+    }
+
+    private int popoutHeight() {
+        return POPOUT_TITLE_HEIGHT + POPOUT_PADDING + popoutRows() * CELL + POPOUT_FOOTER;
+    }
+
+    private boolean insidePopout(double mouseX, double mouseY) {
+        return hasMemory() && mouseX >= popoutX() && mouseX < popoutX() + POPOUT_WIDTH
+                && mouseY >= popoutY() && mouseY < popoutY() + popoutHeight();
+    }
+
+    /** Index of the recipe cell under the mouse, or -1. */
+    private int recipeCellAt(double mouseX, double mouseY) {
+        if (!hasMemory()) {
+            return -1;
+        }
+        int col = (int) Math.floor((mouseX - popoutX() - POPOUT_PADDING) / CELL);
+        int row = (int) Math.floor((mouseY - popoutY() - POPOUT_TITLE_HEIGHT) / CELL);
+        if (col < 0 || col >= POPOUT_COLUMNS || row < 0 || row >= popoutRows()) {
+            return -1;
+        }
+        int index = row * POPOUT_COLUMNS + col;
+        return index < savedPatterns.size() ? index : -1;
+    }
+
+    /** Decodes the memory's recipes and the item each one crafts — only when the chip actually changed. */
+    private void refreshSavedRecipes() {
+        ItemStack memory = memoryStack();
+        if (ItemStack.matches(memory, decodedMemory)) {
+            return;
+        }
+        decodedMemory = memory.copy();
+        if (memory.isEmpty() || minecraft.level == null) {
+            savedPatterns = List.of();
+            savedResults = List.of();
+            return;
+        }
+        savedPatterns = RecipeMemory.read(memory, minecraft.level.registryAccess());
+        List<ItemStack> results = new ArrayList<>();
+        for (List<ItemStack> pattern : savedPatterns) {
+            results.add(resultOf(pattern));
+        }
+        savedResults = results;
+    }
+
+    private ItemStack resultOf(List<ItemStack> pattern) {
+        var level = minecraft.level;
+        CraftingInput input = CraftingInput.of(3, 3, pattern);
+        return level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level)
+                .map(holder -> holder.value().assemble(input, level.registryAccess()))
+                .orElse(ItemStack.EMPTY);
+    }
+
+    private void updateSaveButton() {
+        saveButton.visible = hasMemory();
+        if (!hasMemory()) {
+            return;
+        }
+        saveButton.setY(popoutY() + popoutHeight() - POPOUT_FOOTER);
+        saveButton.active = saveBlocker() == null;
+    }
+
+    /** Why the current grid can't be saved, or null if it can. */
+    @Nullable
+    private Component saveBlocker() {
+        List<ItemStack> pattern = menu.terminal().effectiveGrid();
+        if (pattern.stream().allMatch(ItemStack::isEmpty)) {
+            return Component.translatable("gui.logiflow.improved_crafting_grid.memory_save_empty");
+        }
+        if (savedPatterns.size() >= RecipeMemory.capacity(memoryStack())) {
+            return Component.translatable("gui.logiflow.improved_crafting_grid.memory_save_full");
+        }
+        for (List<ItemStack> saved : savedPatterns) {
+            if (RecipeMemory.samePattern(saved, pattern)) {
+                return Component.translatable("gui.logiflow.improved_crafting_grid.memory_save_duplicate");
+            }
+        }
+        return null;
+    }
+
+    private void renderPopout(GuiGraphics graphics, int mouseX, int mouseY) {
+        int x = popoutX();
+        int y = popoutY();
+        TerminalPanel.panel(graphics, x, y, POPOUT_WIDTH, popoutHeight());
+        ItemStack memory = memoryStack();
+        graphics.drawString(font, Component.translatable("gui.logiflow.improved_crafting_grid.memory_title",
+                savedPatterns.size(), RecipeMemory.capacity(memory)), x + POPOUT_PADDING, y + 6, 0xFF404040, false);
+
+        int hovered = recipeCellAt(mouseX, mouseY);
+        int capacity = RecipeMemory.capacity(memory);
+        for (int i = 0; i < capacity; i++) {
+            int cx = x + POPOUT_PADDING + (i % POPOUT_COLUMNS) * CELL;
+            int cy = y + POPOUT_TITLE_HEIGHT + (i / POPOUT_COLUMNS) * CELL;
+            TerminalPanel.slot(graphics, cx, cy);
+            if (i < savedPatterns.size()) {
+                ItemStack result = savedResults.get(i);
+                graphics.renderItem(result.isEmpty() ? new ItemStack(Items.BARRIER) : result, cx + 1, cy + 1);
+                if (i == hovered) {
+                    graphics.fill(cx + 1, cy + 1, cx + 17, cy + 17, 0x80FFFFFF);
+                }
+            }
+        }
+    }
+
+    private boolean renderPopoutTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        int index = recipeCellAt(mouseX, mouseY);
+        if (index >= 0) {
+            ItemStack result = savedResults.get(index);
+            List<Component> lines = new ArrayList<>();
+            lines.add(result.isEmpty() ? Component.literal("?") : result.getHoverName());
+            Map<Item, Integer> needs = new java.util.LinkedHashMap<>();
+            Map<Item, ItemStack> samples = new HashMap<>();
+            for (ItemStack stack : savedPatterns.get(index)) {
+                if (!stack.isEmpty()) {
+                    needs.merge(stack.getItem(), 1, Integer::sum);
+                    samples.putIfAbsent(stack.getItem(), stack);
+                }
+            }
+            needs.forEach((item, count) -> lines.add(Component.translatable("gui.logiflow.improved_crafting_grid.memory_needs",
+                    count, samples.get(item).getHoverName()).withStyle(ChatFormatting.GRAY)));
+            lines.add(Component.translatable("gui.logiflow.improved_crafting_grid.memory_load").withStyle(ChatFormatting.YELLOW));
+            lines.add(Component.translatable("gui.logiflow.improved_crafting_grid.memory_delete").withStyle(ChatFormatting.YELLOW));
+            graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
+            return true;
+        }
+        if (hasMemory() && saveButton.isHovered() && saveBlocker() != null) {
+            graphics.renderTooltip(font, saveBlocker(), mouseX, mouseY);
+            return true;
+        }
+        return false;
+    }
+
+    private void drawMemoryGhost(GuiGraphics graphics, int x, int y) {
+        graphics.fill(x + 4, y + 5, x + 13, y + 12, GHOST_COLOR);
+        graphics.fill(x + 6, y + 7, x + 11, y + 10, 0xFF8B8B8B);
+        for (int k = 0; k < 4; k++) {
+            graphics.fill(x + 5 + k * 2, y + 3, x + 6 + k * 2, y + 5, GHOST_COLOR);
+            graphics.fill(x + 5 + k * 2, y + 12, x + 6 + k * 2, y + 14, GHOST_COLOR);
+        }
+    }
+
     // ---- rendering ----
 
     @Override
@@ -151,8 +333,11 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             network.update();
         }
         shortageSlotIndices = computeShortageSlotIndices();
+        refreshSavedRecipes();
+        updateSaveButton();
         super.render(graphics, mouseX, mouseY, partialTick);
         renderInsertSlotTooltip(graphics, mouseX, mouseY);
+        renderMemorySlotTooltip(graphics, mouseX, mouseY);
         renderShortageTooltip(graphics, mouseX, mouseY);
     }
 
@@ -171,7 +356,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         Map<Item, Integer> totalAvailable = new HashMap<>();
         for (int i = gridStart; i < gridEnd; i++) {
             ItemStack stack = menu.slots.get(i).getItem();
-            if (stack.isEmpty()) {
+            if (stack.isEmpty() || menu.terminal().isRealCell(i - gridStart)) {
                 continue;
             }
             slotsNeedingItem.merge(stack.getItem(), 1, Integer::sum);
@@ -186,7 +371,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         Set<Integer> shortage = new HashSet<>();
         for (int i = gridStart; i < gridEnd; i++) {
             ItemStack stack = menu.slots.get(i).getItem();
-            if (stack.isEmpty()) {
+            if (stack.isEmpty() || menu.terminal().isRealCell(i - gridStart)) {
                 continue;
             }
             if (totalAvailable.getOrDefault(stack.getItem(), 0) < slotsNeedingItem.getOrDefault(stack.getItem(), 0)) {
@@ -202,7 +387,8 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         int index = slot.index;
         if (index >= ImprovedCraftingGridMenu.GRID_SLOT_START
                 && index < ImprovedCraftingGridMenu.GRID_SLOT_START + ImprovedCraftingGridMenu.GRID_SLOT_COUNT
-                && slot.hasItem()) {
+                && slot.hasItem()
+                && !menu.terminal().isRealCell(index - ImprovedCraftingGridMenu.GRID_SLOT_START)) {
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 300);
             graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, GHOST_ITEM_TINT);
@@ -229,6 +415,15 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         }
     }
 
+    private void renderMemorySlotTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        Slot slot = menu.slots.get(ImprovedCraftingGridMenu.MEMORY_SLOT_INDEX);
+        if (!slot.hasItem() && isOverSlot(slot, mouseX, mouseY)) {
+            graphics.renderComponentTooltip(font, List.of(
+                    Component.translatable("gui.logiflow.improved_crafting_grid.memory_slot"),
+                    Component.translatable("gui.logiflow.improved_crafting_grid.memory_slot_hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
+        }
+    }
+
     private boolean isOverSlot(Slot slot, int mouseX, int mouseY) {
         int x = leftPos + slot.x;
         int y = topPos + slot.y;
@@ -237,6 +432,9 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     @Override
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (renderPopoutTooltip(graphics, mouseX, mouseY)) {
+            return;
+        }
         if (network == null || !network.renderTooltip(graphics, mouseX, mouseY)) {
             super.renderTooltip(graphics, mouseX, mouseY);
         }
@@ -267,6 +465,13 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         if (!menu.slots.get(ImprovedCraftingGridMenu.INSERT_SLOT_INDEX).hasItem()) {
             Slot insert = menu.slots.get(ImprovedCraftingGridMenu.INSERT_SLOT_INDEX);
             drawInsertGhost(graphics, leftPos + insert.x - 1, topPos + insert.y - 1);
+        }
+
+        Slot memorySlot = menu.slots.get(ImprovedCraftingGridMenu.MEMORY_SLOT_INDEX);
+        if (!memorySlot.hasItem()) {
+            drawMemoryGhost(graphics, leftPos + memorySlot.x - 1, topPos + memorySlot.y - 1);
+        } else {
+            renderPopout(graphics, mouseX, mouseY);
         }
 
         if (network != null) {
@@ -318,7 +523,19 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int recipe = recipeCellAt(mouseX, mouseY);
+        if (recipe >= 0 && (button == 0 || button == 1)) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
+                    (button == 0 ? ImprovedCraftingGridMenu.BUTTON_MEMORY_LOAD_BASE : ImprovedCraftingGridMenu.BUTTON_MEMORY_DELETE_BASE) + recipe);
+            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            return true;
+        }
         return (network != null && network.mouseClicked(mouseX, mouseY, button)) || super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
+        return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton) && !insidePopout(mouseX, mouseY);
     }
 
     @Override
@@ -368,7 +585,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         List<ItemStack> wanted = new ArrayList<>();
         for (int i = 0; i < ImprovedCraftingGridMenu.GRID_SLOT_COUNT; i++) {
             ItemStack stack = menu.slots.get(ImprovedCraftingGridMenu.GRID_SLOT_START + i).getItem();
-            if (stack.isEmpty()) {
+            if (stack.isEmpty() || menu.terminal().isRealCell(i)) {
                 continue;
             }
             ItemStack existing = wanted.stream().filter(w -> ItemStack.isSameItemSameComponents(w, stack)).findFirst().orElse(null);

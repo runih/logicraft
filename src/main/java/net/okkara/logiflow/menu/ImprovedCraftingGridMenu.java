@@ -19,6 +19,8 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
+import net.okkara.logiflow.item.memory.RecipeMemory;
+import net.okkara.logiflow.item.memory.RecipeMemoryItem;
 import net.okkara.logiflow.logistics.NetworkRecipe;
 import net.okkara.logiflow.logistics.PendingRequestInfo;
 import net.okkara.logiflow.logistics.TransitInfo;
@@ -58,6 +60,11 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     /** Where the player's own inventory (main + hotbar) starts in this menu's slot list — see {@code JeiLogiFlowPlugin}. */
     public static final int PLAYER_INVENTORY_SLOT_START = INSERT_SLOT_INDEX + 1;
     public static final int PLAYER_INVENTORY_SLOT_COUNT = 36;
+    /** The Recipe Memory slot comes last, so every index above stays what it was. */
+    public static final int MEMORY_SLOT_INDEX = PLAYER_INVENTORY_SLOT_START + PLAYER_INVENTORY_SLOT_COUNT;
+    /** Upper right corner of the crafting section. */
+    public static final int MEMORY_X = 152;
+    public static final int MEMORY_Y = 6;
 
     private final ImprovedCraftingGridBlockEntity terminal;
     private final PersistentCraftingContainer craftingContainer;
@@ -70,6 +77,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     /** Button ids for {@link #clickMenuButton}: where a shift-clicked craft goes. */
     public static final int BUTTON_CRAFT_TO_INVENTORY = 0;
     public static final int BUTTON_CRAFT_TO_BUFFER = 1;
+    /** Recipe Memory buttons: save the grid, or load/delete the saved recipe numbered {@code id - BASE}. */
+    public static final int BUTTON_MEMORY_SAVE = 2;
+    public static final int BUTTON_MEMORY_LOAD_BASE = 100;
+    public static final int BUTTON_MEMORY_DELETE_BASE = 200;
     private boolean craftToBuffer;
     private List<ItemStack> networkInventory = List.of();
     private List<NetworkRecipe> networkRecipes = List.of();
@@ -92,15 +103,15 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         this.player = playerInventory.player;
         this.playerInventory = playerInventory;
         this.withdrawPipePos = withdrawPipePos;
-        this.craftingContainer = new PersistentCraftingContainer(this::onCraftingGridChanged, 3, 3, terminal.craftingGrid());
+        this.craftingContainer = new PersistentCraftingContainer(this::onCraftingGridChanged, 3, 3, terminal.effectiveGrid());
 
         this.craftOffsetX = withdrawPipePos != null ? NETWORK_WIDTH : 0;
         int gridLeft = craftOffsetX + GRID_X;
 
-        addSlot(new BufferResultSlot(terminal, craftingContainer, resultContainer, gridLeft + 95, GRID_Y + 19));
+        addSlot(new BufferResultSlot(terminal, craftingContainer, resultContainer, gridLeft + 95, GRID_Y + 19, this::onCraftingGridChanged));
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
-                addSlot(new GhostGridSlot(craftingContainer, col + row * 3, gridLeft + col * 18, GRID_Y + row * 18));
+                addSlot(new GridCellSlot(terminal, col + row * 3, gridLeft + col * 18, GRID_Y + row * 18));
             }
         }
 
@@ -116,7 +127,9 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         addSlot(new SlotItemHandler(terminal.insertSlot(), 0, craftOffsetX + INSERT_X, INSERT_Y));
 
         addPlayerInventory(INVENTORY_Y);
+        addSlot(new SlotItemHandler(terminal.memorySlot(), 0, craftOffsetX + MEMORY_X, MEMORY_Y));
 
+        terminal.refreshEffective();
         slotsChanged(craftingContainer);
     }
 
@@ -211,10 +224,34 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
-        if (id != BUTTON_CRAFT_TO_INVENTORY && id != BUTTON_CRAFT_TO_BUFFER) {
+        if (id == BUTTON_CRAFT_TO_INVENTORY || id == BUTTON_CRAFT_TO_BUFFER) {
+            craftToBuffer = id == BUTTON_CRAFT_TO_BUFFER;
+            return true;
+        }
+        ItemStack memory = terminal.memorySlot().getStackInSlot(0);
+        if (memory.isEmpty()) {
             return false;
         }
-        craftToBuffer = id == BUTTON_CRAFT_TO_BUFFER;
+        var registries = player.level().registryAccess();
+        if (id == BUTTON_MEMORY_SAVE) {
+            List<ItemStack> pattern = terminal.effectiveGrid().stream().map(s -> s.isEmpty() ? ItemStack.EMPTY : s.copyWithCount(1)).toList();
+            RecipeMemory.add(memory, pattern, registries);
+        } else if (id >= BUTTON_MEMORY_LOAD_BASE && id < BUTTON_MEMORY_DELETE_BASE) {
+            List<List<ItemStack>> saved = RecipeMemory.read(memory, registries);
+            int index = id - BUTTON_MEMORY_LOAD_BASE;
+            if (index >= saved.size()) {
+                return false;
+            }
+            terminal.returnRealItems(player);
+            terminal.applyPattern(saved.get(index));
+            onCraftingGridChanged();
+            return true;
+        } else if (id >= BUTTON_MEMORY_DELETE_BASE) {
+            RecipeMemory.remove(memory, id - BUTTON_MEMORY_DELETE_BASE);
+        } else {
+            return false;
+        }
+        terminal.syncToClients();
         return true;
     }
 
@@ -223,8 +260,11 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     }
 
     /**
-     * The grid is a phantom pattern: dropping the carried item on a cell copies it in (one of it,
-     * the carried stack is untouched), and any other click on a filled cell clears it.
+     * A grid cell has two layers. A plain click places or picks up a real item the way a Crafting
+     * Table does; a real item wins over the cell's phantom pattern item, which only applies while
+     * the cell holds no real item. The phantom pattern is set by number-key or middle-click with an
+     * item (a copy of one — the original is untouched), and cleared by clicking an empty-handed
+     * cell with no real item in it.
      */
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
@@ -232,15 +272,63 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             super.clicked(slotId, button, clickType, player);
             return;
         }
-        ItemStack stack = switch (clickType) {
-            case PICKUP -> getCarried();
-            case SWAP -> button >= 0 && button < 9 ? playerInventory.getItem(button) : ItemStack.EMPTY;
-            case QUICK_MOVE -> ItemStack.EMPTY;
-            default -> null;
-        };
-        if (stack != null) {
-            slots.get(slotId).set(stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+        int cell = slotId - GRID_SLOT_START;
+        ItemStack real = terminal.realGrid().get(cell);
+        switch (clickType) {
+            case PICKUP -> clickCell(cell, real, button);
+            case QUICK_MOVE -> {
+                if (real.isEmpty()) {
+                    setPhantom(cell, ItemStack.EMPTY);
+                } else {
+                    ItemStack moving = real.copy();
+                    boolean moved = moveItemStackTo(moving, PLAYER_INVENTORY_SLOT_START, PLAYER_INVENTORY_SLOT_START + PLAYER_INVENTORY_SLOT_COUNT, true)
+                            || moveItemStackTo(moving, GRID_SLOT_START + GRID_SLOT_COUNT, INSERT_SLOT_INDEX, false);
+                    if (moved) {
+                        setReal(cell, moving.isEmpty() ? ItemStack.EMPTY : moving);
+                    }
+                }
+            }
+            case SWAP -> setPhantom(cell, button >= 0 && button < 9 ? playerInventory.getItem(button) : ItemStack.EMPTY);
+            case CLONE -> setPhantom(cell, getCarried());
+            default -> { }
         }
+    }
+
+    private void clickCell(int cell, ItemStack real, int button) {
+        ItemStack carried = getCarried();
+        boolean all = button == 0;
+        if (carried.isEmpty()) {
+            if (real.isEmpty()) {
+                setPhantom(cell, ItemStack.EMPTY);
+                return;
+            }
+            int take = all ? real.getCount() : (real.getCount() + 1) / 2;
+            ItemStack taken = real.split(take);
+            setCarried(taken);
+            setReal(cell, real.isEmpty() ? ItemStack.EMPTY : real);
+        } else if (real.isEmpty()) {
+            setReal(cell, carried.split(all ? carried.getCount() : 1));
+        } else if (ItemStack.isSameItemSameComponents(real, carried)) {
+            int put = Math.min(all ? carried.getCount() : 1, real.getMaxStackSize() - real.getCount());
+            real.grow(put);
+            carried.shrink(put);
+            setReal(cell, real);
+        } else if (all) {
+            setCarried(real.copy());
+            setReal(cell, carried.copy());
+        }
+    }
+
+    private void setReal(int cell, ItemStack stack) {
+        terminal.realGrid().set(cell, stack);
+        terminal.refreshEffective();
+        onCraftingGridChanged();
+    }
+
+    private void setPhantom(int cell, ItemStack stack) {
+        terminal.craftingGrid().set(cell, stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+        terminal.refreshEffective();
+        onCraftingGridChanged();
     }
 
     private void onCraftingGridChanged() {
@@ -283,6 +371,23 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         int invEnd = invStart + 36;
 
         if (slot != null && slot.hasItem()) {
+            if (index == MEMORY_SLOT_INDEX) {
+                ItemStack memory = slot.getItem();
+                ItemStack memoryCopy = memory.copy();
+                if (!moveItemStackTo(memory, invStart, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                slot.set(memory.isEmpty() ? ItemStack.EMPTY : memory);
+                return memoryCopy;
+            }
+            if (index >= invStart && slot.getItem().getItem() instanceof RecipeMemoryItem
+                    && !slots.get(MEMORY_SLOT_INDEX).hasItem()) {
+                ItemStack chip = slot.getItem();
+                slots.get(MEMORY_SLOT_INDEX).set(chip.copyWithCount(1));
+                chip.shrink(1);
+                slot.setChanged();
+                return ItemStack.EMPTY;
+            }
             if (index == 0) {
                 return quickCraft(player, slot, gridEnd, bufferEnd, invStart, invEnd);
             }

@@ -54,6 +54,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.POWER_CONVERTER.get());
                         output.accept(ModItems.POWER_CONTROLLER.get());
                         output.accept(ModItems.IMPROVED_CRAFTING_GRID.get());
+                        for (var memory : ModItems.RECIPE_MEMORIES) {
+                            output.accept(memory.get());
+                        }
                         output.accept(ModItems.PIPE_FABRICATOR.get());
                         output.accept(ModItems.MODULE_FABRICATOR.get());
                         output.accept(ModItems.AUTOCRAFTER.get());

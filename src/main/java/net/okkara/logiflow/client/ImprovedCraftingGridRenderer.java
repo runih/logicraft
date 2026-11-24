@@ -59,7 +59,7 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
      */
     private void renderLinked(ImprovedCraftingGridBlockEntity terminal, Level level, float partialTick,
                                PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
-        NonNullList<ItemStack> grid = terminal.craftingGrid();
+        NonNullList<ItemStack> grid = terminal.effectiveGrid();
         for (int i = 0; i < grid.size(); i++) {
             ItemStack stack = grid.get(i);
             if (stack.isEmpty()) {
@@ -101,7 +101,7 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
 
     /** Green where the buffer still holds the ingredient for a pattern cell, red where it doesn't. */
     private static int[] cellStates(ImprovedCraftingGridBlockEntity terminal) {
-        NonNullList<ItemStack> grid = terminal.craftingGrid();
+        NonNullList<ItemStack> grid = terminal.effectiveGrid();
         ItemStackHandler buffer = terminal.buffer();
         int[] left = new int[buffer.getSlots()];
         for (int slot = 0; slot < left.length; slot++) {
@@ -111,6 +111,10 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
         for (int i = 0; i < cells.length; i++) {
             ItemStack wanted = grid.get(i);
             if (wanted.isEmpty()) {
+                continue;
+            }
+            if (terminal.isRealCell(i)) {
+                cells[i] = AutocrafterRenderer.CELL_STOCKED;
                 continue;
             }
             cells[i] = AutocrafterRenderer.CELL_MISSING;
@@ -262,7 +266,7 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
                 Math.max(LightTexture.block(above), LightTexture.block(own)),
                 Math.max(LightTexture.sky(above), LightTexture.sky(own)));
 
-        NonNullList<ItemStack> grid = terminal.craftingGrid();
+        NonNullList<ItemStack> grid = terminal.effectiveGrid();
         float age = level.getGameTime() + partialTick;
 
         if (terminal.getBlockState().getValue(ImprovedCraftingGridBlock.LINKED)) {
