@@ -24,7 +24,7 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
 
     private static final float ITEM_SCALE = 0.4F;
     private static final float RESULT_SCALE = 0.5F;
-    private static final double HOVER_HEIGHT = 1.15;
+    private static final double HOVER_HEIGHT = 1.05;
     private static final double RESULT_HOVER_HEIGHT = 1.55;
     private static final double CELL_SPACING = 0.25;
     private static final double BOB_AMPLITUDE = 0.04;
@@ -59,13 +59,12 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
             int row = i / 3;
             double x = 0.5 + (col - 1) * CELL_SPACING;
             double z = 0.5 + (row - 1) * CELL_SPACING;
-            double bob = Math.sin((age + i * 11) / 20.0) * BOB_AMPLITUDE;
-            float spin = (age * 2 + i * 40) % 360;
 
             poseStack.pushPose();
-            poseStack.translate(x, HOVER_HEIGHT + bob, z);
+            poseStack.translate(x, HOVER_HEIGHT, z);
+            // Lying flat, face up, so the recipe reads like the grid itself when seen from above.
+            poseStack.mulPose(Axis.XP.rotationDegrees(-90));
             poseStack.scale(ITEM_SCALE, ITEM_SCALE, ITEM_SCALE);
-            poseStack.mulPose(Axis.YP.rotationDegrees(spin));
             itemRenderer.renderStatic(stack, ItemDisplayContext.FIXED, packedLight, packedOverlay,
                     poseStack, bufferSource, level, 0);
             poseStack.popPose();
