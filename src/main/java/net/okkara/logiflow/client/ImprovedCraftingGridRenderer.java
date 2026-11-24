@@ -2,6 +2,7 @@ package net.okkara.logiflow.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -41,6 +42,9 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
         if (level == null) {
             return;
         }
+
+        // The block's own packed light is sampled inside an opaque block, so it's near-black; use the air above instead.
+        packedLight = LevelRenderer.getLightColor(level, terminal.getBlockPos().above());
 
         NonNullList<ItemStack> grid = terminal.craftingGrid();
         float age = level.getGameTime() + partialTick;
