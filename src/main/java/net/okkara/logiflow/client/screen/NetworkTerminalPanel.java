@@ -172,7 +172,9 @@ final class NetworkTerminalPanel {
         gridWidgets.clear();
         requestWidgets.clear();
 
-        TabButton fit = new TabButton(font, left + 132, top + 4, 18, Component.literal("\u2195"),
+        // Flush with the grid's right edge, except where the Withdraw window's upgrade slot already holds that corner
+        int fitX = sortable ? WIDTH - 8 - 18 : 132;
+        TabButton fit = new TabButton(font, left + fitX, top + 4, 18, Component.literal("\u2195"),
                 LogiFlowClientConfig::autoTerminalHeight, () -> {
                     LogiFlowClientConfig.setAutoTerminalHeight(!LogiFlowClientConfig.autoTerminalHeight());
                     relayout.run();

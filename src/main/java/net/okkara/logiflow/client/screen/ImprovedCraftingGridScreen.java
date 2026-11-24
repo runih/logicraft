@@ -17,8 +17,10 @@ import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
 import net.okkara.logiflow.network.WithdrawRequestPacket;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -34,6 +36,8 @@ import java.util.Set;
 public class ImprovedCraftingGridScreen extends AbstractContainerScreen<ImprovedCraftingGridMenu> {
 
     private static final int CELL = 18;
+    /** Laid over a pattern item so it reads as a ghost rather than a real stack. */
+    private static final int GHOST_ITEM_TINT = 0x70C6C6C6;
     private static final int WINDOW_MARGIN = 2;
     /** Window height with the network column and no grid rows at all. */
     private static final int NETWORK_BASE_HEIGHT = 113;
@@ -122,12 +126,11 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     /**
-     * Groups the grid's own slots by item type to work out how many of each distinct item the
-     * current layout actually needs to keep crafting — one per slot that uses it, e.g. a pickaxe's
-     * 3 cobblestone slots + 2 stick slots means 3 cobblestone and 2 sticks needed — then compares
-     * that against how much of each is on hand across the grid and the buffer combined. A slot
-     * whose item falls short is flagged so {@link #renderBg} can paint its cell red: a warning that
-     * this ingredient will run out and stall crafting, not that the recipe can't assemble right now.
+     * Groups the (phantom) grid's slots by item type to work out how many of each distinct item one
+     * craft needs — one per slot that uses it, e.g. a pickaxe's 3 cobblestone slots + 2 stick slots
+     * means 3 cobblestone and 2 sticks — then compares that against what the buffer holds. A slot
+     * whose item falls short is flagged so {@link #renderBg} can paint its cell red: press Request
+     * to fetch the missing ingredients from the network.
      */
     private Set<Integer> computeShortageSlotIndices() {
         int gridStart = ImprovedCraftingGridMenu.GRID_SLOT_START;
@@ -141,7 +144,6 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                 continue;
             }
             slotsNeedingItem.merge(stack.getItem(), 1, Integer::sum);
-            totalAvailable.merge(stack.getItem(), stack.getCount(), Integer::sum);
         }
         for (int i = gridEnd; i < ImprovedCraftingGridMenu.INSERT_SLOT_INDEX; i++) {
             ItemStack stack = menu.slots.get(i).getItem();
@@ -161,6 +163,20 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             }
         }
         return shortage;
+    }
+
+    @Override
+    protected void renderSlot(GuiGraphics graphics, Slot slot) {
+        super.renderSlot(graphics, slot);
+        int index = slot.index;
+        if (index >= ImprovedCraftingGridMenu.GRID_SLOT_START
+                && index < ImprovedCraftingGridMenu.GRID_SLOT_START + ImprovedCraftingGridMenu.GRID_SLOT_COUNT
+                && slot.hasItem()) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 300);
+            graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, GHOST_ITEM_TINT);
+            graphics.pose().popPose();
+        }
     }
 
     private void renderShortageTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -307,8 +323,8 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     /**
-     * For every filled crafting-grid slot, requests {@code count-in-that-slot * craftCountBox}
-     * of that item from the network — enough, together, to craft the grid's current recipe that
+     * For every distinct item in the crafting grid's pattern, requests {@code times-it-appears * craftCountBox}
+     * of it from the network — enough, together, to craft the grid's current recipe that
      * many times over. Reuses the same {@link WithdrawRequestPacket}/server-side handling as the
      * network browse panel's single-item withdraw; the server re-validates and clamps each one
      * independently, so a shortfall on one ingredient doesn't block the others.
@@ -318,15 +334,21 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         if (pipePos == null || craftCount <= 0) {
             return;
         }
+        List<ItemStack> wanted = new ArrayList<>();
         for (int i = 0; i < ImprovedCraftingGridMenu.GRID_SLOT_COUNT; i++) {
             ItemStack stack = menu.slots.get(ImprovedCraftingGridMenu.GRID_SLOT_START + i).getItem();
             if (stack.isEmpty()) {
                 continue;
             }
-            var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-            if (itemId == null) {
-                continue;
+            ItemStack existing = wanted.stream().filter(w -> ItemStack.isSameItemSameComponents(w, stack)).findFirst().orElse(null);
+            if (existing != null) {
+                existing.grow(stack.getCount());
+            } else {
+                wanted.add(stack.copy());
             }
+        }
+        for (ItemStack stack : wanted) {
+            var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
             var customData = stack.get(DataComponents.CUSTOM_DATA);
             PacketDistributor.sendToServer(
                     new WithdrawRequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), stack.getCount() * craftCount));

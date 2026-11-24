@@ -10,13 +10,13 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.menu.AutocrafterMenu;
+import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
 
 /**
- * Client -> server: JEI's recipe-transfer button was used on an open Autocrafter screen. Carries
+ * Client -> server: JEI's recipe-transfer button was used on an open Autocrafter or Improved Crafting Grid screen. Carries
  * only the recipe's id, not its contents — the server looks the recipe up itself (JEI isn't present
- * there) and applies its pattern via {@code AutocrafterBlockEntity#applyJeiPattern}. See {@code
- * net.okkara.logiflow.integration.jei.AutocrafterRecipeTransferHandler}, the only place that sends
- * this.
+ * there) and applies its pattern. See the JEI recipe-transfer handlers in {@code
+ * net.okkara.logiflow.integration.jei}, the only places that send this.
  */
 public class ApplyJeiRecipePacket implements CustomPacketPayload {
 
@@ -26,21 +26,21 @@ public class ApplyJeiRecipePacket implements CustomPacketPayload {
     public static final StreamCodec<RegistryFriendlyByteBuf, ApplyJeiRecipePacket> STREAM_CODEC =
             StreamCodec.of((buf, packet) -> packet.encode(buf), ApplyJeiRecipePacket::new);
 
-    private final BlockPos autocrafterPos;
+    private final BlockPos pos;
     private final ResourceLocation recipeId;
 
-    public ApplyJeiRecipePacket(BlockPos autocrafterPos, ResourceLocation recipeId) {
-        this.autocrafterPos = autocrafterPos;
+    public ApplyJeiRecipePacket(BlockPos pos, ResourceLocation recipeId) {
+        this.pos = pos;
         this.recipeId = recipeId;
     }
 
     public ApplyJeiRecipePacket(RegistryFriendlyByteBuf buf) {
-        this.autocrafterPos = buf.readBlockPos();
+        this.pos = buf.readBlockPos();
         this.recipeId = buf.readResourceLocation();
     }
 
     public void encode(RegistryFriendlyByteBuf buf) {
-        buf.writeBlockPos(autocrafterPos);
+        buf.writeBlockPos(pos);
         buf.writeResourceLocation(recipeId);
     }
 
@@ -54,12 +54,14 @@ public class ApplyJeiRecipePacket implements CustomPacketPayload {
             if (!(context.player() instanceof ServerPlayer player)) {
                 return;
             }
-            if (!(player.containerMenu instanceof AutocrafterMenu menu) || !autocrafterPos.equals(menu.autocrafter().getBlockPos())) {
-                return;
-            }
             player.level().getRecipeManager().byKey(recipeId).ifPresent(holder -> {
-                if (holder.value() instanceof CraftingRecipe craftingRecipe) {
+                if (!(holder.value() instanceof CraftingRecipe craftingRecipe)) {
+                    return;
+                }
+                if (player.containerMenu instanceof AutocrafterMenu menu && pos.equals(menu.autocrafter().getBlockPos())) {
                     menu.autocrafter().applyJeiPattern(craftingRecipe);
+                } else if (player.containerMenu instanceof ImprovedCraftingGridMenu menu && pos.equals(menu.terminal().getBlockPos())) {
+                    menu.terminal().applyRecipePattern(craftingRecipe);
                 }
             });
         });

@@ -8,6 +8,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.Slot;
@@ -92,11 +93,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         this.craftOffsetX = withdrawPipePos != null ? NETWORK_WIDTH : 0;
         int gridLeft = craftOffsetX + GRID_X;
 
-        addSlot(new BufferFedResultSlot(player, craftingContainer, resultContainer, terminal.buffer(),
-                0, gridLeft + 95, GRID_Y + 19));
+        addSlot(new BufferResultSlot(terminal, craftingContainer, resultContainer, gridLeft + 95, GRID_Y + 19));
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
-                addSlot(new Slot(craftingContainer, col + row * 3, gridLeft + col * 18, GRID_Y + row * 18));
+                addSlot(new GhostGridSlot(craftingContainer, col + row * 3, gridLeft + col * 18, GRID_Y + row * 18));
             }
         }
 
@@ -196,6 +196,31 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         return requestPending;
     }
 
+    public ImprovedCraftingGridBlockEntity terminal() {
+        return terminal;
+    }
+
+    /**
+     * The grid is a phantom pattern: dropping the carried item on a cell copies it in (one of it,
+     * the carried stack is untouched), and any other click on a filled cell clears it.
+     */
+    @Override
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (slotId < GRID_SLOT_START || slotId >= GRID_SLOT_START + GRID_SLOT_COUNT) {
+            super.clicked(slotId, button, clickType, player);
+            return;
+        }
+        ItemStack stack = switch (clickType) {
+            case PICKUP -> getCarried();
+            case SWAP -> button >= 0 && button < 9 ? playerInventory.getItem(button) : ItemStack.EMPTY;
+            case QUICK_MOVE -> ItemStack.EMPTY;
+            default -> null;
+        };
+        if (stack != null) {
+            slots.get(slotId).set(stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1));
+        }
+    }
+
     private void onCraftingGridChanged() {
         slotsChanged(craftingContainer);
     }
@@ -236,21 +261,15 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         int invEnd = invStart + 36;
 
         if (slot != null && slot.hasItem()) {
+            if (index == 0) {
+                return quickCraft(player, slot, gridEnd, bufferEnd, invStart, invEnd);
+            }
+            if (index < gridEnd) {
+                return ItemStack.EMPTY;
+            }
             ItemStack stackInSlot = slot.getItem();
             copy = stackInSlot.copy();
-            if (index == 0) {
-                stackInSlot.getItem().onCraftedBy(stackInSlot, player.level(), player);
-                // Deliberately skips the insert slot (bufferEnd..invStart) so a shift-clicked craft
-                // result doesn't land somewhere it'd immediately get pushed back out of the block.
-                if (!moveItemStackTo(stackInSlot, gridEnd, bufferEnd, false) && !moveItemStackTo(stackInSlot, invStart, invEnd, true)) {
-                    return ItemStack.EMPTY;
-                }
-                slot.onQuickCraft(stackInSlot, copy);
-            } else if (index < gridEnd) {
-                if (!moveItemStackTo(stackInSlot, gridEnd, bufferEnd, false) && !moveItemStackTo(stackInSlot, invStart, invEnd, false)) {
-                    return ItemStack.EMPTY;
-                }
-            } else if (index < bufferEnd) {
+            if (index < bufferEnd) {
                 if (!moveItemStackTo(stackInSlot, invStart, invEnd, false)) {
                     return ItemStack.EMPTY;
                 }
@@ -276,6 +295,27 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             slot.onTake(player, stackInSlot);
         }
         return copy;
+    }
+
+    /**
+     * Shift-clicking the result crafts once (the click handler repeats it while the buffer lasts).
+     * Deliberately skips the insert slot so a result doesn't land somewhere it'd immediately get
+     * pushed back out of the block; whatever fits neither the buffer nor the inventory is dropped.
+     */
+    private ItemStack quickCraft(Player player, Slot slot, int gridEnd, int bufferEnd, int invStart, int invEnd) {
+        if (!slot.mayPickup(player)) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack crafted = slot.getItem().copy();
+        ItemStack moving = crafted.copy();
+        if (!moveItemStackTo(moving, invStart, invEnd, true) && !moveItemStackTo(moving, gridEnd, bufferEnd, false)) {
+            return ItemStack.EMPTY;
+        }
+        if (!moving.isEmpty()) {
+            player.drop(moving, false);
+        }
+        slot.onTake(player, crafted);
+        return crafted;
     }
 
     @Override

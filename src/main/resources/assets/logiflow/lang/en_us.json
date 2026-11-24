@@ -138,7 +138,7 @@
   "gui.logiflow.pipe_info.column_direction": "Dir",
   "gui.logiflow.pipe_info.column_pipe": "Pipe",
   "gui.logiflow.pipe_info.column_hops": "Hops",
-  "gui.logiflow.improved_crafting_grid.shortage": "Running low on %s",
+  "gui.logiflow.improved_crafting_grid.shortage": "Not enough %s in the buffer — press Request",
   "gui.logiflow.modular_pipe.no_empty_slot": "No empty module slot",
   "gui.logiflow.power_controller.energy": "Energy",
   "gui.logiflow.power_controller.energy_value": "%s / %s RF",

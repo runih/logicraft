@@ -302,7 +302,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (locked) {
             return;
         }
-        Map<Integer, Ingredient> slotIngredients = computeSlotIngredients(recipe);
+        Map<Integer, Ingredient> slotIngredients = slotIngredientsFor(recipe);
         for (int i = 0; i < GRID_SIZE; i++) {
             Ingredient ingredient = slotIngredients.get(i);
             if (ingredient == null || ingredient.isEmpty()) {
@@ -315,7 +315,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         syncToClients();
     }
 
-    private static Map<Integer, Ingredient> computeSlotIngredients(CraftingRecipe recipe) {
+    public static Map<Integer, Ingredient> slotIngredientsFor(CraftingRecipe recipe) {
         Map<Integer, Ingredient> map = new LinkedHashMap<>();
         if (recipe instanceof ShapedRecipe shaped) {
             int width = shaped.getWidth();

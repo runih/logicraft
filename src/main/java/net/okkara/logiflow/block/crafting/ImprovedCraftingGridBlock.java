@@ -49,15 +49,13 @@ public class ImprovedCraftingGridBlock extends Block implements EntityBlock {
     }
 
     /**
-     * The grid and buffer hold real player items (unlike a plain pipe), so breaking this block
-     * must drop them explicitly — there's no {@link net.minecraft.world.Container} backing both
-     * at once for vanilla's usual single drop-contents call to handle.
+     * The buffer and insert slot hold real player items (unlike a plain pipe), so breaking this
+     * block must drop them explicitly. The crafting grid is only a phantom pattern and drops nothing.
      */
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (state.getBlock() != newState.getBlock()) {
             if (level.getBlockEntity(pos) instanceof ImprovedCraftingGridBlockEntity terminal) {
-                Containers.dropContents(level, pos, terminal.craftingGrid());
                 for (int slot = 0; slot < terminal.buffer().getSlots(); slot++) {
                     Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), terminal.buffer().getStackInSlot(slot));
                 }

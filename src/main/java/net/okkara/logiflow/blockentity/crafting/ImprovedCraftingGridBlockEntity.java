@@ -18,6 +18,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
@@ -44,6 +45,11 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     public static final int GRID_SIZE = 9;
     public static final int BUFFER_SIZE = 18;
 
+    /**
+     * The 3x3 recipe pattern. Phantom: each entry is a 1-count marker of which item belongs in that
+     * cell — nothing in here is ever a real item, so it's never dropped, consumed or inserted
+     * into. Crafting takes the real ingredients from the {@link #buffer} instead.
+     */
     private final NonNullList<ItemStack> craftingGrid = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
     private final ItemStackHandler buffer = new ItemStackHandler(BUFFER_SIZE) {
         @Override
@@ -76,20 +82,11 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     private final NonNullList<ItemStack> lastMatchedSnapshot = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
     private ItemStack cachedResult = ItemStack.EMPTY;
 
-    /**
-     * Per grid slot, a 1-count copy of the last item type that sat there — never cleared when the
-     * real slot empties out, so a Crafting Pipe/Module attached here knows what to refill each slot
-     * with ({@link #pendingIngredientNeed}) long after the ingredient itself is gone. Whatever
-     * pattern a player (or JEI's recipe-transfer) first set up in the grid becomes, implicitly, the
-     * thing this block keeps reproducing — there's no separate "lock in a recipe" step.
-     */
-    private final NonNullList<ItemStack> slotTemplate = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
-
     public ImprovedCraftingGridBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.IMPROVED_CRAFTING_GRID.get(), pos, state);
     }
 
-    /** The persistent 3x3 grid — unlike a vanilla Crafting Table, this survives closing the screen. */
+    /** The persistent 3x3 phantom pattern — see {@link #craftingGrid}. */
     public NonNullList<ItemStack> craftingGrid() {
         return craftingGrid;
     }
@@ -131,15 +128,37 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         return cachedResult;
     }
 
-    @Override
-    public Map<Item, Integer> pendingIngredientNeed() {
-        refreshSlotTemplate();
-        Map<Item, Integer> need = new LinkedHashMap<>();
-        for (int i = 0; i < GRID_SIZE; i++) {
-            if (craftingGrid.get(i).isEmpty() && !slotTemplate.get(i).isEmpty()) {
-                need.merge(slotTemplate.get(i).getItem(), 1, Integer::sum);
+    /** How many of each item one craft of the pattern consumes. */
+    private Map<Item, Integer> requiredPerCraft() {
+        Map<Item, Integer> required = new LinkedHashMap<>();
+        for (ItemStack stack : craftingGrid) {
+            if (!stack.isEmpty()) {
+                required.merge(stack.getItem(), 1, Integer::sum);
             }
         }
+        return required;
+    }
+
+    private int countInBuffer(Item item) {
+        int total = 0;
+        for (int slot = 0; slot < buffer.getSlots(); slot++) {
+            ItemStack stack = buffer.getStackInSlot(slot);
+            if (stack.is(item)) {
+                total += stack.getCount();
+            }
+        }
+        return total;
+    }
+
+    @Override
+    public Map<Item, Integer> pendingIngredientNeed() {
+        Map<Item, Integer> need = new LinkedHashMap<>();
+        requiredPerCraft().forEach((item, required) -> {
+            int missing = required - countInBuffer(item);
+            if (missing > 0) {
+                need.put(item, missing);
+            }
+        });
         return need;
     }
 
@@ -150,71 +169,116 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
 
     @Override
     public List<ItemStack> displayedIngredients() {
-        refreshSlotTemplate();
         List<ItemStack> ingredients = new ArrayList<>();
-        for (ItemStack template : slotTemplate) {
-            if (!template.isEmpty() && ingredients.stream().noneMatch(existing -> ItemStack.isSameItemSameComponents(existing, template))) {
-                ingredients.add(template.copyWithCount(1));
+        for (ItemStack stack : craftingGrid) {
+            if (!stack.isEmpty() && ingredients.stream().noneMatch(existing -> ItemStack.isSameItemSameComponents(existing, stack))) {
+                ingredients.add(stack.copyWithCount(1));
             }
         }
         return ingredients;
     }
 
+    /** Whether the buffer currently holds every ingredient for one craft of the pattern. */
+    public boolean hasIngredientsInBuffer() {
+        return takeIngredients(true);
+    }
+
     /**
-     * Refills whichever grid slots are both empty and remembered ({@link #slotTemplate}) from the
-     * buffer first, matches the result against every crafting-table recipe, and — only if there's
-     * also room in the buffer for it — consumes the grid and deposits the result there. A silent
-     * no-op at any point the pattern isn't fully present yet or the buffer has nowhere to put the
-     * result, so a Crafting Pipe can call this every tick without worrying about partial state.
+     * Removes one craft's worth of ingredients from the buffer, cell by cell, matching each
+     * pattern item exactly. All-or-nothing: with {@code simulate} it only reports whether
+     * everything is there.
+     */
+    public boolean takeIngredients(boolean simulate) {
+        int[] left = new int[buffer.getSlots()];
+        int[] used = new int[buffer.getSlots()];
+        for (int slot = 0; slot < left.length; slot++) {
+            left[slot] = buffer.getStackInSlot(slot).getCount();
+        }
+        for (ItemStack wanted : craftingGrid) {
+            if (wanted.isEmpty()) {
+                continue;
+            }
+            boolean found = false;
+            for (int slot = 0; slot < left.length && !found; slot++) {
+                if (left[slot] > 0 && ItemStack.isSameItemSameComponents(buffer.getStackInSlot(slot), wanted)) {
+                    left[slot]--;
+                    used[slot]++;
+                    found = true;
+                }
+            }
+            if (!found) {
+                return false;
+            }
+        }
+        if (!simulate) {
+            for (int slot = 0; slot < used.length; slot++) {
+                if (used[slot] > 0) {
+                    buffer.extractItem(slot, used[slot], false);
+                }
+            }
+        }
+        return true;
+    }
+
+    /** What crafting the pattern leaves behind (empty buckets and the like). */
+    private List<ItemStack> craftingRemainders() {
+        if (level == null) {
+            return List.of();
+        }
+        return level.getRecipeManager().getRemainingItemsFor(RecipeType.CRAFTING, matchingView.asCraftInput(), level);
+    }
+
+    /** Puts a craft's leftover items in the buffer, or — if that's full — hands them to {@code player} or drops them. */
+    public void keepRemainders(@Nullable Player player) {
+        for (ItemStack remainder : craftingRemainders()) {
+            if (remainder.isEmpty()) {
+                continue;
+            }
+            ItemStack overflow = ItemHandlerHelper.insertItemStacked(buffer, remainder.copy(), false);
+            if (overflow.isEmpty()) {
+                continue;
+            }
+            if (player != null) {
+                player.getInventory().placeItemBackInInventory(overflow);
+            } else if (level != null) {
+                Block.popResource(level, worldPosition, overflow);
+            }
+        }
+    }
+
+    /**
+     * Matches the pattern against every crafting-table recipe and — only if the buffer holds the
+     * ingredients and has room for the result — consumes them and deposits the result in the
+     * buffer. A silent no-op otherwise, so a Crafting Pipe can call this every tick without
+     * worrying about partial state.
      */
     @Override
     public void autoCraftTick() {
         if (!(level instanceof ServerLevel)) {
             return;
         }
-        refillFromBuffer();
         Optional<RecipeHolder<CraftingRecipe>> match = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, matchingView.asCraftInput(), level);
         if (match.isEmpty()) {
             return;
         }
         ItemStack result = match.get().value().assemble(matchingView.asCraftInput(), level.registryAccess());
-        if (result.isEmpty() || !ItemHandlerHelper.insertItemStacked(buffer, result, true).isEmpty()) {
+        if (result.isEmpty() || !ItemHandlerHelper.insertItemStacked(buffer, result, true).isEmpty() || !takeIngredients(true)) {
             return;
         }
-        for (int i = 0; i < GRID_SIZE; i++) {
-            ItemStack stack = craftingGrid.get(i);
-            if (!stack.isEmpty()) {
-                stack.shrink(1);
-                if (stack.isEmpty()) {
-                    craftingGrid.set(i, ItemStack.EMPTY);
-                }
-            }
-        }
+        takeIngredients(false);
         ItemHandlerHelper.insertItemStacked(buffer, result, false);
+        keepRemainders(null);
         syncToClients();
     }
 
-    /**
-     * Makes {@code grid} (a Crafting Pipe's phantom pattern) this block's pattern: every slot whose
-     * remembered template differs has its template replaced, and anything sitting in the wrong
-     * slot is moved to the buffer (if there's room) so the next craft isn't built from it.
-     */
+    /** Makes {@code grid} (a Crafting Pipe's phantom pattern) this block's pattern. */
     @Override
     public void applyPattern(List<ItemStack> grid) {
         boolean changed = false;
         for (int i = 0; i < GRID_SIZE && i < grid.size(); i++) {
             ItemStack wanted = grid.get(i).isEmpty() ? ItemStack.EMPTY : grid.get(i).copyWithCount(1);
-            ItemStack inSlot = craftingGrid.get(i);
-            if (!inSlot.isEmpty() && !ItemStack.isSameItemSameComponents(inSlot, wanted)) {
-                if (!ItemHandlerHelper.insertItemStacked(buffer, inSlot, true).isEmpty()) {
-                    continue;
-                }
-                ItemHandlerHelper.insertItemStacked(buffer, inSlot, false);
-                craftingGrid.set(i, ItemStack.EMPTY);
-                changed = true;
-            }
-            if (!ItemStack.isSameItemSameComponents(slotTemplate.get(i), wanted)) {
-                slotTemplate.set(i, wanted);
+            if (!ItemStack.isSameItemSameComponents(craftingGrid.get(i), wanted)) {
+                craftingGrid.set(i, wanted);
                 changed = true;
             }
         }
@@ -223,33 +287,16 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         }
     }
 
-    private void refreshSlotTemplate() {
+    /** Sets the pattern from a recipe, the way JEI's transfer button does; see {@link AutocrafterBlockEntity#slotIngredientsFor}. */
+    public void applyRecipePattern(CraftingRecipe recipe) {
+        Map<Integer, Ingredient> slotIngredients = AutocrafterBlockEntity.slotIngredientsFor(recipe);
+        List<ItemStack> pattern = new ArrayList<>();
         for (int i = 0; i < GRID_SIZE; i++) {
-            ItemStack stack = craftingGrid.get(i);
-            if (!stack.isEmpty()) {
-                slotTemplate.set(i, stack.copyWithCount(1));
-            }
+            Ingredient ingredient = slotIngredients.get(i);
+            ItemStack[] options = ingredient == null || ingredient.isEmpty() ? new ItemStack[0] : ingredient.getItems();
+            pattern.add(options.length == 0 ? ItemStack.EMPTY : options[0]);
         }
-    }
-
-    private void refillFromBuffer() {
-        refreshSlotTemplate();
-        for (int i = 0; i < GRID_SIZE; i++) {
-            if (!craftingGrid.get(i).isEmpty() || slotTemplate.get(i).isEmpty()) {
-                continue;
-            }
-            for (int slot = 0; slot < buffer.getSlots(); slot++) {
-                ItemStack existing = buffer.getStackInSlot(slot);
-                if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, slotTemplate.get(i))) {
-                    continue;
-                }
-                ItemStack extracted = buffer.extractItem(slot, 1, false);
-                if (!extracted.isEmpty()) {
-                    craftingGrid.set(i, extracted);
-                    break;
-                }
-            }
-        }
+        applyPattern(pattern);
     }
 
     /** Pushes the grid/buffer contents to every client tracking this block, not just a viewer with the screen open. */
@@ -299,9 +346,6 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         ContainerHelper.saveAllItems(tag, craftingGrid, registries);
         tag.put("Buffer", buffer.serializeNBT(registries));
         tag.put("InsertSlot", insertSlot.serializeNBT(registries));
-        CompoundTag templateTag = new CompoundTag();
-        ContainerHelper.saveAllItems(templateTag, slotTemplate, registries);
-        tag.put("SlotTemplate", templateTag);
     }
 
     @Override
@@ -315,7 +359,19 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
             insertSlot.deserializeNBT(registries, tag.getCompound("InsertSlot"));
         }
         if (tag.contains("SlotTemplate")) {
-            ContainerHelper.loadAllItems(tag.getCompound("SlotTemplate"), slotTemplate, registries);
+            // Saves from before the grid was phantom: the remembered template becomes the pattern.
+            NonNullList<ItemStack> legacy = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
+            ContainerHelper.loadAllItems(tag.getCompound("SlotTemplate"), legacy, registries);
+            for (int i = 0; i < GRID_SIZE; i++) {
+                if (craftingGrid.get(i).isEmpty()) {
+                    craftingGrid.set(i, legacy.get(i));
+                }
+            }
+        }
+        for (ItemStack stack : craftingGrid) {
+            if (!stack.isEmpty()) {
+                stack.setCount(1);
+            }
         }
     }
 
