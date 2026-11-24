@@ -148,7 +148,7 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
                     ? new FurnaceNetworkCraftable(furnace, ingredientFilter.getStackInSlot(0))
                     : null;
         }
-        return target instanceof NetworkCraftable craftable ? craftable : null;
+        return target instanceof NetworkCraftable craftable && !craftable.isIdleAndEmpty() ? craftable : null;
     }
 
     /**

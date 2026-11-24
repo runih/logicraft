@@ -191,7 +191,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     @Nullable
     private NetworkCraftable networkCraftableFor(@Nullable BlockEntity target) {
         if (target instanceof NetworkCraftable craftable) {
-            return craftable;
+            return craftable.isIdleAndEmpty() ? null : craftable;
         }
         if (target instanceof AbstractFurnaceBlockEntity furnace) {
             int slot = craftingModuleSlot();

@@ -349,6 +349,13 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
     }
 
+    @Override
+    public boolean isIdleAndEmpty() {
+        return slotTemplate.stream().allMatch(ItemStack::isEmpty)
+                && grid.stream().allMatch(ItemStack::isEmpty)
+                && outputBuffer.getStackInSlot(0).isEmpty();
+    }
+
     /**
      * The grid is meant to sit empty until something actually wants what it makes: only while a
      * request is steering it (see {@link #plannedOutput}) does it ask the network for anything, and

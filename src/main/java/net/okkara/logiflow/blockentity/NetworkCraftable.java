@@ -22,6 +22,16 @@ import java.util.Map;
  */
 public interface NetworkCraftable {
 
+    /**
+     * True while this crafter has nothing configured and nothing left to hand over, so the
+     * Crafting pipe/module attached to it should treat it as if it weren't there at all — it
+     * advertises no recipe, requests no ingredients and takes part in no build order. The default,
+     * false, suits crafters that a pipe itself configures (they'd otherwise never get a pattern).
+     */
+    default boolean isIdleAndEmpty() {
+        return false;
+    }
+
     /** Item types (and how many more units) the current pattern still needs to complete — empty if nothing's missing or no pattern is set. */
     Map<Item, Integer> pendingIngredientNeed();
 
