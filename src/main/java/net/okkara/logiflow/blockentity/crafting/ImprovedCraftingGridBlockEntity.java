@@ -28,6 +28,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logiflow.blockentity.NetworkCraftable;
+import net.okkara.logiflow.block.crafting.ImprovedCraftingGridBlock;
 import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
 import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
 import net.okkara.logiflow.menu.PersistentCraftingContainer;
@@ -82,8 +83,32 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     private final NonNullList<ItemStack> lastMatchedSnapshot = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
     private ItemStack cachedResult = ItemStack.EMPTY;
 
+    /** Game time a Withdraw pipe last attached; only drives the client's link flash. */
+    private long linkGameTime = -1;
+
     public ImprovedCraftingGridBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.IMPROVED_CRAFTING_GRID.get(), pos, state);
+    }
+
+    public long linkGameTime() {
+        return linkGameTime;
+    }
+
+    /** Server-side: keeps the block's {@code LINKED} state in step with whether a Withdraw pipe is attached. */
+    public void serverTick() {
+        if (level == null || level.getGameTime() % 5 != 0) {
+            return;
+        }
+        boolean linked = findAttachedWithdrawPipe() != null;
+        BlockState state = getBlockState();
+        if (linked == state.getValue(ImprovedCraftingGridBlock.LINKED)) {
+            return;
+        }
+        if (linked) {
+            linkGameTime = level.getGameTime();
+        }
+        level.setBlock(worldPosition, state.setValue(ImprovedCraftingGridBlock.LINKED, linked), Block.UPDATE_ALL);
+        syncToClients();
     }
 
     /** The persistent 3x3 phantom pattern — see {@link #craftingGrid}. */
@@ -346,6 +371,7 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         ContainerHelper.saveAllItems(tag, craftingGrid, registries);
         tag.put("Buffer", buffer.serializeNBT(registries));
         tag.put("InsertSlot", insertSlot.serializeNBT(registries));
+        tag.putLong("LinkGameTime", linkGameTime);
     }
 
     @Override
@@ -358,6 +384,7 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         if (tag.contains("InsertSlot")) {
             insertSlot.deserializeNBT(registries, tag.getCompound("InsertSlot"));
         }
+        linkGameTime = tag.contains("LinkGameTime") ? tag.getLong("LinkGameTime") : -1;
         if (tag.contains("SlotTemplate")) {
             // Saves from before the grid was phantom: the remembered template becomes the pattern.
             NonNullList<ItemStack> legacy = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);

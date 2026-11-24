@@ -9,10 +9,15 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
+import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
 
@@ -25,8 +30,25 @@ import javax.annotation.Nullable;
  */
 public class ImprovedCraftingGridBlock extends Block implements EntityBlock {
 
+    /** True while a Withdraw pipe is attached to this block: switches to the glass-and-circuitry look. */
+    public static final BooleanProperty LINKED = BooleanProperty.create("linked");
+
     public ImprovedCraftingGridBlock(BlockBehaviour.Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(LINKED, false));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(LINKED);
+    }
+
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return !level.isClientSide && type == ModBlockEntities.IMPROVED_CRAFTING_GRID.get()
+                ? (lvl, pos, st, be) -> ((ImprovedCraftingGridBlockEntity) be).serverTick()
+                : null;
     }
 
     @Nullable

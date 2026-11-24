@@ -40,16 +40,16 @@ import org.joml.Matrix4f;
  */
 public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlockEntity> {
 
-    private static final float ITEM_SCALE = 0.26F;
-    private static final float RESULT_SCALE = 0.5F;
+    static final float ITEM_SCALE = 0.26F;
+    static final float RESULT_SCALE = 0.5F;
     private static final float GHOST_ALPHA = 0.38F;
-    private static final double CELL_SPACING = 0.22;
-    private static final double GRID_Y = 0.84;
-    private static final double DIVIDER_Y = 0.70;
-    private static final float DIVIDER_WIDTH = 0.86F;
-    private static final float DIVIDER_THICKNESS = 0.05F;
-    private static final double RESULT_Y = 0.30;
-    private static final float RESULT_SPIN_DEGREES_PER_TICK = 1.5F;
+    static final double CELL_SPACING = 0.22;
+    static final double GRID_Y = 0.84;
+    static final double DIVIDER_Y = 0.70;
+    static final float DIVIDER_WIDTH = 0.86F;
+    static final float DIVIDER_THICKNESS = 0.05F;
+    static final double RESULT_Y = 0.30;
+    static final float RESULT_SPIN_DEGREES_PER_TICK = 1.5F;
 
     /** How long the scan sweep plays for, in ticks, after {@link AutocrafterBlockEntity#lastCraftGameTime}. */
     private static final int PULSE_DURATION_TICKS = 16;
@@ -70,7 +70,7 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
     private static final double BUFFER_LABEL_Y = 0.52;
 
     /** The whole recipe layout is turned once to the left (counter-clockwise seen from above). */
-    private static final float GRID_TURN_DEGREES = 90F;
+    static final float GRID_TURN_DEGREES = 90F;
 
     private final ItemRenderer itemRenderer;
     private final BlockRenderDispatcher blockRenderDispatcher;
@@ -140,7 +140,7 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
             return;
         }
 
-        renderScanSweep(autocrafter, level, partialTick, poseStack, bufferSource);
+        renderScanSweep(autocrafter.lastCraftGameTime(), level, partialTick, poseStack, bufferSource);
 
         float spin = (level.getGameTime() + partialTick) * RESULT_SPIN_DEGREES_PER_TICK % 360;
         poseStack.pushPose();
@@ -156,11 +156,11 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
      * (1 - col), not (col - 1): a flat item icon reads mirrored from the side its texture's "back"
      * faces. The result is then turned 90 degrees counter-clockwise: (dx, dz) becomes (dz, -dx).
      */
-    private static double cellX(int slot) {
+    static double cellX(int slot) {
         return 0.5 + (1 - slot / 3) * CELL_SPACING;
     }
 
-    private static double cellZ(int slot) {
+    static double cellZ(int slot) {
         return 0.5 - (1 - slot % 3) * CELL_SPACING;
     }
 
@@ -206,7 +206,7 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
      * cell whose slot actually holds an item is also filled in green, so you can see at a glance
      * how close the recipe is to being fully stocked.
      */
-    private void renderDividerGrid(NonNullList<ItemStack> grid, PoseStack poseStack, MultiBufferSource bufferSource) {
+    static void renderDividerGrid(NonNullList<ItemStack> grid, PoseStack poseStack, MultiBufferSource bufferSource) {
         Matrix4f pose = poseStack.last().pose();
         float half = (float) (CELL_SPACING * 1.5);
         float topY = (float) DIVIDER_Y + DIVIDER_THICKNESS / 2 + DIVIDER_GRID_INSET;
@@ -242,12 +242,11 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
      * A bright scan plane covering the whole interior that sweeps from the top of the block to the
      * bottom over {@link #PULSE_DURATION_TICKS} ticks, trailing a fading glow up the four inner
      * walls behind it — like the recipe being scanned and the item being built — starting the
-     * instant {@link AutocrafterBlockEntity#lastCraftGameTime} changes. A visual cue only; it never
+     * instant the given craft time changes. A visual cue only; it never
      * affects whether a craft can actually happen.
      */
-    private void renderScanSweep(AutocrafterBlockEntity autocrafter, Level level, float partialTick,
-                                  PoseStack poseStack, MultiBufferSource bufferSource) {
-        long lastCraft = autocrafter.lastCraftGameTime();
+    static void renderScanSweep(long lastCraft, Level level, float partialTick,
+                                 PoseStack poseStack, MultiBufferSource bufferSource) {
         if (lastCraft < 0) {
             return;
         }
@@ -288,7 +287,7 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
     }
 
     /** A flat quad at height {@code y}, emitted with both windings so culling never hides it. */
-    private static void horizontalQuad(VertexConsumer consumer, Matrix4f pose, float y,
+    static void horizontalQuad(VertexConsumer consumer, Matrix4f pose, float y,
                                         float x1, float x2, float z1, float z2,
                                         float r, float g, float b, float a) {
         vertex(consumer, pose, x1, y, z1, r, g, b, a);
@@ -314,7 +313,7 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
         vertex(consumer, pose, x1, yBottom, z1, 0.4F, 0.9F, 1F, alpha);
     }
 
-    private static void vertex(VertexConsumer consumer, Matrix4f pose, float x, float y, float z,
+    static void vertex(VertexConsumer consumer, Matrix4f pose, float x, float y, float z,
                                 float r, float g, float b, float a) {
         consumer.addVertex(pose, x, y, z).setColor(r, g, b, a);
     }
