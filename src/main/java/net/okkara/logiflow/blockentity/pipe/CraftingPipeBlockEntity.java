@@ -135,6 +135,17 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
         return level == null || side == null ? null : level.getBlockEntity(worldPosition.relative(side));
     }
 
+    /** A vanilla furnace, or any other smelting machine (Mekanism's Smelting Factory, ...), as fed from {@link #ingredientFilter}. */
+    @Nullable
+    private NetworkCraftable cookingCraftable(@Nullable BlockEntity target) {
+        ItemStack ingredient = ingredientFilter.getStackInSlot(0);
+        if (target instanceof AbstractFurnaceBlockEntity furnace) {
+            return new FurnaceNetworkCraftable(furnace, ingredient, furnaceOrders);
+        }
+        Direction side = inventorySide();
+        return side == null ? null : MachineNetworkCraftable.of(target, side.getOpposite(), ingredient, furnaceOrders);
+    }
+
     /**
      * {@link #attachedCraftable()} resolved to a {@link NetworkCraftable} for the current mode: in
      * furnace mode only a vanilla Furnace/Smoker/Blast Furnace (adapted on the fly via {@link
@@ -146,9 +157,7 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
     public NetworkCraftable networkCraftable() {
         BlockEntity target = attachedCraftable();
         if (furnaceMode) {
-            return target instanceof AbstractFurnaceBlockEntity furnace
-                    ? new FurnaceNetworkCraftable(furnace, ingredientFilter.getStackInSlot(0), furnaceOrders)
-                    : null;
+            return cookingCraftable(target);
         }
         return target instanceof NetworkCraftable craftable && !craftable.isIdleAndEmpty() ? craftable : null;
     }
@@ -165,8 +174,11 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
     @Nullable
     @Override
     public IItemHandler currentInventory() {
-        if (furnaceMode && attachedCraftable() instanceof AbstractFurnaceBlockEntity furnace) {
-            return new FurnaceNetworkCraftable(furnace, ingredientFilter.getStackInSlot(0), furnaceOrders).ingredientInputHandler();
+        if (furnaceMode) {
+            NetworkCraftable cooking = cookingCraftable(attachedCraftable());
+            if (cooking != null) {
+                return cooking.ingredientInputHandler();
+            }
         }
         return super.currentInventory();
     }

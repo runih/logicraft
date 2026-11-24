@@ -60,6 +60,10 @@ public final class FurnaceNetworkCraftable implements NetworkCraftable {
             }
         }
 
+        void noteProduced(int count) {
+            produced += count;
+        }
+
         int remaining(long gameTime) {
             orders.values().removeIf(order -> order.expiresAt() <= gameTime);
             int largest = 0;
@@ -235,7 +239,7 @@ public final class FurnaceNetworkCraftable implements NetworkCraftable {
             ItemStack extracted = existing.copyWithCount(toExtract);
             if (!simulate) {
                 existing.shrink(toExtract);
-                orders.produced += toExtract;
+                orders.noteProduced(toExtract);
                 if (existing.isEmpty()) {
                     furnace.setItem(SLOT_RESULT, ItemStack.EMPTY);
                 } else {

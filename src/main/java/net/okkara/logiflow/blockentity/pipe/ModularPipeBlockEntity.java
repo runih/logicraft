@@ -199,7 +199,10 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             ItemStack ingredient = slot >= 0 ? requestFilters.getStackInSlot(slot) : ItemStack.EMPTY;
             return new FurnaceNetworkCraftable(furnace, ingredient, furnaceOrders);
         }
-        return null;
+        int slot = craftingModuleSlot();
+        Direction side = inventorySide();
+        return slot < 0 || side == null ? null
+                : MachineNetworkCraftable.of(target, side.getOpposite(), requestFilters.getStackInSlot(slot), furnaceOrders);
     }
 
     @Nullable
@@ -219,10 +222,11 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     @Nullable
     @Override
     public IItemHandler currentInventory() {
-        if (hasModule(ModuleType.CRAFTING) && attachedCraftable() instanceof AbstractFurnaceBlockEntity furnace) {
-            int slot = craftingModuleSlot();
-            ItemStack ingredient = slot >= 0 ? requestFilters.getStackInSlot(slot) : ItemStack.EMPTY;
-            return new FurnaceNetworkCraftable(furnace, ingredient, furnaceOrders).ingredientInputHandler();
+        if (hasModule(ModuleType.CRAFTING) && !(attachedCraftable() instanceof NetworkCraftable)) {
+            NetworkCraftable cooking = networkCraftableFor(attachedCraftable());
+            if (cooking != null) {
+                return cooking.ingredientInputHandler();
+            }
         }
         return super.currentInventory();
     }
