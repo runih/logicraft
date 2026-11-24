@@ -19,6 +19,8 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.logistics.NetworkRecipe;
+import net.okkara.logiflow.logistics.PendingRequestInfo;
+import net.okkara.logiflow.logistics.TransitInfo;
 import net.okkara.logiflow.registry.ModMenus;
 
 import javax.annotation.Nullable;
@@ -54,6 +56,8 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     private final BlockPos withdrawPipePos;
     private List<ItemStack> networkInventory = List.of();
     private List<NetworkRecipe> networkRecipes = List.of();
+    private List<TransitInfo> requestTransits = List.of();
+    private List<PendingRequestInfo> requestPending = List.of();
 
     public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, resolveTerminal(playerInventory, extraData.readBlockPos()),
@@ -146,6 +150,22 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     @Override
     public List<NetworkRecipe> networkRecipes() {
         return networkRecipes;
+    }
+
+    @Override
+    public void setRequests(List<TransitInfo> transits, List<PendingRequestInfo> pending) {
+        this.requestTransits = transits;
+        this.requestPending = pending;
+    }
+
+    @Override
+    public List<TransitInfo> requestTransits() {
+        return requestTransits;
+    }
+
+    @Override
+    public List<PendingRequestInfo> requestPending() {
+        return requestPending;
     }
 
     private void onCraftingGridChanged() {

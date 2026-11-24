@@ -42,30 +42,32 @@ public class ControllerRequestsPacket implements CustomPacketPayload {
     }
 
     public ControllerRequestsPacket(RegistryFriendlyByteBuf buf) {
-        int transitCount = buf.readVarInt();
-        List<TransitInfo> readTransits = new ArrayList<>(transitCount);
-        for (int i = 0; i < transitCount; i++) {
+        this.transits = readTransits(buf);
+        this.pendingRequests = readPending(buf);
+    }
+
+    public void encode(RegistryFriendlyByteBuf buf) {
+        writeTransits(buf, transits);
+        writePending(buf, pendingRequests);
+    }
+
+    static List<TransitInfo> readTransits(RegistryFriendlyByteBuf buf) {
+        int count = buf.readVarInt();
+        List<TransitInfo> result = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
             long id = buf.readVarLong();
             BlockPos source = buf.readBlockPos();
             BlockPos destination = buf.readBlockPos();
             ItemStack item = readItem(buf);
             boolean returning = buf.readBoolean();
-            readTransits.add(new TransitInfo(id, source, destination, item, returning));
+            float progress = buf.readFloat();
+            int totalHops = buf.readVarInt();
+            result.add(new TransitInfo(id, source, destination, item, returning, progress, totalHops));
         }
-        int pendingCount = buf.readVarInt();
-        List<PendingRequestInfo> readPending = new ArrayList<>(pendingCount);
-        for (int i = 0; i < pendingCount; i++) {
-            BlockPos withdrawPipePos = buf.readBlockPos();
-            ItemStack wanted = readItem(buf);
-            int outstanding = buf.readVarInt();
-            boolean crafting = buf.readBoolean();
-            readPending.add(new PendingRequestInfo(withdrawPipePos, wanted, outstanding, crafting));
-        }
-        this.transits = readTransits;
-        this.pendingRequests = readPending;
+        return result;
     }
 
-    public void encode(RegistryFriendlyByteBuf buf) {
+    static void writeTransits(RegistryFriendlyByteBuf buf, List<TransitInfo> transits) {
         buf.writeVarInt(transits.size());
         for (TransitInfo transit : transits) {
             buf.writeVarLong(transit.id());
@@ -73,7 +75,25 @@ public class ControllerRequestsPacket implements CustomPacketPayload {
             buf.writeBlockPos(transit.destination());
             writeItem(buf, transit.item());
             buf.writeBoolean(transit.returning());
+            buf.writeFloat(transit.progress());
+            buf.writeVarInt(transit.totalHops());
         }
+    }
+
+    static List<PendingRequestInfo> readPending(RegistryFriendlyByteBuf buf) {
+        int count = buf.readVarInt();
+        List<PendingRequestInfo> result = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            BlockPos withdrawPipePos = buf.readBlockPos();
+            ItemStack wanted = readItem(buf);
+            int outstanding = buf.readVarInt();
+            boolean crafting = buf.readBoolean();
+            result.add(new PendingRequestInfo(withdrawPipePos, wanted, outstanding, crafting));
+        }
+        return result;
+    }
+
+    static void writePending(RegistryFriendlyByteBuf buf, List<PendingRequestInfo> pendingRequests) {
         buf.writeVarInt(pendingRequests.size());
         for (PendingRequestInfo pending : pendingRequests) {
             buf.writeBlockPos(pending.withdrawPipePos());

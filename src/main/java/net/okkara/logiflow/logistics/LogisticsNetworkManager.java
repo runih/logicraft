@@ -126,7 +126,7 @@ public final class LogisticsNetworkManager extends SavedData {
         for (PipeItemTransit transit : transits) {
             if (network.pipePositions().contains(transit.sourcePipePos()) || network.pipePositions().contains(transit.destinationPipePos())) {
                 result.add(new TransitInfo(transit.id(), transit.sourcePipePos(), transit.destinationPipePos(),
-                        transit.currentItem().copy(), transit.isReturning()));
+                        transit.currentItem().copy(), transit.isReturning(), transit.progress(network), transit.totalHops()));
             }
         }
         return result;

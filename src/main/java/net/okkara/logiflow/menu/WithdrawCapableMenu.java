@@ -3,6 +3,8 @@ package net.okkara.logiflow.menu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logiflow.logistics.NetworkRecipe;
+import net.okkara.logiflow.logistics.PendingRequestInfo;
+import net.okkara.logiflow.logistics.TransitInfo;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -30,6 +32,15 @@ public interface WithdrawCapableMenu {
     void setNetworkRecipes(List<NetworkRecipe> recipes);
 
     List<NetworkRecipe> networkRecipes();
+
+    /** Called client-side when a fresh snapshot of what's still on its way to this pipe arrives. */
+    void setRequests(List<TransitInfo> transits, List<PendingRequestInfo> pending);
+
+    /** In-flight transits headed for the Withdraw pipe, with how far along each one is. */
+    List<TransitInfo> requestTransits();
+
+    /** The pipe's standing want if the network hasn't covered it yet (empty or a single entry). */
+    List<PendingRequestInfo> requestPending();
 
     /**
      * How {@link #networkInventory()}'s count should actually be displayed: by construction (see

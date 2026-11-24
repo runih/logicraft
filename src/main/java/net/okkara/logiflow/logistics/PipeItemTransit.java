@@ -50,6 +50,7 @@ final class PipeItemTransit {
     private final BlockPos sourcePipePos;
     private final BlockPos destinationPipePos;
     private final boolean terminal;
+    private final int totalHops;
     private BlockPos previousPos;
     private BlockPos currentPos;
     private BlockPos nextPos;
@@ -69,6 +70,7 @@ final class PipeItemTransit {
         this.sourcePipePos = initialPath.get(0);
         this.destinationPipePos = destinationPipePos;
         this.terminal = terminal;
+        this.totalHops = Math.max(1, initialPath.size() - 1);
         this.previousPos = null;
         this.currentPos = initialPath.get(0);
         this.nextPos = initialPath.get(1);
@@ -98,6 +100,26 @@ final class PipeItemTransit {
     /** True once a rejected delivery has turned this transit around to head back toward {@link #sourcePipePos}. */
     boolean isReturning() {
         return returning;
+    }
+
+    int totalHops() {
+        return totalHops;
+    }
+
+    /**
+     * How far along its current leg this transit is, 0..1: the distance still to go (the rest of
+     * the way to the next pipe plus the live route from there to wherever it's heading) against
+     * the length of the trip it started with. A reroute that makes the trip longer only ever
+     * stretches the denominator, so the value never exceeds 1.
+     */
+    float progress(LogisticsNetwork network) {
+        BlockPos target = returning ? sourcePipePos : destinationPipePos;
+        double remaining = entity.position().distanceTo(anchorPosition(nextPos));
+        if (exitDirection == null && !nextPos.equals(target)) {
+            remaining += Math.max(0, network.pathBetween(nextPos, target).size() - 1);
+        }
+        double total = Math.max(totalHops, remaining);
+        return (float) Math.max(0.0, Math.min(1.0, 1.0 - remaining / total));
     }
 
     ItemStack currentItem() {

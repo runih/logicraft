@@ -18,13 +18,18 @@ import net.okkara.logiflow.block.pipe.WithdrawPipeBlock;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.logistics.LogisticsNetwork;
 import net.okkara.logiflow.logistics.LogisticsNetworkManager;
+import net.okkara.logiflow.logistics.PendingRequestInfo;
+import net.okkara.logiflow.logistics.TransitInfo;
 import net.okkara.logiflow.menu.WithdrawCapableMenu;
 import net.okkara.logiflow.menu.WithdrawPipeMenu;
 import net.okkara.logiflow.network.NetworkRecipesPacket;
+import net.okkara.logiflow.network.WithdrawCancelPacket;
 import net.okkara.logiflow.network.WithdrawInventoryPacket;
+import net.okkara.logiflow.network.WithdrawRequestsPacket;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 
 public class WithdrawPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
@@ -136,6 +141,60 @@ public class WithdrawPipeBlockEntity extends RoutingPipeBlockEntity implements M
         List<ItemStack> items = network == null ? List.of() : network.aggregatedInventory();
         PacketDistributor.sendToPlayer(player, new WithdrawInventoryPacket(items));
         PacketDistributor.sendToPlayer(player, new NetworkRecipesPacket(network == null ? List.of() : network.knownRecipes()));
+        sendRequestsSnapshot(player);
+    }
+
+    /** Pushes what is still on its way to this pipe — headed-here transits and the unfulfilled want — for the screen's Requests tab. */
+    public void sendRequestsSnapshot(ServerPlayer player) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
+        PacketDistributor.sendToPlayer(player,
+                new WithdrawRequestsPacket(incomingTransits(network), pendingRequest(network)));
+    }
+
+    private List<TransitInfo> incomingTransits(@Nullable LogisticsNetwork network) {
+        List<TransitInfo> result = new ArrayList<>();
+        if (network != null) {
+            for (TransitInfo transit : network.activeTransits()) {
+                if (!transit.returning() && worldPosition.equals(transit.destination())) {
+                    result.add(transit);
+                }
+            }
+        }
+        return result;
+    }
+
+    private List<PendingRequestInfo> pendingRequest(@Nullable LogisticsNetwork network) {
+        if (network == null || pendingWant.isEmpty()) {
+            return List.of();
+        }
+        return network.pendingRequests().stream().filter(p -> worldPosition.equals(p.withdrawPipePos())).toList();
+    }
+
+    /**
+     * Cancels one thing requested through this pipe: a transit headed here by id, the standing
+     * want ({@code WithdrawCancelPacket#PENDING_WANT}), or all of it ({@code EVERYTHING}).
+     * Transit ids are checked against this pipe's own incoming list so a client can't cancel
+     * someone else's delivery.
+     */
+    public void cancelRequests(long target) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
+        if (target == WithdrawCancelPacket.PENDING_WANT || target == WithdrawCancelPacket.EVERYTHING) {
+            pendingWant = ItemStack.EMPTY;
+        }
+        if (network == null || target == WithdrawCancelPacket.PENDING_WANT) {
+            return;
+        }
+        for (TransitInfo transit : incomingTransits(network)) {
+            if (target == WithdrawCancelPacket.EVERYTHING || transit.id() == target) {
+                network.cancelTransit(transit.id());
+            }
+        }
     }
 
     @Override
