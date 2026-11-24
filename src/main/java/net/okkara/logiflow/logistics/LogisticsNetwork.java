@@ -13,6 +13,7 @@ import net.okkara.logiflow.block.pipe.PipeBlock;
 import net.okkara.logiflow.blockentity.NetworkCraftable;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logiflow.registry.ModBlockEntities;
 import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
 import net.okkara.logiflow.config.LogiFlowConfig;
 
@@ -129,21 +130,38 @@ public final class LogisticsNetwork {
     }
 
     /**
-     * Same ordering as {@link #sortedByPriorityDescending}, but a priority tie is broken by hop
+     * Same ordering as {@link #sortedByPriorityDescending}, but using each endpoint's effective
+     * priority from {@code origin} (see {@link #effectivePriority}), and a tie is broken by hop
      * distance from {@code origin} — ascending, so the closest one wins — rather than left
      * arbitrary. An endpoint with no surviving path to {@code origin} sorts last, not excluded:
      * callers already handle a candidate that turns out to be unreachable when they try it.
      */
     private List<BlockPos> sortedByPriorityThenDistance(List<BlockPos> positions, BlockPos origin) {
+        Map<BlockPos, int[]> keys = new HashMap<>();
+        for (BlockPos pos : positions) {
+            List<BlockPos> path = pathBetween(origin, pos);
+            keys.put(pos, new int[]{effectivePriority(pos, path), path.isEmpty() ? Integer.MAX_VALUE : path.size() - 1});
+        }
         List<BlockPos> sorted = new ArrayList<>(positions);
-        sorted.sort(Comparator.<BlockPos>comparingInt(this::priorityAt).reversed()
-                .thenComparingInt(pos -> distanceBetween(origin, pos)));
+        sorted.sort(Comparator.<BlockPos>comparingInt(pos -> keys.get(pos)[0]).reversed()
+                .thenComparingInt(pos -> keys.get(pos)[1]));
         return sorted;
     }
 
-    private int distanceBetween(BlockPos from, BlockPos to) {
-        List<BlockPos> path = pathBetween(from, to);
-        return path.isEmpty() ? Integer.MAX_VALUE : path.size() - 1;
+    /**
+     * The endpoint's own priority plus the priority of every plain Routing pipe strictly between
+     * the origin and the endpoint on {@code path}, so a Routing pipe's priority boosts everything
+     * behind it as seen from where the item starts.
+     */
+    private int effectivePriority(BlockPos endpoint, List<BlockPos> path) {
+        int total = priorityAt(endpoint);
+        for (int i = 1; i < path.size() - 1; i++) {
+            if (level.getBlockEntity(path.get(i)) instanceof PipeBlockEntity pipeBE
+                    && pipeBE.getType() == ModBlockEntities.ROUTING_PIPE.get()) {
+                total += pipeBE.priority();
+            }
+        }
+        return total;
     }
 
     private int priorityAt(BlockPos pos) {

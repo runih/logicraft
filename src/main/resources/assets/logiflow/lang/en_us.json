@@ -105,6 +105,7 @@
   "gui.logiflow.pipe_info.no_routes": "No other pipes reachable",
   "gui.logiflow.pipe_info.priority": "Priority: %s",
   "gui.logiflow.pipe_info.items_routed": "Items routed: %s",
+  "gui.logiflow.pipe_info.routing_priority_tooltip": "Also adds to the priority of every pipe behind this one.",
   "gui.logiflow.pipe_info.view_routing_table": "View Routing Table",
   "gui.logiflow.extractor_pipe.blacklist": "Blacklist",
   "gui.logiflow.extractor_pipe.blacklist_tooltip": "OFF: only the listed items are extracted. ON: everything except the listed items. With no items listed, everything is extracted.",
