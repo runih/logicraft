@@ -52,6 +52,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     /** Fractional items an Extractor module has earned but not yet sent, so slow tiers can run below one item per cycle. */
     private final double[] extractBudget;
     private int tickCooldown;
+    private final FurnaceNetworkCraftable.Orders furnaceOrders = new FurnaceNetworkCraftable.Orders();
 
     public ModularPipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.MODULAR_PIPE.get(), pos, state);
@@ -196,7 +197,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         if (target instanceof AbstractFurnaceBlockEntity furnace) {
             int slot = craftingModuleSlot();
             ItemStack ingredient = slot >= 0 ? requestFilters.getStackInSlot(slot) : ItemStack.EMPTY;
-            return new FurnaceNetworkCraftable(furnace, ingredient);
+            return new FurnaceNetworkCraftable(furnace, ingredient, furnaceOrders);
         }
         return null;
     }
@@ -221,7 +222,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         if (hasModule(ModuleType.CRAFTING) && attachedCraftable() instanceof AbstractFurnaceBlockEntity furnace) {
             int slot = craftingModuleSlot();
             ItemStack ingredient = slot >= 0 ? requestFilters.getStackInSlot(slot) : ItemStack.EMPTY;
-            return new FurnaceNetworkCraftable(furnace, ingredient).ingredientInputHandler();
+            return new FurnaceNetworkCraftable(furnace, ingredient, furnaceOrders).ingredientInputHandler();
         }
         return super.currentInventory();
     }

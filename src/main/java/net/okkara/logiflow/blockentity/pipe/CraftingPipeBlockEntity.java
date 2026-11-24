@@ -79,6 +79,8 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
 
     private final PipeTier tier;
 
+    private final FurnaceNetworkCraftable.Orders furnaceOrders = new FurnaceNetworkCraftable.Orders();
+
     public CraftingPipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.CRAFTING_PIPE.get(), pos, state);
         this.tier = ((CraftingPipeBlock) state.getBlock()).tier();
@@ -145,7 +147,7 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
         BlockEntity target = attachedCraftable();
         if (furnaceMode) {
             return target instanceof AbstractFurnaceBlockEntity furnace
-                    ? new FurnaceNetworkCraftable(furnace, ingredientFilter.getStackInSlot(0))
+                    ? new FurnaceNetworkCraftable(furnace, ingredientFilter.getStackInSlot(0), furnaceOrders)
                     : null;
         }
         return target instanceof NetworkCraftable craftable && !craftable.isIdleAndEmpty() ? craftable : null;
@@ -164,7 +166,7 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
     @Override
     public IItemHandler currentInventory() {
         if (furnaceMode && attachedCraftable() instanceof AbstractFurnaceBlockEntity furnace) {
-            return new FurnaceNetworkCraftable(furnace, ingredientFilter.getStackInSlot(0)).ingredientInputHandler();
+            return new FurnaceNetworkCraftable(furnace, ingredientFilter.getStackInSlot(0), furnaceOrders).ingredientInputHandler();
         }
         return super.currentInventory();
     }

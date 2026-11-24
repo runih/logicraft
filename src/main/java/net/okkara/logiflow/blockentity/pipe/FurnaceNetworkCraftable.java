@@ -1,5 +1,6 @@
 package net.okkara.logiflow.blockentity.pipe;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
@@ -12,6 +13,9 @@ import net.minecraft.world.level.block.entity.SmokerBlockEntity;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.okkara.logiflow.blockentity.NetworkCraftable;
 
+import javax.annotation.Nullable;
+
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -35,13 +39,46 @@ public final class FurnaceNetworkCraftable implements NetworkCraftable {
     private static final int SLOT_INPUT = 0;
     private static final int SLOT_RESULT = 2;
 
+    /**
+     * The build orders steering one pipe's furnace. The adapter itself is rebuilt on every call,
+     * so the owning pipe/module keeps this and hands it in; like an Autocrafter's, orders expire
+     * on their own and count down as the furnace's results are taken out.
+     */
+    public static final class Orders {
+
+        private record Order(int units, long expiresAt, long producedAtOrder) {
+        }
+
+        private final Map<BlockPos, Order> orders = new HashMap<>();
+        private long produced;
+
+        void set(BlockPos source, int units, long expiresAt) {
+            if (units <= 0) {
+                orders.remove(source);
+            } else {
+                orders.put(source, new Order(units, expiresAt, produced));
+            }
+        }
+
+        int remaining(long gameTime) {
+            orders.values().removeIf(order -> order.expiresAt() <= gameTime);
+            int largest = 0;
+            for (Order order : orders.values()) {
+                largest = Math.max(largest, order.units() - (int) Math.min(Integer.MAX_VALUE, produced - order.producedAtOrder()));
+            }
+            return largest;
+        }
+    }
+
     private final AbstractFurnaceBlockEntity furnace;
     private final ItemStack ingredient;
+    private final Orders orders;
     private final IItemHandler handler;
 
-    public FurnaceNetworkCraftable(AbstractFurnaceBlockEntity furnace, ItemStack ingredient) {
+    public FurnaceNetworkCraftable(AbstractFurnaceBlockEntity furnace, ItemStack ingredient, Orders orders) {
         this.furnace = furnace;
         this.ingredient = ingredient;
+        this.orders = orders;
         this.handler = new FurnaceHandler();
     }
 
@@ -55,12 +92,50 @@ public final class FurnaceNetworkCraftable implements NetworkCraftable {
         return RecipeType.SMELTING;
     }
 
+    /** Only while a build order is steering the furnace does it ask for input: as many as the order still needs, less what's already loaded. */
     @Override
     public Map<Item, Integer> pendingIngredientNeed() {
-        if (ingredient.isEmpty() || !furnace.getItem(SLOT_INPUT).isEmpty()) {
+        Level level = furnace.getLevel();
+        if (ingredient.isEmpty() || level == null || displayedResult().isEmpty()) {
             return Map.of();
         }
-        return Map.of(ingredient.getItem(), 1);
+        ItemStack input = furnace.getItem(SLOT_INPUT);
+        if (!input.isEmpty() && !ItemStack.isSameItemSameComponents(input, ingredient)) {
+            return Map.of();
+        }
+        int loaded = input.getCount();
+        int room = Math.min(ingredient.getMaxStackSize(), furnace.getMaxStackSize()) - loaded;
+        int need = Math.min(orders.remaining(level.getGameTime()) - loaded, room);
+        return need > 0 ? Map.of(ingredient.getItem(), need) : Map.of();
+    }
+
+    @Override
+    public Map<Item, Integer> recipeIngredients() {
+        return displayedResult().isEmpty() ? Map.of() : Map.of(ingredient.getItem(), 1);
+    }
+
+    @Override
+    public Map<Item, Integer> stagedIngredients() {
+        ItemStack input = furnace.getItem(SLOT_INPUT);
+        return !input.isEmpty() && ItemStack.isSameItemSameComponents(input, ingredient)
+                ? Map.of(input.getItem(), input.getCount()) : Map.of();
+    }
+
+    @Override
+    public void setPlannedOutput(BlockPos source, int units, long expiresAtGameTime) {
+        orders.set(source, units, expiresAtGameTime);
+    }
+
+    @Override
+    public int plannedOutput(long gameTime) {
+        return orders.remaining(gameTime);
+    }
+
+    /** Only the result slot: whatever's loaded for cooking isn't finished stock. */
+    @Nullable
+    @Override
+    public IItemHandler outputInventory() {
+        return new ResultView();
     }
 
     @Override
@@ -160,6 +235,7 @@ public final class FurnaceNetworkCraftable implements NetworkCraftable {
             ItemStack extracted = existing.copyWithCount(toExtract);
             if (!simulate) {
                 existing.shrink(toExtract);
+                orders.produced += toExtract;
                 if (existing.isEmpty()) {
                     furnace.setItem(SLOT_RESULT, ItemStack.EMPTY);
                 } else {
@@ -177,6 +253,40 @@ public final class FurnaceNetworkCraftable implements NetworkCraftable {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return slot == HANDLER_SLOT_INPUT && !ingredient.isEmpty() && ItemStack.isSameItemSameComponents(ingredient, stack);
+        }
+    }
+
+    /** The furnace's result slot alone, extract-only. */
+    private final class ResultView implements IItemHandler {
+
+        @Override
+        public int getSlots() {
+            return 1;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return furnace.getItem(SLOT_RESULT);
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            return stack;
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            return handler.extractItem(FurnaceHandler.HANDLER_SLOT_RESULT, amount, simulate);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 64;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return false;
         }
     }
 }
