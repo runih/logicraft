@@ -5,6 +5,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.okkara.logiflow.config.LogiFlowClientConfig;
 import net.okkara.logiflow.config.LogiFlowConfig;
 import net.okkara.logiflow.integration.create.CreateIntegration;
 import net.okkara.logiflow.item.goggles.GogglesArmorMaterial;
@@ -40,5 +41,6 @@ public class LogiFlowMod {
         CreateIntegration.init(modEventBus);
 
         modContainer.registerConfig(ModConfig.Type.COMMON, LogiFlowConfig.SPEC);
+        modContainer.registerConfig(ModConfig.Type.CLIENT, LogiFlowClientConfig.SPEC);
     }
 }

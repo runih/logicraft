@@ -16,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logiflow.config.LogiFlowClientConfig;
 import net.okkara.logiflow.logistics.NetworkRecipe;
 import net.okkara.logiflow.logistics.PendingRequestInfo;
 import net.okkara.logiflow.logistics.TransitInfo;
@@ -96,6 +97,7 @@ final class NetworkTerminalPanel {
     private final boolean sortable;
     private final Function<ItemStack, List<Component>> tooltipLines;
     private final Consumer<GuiEventListener> setFocus;
+    private final Runnable relayout;
 
     private Tab tab = Tab.STORAGE;
     private Sort sort = Sort.NAME;
@@ -125,15 +127,29 @@ final class NetworkTerminalPanel {
     private Sort entriesSort;
 
     NetworkTerminalPanel(Font font, WithdrawCapableMenu menu, boolean sortable,
-                         Function<ItemStack, List<Component>> tooltipLines, Consumer<GuiEventListener> setFocus) {
+                         Function<ItemStack, List<Component>> tooltipLines, Consumer<GuiEventListener> setFocus,
+                         Runnable relayout) {
         this.font = font;
         this.menu = menu;
         this.sortable = sortable;
         this.tooltipLines = tooltipLines;
         this.setFocus = setFocus;
+        this.relayout = relayout;
     }
 
     // ---- layout ----
+
+    /**
+     * How many grid rows a window of {@code windowHeight} gets: every row that fits (given the
+     * {@code baseHeight} the rest of the window takes) while auto height is on, otherwise just
+     * {@code minRows}.
+     */
+    static int rowsFor(int windowHeight, int margin, int baseHeight, int minRows) {
+        if (!LogiFlowClientConfig.autoTerminalHeight()) {
+            return minRows;
+        }
+        return Math.max(minRows, (windowHeight - 2 * margin - baseHeight) / CELL);
+    }
 
     /** The y (panel-relative) of the line just below the grid: the selection line. */
     int groupTop() {
@@ -155,6 +171,14 @@ final class NetworkTerminalPanel {
         this.rows = Math.max(MIN_ROWS, rows);
         gridWidgets.clear();
         requestWidgets.clear();
+
+        TabButton fit = new TabButton(font, left + 132, top + 4, 18, Component.literal("\u2195"),
+                LogiFlowClientConfig::autoTerminalHeight, () -> {
+                    LogiFlowClientConfig.setAutoTerminalHeight(!LogiFlowClientConfig.autoTerminalHeight());
+                    relayout.run();
+                });
+        fit.setTooltip(Tooltip.create(Component.translatable("gui.logiflow.network.fit_height_tooltip")));
+        add.accept(fit);
 
         add.accept(new TabButton(font, left + 8, top + TAB_Y, 48,
                 Component.translatable("gui.logiflow.withdraw_pipe.tab_storage"), () -> tab == Tab.STORAGE, () -> selectTab(Tab.STORAGE)));

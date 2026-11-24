@@ -69,7 +69,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         int dy = 0;
         int rows = 0;
         if (menu.hasWithdrawPipe()) {
-            rows = Math.max(MIN_NETWORK_ROWS, (height - 2 * WINDOW_MARGIN - NETWORK_BASE_HEIGHT) / CELL);
+            rows = NetworkTerminalPanel.rowsFor(height, WINDOW_MARGIN, NETWORK_BASE_HEIGHT, MIN_NETWORK_ROWS);
             imageHeight = NETWORK_BASE_HEIGHT + rows * CELL;
             dy = imageHeight - ImprovedCraftingGridMenu.CRAFTING_HEIGHT;
         }
@@ -84,7 +84,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             return;
         }
         if (network == null) {
-            network = new NetworkTerminalPanel(font, menu, true, stack -> getTooltipFromItem(minecraft, stack), this::setFocused);
+            network = new NetworkTerminalPanel(font, menu, true, stack -> getTooltipFromItem(minecraft, stack), this::setFocused, this::rebuildWidgets);
         }
         network.init(leftPos, topPos, rows, widget -> addRenderableWidget(widget));
 

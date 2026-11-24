@@ -53,11 +53,11 @@ public class WithdrawPipeScreen extends RoutingPipeScreen<WithdrawPipeMenu> {
 
     @Override
     protected void init() {
-        rows = Math.max(NetworkTerminalPanel.MIN_ROWS, (height - 2 * WINDOW_MARGIN - BASE_HEIGHT) / CELL);
+        rows = NetworkTerminalPanel.rowsFor(height, WINDOW_MARGIN, BASE_HEIGHT, NetworkTerminalPanel.MIN_ROWS);
         imageHeight = BASE_HEIGHT + rows * CELL;
         super.init();
         if (network == null) {
-            network = new NetworkTerminalPanel(font, menu, false, stack -> getTooltipFromItem(minecraft, stack), this::setFocused);
+            network = new NetworkTerminalPanel(font, menu, false, stack -> getTooltipFromItem(minecraft, stack), this::setFocused, this::rebuildWidgets);
         }
         network.init(leftPos, topPos, rows, widget -> addRenderableWidget(widget));
         menu.layoutPlayerInventory(inventoryLabelRowY() + 12);
