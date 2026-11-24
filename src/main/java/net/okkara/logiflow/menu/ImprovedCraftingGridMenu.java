@@ -36,8 +36,18 @@ import java.util.Optional;
  */
 public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements WithdrawCapableMenu {
 
-    private static final int PANEL_WIDTH = 160;
-    private static final int PANEL_GAP = 8;
+    /** Width of the network section that sits to the left of the crafting section when a Withdraw pipe is attached. */
+    public static final int NETWORK_WIDTH = 176;
+    /** Height of the crafting section on its own; the window grows past it (see {@link #layoutPlayerInventory}) when the network section is taller. */
+    public static final int CRAFTING_HEIGHT = 234;
+    public static final int GRID_X = 36;
+    public static final int GRID_Y = 17;
+    public static final int BUFFER_X = 8;
+    public static final int BUFFER_Y = 96;
+    public static final int INSERT_X = 152;
+    public static final int INSERT_Y = 76;
+    public static final int INVENTORY_X = 8;
+    public static final int INVENTORY_Y = 150;
 
     public static final int GRID_SLOT_START = 1;
     public static final int GRID_SLOT_COUNT = 9;
@@ -52,6 +62,8 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     private final PersistentCraftingContainer craftingContainer;
     private final ResultContainer resultContainer = new ResultContainer();
     private final Player player;
+    private final Inventory playerInventory;
+    private final int craftOffsetX;
     @Nullable
     private final BlockPos withdrawPipePos;
     private List<ItemStack> networkInventory = List.of();
@@ -73,46 +85,62 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         super(ModMenus.IMPROVED_CRAFTING_GRID.get(), containerId);
         this.terminal = terminal;
         this.player = playerInventory.player;
+        this.playerInventory = playerInventory;
         this.withdrawPipePos = withdrawPipePos;
         this.craftingContainer = new PersistentCraftingContainer(this::onCraftingGridChanged, 3, 3, terminal.craftingGrid());
 
-        int craftOffsetX = withdrawPipePos != null ? PANEL_WIDTH + PANEL_GAP : 0;
-        int gridLeft = craftOffsetX + 30;
-        int gridTop = 17;
+        this.craftOffsetX = withdrawPipePos != null ? NETWORK_WIDTH : 0;
+        int gridLeft = craftOffsetX + GRID_X;
 
         addSlot(new BufferFedResultSlot(player, craftingContainer, resultContainer, terminal.buffer(),
-                0, gridLeft + 94, gridTop + 18));
+                0, gridLeft + 95, GRID_Y + 19));
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
-                addSlot(new Slot(craftingContainer, col + row * 3, gridLeft + col * 18, gridTop + row * 18));
+                addSlot(new Slot(craftingContainer, col + row * 3, gridLeft + col * 18, GRID_Y + row * 18));
             }
         }
 
-        int bufferLeft = craftOffsetX + 8;
-        int bufferTop = 96;
         for (int row = 0; row < 2; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new SlotItemHandler(terminal.buffer(), col + row * 9, bufferLeft + col * 18, bufferTop + row * 18));
+                addSlot(new SlotItemHandler(terminal.buffer(), col + row * 9, craftOffsetX + BUFFER_X + col * 18, BUFFER_Y + row * 18));
             }
         }
 
-        // Sits directly above the buffer's first column — the screen draws a downward arrow
-        // between the two, so it reads as "drop an item here to send it down into network storage"
+        // Sits at the right end of the Times/Request row — the screen draws an "insert" icon in it
+        // while it's empty, so it reads as "drop an item here to send it into network storage"
         // instead of looking like a second crafting output next to the result slot.
-        addSlot(new SlotItemHandler(terminal.insertSlot(), 0, bufferLeft, gridTop + 36));
+        addSlot(new SlotItemHandler(terminal.insertSlot(), 0, craftOffsetX + INSERT_X, INSERT_Y));
 
-        int invLeft = craftOffsetX + 8;
-        int invTop = 150;
+        addPlayerInventory(INVENTORY_Y);
+
+        slotsChanged(craftingContainer);
+    }
+
+    private void addPlayerInventory(int top) {
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(playerInventory, col + row * 9 + 9, invLeft + col * 18, invTop + row * 18));
+                addSlot(new Slot(playerInventory, col + row * 9 + 9, craftOffsetX + INVENTORY_X + col * 18, top + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(playerInventory, col, invLeft + col * 18, invTop + 58));
+            addSlot(new Slot(playerInventory, col, craftOffsetX + INVENTORY_X + col * 18, top + 58));
         }
+    }
 
-        slotsChanged(craftingContainer);
+    /**
+     * Client-side only: with a Withdraw pipe attached the window's height follows the game window,
+     * so the player inventory moves down with it. {@code Slot#x}/{@code y} are final, so each slot
+     * is swapped for one at the new position, keeping its index — the server never reads a slot's
+     * position, only its index.
+     */
+    public void layoutPlayerInventory(int top) {
+        for (int i = 0; i < PLAYER_INVENTORY_SLOT_COUNT; i++) {
+            int containerSlot = i < 27 ? i + 9 : i - 27;
+            int y = i < 27 ? top + (i / 9) * 18 : top + 58;
+            Slot slot = new Slot(playerInventory, containerSlot, craftOffsetX + INVENTORY_X + (i % 9) * 18, y);
+            slot.index = PLAYER_INVENTORY_SLOT_START + i;
+            slots.set(PLAYER_INVENTORY_SLOT_START + i, slot);
+        }
     }
 
     private static ImprovedCraftingGridBlockEntity resolveTerminal(Inventory inventory, BlockPos pos) {

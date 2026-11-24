@@ -25,7 +25,7 @@ final class TerminalPanel {
     static final int BAR_HEIGHT = 6;
 
     private static final int BAR_FILL = 0xFF3C9A3C;
-    private static final int BAR_PENDING = 0xFF8B6B2A;
+    static final int BAR_PENDING = 0xFF8B6B2A;
     private static final int BAR_TRACK = 0xFF373737;
     private static final int STRIPE_PERIOD = 6;
 
@@ -79,16 +79,25 @@ final class TerminalPanel {
     }
 
     /** A bar of amber stripes sliding along it, for something that is waiting rather than travelling. */
-    static void pendingBar(GuiGraphics graphics, int x, int y, int width, long timeMillis) {
+    static void pendingBar(GuiGraphics graphics, int x, int y, int width, long timeMillis, int color) {
         track(graphics, x, y, width);
         int shift = (int) (timeMillis / 120 % STRIPE_PERIOD);
         for (int k = -STRIPE_PERIOD + shift; k < width - 2; k += STRIPE_PERIOD) {
             int from = Math.max(0, k);
             int to = Math.min(width - 2, k + STRIPE_PERIOD / 2);
             if (to > from) {
-                graphics.fill(x + 1 + from, y + 1, x + 1 + to, y + BAR_HEIGHT - 1, BAR_PENDING);
+                graphics.fill(x + 1 + from, y + 1, x + 1 + to, y + BAR_HEIGHT - 1, color);
             }
         }
+    }
+
+    /** A 9x9 workbench badge, drawn over an item's bottom-right corner to mark something being crafted. */
+    static void craftingBadge(GuiGraphics graphics, int x, int y) {
+        graphics.fill(x, y, x + 9, y + 9, 0xFF000000);
+        graphics.fill(x + 1, y + 1, x + 8, y + 8, 0xFF9C6B3A);
+        graphics.fill(x + 1, y + 1, x + 8, y + 3, 0xFFC89458);
+        graphics.fill(x + 4, y + 3, x + 5, y + 8, 0xFF5A3A1A);
+        graphics.fill(x + 1, y + 5, x + 8, y + 6, 0xFF5A3A1A);
     }
 
     private static void track(GuiGraphics graphics, int x, int y, int width) {

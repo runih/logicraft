@@ -1,0 +1,626 @@
+package net.okkara.logiflow.client.screen;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logiflow.logistics.NetworkRecipe;
+import net.okkara.logiflow.logistics.PendingRequestInfo;
+import net.okkara.logiflow.logistics.TransitInfo;
+import net.okkara.logiflow.menu.WithdrawCapableMenu;
+import net.okkara.logiflow.network.WithdrawCancelPacket;
+import net.okkara.logiflow.network.WithdrawRequestPacket;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.Function;
+
+/**
+ * The network browser shared by the Withdraw pipe's terminal and the Improved Crafting Grid: a
+ * 160-wide column with three tabs under the title — <b>Storage</b> (everything the network
+ * holds), <b>Crafting</b> (everything it can make, ingredients in the tooltip) and
+ * <b>Requests</b> (what has been asked for and how far along it is, crafting included) — plus the
+ * search box, the scrollable grid, the amount controls and the Withdraw button.
+ *
+ * <p>Everything is laid out relative to the origin handed to {@link #init}, which the owning
+ * screen must also use as its own {@code leftPos/topPos} for {@link #renderLabels} (the labels
+ * are drawn in the screen's translated, panel-relative coordinate space). The panel draws no
+ * background of its own — the screen draws one panel behind it.
+ */
+final class NetworkTerminalPanel {
+
+    private enum Tab { STORAGE, CRAFTING, REQUESTS }
+
+    private enum Sort { NAME, MOD, AMOUNT }
+
+    private record Entry(ItemStack stack, @Nullable List<ItemStack> ingredients) {
+    }
+
+    private record RequestRow(ItemStack stack, int count, @Nullable Float progress, boolean crafting, Component status,
+                              long cancelTarget) {
+    }
+
+    private static final ResourceLocation BUTTON_SPRITE = ResourceLocation.withDefaultNamespace("widget/button");
+    private static final ResourceLocation BUTTON_HIGHLIGHTED_SPRITE =
+            ResourceLocation.withDefaultNamespace("widget/button_highlighted");
+
+    static final int WIDTH = 176;
+    static final int MIN_ROWS = 3;
+    /** Where the grid starts, panel-relative. */
+    static final int GRID_Y = 56;
+
+    private static final int TAB_Y = 21;
+    private static final int SEARCH_Y = 38;
+    private static final int GRID_X = 8;
+    private static final int COLS = 8;
+    private static final int CELL = 18;
+    private static final int SCROLLBAR_X = 156;
+    /** From the group top (just below the grid) to the bottom of the Withdraw row. */
+    private static final int CONTROLS_END = 44;
+    private static final int SORT_X = 128;
+    private static final int SORT_WIDTH = 40;
+
+    private static final int[] PRESETS = {1, 5, 10, 32, 64};
+    private static final int MAX_AMOUNT = 99999;
+
+    private static final int REQUEST_ROW_HEIGHT = 22;
+    private static final int REQUEST_BAR_WIDTH = 62;
+    private static final int REQUEST_STATUS_X = 94;
+    private static final int CANCEL_X = 154;
+    private static final int CANCEL_SIZE = 14;
+    private static final float ARRIVING_PROGRESS = 0.9f;
+
+    private static final int LABEL_COLOR = 0xFF404040;
+    private static final int GREY_TEXT = 0xFF707070;
+    private static final int SELECTED_TINT = 0x8080FF80;
+    private static final int HOVER_TINT = 0x80FFFFFF;
+    private static final int CRAFTING_BAR = 0xFF3A7BD5;
+
+    private final Font font;
+    private final WithdrawCapableMenu menu;
+    private final boolean sortable;
+    private final Function<ItemStack, List<Component>> tooltipLines;
+    private final Consumer<GuiEventListener> setFocus;
+
+    private Tab tab = Tab.STORAGE;
+    private Sort sort = Sort.NAME;
+    private String query = "";
+    private int amount = 1;
+    private int rows = MIN_ROWS;
+    private int scrollOffset;
+    private int requestScroll;
+    private boolean draggingScrollbar;
+    @Nullable
+    private ItemStack selected;
+
+    private int left;
+    private int top;
+
+    private EditBox searchBox;
+    private EditBox amountBox;
+    private Button withdrawButton;
+    private final List<AbstractWidget> gridWidgets = new ArrayList<>();
+    private final List<AbstractWidget> requestWidgets = new ArrayList<>();
+
+    private List<Entry> entries = List.of();
+    private List<ItemStack> entriesInventory;
+    private List<NetworkRecipe> entriesRecipes;
+    private String entriesQuery;
+    private Tab entriesTab;
+    private Sort entriesSort;
+
+    NetworkTerminalPanel(Font font, WithdrawCapableMenu menu, boolean sortable,
+                         Function<ItemStack, List<Component>> tooltipLines, Consumer<GuiEventListener> setFocus) {
+        this.font = font;
+        this.menu = menu;
+        this.sortable = sortable;
+        this.tooltipLines = tooltipLines;
+        this.setFocus = setFocus;
+    }
+
+    // ---- layout ----
+
+    /** The y (panel-relative) of the line just below the grid: the selection line. */
+    int groupTop() {
+        return GRID_Y + rows * CELL + 4;
+    }
+
+    int amountRowY() {
+        return groupTop() + 28;
+    }
+
+    /** The y (panel-relative) just below the Withdraw row. */
+    int controlsBottom() {
+        return groupTop() + CONTROLS_END;
+    }
+
+    void init(int left, int top, int rows, Consumer<AbstractWidget> add) {
+        this.left = left;
+        this.top = top;
+        this.rows = Math.max(MIN_ROWS, rows);
+        gridWidgets.clear();
+        requestWidgets.clear();
+
+        add.accept(new TabButton(font, left + 8, top + TAB_Y, 48,
+                Component.translatable("gui.logiflow.withdraw_pipe.tab_storage"), () -> tab == Tab.STORAGE, () -> selectTab(Tab.STORAGE)));
+        add.accept(new TabButton(font, left + 58, top + TAB_Y, 52,
+                Component.translatable("gui.logiflow.withdraw_pipe.tab_crafting"), () -> tab == Tab.CRAFTING, () -> selectTab(Tab.CRAFTING)));
+        add.accept(new TabButton(font, left + 112, top + TAB_Y, 56,
+                Component.translatable("gui.logiflow.withdraw_pipe.tab_requests"), () -> tab == Tab.REQUESTS, () -> selectTab(Tab.REQUESTS)));
+
+        searchBox = new EditBox(font, left + 8, top + SEARCH_Y, sortable ? SORT_X - 12 : 160, 14,
+                Component.translatable("gui.logiflow.withdraw_pipe.search"));
+        searchBox.setMaxLength(50);
+        searchBox.setHint(Component.translatable("gui.logiflow.withdraw_pipe.search_hint"));
+        searchBox.setValue(query);
+        searchBox.setResponder(text -> {
+            query = text.trim().toLowerCase();
+            scrollOffset = 0;
+        });
+        add.accept(searchBox);
+        gridWidgets.add(searchBox);
+
+        if (sortable) {
+            Button sortButton = Button.builder(sortLabel(), btn -> {
+                        sort = Sort.values()[(sort.ordinal() + 1) % Sort.values().length];
+                        btn.setMessage(sortLabel());
+                        scrollOffset = 0;
+                    })
+                    .bounds(left + SORT_X, top + SEARCH_Y, SORT_WIDTH, 14)
+                    .tooltip(Tooltip.create(Component.translatable("gui.logiflow.network.sort_tooltip")))
+                    .build();
+            add.accept(sortButton);
+            gridWidgets.add(sortButton);
+        }
+
+        int presetsY = top + groupTop() + 11;
+        for (int i = 0; i < PRESETS.length; i++) {
+            int preset = PRESETS[i];
+            TabButton button = new TabButton(font, left + 8 + i * 32, presetsY, 30,
+                    Component.literal(Integer.toString(preset)), () -> amount == preset, () -> setAmount(preset));
+            add.accept(button);
+            gridWidgets.add(button);
+        }
+
+        int rowY = top + amountRowY();
+        Button minus = Button.builder(Component.literal("-"), btn -> setAmount(amount - 1)).bounds(left + 8, rowY, 14, 16).build();
+        add.accept(minus);
+        gridWidgets.add(minus);
+        amountBox = new EditBox(font, left + 24, rowY, 34, 16, Component.translatable("gui.logiflow.withdraw_pipe.quantity"));
+        amountBox.setMaxLength(5);
+        amountBox.setFilter(s -> s.isEmpty() || s.chars().allMatch(Character::isDigit));
+        amountBox.setValue(Integer.toString(amount));
+        amountBox.setResponder(text -> amount = text.isEmpty() ? 0 : Integer.parseInt(text));
+        add.accept(amountBox);
+        gridWidgets.add(amountBox);
+        Button plus = Button.builder(Component.literal("+"), btn -> setAmount(amount + 1)).bounds(left + 60, rowY, 14, 16).build();
+        add.accept(plus);
+        gridWidgets.add(plus);
+        withdrawButton = Button.builder(Component.translatable("gui.logiflow.withdraw_pipe.withdraw"), btn -> doWithdraw())
+                .bounds(left + 78, rowY, 90, 16).build();
+        add.accept(withdrawButton);
+        gridWidgets.add(withdrawButton);
+
+        Button clear = Button.builder(Component.translatable("gui.logiflow.withdraw_pipe.requests_clear"),
+                        btn -> cancel(WithdrawCancelPacket.EVERYTHING))
+                .bounds(left + SORT_X, top + SEARCH_Y, SORT_WIDTH, 14)
+                .tooltip(Tooltip.create(Component.translatable("gui.logiflow.withdraw_pipe.requests_clear_tooltip")))
+                .build();
+        add.accept(clear);
+        requestWidgets.add(clear);
+
+        applyTab();
+    }
+
+    private Component sortLabel() {
+        return Component.translatable("gui.logiflow.network.sort_" + sort.name().toLowerCase());
+    }
+
+    private void selectTab(Tab next) {
+        if (tab == next) {
+            return;
+        }
+        tab = next;
+        scrollOffset = 0;
+        requestScroll = 0;
+        applyTab();
+    }
+
+    private void applyTab() {
+        boolean requests = tab == Tab.REQUESTS;
+        gridWidgets.forEach(widget -> widget.visible = !requests);
+        requestWidgets.forEach(widget -> widget.visible = requests);
+        setFocus.accept(requests ? null : searchBox);
+    }
+
+    private void setAmount(int value) {
+        amount = Math.max(1, Math.min(MAX_AMOUNT, value));
+        amountBox.setValue(Integer.toString(amount));
+    }
+
+    private void cancel(long target) {
+        BlockPos pipePos = menu.withdrawPipePos();
+        if (pipePos != null) {
+            PacketDistributor.sendToServer(new WithdrawCancelPacket(pipePos, target));
+        }
+    }
+
+    // ---- data ----
+
+    /** Call once per frame before drawing. */
+    void update() {
+        refreshEntries();
+        withdrawButton.active = selected != null && amount > 0;
+        scrollOffset = Math.min(scrollOffset, maxScroll());
+    }
+
+    private void refreshEntries() {
+        List<ItemStack> inventory = menu.networkInventory();
+        List<NetworkRecipe> recipes = menu.networkRecipes();
+        if (inventory == entriesInventory && recipes == entriesRecipes && query.equals(entriesQuery) && tab == entriesTab
+                && sort == entriesSort) {
+            return;
+        }
+        entriesInventory = inventory;
+        entriesRecipes = recipes;
+        entriesQuery = query;
+        entriesTab = tab;
+        entriesSort = sort;
+
+        List<Entry> next = new ArrayList<>();
+        if (tab == Tab.STORAGE) {
+            for (ItemStack stack : inventory) {
+                if (stack.getCount() > 0 && matches(stack)) {
+                    next.add(new Entry(stack, null));
+                }
+            }
+        } else if (tab == Tab.CRAFTING) {
+            for (NetworkRecipe recipe : recipes) {
+                if (matches(recipe.result()) && !containsStack(next, recipe.result())) {
+                    next.add(new Entry(recipe.result().copyWithCount(1), recipe.ingredients()));
+                }
+            }
+            // Items listed purely because a Crafting Pipe produces them can have no recipe row.
+            for (ItemStack stack : inventory) {
+                if (stack.getCount() == 0 && matches(stack) && !containsStack(next, stack)) {
+                    next.add(new Entry(stack.copyWithCount(1), null));
+                }
+            }
+        }
+        Comparator<Entry> byName = Comparator.comparing(e -> e.stack().getHoverName().getString(), String::compareToIgnoreCase);
+        next.sort(switch (sort) {
+            case MOD -> Comparator.comparing((Entry e) -> BuiltInRegistries.ITEM.getKey(e.stack().getItem()).getNamespace()).thenComparing(byName);
+            case AMOUNT -> Comparator.comparingInt((Entry e) -> e.stack().getCount()).reversed().thenComparing(byName);
+            default -> byName;
+        });
+        entries = next;
+    }
+
+    private boolean matches(ItemStack stack) {
+        return query.isEmpty() || stack.getHoverName().getString().toLowerCase().contains(query);
+    }
+
+    private static boolean containsStack(List<Entry> list, ItemStack stack) {
+        for (Entry entry : list) {
+            if (ItemStack.isSameItemSameComponents(entry.stack(), stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int maxScroll() {
+        return Math.max(0, (entries.size() + COLS - 1) / COLS - rows);
+    }
+
+    private List<RequestRow> requestRows() {
+        List<RequestRow> result = new ArrayList<>();
+        for (TransitInfo transit : menu.requestTransits()) {
+            Component status;
+            if (transit.returning()) {
+                status = Component.translatable("gui.logiflow.withdraw_pipe.status_returning");
+            } else if (transit.progress() >= ARRIVING_PROGRESS) {
+                status = Component.translatable("gui.logiflow.withdraw_pipe.status_arriving");
+            } else {
+                status = Component.translatable("gui.logiflow.withdraw_pipe.status_hops", transit.hopsDone(), transit.totalHops());
+            }
+            result.add(new RequestRow(transit.item(), transit.item().getCount(), transit.progress(), false, status, transit.id()));
+        }
+        for (PendingRequestInfo pending : menu.requestPending()) {
+            Component status = Component.translatable(pending.crafting()
+                    ? "gui.logiflow.withdraw_pipe.status_crafting" : "gui.logiflow.withdraw_pipe.status_waiting");
+            result.add(new RequestRow(pending.wanted(), pending.outstanding(), null, pending.crafting(), status,
+                    WithdrawCancelPacket.PENDING_WANT));
+        }
+        // Crafting first, then deliveries, so what is still being made stays at the top.
+        result.sort(Comparator.comparing((RequestRow row) -> !row.crafting() && row.progress() != null));
+        return result;
+    }
+
+    private int requestCount() {
+        return menu.requestTransits().size() + menu.requestPending().size();
+    }
+
+    private int requestCapacity() {
+        return Math.max(1, rows * CELL / REQUEST_ROW_HEIGHT);
+    }
+
+    private int maxRequestScroll(int total) {
+        return Math.max(0, total - requestCapacity());
+    }
+
+    // ---- rendering ----
+
+    /** Draws the grid (or the request rows) in screen coordinates; call from {@code renderBg}. */
+    void renderBg(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (tab == Tab.REQUESTS) {
+            renderRequests(graphics, mouseX, mouseY);
+        } else {
+            renderGrid(graphics, mouseX, mouseY);
+        }
+    }
+
+    private void renderGrid(GuiGraphics graphics, int mouseX, int mouseY) {
+        int gridX = left + GRID_X;
+        int gridY = top + GRID_Y;
+        for (int row = 0; row < rows; row++) {
+            for (int col = 0; col < COLS; col++) {
+                int x = gridX + col * CELL;
+                int y = gridY + row * CELL;
+                TerminalPanel.slot(graphics, x - 1, y - 1);
+                int index = (scrollOffset + row) * COLS + col;
+                if (index >= entries.size()) {
+                    continue;
+                }
+                ItemStack stack = entries.get(index).stack();
+                graphics.renderItem(stack, x, y);
+                if (tab == Tab.STORAGE) {
+                    graphics.renderItemDecorations(font, stack, x, y, WithdrawCapableMenu.countLabel(stack.getCount()));
+                }
+                if (selected != null && ItemStack.isSameItemSameComponents(stack, selected)) {
+                    graphics.fill(x, y, x + 16, y + 16, SELECTED_TINT);
+                } else if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
+                    graphics.fill(x, y, x + 16, y + 16, HOVER_TINT);
+                }
+            }
+        }
+        TerminalPanel.scrollbar(graphics, left + SCROLLBAR_X, gridY, rows * CELL, scrollOffset, maxScroll());
+        if (entries.isEmpty() && query.isEmpty()) {
+            Component text = Component.translatable(tab == Tab.CRAFTING
+                    ? "gui.logiflow.withdraw_pipe.nothing_craftable" : "gui.logiflow.withdraw_pipe.nothing_stored");
+            graphics.drawString(font, fit(text.getString(), COLS * CELL), gridX + 2, gridY + 4, GREY_TEXT, false);
+        }
+    }
+
+    private void renderRequests(GuiGraphics graphics, int mouseX, int mouseY) {
+        List<RequestRow> rowsData = requestRows();
+        requestScroll = Math.min(requestScroll, maxRequestScroll(rowsData.size()));
+        long time = Util.getMillis();
+        for (int i = 0; i < requestCapacity(); i++) {
+            int index = requestScroll + i;
+            if (index >= rowsData.size()) {
+                break;
+            }
+            RequestRow row = rowsData.get(index);
+            int y = top + GRID_Y + i * REQUEST_ROW_HEIGHT;
+            TerminalPanel.slot(graphics, left + 7, y - 1);
+            graphics.renderItem(row.stack(), left + 8, y);
+            if (row.crafting()) {
+                TerminalPanel.craftingBadge(graphics, left + 16, y + 8);
+            }
+            graphics.drawString(font, fit(row.stack().getHoverName().getString() + " x" + row.count(), CANCEL_X - 28 - 2),
+                    left + 28, y, LABEL_COLOR, false);
+            if (row.progress() != null) {
+                TerminalPanel.progressBar(graphics, left + 28, y + 11, REQUEST_BAR_WIDTH, row.progress());
+            } else if (row.crafting()) {
+                TerminalPanel.pendingBar(graphics, left + 28, y + 11, REQUEST_BAR_WIDTH, time, CRAFTING_BAR);
+            } else {
+                TerminalPanel.pendingBar(graphics, left + 28, y + 11, REQUEST_BAR_WIDTH, time, TerminalPanel.BAR_PENDING);
+            }
+            graphics.drawString(font, fit(row.status().getString(), CANCEL_X - REQUEST_STATUS_X - 2),
+                    left + REQUEST_STATUS_X, y + 10, GREY_TEXT, false);
+
+            int cancelX = left + CANCEL_X;
+            int cancelY = y + 1;
+            boolean hovered = isOverCancel(mouseX, mouseY, cancelX, cancelY);
+            graphics.blitSprite(hovered ? BUTTON_HIGHLIGHTED_SPRITE : BUTTON_SPRITE, cancelX, cancelY, CANCEL_SIZE, CANCEL_SIZE);
+            graphics.drawCenteredString(font, "x", cancelX + CANCEL_SIZE / 2, cancelY + 3, 0xFFFFFFFF);
+        }
+    }
+
+    private static boolean isOverCancel(double mouseX, double mouseY, int x, int y) {
+        return mouseX >= x && mouseX < x + CANCEL_SIZE && mouseY >= y && mouseY < y + CANCEL_SIZE;
+    }
+
+    private String fit(String text, int maxWidth) {
+        if (font.width(text) <= maxWidth) {
+            return text;
+        }
+        return font.plainSubstrByWidth(text, maxWidth - font.width("...")) + "...";
+    }
+
+    /** Draws the text lines; call from {@code renderLabels} (panel-relative coordinates, the panel origin being the screen's). */
+    void renderLabels(GuiGraphics graphics) {
+        int groupTop = groupTop();
+        if (tab == Tab.REQUESTS) {
+            int count = requestCount();
+            graphics.drawString(font, count == 0
+                    ? Component.translatable("gui.logiflow.withdraw_pipe.requests_none")
+                    : Component.translatable("gui.logiflow.withdraw_pipe.requests_count", count), 8, SEARCH_Y + 3, LABEL_COLOR, false);
+            boolean overflow = count > requestCapacity();
+            graphics.drawString(font, Component.translatable(overflow
+                    ? "gui.logiflow.withdraw_pipe.requests_more" : "gui.logiflow.withdraw_pipe.requests_hint"), 8, groupTop, GREY_TEXT, false);
+        } else {
+            graphics.drawString(font, selectionLine(), 8, groupTop, selected == null ? GREY_TEXT : LABEL_COLOR, false);
+        }
+    }
+
+    private String selectionLine() {
+        if (selected == null) {
+            return Component.translatable("gui.logiflow.withdraw_pipe.none_selected").getString();
+        }
+        String name = selected.getHoverName().getString();
+        Component line;
+        if (tab == Tab.CRAFTING) {
+            line = Component.translatable("gui.logiflow.withdraw_pipe.craftable", name);
+        } else {
+            int available = 0;
+            for (ItemStack stack : menu.networkInventory()) {
+                if (ItemStack.isSameItemSameComponents(stack, selected)) {
+                    available = stack.getCount();
+                    break;
+                }
+            }
+            line = Component.translatable("gui.logiflow.withdraw_pipe.available", name, WithdrawCapableMenu.countLabel(available));
+        }
+        return fit(line.getString(), 160);
+    }
+
+    /** Draws the tooltip for whatever the mouse is over; returns false when there is none, so the screen can draw its own. */
+    boolean renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (tab == Tab.REQUESTS) {
+            List<RequestRow> rowsData = requestRows();
+            for (int i = 0; i < requestCapacity() && requestScroll + i < rowsData.size(); i++) {
+                int y = top + GRID_Y + i * REQUEST_ROW_HEIGHT;
+                if (isOverCancel(mouseX, mouseY, left + CANCEL_X, y + 1)) {
+                    graphics.renderTooltip(font, Component.translatable("gui.logiflow.withdraw_pipe.requests_cancel"), mouseX, mouseY);
+                    return true;
+                }
+            }
+            return false;
+        }
+        Entry hovered = entryAt(mouseX, mouseY);
+        if (hovered == null) {
+            return false;
+        }
+        List<Component> lines = new ArrayList<>(tooltipLines.apply(hovered.stack()));
+        if (hovered.ingredients() != null && !hovered.ingredients().isEmpty()) {
+            lines.add(Component.translatable("gui.logiflow.withdraw_pipe.ingredients").withStyle(ChatFormatting.GRAY));
+            List<ItemStack> seen = new ArrayList<>();
+            for (ItemStack ingredient : hovered.ingredients()) {
+                if (seen.stream().noneMatch(s -> ItemStack.isSameItemSameComponents(s, ingredient))) {
+                    seen.add(ingredient);
+                    lines.add(Component.literal(" ").append(ingredient.getHoverName()).withStyle(ChatFormatting.GRAY));
+                }
+            }
+        }
+        graphics.renderTooltip(font, lines, hovered.stack().getTooltipImage(), mouseX, mouseY);
+        return true;
+    }
+
+    // ---- input ----
+
+    @Nullable
+    private Entry entryAt(double mouseX, double mouseY) {
+        if (tab == Tab.REQUESTS) {
+            return null;
+        }
+        double relX = mouseX - left - GRID_X;
+        double relY = mouseY - top - GRID_Y;
+        if (relX < 0 || relY < 0 || relX >= COLS * CELL || relY >= rows * CELL) {
+            return null;
+        }
+        int index = (scrollOffset + (int) (relY / CELL)) * COLS + (int) (relX / CELL);
+        return index < entries.size() ? entries.get(index) : null;
+    }
+
+    private boolean isOverScrollbar(double mouseX, double mouseY) {
+        return mouseX >= left + SCROLLBAR_X && mouseX < left + SCROLLBAR_X + TerminalPanel.SCROLLBAR_WIDTH
+                && mouseY >= top + GRID_Y && mouseY < top + GRID_Y + rows * CELL;
+    }
+
+    /**
+     * Hit-tests the grid, the scrollbar and the cancel buttons. Must run before the screen's
+     * {@code super.mouseClicked}, which always reports a click as handled once its own slot
+     * handling has run.
+     */
+    boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button != 0) {
+            return false;
+        }
+        if (tab == Tab.REQUESTS) {
+            List<RequestRow> rowsData = requestRows();
+            for (int i = 0; i < requestCapacity() && requestScroll + i < rowsData.size(); i++) {
+                int y = top + GRID_Y + i * REQUEST_ROW_HEIGHT;
+                if (isOverCancel(mouseX, mouseY, left + CANCEL_X, y + 1)) {
+                    cancel(rowsData.get(requestScroll + i).cancelTarget());
+                    return true;
+                }
+            }
+            return false;
+        }
+        Entry entry = entryAt(mouseX, mouseY);
+        if (entry != null) {
+            selected = entry.stack().copy();
+            return true;
+        }
+        if (isOverScrollbar(mouseX, mouseY)) {
+            draggingScrollbar = true;
+            scrollOffset = TerminalPanel.scrollOffsetAt(mouseY, top + GRID_Y, rows * CELL, maxScroll());
+            return true;
+        }
+        return false;
+    }
+
+    boolean mouseDragged(double mouseY) {
+        if (!draggingScrollbar) {
+            return false;
+        }
+        scrollOffset = TerminalPanel.scrollOffsetAt(mouseY, top + GRID_Y, rows * CELL, maxScroll());
+        return true;
+    }
+
+    void mouseReleased() {
+        draggingScrollbar = false;
+    }
+
+    /** True if the wheel moved the panel's list, i.e. the mouse was over the panel's own column. */
+    boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        if (mouseX < left || mouseX >= left + WIDTH || mouseY < top || mouseY >= top + controlsBottom()) {
+            return false;
+        }
+        int step = (int) -Math.signum(scrollY);
+        if (tab == Tab.REQUESTS) {
+            requestScroll = Math.max(0, Math.min(maxRequestScroll(requestCount()), requestScroll + step));
+        } else {
+            scrollOffset = Math.max(0, Math.min(maxScroll(), scrollOffset + step));
+        }
+        return true;
+    }
+
+    boolean keyPressed(int keyCode) {
+        if ((keyCode == 257 || keyCode == 335) && amountBox.isFocused()) {
+            doWithdraw();
+            return true;
+        }
+        return false;
+    }
+
+    private void doWithdraw() {
+        BlockPos pipePos = menu.withdrawPipePos();
+        if (selected == null || amount <= 0 || pipePos == null) {
+            return;
+        }
+        var itemId = BuiltInRegistries.ITEM.getKey(selected.getItem());
+        if (itemId == null) {
+            return;
+        }
+        var customData = selected.get(DataComponents.CUSTOM_DATA);
+        PacketDistributor.sendToServer(new WithdrawRequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), amount));
+    }
+}
