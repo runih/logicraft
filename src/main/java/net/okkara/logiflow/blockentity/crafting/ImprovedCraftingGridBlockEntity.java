@@ -86,6 +86,9 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     /** Game time a Withdraw pipe last attached; only drives the client's link flash. */
     private long linkGameTime = -1;
 
+    /** Client-only: the last attach-animation tick whose particles were already spawned. */
+    public int lastFxTick = -1;
+
     public ImprovedCraftingGridBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.IMPROVED_CRAFTING_GRID.get(), pos, state);
     }

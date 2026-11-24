@@ -70,6 +70,10 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
     private static final double BUFFER_LABEL_Y = 0.52;
 
     /** The whole recipe layout is turned once to the left (counter-clockwise seen from above). */
+    static final int CELL_NONE = 0;
+    static final int CELL_STOCKED = 1;
+    static final int CELL_MISSING = 2;
+
     static final float GRID_TURN_DEGREES = 90F;
 
     private final ItemRenderer itemRenderer;
@@ -207,6 +211,15 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
      * how close the recipe is to being fully stocked.
      */
     static void renderDividerGrid(NonNullList<ItemStack> grid, PoseStack poseStack, MultiBufferSource bufferSource) {
+        int[] cells = new int[grid.size()];
+        for (int i = 0; i < cells.length; i++) {
+            cells[i] = grid.get(i).isEmpty() ? CELL_NONE : CELL_STOCKED;
+        }
+        renderDividerGrid(cells, poseStack, bufferSource);
+    }
+
+    /** {@code cells} holds one {@code CELL_*} value per slot: nothing, filled green, or filled red. */
+    static void renderDividerGrid(int[] cells, PoseStack poseStack, MultiBufferSource bufferSource) {
         Matrix4f pose = poseStack.last().pose();
         float half = (float) (CELL_SPACING * 1.5);
         float topY = (float) DIVIDER_Y + DIVIDER_THICKNESS / 2 + DIVIDER_GRID_INSET;
@@ -215,15 +228,20 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
 
         float cellHalf = (float) (CELL_SPACING / 2) - halfLine;
         VertexConsumer fill = bufferSource.getBuffer(RenderType.debugQuads());
-        for (int i = 0; i < grid.size(); i++) {
-            if (grid.get(i).isEmpty()) {
+        for (int i = 0; i < cells.length; i++) {
+            if (cells[i] == CELL_NONE) {
                 continue;
             }
             float cx = (float) cellX(i);
             float cz = (float) cellZ(i);
+            boolean missing = cells[i] == CELL_MISSING;
+            float r = missing ? 0.85F : 0.12F;
+            float g = missing ? 0.12F : 0.62F;
+            float b = missing ? 0.12F : 0.25F;
+            float a = missing ? 0.32F : 0.22F;
             // Normal alpha blending (not the additive glow of the lines), so it reads as a solid tint rather than a bright flare.
-            flatQuad(fill, pose, topY + 0.001F, cx - cellHalf, cx + cellHalf, cz - cellHalf, cz + cellHalf, 0.12F, 0.62F, 0.25F, 0.22F);
-            flatQuad(fill, pose, bottomY - 0.001F, cx - cellHalf, cx + cellHalf, cz - cellHalf, cz + cellHalf, 0.12F, 0.62F, 0.25F, 0.22F);
+            flatQuad(fill, pose, topY + 0.001F, cx - cellHalf, cx + cellHalf, cz - cellHalf, cz + cellHalf, r, g, b, a);
+            flatQuad(fill, pose, bottomY - 0.001F, cx - cellHalf, cx + cellHalf, cz - cellHalf, cz + cellHalf, r, g, b, a);
         }
         // Fetching the glow buffer after the blended fill flushes the fill first, so the lines draw on top of it.
         VertexConsumer consumer = bufferSource.getBuffer(RenderType.lightning());

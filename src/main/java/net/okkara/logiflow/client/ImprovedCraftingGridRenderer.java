@@ -12,10 +12,14 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.items.ItemStackHandler;
+import net.okkara.logiflow.registry.ModBlocks;
 import net.okkara.logiflow.block.crafting.ImprovedCraftingGridBlock;
 import org.joml.Matrix4f;
 import net.okkara.logiflow.blockentity.crafting.ImprovedCraftingGridBlockEntity;
@@ -36,7 +40,9 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
     private static final double CELL_SPACING = 0.25;
     private static final double BOB_AMPLITUDE = 0.04;
 
-    private static final int FLASH_DURATION_TICKS = 12;
+    private static final int FX_DURATION_TICKS = 24;
+    private static final int FLASH_DURATION_TICKS = 8;
+    private static final int CORE_DURATION_TICKS = 16;
 
     private final ItemRenderer itemRenderer;
     private final BlockRenderDispatcher blockRenderDispatcher;
@@ -75,7 +81,7 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
         poseStack.translate(-0.5, -0.5, -0.5);
         blockRenderDispatcher.renderSingleBlock(Blocks.TINTED_GLASS.defaultBlockState(), poseStack, bufferSource, packedLight, packedOverlay);
         poseStack.popPose();
-        AutocrafterRenderer.renderDividerGrid(grid, poseStack, bufferSource);
+        AutocrafterRenderer.renderDividerGrid(cellStates(terminal), poseStack, bufferSource);
 
         ItemStack result = terminal.cachedCraftingResult();
         if (!result.isEmpty()) {
@@ -89,32 +95,142 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
             poseStack.popPose();
         }
 
-        renderLinkFlash(terminal.linkGameTime(), level, partialTick, poseStack, bufferSource);
+        renderLinkFx(terminal, level, partialTick, poseStack, bufferSource, packedLight, packedOverlay);
         AutocrafterRenderer.renderScanSweep(terminal.linkGameTime(), level, partialTick, poseStack, bufferSource);
     }
 
-    /** A bright shell just outside the block that fades out fast, like the circuitry powering on. */
-    private static void renderLinkFlash(long linkTime, Level level, float partialTick,
-                                         PoseStack poseStack, MultiBufferSource bufferSource) {
+    /** Green where the buffer still holds the ingredient for a pattern cell, red where it doesn't. */
+    private static int[] cellStates(ImprovedCraftingGridBlockEntity terminal) {
+        NonNullList<ItemStack> grid = terminal.craftingGrid();
+        ItemStackHandler buffer = terminal.buffer();
+        int[] left = new int[buffer.getSlots()];
+        for (int slot = 0; slot < left.length; slot++) {
+            left[slot] = buffer.getStackInSlot(slot).getCount();
+        }
+        int[] cells = new int[grid.size()];
+        for (int i = 0; i < cells.length; i++) {
+            ItemStack wanted = grid.get(i);
+            if (wanted.isEmpty()) {
+                continue;
+            }
+            cells[i] = AutocrafterRenderer.CELL_MISSING;
+            for (int slot = 0; slot < left.length; slot++) {
+                if (left[slot] > 0 && ItemStack.isSameItemSameComponents(buffer.getStackInSlot(slot), wanted)) {
+                    left[slot]--;
+                    cells[i] = AutocrafterRenderer.CELL_STOCKED;
+                    break;
+                }
+            }
+        }
+        return cells;
+    }
+
+    /**
+     * The attach animation: the old wooden core spins and shrinks away inside the new glass shell,
+     * a flash lights the block, two runic rings rise around it, and sparkles spiral upward.
+     */
+    private void renderLinkFx(ImprovedCraftingGridBlockEntity terminal, Level level, float partialTick,
+                               PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        long linkTime = terminal.linkGameTime();
         if (linkTime < 0) {
             return;
         }
         float elapsed = (level.getGameTime() - linkTime) + partialTick;
-        if (elapsed < 0 || elapsed >= FLASH_DURATION_TICKS) {
+        if (elapsed < 0 || elapsed >= FX_DURATION_TICKS) {
             return;
         }
-        float fade = 1F - elapsed / FLASH_DURATION_TICKS;
-        float alpha = 0.75F * fade * fade;
-        float lo = -0.004F;
-        float hi = 1.004F;
+        spawnParticles(terminal, level, (int) (level.getGameTime() - linkTime));
+
+        if (elapsed < CORE_DURATION_TICKS) {
+            float t = elapsed / CORE_DURATION_TICKS;
+            float scale = 0.97F * (1F - t * t);
+            poseStack.pushPose();
+            poseStack.translate(0.5, 0.5, 0.5);
+            poseStack.mulPose(Axis.YP.rotationDegrees(t * 300F));
+            poseStack.mulPose(Axis.XP.rotationDegrees(t * 90F));
+            poseStack.scale(scale, scale, scale);
+            poseStack.translate(-0.5, -0.5, -0.5);
+            blockRenderDispatcher.renderSingleBlock(ModBlocks.IMPROVED_CRAFTING_GRID.get().defaultBlockState(),
+                    poseStack, bufferSource, packedLight, packedOverlay);
+            poseStack.popPose();
+        }
+
         VertexConsumer consumer = bufferSource.getBuffer(RenderType.lightning());
         Matrix4f pose = poseStack.last().pose();
-        AutocrafterRenderer.horizontalQuad(consumer, pose, lo, lo, hi, lo, hi, 0.6F, 0.95F, 1F, alpha);
-        AutocrafterRenderer.horizontalQuad(consumer, pose, hi, lo, hi, lo, hi, 0.6F, 0.95F, 1F, alpha);
-        sideQuad(consumer, pose, lo, lo, hi, lo, alpha);
-        sideQuad(consumer, pose, lo, hi, hi, hi, alpha);
-        sideQuad(consumer, pose, lo, lo, lo, hi, alpha);
-        sideQuad(consumer, pose, hi, lo, hi, hi, alpha);
+
+        if (elapsed < FLASH_DURATION_TICKS) {
+            float fade = 1F - elapsed / FLASH_DURATION_TICKS;
+            float alpha = 0.7F * fade * fade;
+            float lo = -0.004F;
+            float hi = 1.004F;
+            AutocrafterRenderer.horizontalQuad(consumer, pose, lo, lo, hi, lo, hi, 0.6F, 0.95F, 1F, alpha);
+            AutocrafterRenderer.horizontalQuad(consumer, pose, hi, lo, hi, lo, hi, 0.6F, 0.95F, 1F, alpha);
+            sideQuad(consumer, pose, lo, lo, hi, lo, alpha);
+            sideQuad(consumer, pose, lo, hi, hi, hi, alpha);
+            sideQuad(consumer, pose, lo, lo, lo, hi, alpha);
+            sideQuad(consumer, pose, hi, lo, hi, hi, alpha);
+        }
+
+        float progress = elapsed / FX_DURATION_TICKS;
+        float fade = progress > 0.7F ? (1F - progress) / 0.3F : 1F;
+        ring(consumer, pose, progress * 1.15F, 0.72F, elapsed * 0.35F, 0.45F, 0.9F, 1F, 0.8F * fade);
+        ring(consumer, pose, (1F - progress) * 1.15F, 0.62F, -elapsed * 0.45F, 0.8F, 0.5F, 1F, 0.8F * fade);
+        ring(consumer, pose, Math.min(1F, progress * 1.6F) * 1.05F, 0.55F, elapsed * 0.6F, 1F, 0.85F, 1F, 0.55F * fade);
+    }
+
+    /** One burst on the first tick, then a spiral of sparkles climbing the block and runes drifting in from above. */
+    private static void spawnParticles(ImprovedCraftingGridBlockEntity terminal, Level level, int tick) {
+        if (tick == terminal.lastFxTick) {
+            return;
+        }
+        terminal.lastFxTick = tick;
+        double cx = terminal.getBlockPos().getX() + 0.5;
+        double cy = terminal.getBlockPos().getY();
+        double cz = terminal.getBlockPos().getZ() + 0.5;
+        RandomSource random = level.random;
+        if (tick == 0) {
+            for (int i = 0; i < 24; i++) {
+                level.addParticle(ParticleTypes.ELECTRIC_SPARK, cx, cy + 0.5, cz,
+                        (random.nextDouble() - 0.5) * 0.5, (random.nextDouble() - 0.5) * 0.5, (random.nextDouble() - 0.5) * 0.5);
+            }
+        }
+        for (int k = 0; k < 4; k++) {
+            double angle = tick * 0.55 + k * Math.PI / 2;
+            level.addParticle(ParticleTypes.END_ROD, cx + Math.cos(angle) * 0.7, cy + tick / 20.0 + 0.05, cz + Math.sin(angle) * 0.7,
+                    0, 0.02, 0);
+        }
+        for (int k = 0; k < 3; k++) {
+            level.addParticle(ParticleTypes.ENCHANT, cx, cy + 1.8, cz,
+                    (random.nextDouble() - 0.5) * 1.6, -1.3, (random.nextDouble() - 0.5) * 1.6);
+        }
+    }
+
+    /** A flat dashed ring around the block at height {@code y}, both windings; {@code phase} spins the dashes. */
+    private static void ring(VertexConsumer consumer, Matrix4f pose, float y, float radius, float phase,
+                              float r, float g, float b, float a) {
+        int segments = 28;
+        float inner = radius - 0.035F;
+        float outer = radius + 0.035F;
+        for (int i = 0; i < segments; i += 2) {
+            double a0 = (i + phase) * Math.PI * 2 / segments;
+            double a1 = (i + 1.6 + phase) * Math.PI * 2 / segments;
+            float x0i = 0.5F + (float) Math.cos(a0) * inner;
+            float z0i = 0.5F + (float) Math.sin(a0) * inner;
+            float x0o = 0.5F + (float) Math.cos(a0) * outer;
+            float z0o = 0.5F + (float) Math.sin(a0) * outer;
+            float x1i = 0.5F + (float) Math.cos(a1) * inner;
+            float z1i = 0.5F + (float) Math.sin(a1) * inner;
+            float x1o = 0.5F + (float) Math.cos(a1) * outer;
+            float z1o = 0.5F + (float) Math.sin(a1) * outer;
+            AutocrafterRenderer.vertex(consumer, pose, x0i, y, z0i, r, g, b, a);
+            AutocrafterRenderer.vertex(consumer, pose, x0o, y, z0o, r, g, b, a);
+            AutocrafterRenderer.vertex(consumer, pose, x1o, y, z1o, r, g, b, a);
+            AutocrafterRenderer.vertex(consumer, pose, x1i, y, z1i, r, g, b, a);
+            AutocrafterRenderer.vertex(consumer, pose, x1i, y, z1i, r, g, b, a);
+            AutocrafterRenderer.vertex(consumer, pose, x1o, y, z1o, r, g, b, a);
+            AutocrafterRenderer.vertex(consumer, pose, x0o, y, z0o, r, g, b, a);
+            AutocrafterRenderer.vertex(consumer, pose, x0i, y, z0i, r, g, b, a);
+        }
     }
 
     /** A full-height vertical quad between two floor points, both windings. */
