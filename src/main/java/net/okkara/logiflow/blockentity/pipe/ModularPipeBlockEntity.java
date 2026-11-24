@@ -343,8 +343,8 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         craftingHandled = true;
                     }
                 }
-                case SUPPLY, BASIC, WITHDRAW, POWER -> {
-                    // Passive: handled by the endpoint-role flags, this pipe's own GUI (Withdraw), or the paired Power Converter (Power).
+                case SUPPLY, BASIC, POWER -> {
+                    // Passive: handled by the endpoint-role flags or the paired Power Converter (Power).
                 }
             }
         }

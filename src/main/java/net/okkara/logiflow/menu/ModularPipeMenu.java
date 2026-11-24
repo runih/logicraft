@@ -9,56 +9,31 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.okkara.logiflow.blockentity.pipe.ModularPipeBlockEntity;
-import net.okkara.logiflow.item.module.ModuleType;
-import net.okkara.logiflow.logistics.NetworkRecipe;
-import net.okkara.logiflow.logistics.PendingRequestInfo;
-import net.okkara.logiflow.logistics.TransitInfo;
 import net.okkara.logiflow.registry.ModMenus;
 
-import javax.annotation.Nullable;
-import java.util.List;
 
 /**
  * The Power Upgrade slot every pipe built on Routing has (see {@link RoutingPipeMenu}), then one
  * module slot (a real item — the module itself, plugged in) + one phantom filter slot (a marker,
  * only matters for a Request module in that same row, but always present so switching a slot's
- * module doesn't need the menu rebuilt) per row, then the standard player inventory. The network
- * browse/withdraw panel only appears when this pipe currently holds a Withdraw module.
+ * module doesn't need the menu rebuilt) per row, then the standard player inventory.
  */
-public class ModularPipeMenu extends RoutingPipeMenu implements WithdrawCapableMenu {
+public class ModularPipeMenu extends RoutingPipeMenu {
 
     private static final int UPGRADE_SLOT = 0;
     public static final int MODULE_SLOT_START = 1;
 
     private final BlockPos pipePos;
     private final int moduleSlotCount;
-    private final boolean hasWithdrawModule;
-    private List<ItemStack> networkInventory = List.of();
-    private List<NetworkRecipe> networkRecipes = List.of();
-    private List<TransitInfo> requestTransits = List.of();
-    private List<PendingRequestInfo> requestPending = List.of();
 
     public ModularPipeMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, resolvePipe(playerInventory, extraData.readBlockPos()), extraData.readBoolean());
+        this(containerId, playerInventory, resolvePipe(playerInventory, extraData.readBlockPos()));
     }
 
     public ModularPipeMenu(int containerId, Inventory playerInventory, ModularPipeBlockEntity pipeBlockEntity) {
-        this(containerId, playerInventory, pipeBlockEntity, pipeBlockEntity.hasModule(ModuleType.WITHDRAW));
-    }
-
-    /**
-     * Whether a Withdraw module is present has to be decided once, server-side, right here —
-     * same reason {@code ImprovedCraftingGridMenu} threads its own withdraw-pipe flag through
-     * extra data instead of reading it live: the client's own copy of this block entity hasn't
-     * received a module-slot content sync yet by the time the screen lays itself out from this
-     * constructor, so re-deriving it from {@code pipeBlockEntity.hasModule(...)} on the client
-     * would see stale (empty) slots.
-     */
-    private ModularPipeMenu(int containerId, Inventory playerInventory, ModularPipeBlockEntity pipeBlockEntity, boolean hasWithdrawModule) {
         super(ModMenus.MODULAR_PIPE.get(), containerId, pipeBlockEntity);
         this.pipePos = pipeBlockEntity.getBlockPos();
         this.moduleSlotCount = pipeBlockEntity.moduleSlotCount();
-        this.hasWithdrawModule = hasWithdrawModule;
 
         addUpgradeSlot(8, 17 + moduleSlotCount * 20);
 
@@ -81,52 +56,6 @@ public class ModularPipeMenu extends RoutingPipeMenu implements WithdrawCapableM
 
     public int moduleSlotCount() {
         return moduleSlotCount;
-    }
-
-    public boolean hasWithdrawModule() {
-        return hasWithdrawModule;
-    }
-
-    @Nullable
-    @Override
-    public BlockPos withdrawPipePos() {
-        return hasWithdrawModule() ? pipePos : null;
-    }
-
-    @Override
-    public void setNetworkInventory(List<ItemStack> items) {
-        this.networkInventory = items;
-    }
-
-    @Override
-    public List<ItemStack> networkInventory() {
-        return networkInventory;
-    }
-
-    @Override
-    public void setNetworkRecipes(List<NetworkRecipe> recipes) {
-        this.networkRecipes = recipes;
-    }
-
-    @Override
-    public List<NetworkRecipe> networkRecipes() {
-        return networkRecipes;
-    }
-
-    @Override
-    public void setRequests(List<TransitInfo> transits, List<PendingRequestInfo> pending) {
-        this.requestTransits = transits;
-        this.requestPending = pending;
-    }
-
-    @Override
-    public List<TransitInfo> requestTransits() {
-        return requestTransits;
-    }
-
-    @Override
-    public List<PendingRequestInfo> requestPending() {
-        return requestPending;
     }
 
     /** Filter slots sit at odd offsets within the module range (module {@code i} at {@code MODULE_SLOT_START + 2i}, its filter right after). */

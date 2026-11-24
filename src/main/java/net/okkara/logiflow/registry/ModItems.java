@@ -69,9 +69,6 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> BASIC_MODULE = ITEMS.register("basic_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.BASIC));
 
-    public static final DeferredHolder<Item, Item> WITHDRAW_MODULE = ITEMS.register("withdraw_module",
-            () -> new PipeModuleItem(new Item.Properties(), ModuleType.WITHDRAW));
-
     public static final DeferredHolder<Item, Item> POLYMORPH_MODULE = ITEMS.register("polymorph_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.POLYMORPH));
 

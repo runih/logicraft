@@ -21,7 +21,6 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.okkara.logiflow.blockentity.pipe.ModularPipeBlockEntity;
-import net.okkara.logiflow.item.module.ModuleType;
 import net.okkara.logiflow.item.module.PipeModuleItem;
 
 import javax.annotation.Nullable;
@@ -150,10 +149,7 @@ public class ModularPipeBlock extends RoutingPipeBlock {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
 
-        serverPlayer.openMenu(pipe, buf -> {
-            buf.writeBlockPos(pos);
-            buf.writeBoolean(pipe.hasModule(ModuleType.WITHDRAW));
-        });
+        serverPlayer.openMenu(pipe, buf -> buf.writeBlockPos(pos));
         return InteractionResult.sidedSuccess(false);
     }
 }
