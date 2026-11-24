@@ -67,6 +67,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     private final int craftOffsetX;
     @Nullable
     private final BlockPos withdrawPipePos;
+    /** Button ids for {@link #clickMenuButton}: where a shift-clicked craft goes. */
+    public static final int BUTTON_CRAFT_TO_INVENTORY = 0;
+    public static final int BUTTON_CRAFT_TO_BUFFER = 1;
+    private boolean craftToBuffer;
     private List<ItemStack> networkInventory = List.of();
     private List<NetworkRecipe> networkRecipes = List.of();
     private List<TransitInfo> requestTransits = List.of();
@@ -196,6 +200,24 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         return requestPending;
     }
 
+    public boolean craftToBuffer() {
+        return craftToBuffer;
+    }
+
+    /** Kept on both sides so the client's predicted shift-click matches the server's; the screen tells the server of its own saved choice. */
+    public void setCraftToBuffer(boolean craftToBuffer) {
+        this.craftToBuffer = craftToBuffer;
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (id != BUTTON_CRAFT_TO_INVENTORY && id != BUTTON_CRAFT_TO_BUFFER) {
+            return false;
+        }
+        craftToBuffer = id == BUTTON_CRAFT_TO_BUFFER;
+        return true;
+    }
+
     public ImprovedCraftingGridBlockEntity terminal() {
         return terminal;
     }
@@ -298,8 +320,9 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     }
 
     /**
-     * Shift-clicking the result crafts once (the click handler repeats it while the buffer lasts).
-     * Deliberately skips the insert slot so a result doesn't land somewhere it'd immediately get
+     * Shift-clicking the result crafts once (the click handler repeats it while the buffer lasts),
+     * sending it to the buffer or the player's inventory per {@link #craftToBuffer}, falling back to
+     * the other when full. Deliberately skips the insert slot so a result doesn't land somewhere it'd immediately get
      * pushed back out of the block; whatever fits neither the buffer nor the inventory is dropped.
      */
     private ItemStack quickCraft(Player player, Slot slot, int gridEnd, int bufferEnd, int invStart, int invEnd) {
@@ -308,7 +331,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         }
         ItemStack crafted = slot.getItem().copy();
         ItemStack moving = crafted.copy();
-        if (!moveItemStackTo(moving, invStart, invEnd, true) && !moveItemStackTo(moving, gridEnd, bufferEnd, false)) {
+        boolean moved = craftToBuffer
+                ? moveItemStackTo(moving, gridEnd, bufferEnd, false) || moveItemStackTo(moving, invStart, invEnd, true)
+                : moveItemStackTo(moving, invStart, invEnd, true) || moveItemStackTo(moving, gridEnd, bufferEnd, false);
+        if (!moved) {
             return ItemStack.EMPTY;
         }
         if (!moving.isEmpty()) {

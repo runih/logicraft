@@ -3,7 +3,9 @@ package net.okkara.logiflow.client.screen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -13,6 +15,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logiflow.config.LogiFlowClientConfig;
 import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
 import net.okkara.logiflow.network.WithdrawRequestPacket;
 
@@ -84,6 +87,8 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         inventoryLabelY = 140 + dy;
         menu.layoutPlayerInventory(ImprovedCraftingGridMenu.INVENTORY_Y + dy);
 
+        addCraftDestinationButton();
+
         if (!menu.hasWithdrawPipe()) {
             return;
         }
@@ -105,6 +110,32 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                 .bounds(x + 51, topPos + CRAFT_ROW_Y, 16, 16).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.improved_crafting_grid.craft_batch"), btn -> doCraftBatch())
                 .bounds(x + 69, topPos + CRAFT_ROW_Y, 56, 16).build());
+    }
+
+    /** Small toggle under the result cell: where shift-clicking the result sends the crafted items. */
+    private void addCraftDestinationButton() {
+        boolean toBuffer = LogiFlowClientConfig.shiftCraftToBuffer();
+        menu.setCraftToBuffer(toBuffer);
+        minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
+                toBuffer ? ImprovedCraftingGridMenu.BUTTON_CRAFT_TO_BUFFER : ImprovedCraftingGridMenu.BUTTON_CRAFT_TO_INVENTORY);
+
+        Button button = Button.builder(Component.translatable(toBuffer
+                        ? "gui.logiflow.improved_crafting_grid.craft_to_buffer_short"
+                        : "gui.logiflow.improved_crafting_grid.craft_to_inventory_short"), btn -> {
+                    boolean next = !menu.craftToBuffer();
+                    LogiFlowClientConfig.setShiftCraftToBuffer(next);
+                    rebuildWidgets();
+                })
+                .bounds(leftPos + craftOffsetX() + ImprovedCraftingGridMenu.GRID_X + 90, topPos + ImprovedCraftingGridMenu.GRID_Y + 43, 26, 12)
+                .tooltip(Tooltip.create(Component.translatable("gui.logiflow.improved_crafting_grid.craft_destination_tooltip")
+                        .append("\n")
+                        .append(Component.translatable(toBuffer
+                                ? "gui.logiflow.improved_crafting_grid.craft_to_buffer"
+                                : "gui.logiflow.improved_crafting_grid.craft_to_inventory").withStyle(ChatFormatting.YELLOW))
+                        .append("\n")
+                        .append(Component.translatable("gui.logiflow.improved_crafting_grid.click_to_switch").withStyle(ChatFormatting.GRAY))))
+                .build();
+        addRenderableWidget(button);
     }
 
     private void setCraftCount(int value) {

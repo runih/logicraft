@@ -8,6 +8,7 @@ public final class LogiFlowClientConfig {
     public static final ModConfigSpec SPEC;
 
     private static final ModConfigSpec.BooleanValue AUTO_TERMINAL_HEIGHT;
+    private static final ModConfigSpec.BooleanValue SHIFT_CRAFT_TO_BUFFER;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -17,6 +18,11 @@ public final class LogiFlowClientConfig {
                         "height (more grid rows). When false they stay at their smallest size. Also toggled by",
                         "the button in the window's title row.")
                 .define("autoTerminalHeight", true);
+        SHIFT_CRAFT_TO_BUFFER = builder
+                .comment(
+                        "Where shift-clicking the Improved Crafting Grid's result sends the crafted items:",
+                        "true = its buffer, false = your inventory. Also toggled by the button under the result.")
+                .define("shiftCraftToBuffer", false);
         SPEC = builder.build();
     }
 
@@ -27,6 +33,15 @@ public final class LogiFlowClientConfig {
     public static void setAutoTerminalHeight(boolean value) {
         AUTO_TERMINAL_HEIGHT.set(value);
         AUTO_TERMINAL_HEIGHT.save();
+    }
+
+    public static boolean shiftCraftToBuffer() {
+        return SHIFT_CRAFT_TO_BUFFER.get();
+    }
+
+    public static void setShiftCraftToBuffer(boolean value) {
+        SHIFT_CRAFT_TO_BUFFER.set(value);
+        SHIFT_CRAFT_TO_BUFFER.save();
     }
 
     private LogiFlowClientConfig() {
