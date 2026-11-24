@@ -59,7 +59,7 @@ public final class ModItems {
             () -> new BlockItem(ModBlocks.MODULAR_PIPE_MK4.get(), new Item.Properties()));
 
     public static final DeferredHolder<Item, Item> REQUEST_MODULE = ITEMS.register("request_module",
-            () -> new PipeModuleItem(new Item.Properties(), ModuleType.REQUEST));
+            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.REQUEST));
 
     public static final DeferredHolder<Item, Item> SUPPLY_MODULE = ITEMS.register("supply_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.SUPPLY));
@@ -67,13 +67,13 @@ public final class ModItems {
     public static final Map<PipeTier, DeferredHolder<Item, Item>> EXTRACTOR_MODULES = registerExtractorModules();
 
     public static final DeferredHolder<Item, Item> BASIC_MODULE = ITEMS.register("basic_module",
-            () -> new PipeModuleItem(new Item.Properties(), ModuleType.BASIC));
+            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.BASIC));
 
     public static final DeferredHolder<Item, Item> POLYMORPH_MODULE = ITEMS.register("polymorph_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.POLYMORPH));
 
     public static final DeferredHolder<Item, Item> CRAFTING_MODULE = ITEMS.register("crafting_module",
-            () -> new PipeModuleItem(new Item.Properties(), ModuleType.CRAFTING));
+            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.CRAFTING));
 
     public static final DeferredHolder<Item, Item> POWER_MODULE = ITEMS.register("power_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.POWER));
@@ -120,7 +120,7 @@ public final class ModItems {
         Map<PipeTier, DeferredHolder<Item, Item>> map = new EnumMap<>(PipeTier.class);
         for (PipeTier tier : PipeTier.values()) {
             map.put(tier, ITEMS.register(tier.id() + "_extractor_module",
-                    () -> new PipeModuleItem(new Item.Properties(), tier)));
+                    () -> new PipeModuleItem(new Item.Properties().stacksTo(1), tier)));
         }
         return map;
     }

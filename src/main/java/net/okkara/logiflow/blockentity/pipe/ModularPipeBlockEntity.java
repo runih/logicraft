@@ -20,6 +20,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logiflow.block.pipe.ModularPipeBlock;
 import net.okkara.logiflow.blockentity.NetworkCraftable;
+import net.okkara.logiflow.item.module.ModuleConfig;
 import net.okkara.logiflow.item.module.ModuleType;
 import net.okkara.logiflow.item.module.PipeModuleItem;
 import net.okkara.logiflow.item.module.PowerLink;
@@ -29,6 +30,7 @@ import net.okkara.logiflow.menu.ModularPipeMenu;
 import net.okkara.logiflow.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -37,18 +39,19 @@ import java.util.UUID;
  * the same behavior and only differs in how many module slots it has.
  *
  * <p>Every filled module slot runs independently every tick ({@link #tick()}) — that's the whole
- * point of "modular" over a fixed pipe type. A Request module's filter/target lives in {@link
- * #requestFilters}, index-aligned with {@link #moduleSlots} (slot {@code i}'s filter is {@code
- * requestFilters.getStackInSlot(i)}), rather than inside the module item itself, since a slot's
- * filter is "this pipe's business", not something that should travel with the item if it's ever
- * removed and placed in a different pipe.
+ * point of "modular" over a fixed pipe type. A Request
+ * module's own settings (filters, toggles, crafting recipe) are stored on the module item itself
+ * (see {@link ModuleConfig}), so they travel with it and can be edited from the module's cog
+ * button here or by right-clicking the module in hand; this pipe only reads them back off
+ * whatever stacks sit in its slots.
  */
 public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
 
     private static final int TICK_INTERVAL = 10;
 
     private final ItemStackHandler moduleSlots;
-    private final ItemStackHandler requestFilters;
+    /** Pre-module-config saves kept a slot's filter here; moved onto the module stack on the first tick, see {@link #migrateLegacyFilters}. */
+    private final ItemStackHandler legacyFilters;
     /** Fractional items an Extractor module has earned but not yet sent, so slow tiers can run below one item per cycle. */
     private final double[] extractBudget;
     private int tickCooldown;
@@ -72,13 +75,51 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 }
             }
         };
-        this.requestFilters = new ItemStackHandler(slots) {
+        this.legacyFilters = new ItemStackHandler(slots) {
             @Override
             protected void onContentsChanged(int slot) {
                 setChanged();
             }
         };
         this.extractBudget = new double[slots];
+    }
+
+    private List<ItemStack> filtersAt(int slot) {
+        return level == null ? List.of() : ModuleConfig.read(moduleSlots.getStackInSlot(slot), ModuleConfig.FILTERS, ModuleConfig.FILTER_SLOTS, level.registryAccess());
+    }
+
+    private boolean flagAt(int slot, String key) {
+        return ModuleConfig.flag(moduleSlots.getStackInSlot(slot), key);
+    }
+
+    /** Whether any Request module is set to drop what it receives into the world when nothing is attached. */
+    private boolean requestDropsToWorld() {
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            if (moduleTypeAt(i) == ModuleType.REQUEST && flagAt(i, ModuleConfig.TOGGLE)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean dropsWhenUnattached() {
+        return hasModule(ModuleType.BASIC) || requestDropsToWorld();
+    }
+
+    /** Same whitelist/blacklist rule as the Extractor pipe: an empty filter lets everything through either way. */
+    private boolean extractorAllows(int slot, ItemStack stack) {
+        boolean blacklist = flagAt(slot, ModuleConfig.TOGGLE);
+        boolean anySet = false;
+        for (ItemStack filter : filtersAt(slot)) {
+            if (filter.isEmpty()) {
+                continue;
+            }
+            anySet = true;
+            if (ItemStack.isSameItemSameComponents(filter, stack)) {
+                return !blacklist;
+            }
+        }
+        return !anySet || blacklist;
     }
 
     private void tickExtractorModule(int slot, @Nullable IItemHandler inventory, LogisticsNetwork network) {
@@ -91,7 +132,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         if (allowed <= 0 || inventory == null) {
             return;
         }
-        extractBudget[slot] -= PipeTransferLogic.pushUpTo(inventory, worldPosition, network, allowed);
+        extractBudget[slot] -= PipeTransferLogic.pushUpTo(inventory, worldPosition, network, allowed, stack -> extractorAllows(slot, stack));
     }
 
     public int moduleSlotCount() {
@@ -100,10 +141,6 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     public ItemStackHandler moduleSlots() {
         return moduleSlots;
-    }
-
-    public ItemStackHandler requestFilters() {
-        return requestFilters;
     }
 
     @Nullable
@@ -184,25 +221,26 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     /**
      * {@code target} resolved to a {@link NetworkCraftable} — directly, if it's already one of our
      * own blocks, or adapted on the fly via {@link FurnaceNetworkCraftable} if it's a vanilla
-     * Furnace/Smoker/Blast Furnace instead, fed from the Crafting module's own filter slot (the
-     * same {@link #requestFilters} entry a Request module would otherwise use as its target/
-     * amount — repurposed here as "what to feed the furnace", since the two module types never
-     * occupy the same slot index at once). {@code null} if neither applies.
+     * Furnace/Smoker/Blast Furnace or other smelting machine instead, fed from the Crafting
+     * module's ingredient setting. Which of the two applies is the Crafting module's own mode, as
+     * on the Crafting pipe. {@code null} if the attached block doesn't fit the mode.
      */
     @Nullable
     private NetworkCraftable networkCraftableFor(@Nullable BlockEntity target) {
-        if (target instanceof NetworkCraftable craftable) {
-            return craftable.isIdleAndEmpty() ? null : craftable;
+        int slot = craftingModuleSlot();
+        if (slot < 0) {
+            return null;
         }
+        if (!flagAt(slot, ModuleConfig.FURNACE_MODE)) {
+            return target instanceof NetworkCraftable craftable && !craftable.isIdleAndEmpty() ? craftable : null;
+        }
+        ItemStack ingredient = level == null ? ItemStack.EMPTY
+                : ModuleConfig.read(moduleSlots.getStackInSlot(slot), ModuleConfig.INGREDIENT, 1, level.registryAccess()).get(0);
         if (target instanceof AbstractFurnaceBlockEntity furnace) {
-            int slot = craftingModuleSlot();
-            ItemStack ingredient = slot >= 0 ? requestFilters.getStackInSlot(slot) : ItemStack.EMPTY;
             return new FurnaceNetworkCraftable(furnace, ingredient, furnaceOrders);
         }
-        int slot = craftingModuleSlot();
         Direction side = inventorySide();
-        return slot < 0 || side == null ? null
-                : MachineNetworkCraftable.of(target, side.getOpposite(), requestFilters.getStackInSlot(slot), furnaceOrders);
+        return side == null ? null : MachineNetworkCraftable.of(target, side.getOpposite(), ingredient, furnaceOrders);
     }
 
     @Nullable
@@ -222,7 +260,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     @Nullable
     @Override
     public IItemHandler currentInventory() {
-        if (hasModule(ModuleType.CRAFTING) && !(attachedCraftable() instanceof NetworkCraftable)) {
+        if (hasModule(ModuleType.CRAFTING) && craftingFurnaceMode()) {
             NetworkCraftable cooking = networkCraftableFor(attachedCraftable());
             if (cooking != null) {
                 return cooking.ingredientInputHandler();
@@ -231,17 +269,51 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return super.currentInventory();
     }
 
+    private boolean craftingFurnaceMode() {
+        int slot = craftingModuleSlot();
+        return slot >= 0 && flagAt(slot, ModuleConfig.FURNACE_MODE);
+    }
+
     @Nullable
     @Override
     public IItemHandler deliveryInventory() {
         IItemHandler inventory = currentInventory();
         NetworkCraftable craftable = networkCraftable();
-        return craftable != null && craftable.usesPipeBuffer() ? withCraftBuffer(inventory, false) : inventory;
+        if (craftable != null && craftable.usesPipeBuffer()) {
+            return withCraftBuffer(inventory, false);
+        }
+        return inventory == null && level != null && dropsWhenUnattached() ? new WorldDropHandler(level, worldPosition) : inventory;
+    }
+
+    @Override
+    public boolean dropsDeliveriesIntoWorld() {
+        return currentInventory() == null && dropsWhenUnattached();
     }
 
     @Override
     public boolean actsAsBasicEndpoint() {
         return hasModule(ModuleType.BASIC);
+    }
+
+    @Override
+    public boolean isBasicDestinationFor(ItemStack stack) {
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            if (moduleTypeAt(i) == ModuleType.BASIC && level != null
+                    && ModuleConfig.contains(moduleSlots.getStackInSlot(i), ModuleConfig.FILTERS, ModuleConfig.FILTER_SLOTS, level.registryAccess(), stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public boolean isBasicCatchAll() {
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            if (moduleTypeAt(i) == ModuleType.BASIC && flagAt(i, ModuleConfig.TOGGLE)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -265,21 +337,23 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 return need;
             }
         }
-        IItemHandler inventory = currentInventory();
-        if (inventory == null) {
-            return 0;
-        }
+        IItemHandler attached = currentInventory();
         int best = 0;
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
             ModuleType type = moduleTypeAt(i);
+            IItemHandler inventory = attached;
             int target;
             if (type == ModuleType.REQUEST) {
-                ItemStack filter = requestFilters.getStackInSlot(i);
-                if (filter.isEmpty() || !ItemStack.isSameItemSameComponents(filter, template)) {
+                inventory = requestTarget(attached, i);
+                if (inventory == null) {
+                    continue;
+                }
+                ItemStack filter = matchingFilter(i, template);
+                if (filter.isEmpty()) {
                     continue;
                 }
                 target = filter.getCount();
-            } else if (type == ModuleType.POLYMORPH) {
+            } else if (type == ModuleType.POLYMORPH && attached != null) {
                 if (PipeTransferLogic.countMatching(inventory, template) <= 0) {
                     continue;
                 }
@@ -293,10 +367,51 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return Math.max(best, 0);
     }
 
+    private ItemStack matchingFilter(int slot, ItemStack template) {
+        for (ItemStack filter : filtersAt(slot)) {
+            if (!filter.isEmpty() && ItemStack.isSameItemSameComponents(filter, template)) {
+                return filter;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** Where a Request module's items go: the attached inventory, or the world if it's set to drop and nothing is attached. */
+    @Nullable
+    private IItemHandler requestTarget(@Nullable IItemHandler attached, int slot) {
+        if (attached != null || level == null || !flagAt(slot, ModuleConfig.TOGGLE)) {
+            return attached;
+        }
+        return new WorldDropHandler(level, worldPosition);
+    }
+
+    /** Moves a pre-module-config filter (saved per pipe slot) onto the module sitting in that slot. */
+    private void migrateLegacyFilters() {
+        if (level == null) {
+            return;
+        }
+        for (int i = 0; i < legacyFilters.getSlots(); i++) {
+            ItemStack legacy = legacyFilters.getStackInSlot(i);
+            ModuleType type = moduleTypeAt(i);
+            if (legacy.isEmpty() || (type != ModuleType.REQUEST && type != ModuleType.CRAFTING)) {
+                continue;
+            }
+            ItemStack module = moduleSlots.getStackInSlot(i);
+            String key = type == ModuleType.REQUEST ? ModuleConfig.FILTERS : ModuleConfig.INGREDIENT;
+            ModuleConfig.handler(module, key, type == ModuleType.REQUEST ? ModuleConfig.FILTER_SLOTS : 1, level.registryAccess(), () -> { })
+                    .setStackInSlot(0, legacy);
+            if (type == ModuleType.CRAFTING) {
+                ModuleConfig.setFlag(module, ModuleConfig.FURNACE_MODE, true);
+            }
+            legacyFilters.setStackInSlot(i, ItemStack.EMPTY);
+        }
+    }
+
     public void tick() {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
+        migrateLegacyFilters();
         ensureNetworkMembership();
         recomputeInventoryAttachment();
         updateConnectionStatus();
@@ -323,10 +438,12 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             }
             switch (type) {
                 case REQUEST -> {
-                    if (inventory != null) {
-                        ItemStack filter = requestFilters.getStackInSlot(i);
-                        if (!filter.isEmpty()) {
-                            PipeTransferLogic.tryPullMatching(filter, inventory, worldPosition, network);
+                    IItemHandler target = requestTarget(inventory, i);
+                    if (target != null) {
+                        for (ItemStack filter : filtersAt(i)) {
+                            if (!filter.isEmpty()) {
+                                PipeTransferLogic.tryPullMatching(filter, target, worldPosition, network);
+                            }
                         }
                     }
                 }
@@ -339,7 +456,11 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 }
                 case CRAFTING -> {
                     if (!craftingHandled) {
-                        PipeTransferLogic.tryCraftOnDemand(worldPosition, networkCraftableFor(attachedCraftable()), network);
+                        NetworkCraftable craftable = networkCraftableFor(attachedCraftable());
+                        if (craftable != null && !flagAt(i, ModuleConfig.FURNACE_MODE)) {
+                            applyCraftingPattern(i, craftable);
+                        }
+                        PipeTransferLogic.tryCraftOnDemand(worldPosition, craftable, network);
                         craftingHandled = true;
                     }
                 }
@@ -347,6 +468,17 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                     // Passive: handled by the endpoint-role flags or the paired Power Converter (Power).
                 }
             }
+        }
+    }
+
+    /** Hands the Crafting module's recipe to the attached grid, like the Crafting pipe; an empty recipe leaves the grid's own pattern alone. */
+    private void applyCraftingPattern(int slot, NetworkCraftable craftable) {
+        if (level == null) {
+            return;
+        }
+        List<ItemStack> grid = ModuleConfig.read(moduleSlots.getStackInSlot(slot), ModuleConfig.PATTERN, ModuleConfig.PATTERN_SLOTS, level.registryAccess());
+        if (grid.stream().anyMatch(stack -> !stack.isEmpty())) {
+            craftable.applyPattern(grid);
         }
     }
 
@@ -375,7 +507,9 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.put("ModuleSlots", moduleSlots.serializeNBT(registries));
-        tag.put("RequestFilters", requestFilters.serializeNBT(registries));
+        if (hasLegacyFilters()) {
+            tag.put("RequestFilters", legacyFilters.serializeNBT(registries));
+        }
     }
 
     @Override
@@ -385,8 +519,17 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             moduleSlots.deserializeNBT(registries, tag.getCompound("ModuleSlots"));
         }
         if (tag.contains("RequestFilters")) {
-            requestFilters.deserializeNBT(registries, tag.getCompound("RequestFilters"));
+            legacyFilters.deserializeNBT(registries, tag.getCompound("RequestFilters"));
         }
+    }
+
+    private boolean hasLegacyFilters() {
+        for (int i = 0; i < legacyFilters.getSlots(); i++) {
+            if (!legacyFilters.getStackInSlot(i).isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override

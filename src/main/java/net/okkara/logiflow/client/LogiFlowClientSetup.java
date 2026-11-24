@@ -16,6 +16,7 @@ import net.okkara.logiflow.client.screen.AutocrafterScreen;
 import net.okkara.logiflow.client.screen.CraftingPipeScreen;
 import net.okkara.logiflow.client.screen.ImprovedCraftingGridScreen;
 import net.okkara.logiflow.client.screen.ModularPipeScreen;
+import net.okkara.logiflow.client.screen.ModuleConfigScreen;
 import net.okkara.logiflow.client.screen.ModuleFabricatorScreen;
 import net.okkara.logiflow.client.screen.PipeFabricatorScreen;
 import net.okkara.logiflow.client.screen.PipeInfoScreen;
@@ -46,6 +47,7 @@ public final class LogiFlowClientSetup {
         event.register(ModMenus.IMPROVED_CRAFTING_GRID.get(), ImprovedCraftingGridScreen::new);
         event.register(ModMenus.PIPE_INFO.get(), PipeInfoScreen::new);
         event.register(ModMenus.MODULAR_PIPE.get(), ModularPipeScreen::new);
+        event.register(ModMenus.MODULE_CONFIG.get(), ModuleConfigScreen::new);
         event.register(ModMenus.POWER_CONTROLLER.get(), PowerControllerScreen::new);
         event.register(ModMenus.POWER_CONVERTER.get(), PowerConverterScreen::new);
         event.register(ModMenus.PIPE_FABRICATOR.get(), PipeFabricatorScreen::new);

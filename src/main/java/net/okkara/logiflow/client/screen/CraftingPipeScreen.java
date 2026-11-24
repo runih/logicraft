@@ -139,7 +139,7 @@ public class CraftingPipeScreen extends RoutingPipeScreen<CraftingPipeMenu> {
         return previewResult;
     }
 
-    private static ItemStack craftingResult(List<ItemStack> grid) {
+    static ItemStack craftingResult(List<ItemStack> grid) {
         Level level = Minecraft.getInstance().level;
         if (level == null || grid.stream().allMatch(ItemStack::isEmpty)) {
             return ItemStack.EMPTY;
@@ -151,7 +151,7 @@ public class CraftingPipeScreen extends RoutingPipeScreen<CraftingPipeMenu> {
     }
 
     /** The attached furnace type isn't known client-side, so the first of smelting/blasting/smoking that accepts the item decides. */
-    private static ItemStack furnaceResult(ItemStack ingredient) {
+    static ItemStack furnaceResult(ItemStack ingredient) {
         Level level = Minecraft.getInstance().level;
         if (level == null || ingredient.isEmpty()) {
             return ItemStack.EMPTY;
