@@ -106,6 +106,8 @@
   "gui.logiflow.pipe_info.priority": "Priority: %s",
   "gui.logiflow.pipe_info.items_routed": "Items routed: %s",
   "gui.logiflow.pipe_info.view_routing_table": "View Routing Table",
+  "gui.logiflow.extractor_pipe.blacklist": "Blacklist",
+  "gui.logiflow.extractor_pipe.blacklist_tooltip": "OFF: only the listed items are extracted. ON: everything except the listed items. With no items listed, everything is extracted.",
   "gui.logiflow.basic_pipe.default": "Default",
   "gui.logiflow.pipe_routes.priority": "Priority",
   "gui.logiflow.pipe_routes.button": "Routes",

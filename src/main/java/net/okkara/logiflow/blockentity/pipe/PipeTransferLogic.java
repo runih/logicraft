@@ -15,6 +15,7 @@ import net.okkara.logiflow.logistics.LogisticsNetwork;
 import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * Shared pull logic used by fixed Request pipes and (later) Request modules alike. The item
@@ -110,8 +111,8 @@ public final class PipeTransferLogic {
      * ({@link RequestPipeBlockEntity#deficitFor}), or — if nothing wants it — to a Basic pipe's
      * attached inventory as a catch-all. Returns how many items were sent.
      */
-    public static int tryExtract(BlockPos extractorPos, LogisticsNetwork network, int maxItems) {
-        return pushUpTo(network.inventoryAt(extractorPos), extractorPos, network, maxItems);
+    public static int tryExtract(BlockPos extractorPos, LogisticsNetwork network, int maxItems, Predicate<ItemStack> allowed) {
+        return pushUpTo(network.inventoryAt(extractorPos), extractorPos, network, maxItems, allowed);
     }
 
     /**
@@ -133,13 +134,19 @@ public final class PipeTransferLogic {
      * items happen to sit in a single slot. Returns how many items were actually sent.
      */
     public static int pushUpTo(@Nullable IItemHandler source, BlockPos sourcePos, LogisticsNetwork network, int maxItems) {
+        return pushUpTo(source, sourcePos, network, maxItems, stack -> true);
+    }
+
+    /** Same, but only stacks {@code allowed} accepts are moved. */
+    public static int pushUpTo(@Nullable IItemHandler source, BlockPos sourcePos, LogisticsNetwork network, int maxItems,
+                               Predicate<ItemStack> allowed) {
         if (source == null || maxItems <= 0 || !network.hasPowerAt(sourcePos)) {
             return 0;
         }
         int moved = 0;
         for (int slot = 0; slot < source.getSlots() && moved < maxItems; slot++) {
             ItemStack existing = source.getStackInSlot(slot);
-            if (existing.isEmpty()) {
+            if (existing.isEmpty() || !allowed.test(existing)) {
                 continue;
             }
             BlockPos destinationPos = findDestination(existing, network, sourcePos);
