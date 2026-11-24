@@ -46,8 +46,9 @@ public class WithdrawPipeBlockEntity extends RoutingPipeBlockEntity implements M
      * WithdrawRequestPacket}; read by {@link #deficitFor}, which is what actually lets an
      * Autocrafter's freshly-crafted output get routed specifically back to whatever this pipe is
      * attached to (an Improved Crafting Grid's buffer, most likely) instead of wherever else in the
-     * network it would otherwise end up. Never explicitly cleared — once the attached inventory
-     * actually has enough, the deficit this computes just naturally drops to zero on its own.
+     * network it would otherwise end up. A one-off order, not a standing stock level: {@link #tick}
+     * clears it the moment the attached inventory has received that much, so using or returning
+     * the items afterwards doesn't make the pipe order them again.
      */
     private ItemStack pendingWant = ItemStack.EMPTY;
     private final PipeTier tier;
@@ -112,9 +113,12 @@ public class WithdrawPipeBlockEntity extends RoutingPipeBlockEntity implements M
         // was available *at that instant*, so anything still short — including something a
         // Crafting Pipe/module only just started making in response to that same want — needs this
         // pipe to keep trying on its own, same as RequestPipeBlockEntity already does for its own
-        // filter. Naturally stops mattering once the attached inventory actually has enough, since
-        // #deficitFor (what this pulls toward) is then just 0.
+        // filter. Stops once the attached inventory has received the full amount (cleared just below).
         IItemHandler inventory = currentInventory();
+        if (inventory != null && !pendingWant.isEmpty()
+                && PipeTransferLogic.countMatching(inventory, pendingWant) >= pendingWant.getCount()) {
+            pendingWant = ItemStack.EMPTY;
+        }
         if (network != null && inventory != null && !pendingWant.isEmpty()) {
             PipeTransferLogic.tryPullMatching(pendingWant, inventory, worldPosition, network);
         }
