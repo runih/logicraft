@@ -1,6 +1,7 @@
 package net.okkara.logiflow.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -15,6 +16,7 @@ import net.okkara.logiflow.blockentity.NetworkCraftable;
 
 import javax.annotation.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -23,48 +25,100 @@ import java.util.Map;
  * FurnaceNetworkCraftable} adapts a vanilla furnace: the Crafting pipe/module's {@code ingredient}
  * is what gets fed in, the result is whatever vanilla smelting/blasting/smoking turns it into
  * (such machines run the same recipes), and finished items are taken back out of whichever slots
- * hold them. Everything goes through the machine's own item handler capability — looked up
- * without a side first, which sided inventories such as Mekanism's treat as unrestricted, so it
- * works whichever way the machine's side configuration points — and the machine's power, fuel
- * and upgrades stay the player's business.
+ * hold them. Everything goes through the machine's own item handler capability, and the machine's
+ * power, fuel and upgrades stay the player's business.
+ *
+ * <p>Sided machines (Mekanism's) expose different slots per face and refuse the sideless lookup
+ * outright, so the face to feed through and the face to collect from are each picked among all six
+ * by what actually works right now — the one the pipe sits on first.
  */
 public final class MachineNetworkCraftable implements NetworkCraftable {
 
+    private static final Direction[] SIDES = Direction.values();
+
     private final Level level;
-    private final IItemHandler machine;
+    private final BlockPos machinePos;
+    @Nullable
+    private final Direction preferredSide;
     private final ItemStack ingredient;
     private final FurnaceNetworkCraftable.Orders orders;
-    private final IItemHandler handler = new MachineHandler(false);
+    private final IItemHandler handler = new MachineHandler();
 
-    private MachineNetworkCraftable(Level level, IItemHandler machine, ItemStack ingredient, FurnaceNetworkCraftable.Orders orders) {
+    private MachineNetworkCraftable(Level level, BlockPos machinePos, @Nullable Direction preferredSide, ItemStack ingredient,
+                                    FurnaceNetworkCraftable.Orders orders) {
         this.level = level;
-        this.machine = machine;
+        this.machinePos = machinePos;
+        this.preferredSide = preferredSide;
         this.ingredient = ingredient;
         this.orders = orders;
     }
 
     /**
-     * Whether {@code target} is the kind of block this adapter should drive: anything exposing an
-     * item handler that isn't a plain storage container, which would otherwise be mistaken for a
-     * machine that magically turns the ingredient into its product.
+     * Whether {@code target} is the kind of block this adapter should drive: anything that isn't a
+     * plain storage container, which would otherwise be mistaken for a machine that magically
+     * turns the ingredient into its product.
      */
     public static boolean isMachine(@Nullable BlockEntity target) {
         return target != null && !(target instanceof Container) && !(target instanceof NetworkCraftable);
     }
 
     @Nullable
-    public static MachineNetworkCraftable of(@Nullable BlockEntity target, @Nullable net.minecraft.core.Direction faceTowardsPipe,
+    public static MachineNetworkCraftable of(@Nullable BlockEntity target, @Nullable Direction faceTowardsPipe,
                                              ItemStack ingredient, FurnaceNetworkCraftable.Orders orders) {
         if (!isMachine(target) || target.getLevel() == null) {
             return null;
         }
-        Level level = target.getLevel();
-        BlockPos pos = target.getBlockPos();
-        IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
-        if (handler == null && faceTowardsPipe != null) {
-            handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, faceTowardsPipe);
+        return new MachineNetworkCraftable(target.getLevel(), target.getBlockPos(), faceTowardsPipe, ingredient, orders);
+    }
+
+    private List<IItemHandler> candidates() {
+        List<IItemHandler> found = new ArrayList<>(SIDES.length);
+        if (preferredSide != null) {
+            addHandler(found, preferredSide);
         }
-        return handler == null ? null : new MachineNetworkCraftable(level, handler, ingredient, orders);
+        for (Direction side : SIDES) {
+            if (side != preferredSide) {
+                addHandler(found, side);
+            }
+        }
+        return found;
+    }
+
+    private void addHandler(List<IItemHandler> into, Direction side) {
+        IItemHandler candidate = level.getCapability(Capabilities.ItemHandler.BLOCK, machinePos, side);
+        if (candidate != null) {
+            into.add(candidate);
+        }
+    }
+
+    /** The first face's handler that takes the ingredient right now, else the pipe's own face. */
+    @Nullable
+    private IItemHandler inputHandler() {
+        List<IItemHandler> candidates = candidates();
+        for (IItemHandler candidate : candidates) {
+            if (ItemHandlerHelper.insertItemStacked(candidate, ingredient.copyWithCount(1), true).isEmpty()) {
+                return candidate;
+            }
+        }
+        return candidates.isEmpty() ? null : candidates.get(0);
+    }
+
+    /** The first face's handler that lets the finished product out right now, else the pipe's own face. */
+    @Nullable
+    private IItemHandler outputHandler() {
+        ItemStack result = displayedResult();
+        List<IItemHandler> candidates = candidates();
+        if (!result.isEmpty()) {
+            for (IItemHandler candidate : candidates) {
+                for (int slot = 0; slot < candidate.getSlots(); slot++) {
+                    if (ItemStack.isSameItemSameComponents(candidate.getStackInSlot(slot), result)
+                            && !candidate.extractItem(slot, 1, true).isEmpty()) {
+                        return candidate;
+                    }
+                }
+            }
+        }
+        return candidates.isEmpty() ? null : candidates.get(0);
     }
 
     @Override
@@ -89,9 +143,10 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
     }
 
     private int loaded() {
+        IItemHandler input = inputHandler();
         int total = 0;
-        for (int slot = 0; slot < machine.getSlots(); slot++) {
-            ItemStack stack = machine.getStackInSlot(slot);
+        for (int slot = 0; input != null && slot < input.getSlots(); slot++) {
+            ItemStack stack = input.getStackInSlot(slot);
             if (ItemStack.isSameItemSameComponents(stack, ingredient)) {
                 total += stack.getCount();
             }
@@ -101,11 +156,12 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
 
     @Override
     public Map<Item, Integer> pendingIngredientNeed() {
-        if (ingredient.isEmpty() || displayedResult().isEmpty()) {
+        IItemHandler input = inputHandler();
+        if (input == null || ingredient.isEmpty() || displayedResult().isEmpty()) {
             return Map.of();
         }
         int loaded = loaded();
-        int room = ingredient.getMaxStackSize() - ItemHandlerHelper.insertItemStacked(machine, ingredient.copyWithCount(ingredient.getMaxStackSize()), true).getCount();
+        int room = ingredient.getMaxStackSize() - ItemHandlerHelper.insertItemStacked(input, ingredient.copyWithCount(ingredient.getMaxStackSize()), true).getCount();
         int need = Math.min(orders.remaining(level.getGameTime()) - loaded, room);
         return need > 0 ? Map.of(ingredient.getItem(), need) : Map.of();
     }
@@ -143,49 +199,45 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
     @Nullable
     @Override
     public IItemHandler outputInventory() {
-        return new MachineHandler(true);
+        IItemHandler output = outputHandler();
+        return output == null ? null : new ResultView(output);
     }
 
-    /**
-     * The machine's slots with a smelter's rules laid over them: only the configured ingredient
-     * goes in, and only the finished product comes out (never the ingredient waiting to be
-     * cooked, or fuel and upgrades). {@code resultsOnly} additionally hides every other slot's
-     * contents, for counting finished stock.
-     */
-    private final class MachineHandler implements IItemHandler {
+    private boolean isResult(ItemStack stack) {
+        return !stack.isEmpty() && ItemStack.isSameItemSameComponents(stack, displayedResult());
+    }
 
-        private final boolean resultsOnly;
+    /** Finished product only: the machine's output slots, extract-only, other contents hidden. */
+    private final class ResultView implements IItemHandler {
 
-        private MachineHandler(boolean resultsOnly) {
-            this.resultsOnly = resultsOnly;
-        }
+        private final IItemHandler output;
 
-        private boolean isResult(ItemStack stack) {
-            return !stack.isEmpty() && ItemStack.isSameItemSameComponents(stack, displayedResult());
+        private ResultView(IItemHandler output) {
+            this.output = output;
         }
 
         @Override
         public int getSlots() {
-            return machine.getSlots();
+            return output.getSlots();
         }
 
         @Override
         public ItemStack getStackInSlot(int slot) {
-            ItemStack stack = machine.getStackInSlot(slot);
-            return resultsOnly && !isResult(stack) ? ItemStack.EMPTY : stack;
+            ItemStack stack = output.getStackInSlot(slot);
+            return isResult(stack) ? stack : ItemStack.EMPTY;
         }
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            return resultsOnly || !isItemValid(slot, stack) ? stack : machine.insertItem(slot, stack, simulate);
+            return stack;
         }
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            if (!isResult(machine.getStackInSlot(slot))) {
+            if (!isResult(output.getStackInSlot(slot))) {
                 return ItemStack.EMPTY;
             }
-            ItemStack extracted = machine.extractItem(slot, amount, simulate);
+            ItemStack extracted = output.extractItem(slot, amount, simulate);
             if (!simulate) {
                 orders.noteProduced(extracted.getCount());
             }
@@ -194,12 +246,81 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
 
         @Override
         public int getSlotLimit(int slot) {
-            return machine.getSlotLimit(slot);
+            return output.getSlotLimit(slot);
         }
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return !resultsOnly && !ingredient.isEmpty() && ItemStack.isSameItemSameComponents(ingredient, stack) && machine.isItemValid(slot, stack);
+            return false;
+        }
+    }
+
+    /**
+     * What the pipe sees: the feeding face's slots first (insert-only, only the configured
+     * ingredient, contents hidden since they're not finished stock), then the collecting face's
+     * slots (extract-only, only the finished product).
+     */
+    private final class MachineHandler implements IItemHandler {
+
+        @Nullable
+        private IItemHandler input() {
+            return inputHandler();
+        }
+
+        @Override
+        public int getSlots() {
+            IItemHandler input = input();
+            IItemHandler output = outputHandler();
+            return (input == null ? 0 : input.getSlots()) + (output == null ? 0 : output.getSlots());
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            IItemHandler input = input();
+            int inputSlots = input == null ? 0 : input.getSlots();
+            if (slot < inputSlots) {
+                return ItemStack.EMPTY;
+            }
+            IItemHandler output = outputHandler();
+            return output == null ? ItemStack.EMPTY : new ResultView(output).getStackInSlot(slot - inputSlots);
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            IItemHandler input = input();
+            if (input == null || slot >= input.getSlots() || !isItemValid(slot, stack)) {
+                return stack;
+            }
+            return input.insertItem(slot, stack, simulate);
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            IItemHandler input = input();
+            IItemHandler output = outputHandler();
+            int inputSlots = input == null ? 0 : input.getSlots();
+            if (output == null || slot < inputSlots) {
+                return ItemStack.EMPTY;
+            }
+            return new ResultView(output).extractItem(slot - inputSlots, amount, simulate);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            IItemHandler input = input();
+            int inputSlots = input == null ? 0 : input.getSlots();
+            if (slot < inputSlots) {
+                return input.getSlotLimit(slot);
+            }
+            IItemHandler output = outputHandler();
+            return output == null ? 0 : output.getSlotLimit(slot - inputSlots);
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            IItemHandler input = input();
+            return input != null && slot < input.getSlots() && !ingredient.isEmpty()
+                    && ItemStack.isSameItemSameComponents(ingredient, stack) && input.isItemValid(slot, stack);
         }
     }
 }
