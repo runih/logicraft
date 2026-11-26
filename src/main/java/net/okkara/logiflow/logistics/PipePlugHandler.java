@@ -89,7 +89,7 @@ public final class PipePlugHandler {
      * Which of the pipe's six sides a click means: the arm or plug that was hit if the click landed
      * out along one, otherwise the core face that was hit.
      */
-    private static Direction sideAimedAt(BlockPos pos, Vec3 hit, Direction hitFace) {
+    static Direction sideAimedAt(BlockPos pos, Vec3 hit, Direction hitFace) {
         double dx = hit.x - pos.getX() - 0.5;
         double dy = hit.y - pos.getY() - 0.5;
         double dz = hit.z - pos.getZ() - 0.5;

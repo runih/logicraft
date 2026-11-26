@@ -77,6 +77,8 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     /** Button ids for {@link #clickMenuButton}: where a shift-clicked craft goes. */
     public static final int BUTTON_CRAFT_TO_INVENTORY = 0;
     public static final int BUTTON_CRAFT_TO_BUFFER = 1;
+    /** Empties the grid: clears the pattern and moves real items to the buffer. */
+    public static final int BUTTON_CLEAR_GRID = 3;
     /** Recipe Memory buttons: save the grid, or load/delete the saved recipe numbered {@code id - BASE}. */
     public static final int BUTTON_MEMORY_SAVE = 2;
     public static final int BUTTON_MEMORY_LOAD_BASE = 100;
@@ -226,6 +228,13 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     public boolean clickMenuButton(Player player, int id) {
         if (id == BUTTON_CRAFT_TO_INVENTORY || id == BUTTON_CRAFT_TO_BUFFER) {
             craftToBuffer = id == BUTTON_CRAFT_TO_BUFFER;
+            return true;
+        }
+        if (id == BUTTON_CLEAR_GRID) {
+            terminal.returnRealItems(player);
+            terminal.applyPattern(java.util.Collections.nCopies(GRID_SLOT_COUNT, ItemStack.EMPTY));
+            terminal.syncToClients();
+            onCraftingGridChanged();
             return true;
         }
         ItemStack memory = terminal.memorySlot().getStackInSlot(0);

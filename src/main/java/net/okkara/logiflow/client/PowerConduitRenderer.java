@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
@@ -47,7 +48,10 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
     static final float TICKS_PER_BLOCK = 16F;
     static final float IDLE_BRIGHTNESS = 0.6F;
 
+    private final BlockRenderDispatcher blockRenderer;
+
     public PowerConduitRenderer(BlockEntityRendererProvider.Context context) {
+        this.blockRenderer = context.getBlockRenderDispatcher();
     }
 
     @Override
@@ -57,6 +61,14 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
             return;
         }
         Matrix4f pose = poseStack.last().pose();
+        if (pipe.hasFacades()) {
+            for (Direction dir : Direction.values()) {
+                BlockState facade = pipe.facade(dir);
+                if (facade != null) {
+                    renderFacade(facade, dir, poseStack, bufferSource, packedLight, packedOverlay);
+                }
+            }
+        }
         if (pipe.plugMask() != 0) {
             VertexConsumer plugs = bufferSource.getBuffer(RenderType.debugQuads());
             for (Direction dir : Direction.values()) {
@@ -236,6 +248,19 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
             default -> { }
         }
         return new float[]{(8F + rx) / 16F, (8F + ry) / 16F, (8F + rz) / 16F};
+    }
+
+    /** The block's own model squashed into a 2/16 thick panel against {@code dir}'s side of the cell. */
+    private void renderFacade(BlockState facade, Direction dir, PoseStack poseStack, MultiBufferSource bufferSource,
+                              int packedLight, int packedOverlay) {
+        float thickness = FacadeItemRenderer.THICKNESS;
+        poseStack.pushPose();
+        poseStack.translate(0.5 + dir.getStepX() * (0.5 - thickness / 2), 0.5 + dir.getStepY() * (0.5 - thickness / 2),
+                0.5 + dir.getStepZ() * (0.5 - thickness / 2));
+        poseStack.scale(dir.getStepX() == 0 ? 1 : thickness, dir.getStepY() == 0 ? 1 : thickness, dir.getStepZ() == 0 ? 1 : thickness);
+        poseStack.translate(-0.5, -0.5, -0.5);
+        blockRenderer.renderSingleBlock(facade, poseStack, bufferSource, packedLight, packedOverlay);
+        poseStack.popPose();
     }
 
     /** A Pipe Plug: a small black rubber square pressed against the pipe's side. */

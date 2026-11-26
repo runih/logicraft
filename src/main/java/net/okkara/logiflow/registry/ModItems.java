@@ -13,6 +13,10 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.LogiFlowMod;
+import net.okkara.logiflow.item.FacadeItem;
+import net.okkara.logiflow.item.MobileChestItem;
+import net.okkara.logiflow.item.MobileCraftingGridItem;
+import net.okkara.logiflow.item.WelcomeBookletItem;
 import net.okkara.logiflow.item.PipePlugItem;
 import net.okkara.logiflow.item.PowerUpgradeItem;
 import net.okkara.logiflow.item.goggles.DebugGogglesItem;
@@ -86,6 +90,18 @@ public final class ModItems {
 
     public static final DeferredHolder<Item, Item> PIPE_PLUG = ITEMS.register("pipe_plug",
             () -> new PipePlugItem(new Item.Properties()));
+
+    public static final DeferredHolder<Item, Item> FACADE = ITEMS.register("facade",
+            () -> new FacadeItem(new Item.Properties()));
+
+    public static final DeferredHolder<Item, Item> MOBILE_CHEST = ITEMS.register("mobile_chest",
+            () -> new MobileChestItem(new Item.Properties().stacksTo(1)));
+
+    public static final DeferredHolder<Item, Item> MOBILE_CRAFTING_GRID = ITEMS.register("mobile_crafting_grid",
+            () -> new MobileCraftingGridItem(new Item.Properties().stacksTo(1)));
+
+    public static final DeferredHolder<Item, Item> WELCOME_BOOKLET = ITEMS.register("welcome_booklet",
+            () -> new WelcomeBookletItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredHolder<Item, Item> POWER_CONVERTER = ITEMS.register("power_converter",
             () -> new BlockItem(ModBlocks.POWER_CONVERTER.get(), new Item.Properties()));

@@ -3,6 +3,9 @@ package net.okkara.logiflow.blockentity.pipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.okkara.logiflow.item.FacadeItem;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
@@ -78,6 +81,8 @@ public abstract class PipeBlockEntity extends BlockEntity {
     private final Set<UUID> powerReach = new HashSet<>();
     /** Sides with a Pipe Plug on them (bit per Direction data value): no link is made across a plugged side. */
     private int plugMask;
+    /** The block each side's facade imitates (index = Direction data value), or null for no facade. */
+    private final BlockState[] facades = new BlockState[6];
 
     /** Hopper-sized stock of ingredients for a crafter this pipe feeds, so several crafts' worth can be requested up front. */
     private final ItemStackHandler craftBuffer = new ItemStackHandler(5) {
@@ -189,6 +194,37 @@ public abstract class PipeBlockEntity extends BlockEntity {
         }
     }
 
+    @Nullable
+    public BlockState facade(Direction dir) {
+        return facades[dir.get3DDataValue()];
+    }
+
+    public boolean hasFacades() {
+        for (BlockState facade : facades) {
+            if (facade != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void setFacade(Direction dir, @Nullable BlockState state) {
+        if (facades[dir.get3DDataValue()] != state) {
+            facades[dir.get3DDataValue()] = state;
+            setChanged();
+            syncToClients();
+        }
+    }
+
+    /** Drops one facade item per covered side when the pipe is broken. */
+    public void dropFacades(Level level, BlockPos pos) {
+        for (BlockState facade : facades) {
+            if (facade != null) {
+                Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, FacadeItem.of(facade.getBlock(), 1));
+            }
+        }
+    }
+
     /** Consecutive crafting passes with nothing to build; transient. */
     private int idleCraftPasses;
 
@@ -258,6 +294,14 @@ public abstract class PipeBlockEntity extends BlockEntity {
         tag.putInt("ItemsRouted", itemsRouted);
         tag.putBoolean("PowerUpgraded", powerUpgraded);
         tag.putInt("Plugs", plugMask);
+        CompoundTag facadeTag = new CompoundTag();
+        for (Direction dir : Direction.values()) {
+            BlockState facade = facades[dir.get3DDataValue()];
+            if (facade != null) {
+                facadeTag.putString(dir.getSerializedName(), BuiltInRegistries.BLOCK.getKey(facade.getBlock()).toString());
+            }
+        }
+        tag.put("Facades", facadeTag);
         if (inventorySide != null) {
             tag.putString("InventorySide", inventorySide.getSerializedName());
         }
@@ -273,6 +317,15 @@ public abstract class PipeBlockEntity extends BlockEntity {
         itemsRouted = tag.getInt("ItemsRouted");
         powerUpgraded = tag.getBoolean("PowerUpgraded");
         plugMask = tag.getInt("Plugs");
+        CompoundTag facadeTag = tag.getCompound("Facades");
+        for (Direction dir : Direction.values()) {
+            BlockState facade = null;
+            ResourceLocation id = ResourceLocation.tryParse(facadeTag.getString(dir.getSerializedName()));
+            if (id != null && facadeTag.contains(dir.getSerializedName())) {
+                facade = BuiltInRegistries.BLOCK.getOptional(id).map(Block::defaultBlockState).filter(FacadeItem::isAllowed).orElse(null);
+            }
+            facades[dir.get3DDataValue()] = facade;
+        }
         inventorySide = tag.contains("InventorySide") ? Direction.byName(tag.getString("InventorySide")) : null;
         socketExtended = tag.getBoolean("SocketExtended");
         connectionStatus = tag.getInt("ConnectionStatus");

@@ -105,6 +105,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         menu.layoutPlayerInventory(ImprovedCraftingGridMenu.INVENTORY_Y + dy);
 
         addCraftDestinationButton();
+        addClearButton();
         saveButton = addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.improved_crafting_grid.memory_save"),
                         btn -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, ImprovedCraftingGridMenu.BUTTON_MEMORY_SAVE))
                 .bounds(popoutX() + POPOUT_PADDING, popoutY() + popoutHeight() - POPOUT_FOOTER, POPOUT_WIDTH - POPOUT_PADDING * 2, SAVE_HEIGHT).build());
@@ -131,6 +132,34 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                 .bounds(x + 51, topPos + CRAFT_ROW_Y, 16, 16).build());
         addRenderableWidget(Button.builder(Component.translatable("gui.logiflow.improved_crafting_grid.craft_batch"), btn -> doCraftBatch())
                 .bounds(x + 69, topPos + CRAFT_ROW_Y, 56, 16).build());
+    }
+
+    /** Small red cross above the "=>" arrow that empties the grid. */
+    private void addClearButton() {
+        Button button = new Button(leftPos + craftOffsetX() + ImprovedCraftingGridMenu.GRID_X + 60, topPos + ImprovedCraftingGridMenu.GRID_Y + 2,
+                12, 12, Component.translatable("gui.logiflow.improved_crafting_grid.clear"),
+                btn -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, ImprovedCraftingGridMenu.BUTTON_CLEAR_GRID),
+                java.util.function.Supplier::get) {
+            @Override
+            public void renderString(GuiGraphics graphics, net.minecraft.client.gui.Font font, int color) {
+            }
+
+            @Override
+            protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+                super.renderWidget(graphics, mouseX, mouseY, partialTick);
+                int color = isHoveredOrFocused() ? 0xFFFF5555 : 0xFFC03030;
+                for (int k = 0; k < 6; k++) {
+                    graphics.fill(getX() + 3 + k, getY() + 3 + k, getX() + 4 + k, getY() + 4 + k, color);
+                    graphics.fill(getX() + 8 - k, getY() + 3 + k, getX() + 9 - k, getY() + 4 + k, color);
+                    graphics.fill(getX() + 4 + k, getY() + 3 + k, getX() + 5 + k, getY() + 4 + k, color);
+                    graphics.fill(getX() + 7 - k, getY() + 3 + k, getX() + 8 - k, getY() + 4 + k, color);
+                }
+            }
+        };
+        button.setTooltip(Tooltip.create(Component.translatable("gui.logiflow.improved_crafting_grid.clear")
+                .append("\n")
+                .append(Component.translatable("gui.logiflow.improved_crafting_grid.clear_tooltip").withStyle(ChatFormatting.GRAY))));
+        addRenderableWidget(button);
     }
 
     /** Small toggle under the result cell: where shift-clicking the result sends the crafted items. */

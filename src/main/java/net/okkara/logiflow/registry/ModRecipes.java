@@ -2,11 +2,13 @@ package net.okkara.logiflow.registry;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.recipe.FabricatorRecipeSerializer;
+import net.okkara.logiflow.recipe.FacadeRecipe;
 import net.okkara.logiflow.recipe.ModuleFabricatorRecipe;
 import net.okkara.logiflow.recipe.PipeFabricatorRecipe;
 
@@ -38,6 +40,9 @@ public final class ModRecipes {
 
     public static final DeferredHolder<RecipeSerializer<?>, FabricatorRecipeSerializer<ModuleFabricatorRecipe>> MODULE_FABRICATING_SERIALIZER =
             SERIALIZERS.register("module_fabricating", () -> new FabricatorRecipeSerializer<>(ModuleFabricatorRecipe::new));
+
+    public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<FacadeRecipe>> FACADE_SERIALIZER =
+            SERIALIZERS.register("facade", () -> new SimpleCraftingRecipeSerializer<>(FacadeRecipe::new));
 
     private ModRecipes() {
     }

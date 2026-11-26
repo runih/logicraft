@@ -117,6 +117,15 @@ public abstract class PipeBlock extends Block implements EntityBlock {
             Block.box(4.5, 6, 6, 6, 10, 10),   // WEST
             Block.box(10, 6, 6, 11.5, 10, 10), // EAST
     };
+    /** A facade's panel on each side, indexed by Direction data value. */
+    private static final VoxelShape[] FACADE_SHAPES = {
+            Block.box(0, 0, 0, 16, 2, 16),   // DOWN
+            Block.box(0, 14, 0, 16, 16, 16), // UP
+            Block.box(0, 0, 0, 16, 16, 2),   // NORTH
+            Block.box(0, 0, 14, 16, 16, 16), // SOUTH
+            Block.box(0, 0, 0, 2, 16, 16),   // WEST
+            Block.box(14, 0, 0, 16, 16, 16), // EAST
+    };
     private static final VoxelShape CORE_SHAPE = Block.box(6, 6, 6, 10, 10, 10);
     private static final VoxelShape ARM_NORTH = Block.box(6, 6, 0, 10, 10, 6);
     private static final VoxelShape ARM_SOUTH = Block.box(6, 6, 10, 10, 10, 16);
@@ -357,6 +366,7 @@ public abstract class PipeBlock extends Block implements EntityBlock {
         if (state.getBlock() != newState.getBlock()) {
             if (!level.isClientSide && level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE) {
                 pipeBE.dropPlugs(level, pos);
+                pipeBE.dropFacades(level, pos);
                 pipeBE.dropCraftBuffer(level, pos);
                 pipeBE.dropContents(level, pos);
             }
@@ -396,10 +406,13 @@ public abstract class PipeBlock extends Block implements EntityBlock {
         if (state.getValue(WEST)) shape = Shapes.or(shape, ARM_WEST);
         if (state.getValue(UP)) shape = Shapes.or(shape, ARM_UP);
         if (state.getValue(DOWN)) shape = Shapes.or(shape, ARM_DOWN);
-        if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe && pipe.plugMask() != 0) {
+        if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
             for (Direction dir : Direction.values()) {
                 if (pipe.isPlugged(dir)) {
                     shape = Shapes.or(shape, PLUG_SHAPES[dir.get3DDataValue()]);
+                }
+                if (pipe.facade(dir) != null) {
+                    shape = Shapes.or(shape, FACADE_SHAPES[dir.get3DDataValue()]);
                 }
             }
         }

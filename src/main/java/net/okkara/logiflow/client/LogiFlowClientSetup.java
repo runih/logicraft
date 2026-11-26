@@ -6,6 +6,8 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -18,6 +20,8 @@ import net.okkara.logiflow.client.screen.ImprovedCraftingGridScreen;
 import net.okkara.logiflow.client.screen.ModularPipeScreen;
 import net.okkara.logiflow.client.screen.ModuleConfigScreen;
 import net.okkara.logiflow.client.screen.ModuleFabricatorScreen;
+import net.okkara.logiflow.client.screen.MobileChestScreen;
+import net.okkara.logiflow.client.screen.MobileCraftingGridScreen;
 import net.okkara.logiflow.client.screen.PipeFabricatorScreen;
 import net.okkara.logiflow.client.screen.PipeInfoScreen;
 import net.okkara.logiflow.client.screen.PowerControllerScreen;
@@ -29,6 +33,7 @@ import net.okkara.logiflow.client.screen.WithdrawPipeScreen;
 import net.okkara.logiflow.registry.ModBlockEntities;
 import net.okkara.logiflow.registry.ModBlocks;
 import net.okkara.logiflow.registry.ModEntityTypes;
+import net.okkara.logiflow.registry.ModItems;
 import net.okkara.logiflow.registry.ModMenus;
 
 /**
@@ -53,12 +58,25 @@ public final class LogiFlowClientSetup {
         event.register(ModMenus.PIPE_FABRICATOR.get(), PipeFabricatorScreen::new);
         event.register(ModMenus.MODULE_FABRICATOR.get(), ModuleFabricatorScreen::new);
         event.register(ModMenus.AUTOCRAFTER.get(), AutocrafterScreen::new);
+        event.register(ModMenus.MOBILE_CRAFTING_GRID.get(), MobileCraftingGridScreen::new);
+        event.register(ModMenus.MOBILE_CHEST.get(), MobileChestScreen::new);
         event.register(ModMenus.CRAFTING_PIPE.get(), CraftingPipeScreen::new);
     }
 
     @SubscribeEvent
     public static void onRegisterOverlays(RegisterGuiLayersEvent event) {
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(LogiFlowMod.MODID, "goggles"), GogglesOverlay.INSTANCE);
+    }
+
+    @SubscribeEvent
+    public static void onRegisterClientExtensions(RegisterClientExtensionsEvent event) {
+        FacadeItemRenderer renderer = new FacadeItemRenderer();
+        event.registerItem(new IClientItemExtensions() {
+            @Override
+            public net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return renderer;
+            }
+        }, ModItems.FACADE.get());
     }
 
     @SubscribeEvent

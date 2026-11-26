@@ -115,12 +115,22 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     /** Client-only: the last attach-animation tick whose particles were already spawned. */
     public int lastFxTick = -1;
 
+    /** Game time the Withdraw pipe last detached; only drives the client's un-link morph. */
+    private long unlinkGameTime = -1;
+
+    /** Client-only: the last detach-animation tick whose particles were already spawned. */
+    public int lastUnlinkFxTick = -1;
+
     public ImprovedCraftingGridBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.IMPROVED_CRAFTING_GRID.get(), pos, state);
     }
 
     public long linkGameTime() {
         return linkGameTime;
+    }
+
+    public long unlinkGameTime() {
+        return unlinkGameTime;
     }
 
     /** Server-side: keeps the block's {@code LINKED} state in step with whether a Withdraw pipe is attached. */
@@ -135,6 +145,8 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         }
         if (linked) {
             linkGameTime = level.getGameTime();
+        } else {
+            unlinkGameTime = level.getGameTime();
         }
         level.setBlock(worldPosition, state.setValue(ImprovedCraftingGridBlock.LINKED, linked), Block.UPDATE_ALL);
         syncToClients();
@@ -473,6 +485,7 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         tag.put("Buffer", buffer.serializeNBT(registries));
         tag.put("InsertSlot", insertSlot.serializeNBT(registries));
         tag.putLong("LinkGameTime", linkGameTime);
+        tag.putLong("UnlinkGameTime", unlinkGameTime);
     }
 
     @Override
@@ -496,6 +509,7 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
             insertSlot.deserializeNBT(registries, tag.getCompound("InsertSlot"));
         }
         linkGameTime = tag.contains("LinkGameTime") ? tag.getLong("LinkGameTime") : -1;
+        unlinkGameTime = tag.contains("UnlinkGameTime") ? tag.getLong("UnlinkGameTime") : -1;
         if (tag.contains("SlotTemplate")) {
             // Saves from before the grid was phantom: the remembered template becomes the pattern.
             NonNullList<ItemStack> legacy = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);

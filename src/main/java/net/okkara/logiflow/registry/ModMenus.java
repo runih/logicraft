@@ -14,6 +14,8 @@ import net.okkara.logiflow.menu.ImprovedCraftingGridMenu;
 import net.okkara.logiflow.menu.ModularPipeMenu;
 import net.okkara.logiflow.menu.ModuleConfigMenu;
 import net.okkara.logiflow.menu.ModuleFabricatorMenu;
+import net.okkara.logiflow.menu.MobileChestMenu;
+import net.okkara.logiflow.menu.MobileCraftingGridMenu;
 import net.okkara.logiflow.menu.PipeFabricatorMenu;
 import net.okkara.logiflow.menu.PipeInfoMenu;
 import net.okkara.logiflow.menu.PowerControllerMenu;
@@ -66,6 +68,12 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<CraftingPipeMenu>> CRAFTING_PIPE = MENU_TYPES.register("crafting_pipe",
             () -> IMenuTypeExtension.create(CraftingPipeMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<MobileCraftingGridMenu>> MOBILE_CRAFTING_GRID = MENU_TYPES.register("mobile_crafting_grid",
+            () -> IMenuTypeExtension.create((id, inventory, buf) -> new MobileCraftingGridMenu(id, inventory)));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<MobileChestMenu>> MOBILE_CHEST = MENU_TYPES.register("mobile_chest",
+            () -> IMenuTypeExtension.create((id, inventory, buf) -> new MobileChestMenu(id, inventory)));
 
     private ModMenus() {
     }

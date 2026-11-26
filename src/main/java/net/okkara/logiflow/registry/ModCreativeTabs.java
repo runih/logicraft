@@ -3,6 +3,10 @@ package net.okkara.logiflow.registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.level.block.Blocks;
+import net.okkara.logiflow.item.FacadeItem;
+import net.okkara.logiflow.logistics.FacadeHandler;
+import java.util.List;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.LogiFlowMod;
@@ -51,9 +55,17 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.POWER_MODULE.get());
                         output.accept(ModItems.POWER_UPGRADE.get());
                         output.accept(ModItems.PIPE_PLUG.get());
+                        if (FacadeHandler.ENABLED) {
+                            for (var block : List.of(Blocks.STONE, Blocks.OAK_PLANKS, Blocks.BRICKS, Blocks.GLASS, Blocks.IRON_BLOCK, Blocks.WHITE_WOOL)) {
+                                output.accept(FacadeItem.of(block, 1));
+                            }
+                        }
                         output.accept(ModItems.POWER_CONVERTER.get());
                         output.accept(ModItems.POWER_CONTROLLER.get());
                         output.accept(ModItems.IMPROVED_CRAFTING_GRID.get());
+                        output.accept(ModItems.MOBILE_CHEST.get());
+                        output.accept(ModItems.MOBILE_CRAFTING_GRID.get());
+                        output.accept(ModItems.WELCOME_BOOKLET.get());
                         for (var memory : ModItems.RECIPE_MEMORIES) {
                             output.accept(memory.get());
                         }

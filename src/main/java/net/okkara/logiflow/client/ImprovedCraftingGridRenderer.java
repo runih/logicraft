@@ -209,6 +209,86 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
         }
     }
 
+    /**
+     * The detach animation, the attach in reverse: the high-tech glass shell cracks outward, spins and
+     * collapses into the wooden block (which is already there), while amber rings drain downward and
+     * sparks fall back into the block.
+     */
+    private void renderUnlinkFx(ImprovedCraftingGridBlockEntity terminal, Level level, float partialTick,
+                                 PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        long unlinkTime = terminal.unlinkGameTime();
+        if (unlinkTime < 0) {
+            return;
+        }
+        float elapsed = (level.getGameTime() - unlinkTime) + partialTick;
+        if (elapsed < 0 || elapsed >= FX_DURATION_TICKS) {
+            return;
+        }
+        spawnUnlinkParticles(terminal, level, (int) (level.getGameTime() - unlinkTime));
+
+        float progress = elapsed / FX_DURATION_TICKS;
+        if (progress < 1F) {
+            // Swells past the block, then shrinks until the wooden block hides it.
+            float peak = 0.3F;
+            float scale = progress < peak
+                    ? 1.02F + 0.38F * (float) Math.sin(progress / peak * Math.PI / 2)
+                    : 1.4F - 0.55F * (progress - peak) / (1F - peak);
+            if (scale > 0.97F) {
+                poseStack.pushPose();
+                poseStack.translate(0.5, 0.5, 0.5);
+                poseStack.mulPose(Axis.YP.rotationDegrees(-progress * 300F));
+                poseStack.mulPose(Axis.XP.rotationDegrees(-progress * 90F));
+                poseStack.scale(scale, scale, scale);
+                poseStack.translate(-0.5, -0.5, -0.5);
+                blockRenderDispatcher.renderSingleBlock(
+                        ModBlocks.IMPROVED_CRAFTING_GRID.get().defaultBlockState().setValue(ImprovedCraftingGridBlock.LINKED, true),
+                        poseStack, bufferSource, packedLight, packedOverlay);
+                poseStack.popPose();
+            }
+        }
+
+        VertexConsumer consumer = bufferSource.getBuffer(RenderType.lightning());
+        Matrix4f pose = poseStack.last().pose();
+
+        if (elapsed < FLASH_DURATION_TICKS) {
+            float fade = 1F - elapsed / FLASH_DURATION_TICKS;
+            float alpha = 0.55F * fade * fade;
+            float lo = -0.004F;
+            float hi = 1.004F;
+            AutocrafterRenderer.horizontalQuad(consumer, pose, lo, lo, hi, lo, hi, 1F, 0.75F, 0.4F, alpha);
+            AutocrafterRenderer.horizontalQuad(consumer, pose, hi, lo, hi, lo, hi, 1F, 0.75F, 0.4F, alpha);
+        }
+
+        float fade = progress > 0.7F ? (1F - progress) / 0.3F : 1F;
+        float shrink = 1F - progress;
+        ring(consumer, pose, shrink * 1.15F, 0.55F + 0.5F * shrink, elapsed * 0.45F, 1F, 0.65F, 0.3F, 0.8F * fade);
+        ring(consumer, pose, progress * 1.15F, 0.55F + 0.35F * shrink, -elapsed * 0.35F, 0.45F, 0.9F, 1F, 0.7F * fade);
+    }
+
+    /** One burst on the first tick, then sparkles spiraling down and inward into the block. */
+    private static void spawnUnlinkParticles(ImprovedCraftingGridBlockEntity terminal, Level level, int tick) {
+        if (tick == terminal.lastUnlinkFxTick) {
+            return;
+        }
+        terminal.lastUnlinkFxTick = tick;
+        double cx = terminal.getBlockPos().getX() + 0.5;
+        double cy = terminal.getBlockPos().getY();
+        double cz = terminal.getBlockPos().getZ() + 0.5;
+        RandomSource random = level.random;
+        if (tick == 0) {
+            for (int i = 0; i < 20; i++) {
+                level.addParticle(ParticleTypes.ELECTRIC_SPARK, cx, cy + 0.5, cz,
+                        (random.nextDouble() - 0.5) * 0.6, (random.nextDouble() - 0.5) * 0.6, (random.nextDouble() - 0.5) * 0.6);
+            }
+        }
+        double radius = 0.75 - tick * 0.02;
+        for (int k = 0; k < 4; k++) {
+            double angle = -tick * 0.55 + k * Math.PI / 2;
+            level.addParticle(ParticleTypes.END_ROD, cx + Math.cos(angle) * radius, cy + 1.0 - tick / 24.0, cz + Math.sin(angle) * radius,
+                    -Math.cos(angle) * 0.02, -0.02, -Math.sin(angle) * 0.02);
+        }
+    }
+
     /** A flat dashed ring around the block at height {@code y}, both windings; {@code phase} spins the dashes. */
     private static void ring(VertexConsumer consumer, Matrix4f pose, float y, float radius, float phase,
                               float r, float g, float b, float a) {
@@ -273,6 +353,7 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
             renderLinked(terminal, level, partialTick, poseStack, bufferSource, packedLight, packedOverlay);
             return;
         }
+        renderUnlinkFx(terminal, level, partialTick, poseStack, bufferSource, packedLight, packedOverlay);
 
         for (int i = 0; i < grid.size(); i++) {
             ItemStack stack = grid.get(i);
