@@ -1,10 +1,14 @@
 package net.okkara.logiflow.logistics;
 
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+
+import javax.annotation.Nullable;
 
 /**
  * Plain {@link ItemEntity} except it never performs vanilla's anti-suffocation escape
@@ -28,7 +32,14 @@ public class PipeItemEntity extends ItemEntity {
     private double syncedY;
     private double syncedZ;
     private boolean hasSyncedPosition;
+    private static final String TRANSIT_KEY = "LogiFlowTransit";
+
     private boolean transitManaged;
+    /** The transit driving this entity; its state is saved with the entity so the trip survives unloads and restarts. */
+    @Nullable
+    private PipeItemTransit transit;
+    @Nullable
+    private CompoundTag savedTransit;
     private float heading;
     private float previousHeading;
     private boolean hasHeading;
@@ -54,15 +65,33 @@ public class PipeItemEntity extends ItemEntity {
         hasSyncedPosition = true;
     }
 
-    /** Called once a {@link PipeItemTransit} is driving this entity. Never persisted, so a freshly loaded one is always an orphan. */
-    void markTransitManaged() {
-        transitManaged = true;
+    /** Called once a {@link PipeItemTransit} is driving this entity. A freshly loaded carrier is unmanaged until its saved transit is resumed. */
+    void attach(PipeItemTransit transit) {
+        this.transit = transit;
+        this.transitManaged = true;
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        if (transit != null) {
+            tag.put(TRANSIT_KEY, transit.save());
+        }
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        savedTransit = tag.contains(TRANSIT_KEY) ? tag.getCompound(TRANSIT_KEY) : null;
     }
 
     @Override
     public void tick() {
         if (!level().isClientSide) {
             if (!transitManaged) {
+                if (savedTransit != null && level() instanceof ServerLevel serverLevel && resumeSavedTransit(serverLevel)) {
+                    return;
+                }
                 releaseOrphan();
                 return;
             }
@@ -94,10 +123,23 @@ public class PipeItemEntity extends ItemEntity {
         tickCount++;
     }
 
+    /** Hands the trip saved with this carrier back to the transit system, so it carries on from where it stopped. */
+    private boolean resumeSavedTransit(ServerLevel serverLevel) {
+        CompoundTag tag = savedTransit;
+        savedTransit = null;
+        if (tag == null || !tag.contains("Next") || !tag.contains("Current")) {
+            return false;
+        }
+        setNoGravity(true);
+        noPhysics = true;
+        setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        return LogisticsNetworkManager.get(serverLevel).resumeTransit(this, tag);
+    }
+
     /**
-     * Transit state lives only in memory, so after a restart (or a chunk unload) the saved carrier
-     * has nothing driving it and would hang frozen in the pipe. Hand its stack back to the world as
-     * a normal dropped item at the pipe instead of losing it.
+     * A carrier with no saved trip to resume (e.g. from before trips were saved) has nothing driving
+     * it and would hang frozen in the pipe. Hand its stack back to the world as a normal dropped
+     * item at the pipe instead of losing it.
      */
     private void releaseOrphan() {
         ItemStack stack = getItem();

@@ -20,6 +20,16 @@ public class RequestPipeScreen extends FilterRowPipeScreen<RequestPipeMenu> {
     }
 
     @Override
+    protected Component secondToggleLabel() {
+        return Component.translatable("gui.logiflow.request.partial");
+    }
+
+    @Override
+    protected Component secondToggleTooltip() {
+        return Component.translatable("gui.logiflow.request.partial_tooltip");
+    }
+
+    @Override
     protected Component toggleTooltip() {
         return Component.translatable("gui.logiflow.request_pipe.drops_to_world_tooltip");
     }

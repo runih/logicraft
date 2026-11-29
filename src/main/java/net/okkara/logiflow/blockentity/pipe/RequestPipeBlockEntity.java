@@ -38,6 +38,8 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     private final PipeTier tier;
     private int tickCooldown;
     private boolean dropsToWorld;
+    /** Off: wait until the network holds a filter's whole missing amount before fetching any of it. */
+    private boolean partial = true;
 
     public RequestPipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.REQUEST_PIPE.get(), pos, state);
@@ -50,6 +52,15 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     public ItemStackHandler filterSlots() {
         return filterSlots;
+    }
+
+    public boolean partial() {
+        return partial;
+    }
+
+    public void setPartial(boolean partial) {
+        this.partial = partial;
+        setChanged();
     }
 
     /** @see #setDropsToWorld */
@@ -94,6 +105,11 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
      * in its filter matches. Lets an Extractor pipe elsewhere in the network check whether pushing
      * an item here would actually be useful, without duplicating the deficit formula itself.
      */
+    @Override
+    public int pushDeficitFor(ItemStack template, LogisticsNetwork network) {
+        return 0;
+    }
+
     @Override
     public int deficitFor(ItemStack template, LogisticsNetwork network) {
         IItemHandler inventory = deliveryInventory();
@@ -142,7 +158,7 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             if (template.isEmpty()) {
                 continue;
             }
-            pulled |= PipeTransferLogic.tryPullMatching(template, inventory, worldPosition, network);
+            pulled |= PipeTransferLogic.tryPullMatching(template, inventory, worldPosition, network, partial);
         }
 
         if (pulled) {
@@ -156,6 +172,7 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         super.saveAdditional(tag, registries);
         tag.put("FilterSlots", filterSlots.serializeNBT(registries));
         tag.putBoolean("DropsToWorld", dropsToWorld);
+        tag.putBoolean("Partial", partial);
     }
 
     @Override
@@ -170,6 +187,7 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             }
         }
         dropsToWorld = tag.getBoolean("DropsToWorld");
+        partial = !tag.contains("Partial") || tag.getBoolean("Partial");
     }
 
     @Override

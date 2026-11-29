@@ -1,0 +1,62 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "slot": "logiflow:block/storage_vault_slot",
+    "steel": "logiflow:block/power_controller_steel",
+    "card_top": "logiflow:block/storage_vault_card_top",
+    "led": "logiflow:block/storage_vault_led_amber",
+    "particle": "logiflow:block/power_controller_steel"
+  },
+  "elements": [
+    {
+      "from": [
+        2,
+        14,
+        -0.1
+      ],
+      "to": [
+        13.5,
+        15,
+        0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#slot",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      }
+    },
+    {
+      "from": [
+        14,
+        14,
+        -0.1
+      ],
+      "to": [
+        15,
+        15,
+        0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#led",
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ]
+        }
+      },
+      "neoforge_data": {
+        "block_light": 10,
+        "sky_light": 0
+      }
+    }
+  ]
+}

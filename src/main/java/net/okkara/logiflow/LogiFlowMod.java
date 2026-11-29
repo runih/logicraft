@@ -12,6 +12,7 @@ import net.okkara.logiflow.item.goggles.GogglesArmorMaterial;
 import net.okkara.logiflow.registry.ModBlockEntities;
 import net.okkara.logiflow.registry.ModBlocks;
 import net.okkara.logiflow.registry.ModCreativeTabs;
+import net.okkara.logiflow.registry.ModDataComponents;
 import net.okkara.logiflow.registry.ModEntityTypes;
 import net.okkara.logiflow.registry.ModItems;
 import net.okkara.logiflow.network.LogiFlowNetworking;
@@ -28,6 +29,8 @@ public class LogiFlowMod {
     public LogiFlowMod(IEventBus modEventBus, ModContainer modContainer) {
         ModBlocks.BLOCKS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
+        ModDataComponents.COMPONENTS.register(modEventBus);
+        ModDataComponents.INGREDIENT_TYPES.register(modEventBus);
         GogglesArmorMaterial.ARMOR_MATERIALS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITY_TYPES.register(modEventBus);
         ModEntityTypes.ENTITY_TYPES.register(modEventBus);

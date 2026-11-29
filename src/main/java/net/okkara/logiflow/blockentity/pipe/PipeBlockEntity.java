@@ -626,6 +626,15 @@ public abstract class PipeBlockEntity extends BlockEntity {
     }
 
     /**
+     * How much of {@code template} this pipe wants pushed to it by an Extractor (or any other push
+     * source). Defaults to {@link #deficitFor}; Request pipes and modules override it to 0, since
+     * they only fetch from suppliers themselves and never accept pushed items.
+     */
+    public int pushDeficitFor(ItemStack template, LogisticsNetwork network) {
+        return deficitFor(template, network);
+    }
+
+    /**
      * The {@link net.okkara.logiflow.blockentity.NetworkCraftable} this pipe is driving, if any —
      * {@code null} for every pipe type that doesn't attach to one. Lets {@link
      * LogisticsNetwork#aggregatedInventory()} list what every crafting-capable pipe in the network

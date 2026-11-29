@@ -22,6 +22,8 @@ public final class ModCapabilities {
     public static void register(RegisterCapabilitiesEvent event) {
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.IMPROVED_CRAFTING_GRID.get(),
                 (be, side) -> be.buffer());
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.STORAGE_VAULT.get(),
+                (be, side) -> be.itemHandler());
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.POWER_CONTROLLER.get(),
                 (be, side) -> be.energyStorage());
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.POWER_CONVERTER.get(),

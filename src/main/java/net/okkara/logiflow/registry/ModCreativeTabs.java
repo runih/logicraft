@@ -62,6 +62,10 @@ public final class ModCreativeTabs {
                         }
                         output.accept(ModItems.POWER_CONVERTER.get());
                         output.accept(ModItems.POWER_CONTROLLER.get());
+                        output.accept(ModItems.STORAGE_VAULT.get());
+                        for (var card : ModItems.STORAGE_CARDS) {
+                            output.accept(card.get());
+                        }
                         output.accept(ModItems.IMPROVED_CRAFTING_GRID.get());
                         output.accept(ModItems.MOBILE_CHEST.get());
                         output.accept(ModItems.MOBILE_CRAFTING_GRID.get());

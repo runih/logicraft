@@ -2,6 +2,7 @@ package net.okkara.logiflow.logistics;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -42,6 +43,7 @@ final class PipeItemTransit {
     private static final int MAX_HOPS_PER_TICK = 8;
     private static final double DEAD_END_EJECT_SPEED = 0.1;
     private static final int DEAD_END_PICKUP_DELAY_TICKS = 20;
+    private static final int NETWORK_GRACE_TICKS = 600;
     private static final AtomicLong NEXT_ID = new AtomicLong();
 
     /** Stable across ticks (unlike list position) — how the Power Controller's requests view lets a player cancel one specific transit. */
@@ -56,6 +58,8 @@ final class PipeItemTransit {
     private BlockPos nextPos;
     private boolean returning;
     private double speed = START_SPEED_PER_TICK;
+    /** Only set on a transit restored from disk: ticks to wait for the pipes around it to re-register their network before moving on. */
+    private int networkGraceTicks;
     /** Set once a Connection pipe turns out to be a dead end: the item rides on out of the open end and drops there. */
     @Nullable
     private Direction exitDirection;
@@ -74,6 +78,45 @@ final class PipeItemTransit {
         this.previousPos = null;
         this.currentPos = initialPath.get(0);
         this.nextPos = initialPath.get(1);
+    }
+
+    private PipeItemTransit(ItemEntity entity, CompoundTag tag) {
+        this.entity = entity;
+        this.sourcePipePos = BlockPos.of(tag.getLong("Source"));
+        this.destinationPipePos = BlockPos.of(tag.getLong("Destination"));
+        this.terminal = tag.getBoolean("Terminal");
+        this.totalHops = Math.max(1, tag.getInt("TotalHops"));
+        this.previousPos = tag.contains("Previous") ? BlockPos.of(tag.getLong("Previous")) : null;
+        this.currentPos = BlockPos.of(tag.getLong("Current"));
+        this.nextPos = BlockPos.of(tag.getLong("Next"));
+        this.returning = tag.getBoolean("Returning");
+        this.speed = START_SPEED_PER_TICK;
+        this.exitDirection = tag.contains("Exit") ? Direction.byName(tag.getString("Exit")) : null;
+        this.networkGraceTicks = NETWORK_GRACE_TICKS;
+    }
+
+    /** Rebuilds a transit from {@link #save()} output so a carrier loaded from disk carries on where it stopped. */
+    static PipeItemTransit restore(ItemEntity entity, CompoundTag tag) {
+        return new PipeItemTransit(entity, tag);
+    }
+
+    /** Everything needed to resume this trip after a chunk unload or restart; the carried stack itself is saved by the carrier entity. */
+    CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
+        tag.putLong("Source", sourcePipePos.asLong());
+        tag.putLong("Destination", destinationPipePos.asLong());
+        tag.putBoolean("Terminal", terminal);
+        tag.putInt("TotalHops", totalHops);
+        if (previousPos != null) {
+            tag.putLong("Previous", previousPos.asLong());
+        }
+        tag.putLong("Current", currentPos.asLong());
+        tag.putLong("Next", nextPos.asLong());
+        tag.putBoolean("Returning", returning);
+        if (exitDirection != null) {
+            tag.putString("Exit", exitDirection.getName());
+        }
+        return tag;
     }
 
     /** Where the carrier entity's position should be so it renders centered on {@code pipePos}'s core. */
@@ -148,6 +191,14 @@ final class PipeItemTransit {
     boolean tick(ServerLevel level) {
         if (!entity.isAlive()) {
             return true;
+        }
+        if (networkGraceTicks > 0) {
+            // Pipes re-register their network from their own tick after a reload; moving on before that would drop the item.
+            if (LogisticsNetworkManager.get(level).networkAt(nextPos) == null) {
+                networkGraceTicks--;
+                return false;
+            }
+            networkGraceTicks = 0;
         }
 
         speed = Math.min(MAX_SPEED_PER_TICK, speed + ACCELERATION_PER_TICK);

@@ -14,6 +14,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.block.controller.PowerControllerBlock;
 import net.okkara.logiflow.block.converter.PowerConverterBlock;
+import net.okkara.logiflow.block.storage.StorageVaultBlock;
 import net.okkara.logiflow.block.crafting.AutocrafterBlock;
 import net.okkara.logiflow.block.crafting.ImprovedCraftingGridBlock;
 import net.okkara.logiflow.block.fabricator.ModuleFabricatorBlock;
@@ -127,6 +128,13 @@ public final class ModBlocks {
                     .sound(SoundType.METAL)
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(ModularPipeBlock.POWERED) ? 4 : 0), 5, "modular_pipe_mk4"));
+
+    public static final DeferredHolder<Block, Block> STORAGE_VAULT = BLOCKS.register("storage_vault",
+            () -> new StorageVaultBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0f, 5.0f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()));
 
     public static final DeferredHolder<Block, Block> POWER_CONTROLLER = BLOCKS.register("power_controller",
             () -> new PowerControllerBlock(BlockBehaviour.Properties.of()

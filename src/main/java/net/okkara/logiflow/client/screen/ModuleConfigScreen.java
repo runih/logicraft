@@ -18,10 +18,12 @@ import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.level.Level;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.item.module.ModuleConfig;
+import net.okkara.logiflow.item.module.ModuleType;
 import net.okkara.logiflow.menu.ModuleConfigMenu;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 
 /**
  * The settings screen of one module. Filter modules (Request, Extractor, Basic) show a row of nine
@@ -86,8 +88,17 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             Component label = toggleLabel();
             int labelWidth = font.width(label);
             int width = labelWidth + LABEL_GAP + SWITCH_WIDTH;
-            addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - width, topPos + TOGGLE_Y, width, labelWidth, label))
+            addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - width, topPos + (menu.toggleOnly() ? MODE_Y : TOGGLE_Y), width, labelWidth, label,
+                    ModuleConfigMenu.BUTTON_TOGGLE, menu::toggleState))
                     .setTooltip(Tooltip.create(toggleTooltip()));
+            if (menu.type() == ModuleType.REQUEST) {
+                Component partial = Component.translatable("gui.logiflow.request.partial");
+                int partialLabelWidth = font.width(partial);
+                int partialWidth = partialLabelWidth + LABEL_GAP + SWITCH_WIDTH;
+                addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - partialWidth, topPos + TOGGLE_Y + 14, partialWidth, partialLabelWidth,
+                        partial, ModuleConfigMenu.BUTTON_PARTIAL, menu::partialState))
+                        .setTooltip(Tooltip.create(Component.translatable("gui.logiflow.request.partial_tooltip")));
+            }
         }
     }
 
@@ -95,6 +106,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         return Component.translatable(switch (menu.type()) {
             case REQUEST -> "gui.logiflow.request_pipe.drops_to_world";
             case EXTRACTOR -> "gui.logiflow.extractor_pipe.blacklist";
+            case POLYMORPH -> "gui.logiflow.polymorph.allow_last";
             default -> "gui.logiflow.basic_pipe.default";
         });
     }
@@ -103,6 +115,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         return Component.translatable(switch (menu.type()) {
             case REQUEST -> "gui.logiflow.request_pipe.drops_to_world_tooltip";
             case EXTRACTOR -> "gui.logiflow.extractor_pipe.blacklist_tooltip";
+            case POLYMORPH -> "gui.logiflow.polymorph.allow_last_tooltip";
             default -> "gui.logiflow.basic_pipe.accept_everything_tooltip";
         });
     }
@@ -176,14 +189,19 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
 
         private final int labelWidth;
 
-        ToggleSwitch(int x, int y, int width, int labelWidth, Component label) {
+        private final int buttonId;
+        private final BooleanSupplier state;
+
+        ToggleSwitch(int x, int y, int width, int labelWidth, Component label, int buttonId, BooleanSupplier state) {
             super(x, y, width, 14, label);
             this.labelWidth = labelWidth;
+            this.buttonId = buttonId;
+            this.state = state;
         }
 
         @Override
         public void onClick(double mouseX, double mouseY) {
-            press(ModuleConfigMenu.BUTTON_TOGGLE);
+            press(buttonId);
         }
 
         @Override
@@ -192,7 +210,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
 
             int switchX = getX() + labelWidth + LABEL_GAP;
             int switchY = getY() + 1;
-            boolean on = menu.toggleState();
+            boolean on = state.getAsBoolean();
             graphics.fill(switchX, switchY, switchX + SWITCH_WIDTH, switchY + SWITCH_HEIGHT, 0xFF000000);
             graphics.fill(switchX + 1, switchY + 1, switchX + SWITCH_WIDTH - 1, switchY + SWITCH_HEIGHT - 1,
                     on ? SWITCH_ON_COLOR : SWITCH_OFF_COLOR);

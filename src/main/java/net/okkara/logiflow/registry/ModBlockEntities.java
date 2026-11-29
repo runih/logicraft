@@ -21,6 +21,7 @@ import net.okkara.logiflow.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.RoutingPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.SupplyPipeBlockEntity;
 import net.okkara.logiflow.blockentity.pipe.WithdrawPipeBlockEntity;
+import net.okkara.logiflow.blockentity.storage.StorageVaultBlockEntity;
 
 public final class ModBlockEntities {
 
@@ -44,6 +45,10 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PowerControllerBlockEntity>> POWER_CONTROLLER =
             BLOCK_ENTITY_TYPES.register("power_controller",
                     () -> BlockEntityType.Builder.of(PowerControllerBlockEntity::new, ModBlocks.POWER_CONTROLLER.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StorageVaultBlockEntity>> STORAGE_VAULT =
+            BLOCK_ENTITY_TYPES.register("storage_vault",
+                    () -> BlockEntityType.Builder.of(StorageVaultBlockEntity::new, ModBlocks.STORAGE_VAULT.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PowerConverterBlockEntity>> POWER_CONVERTER =
             BLOCK_ENTITY_TYPES.register("power_converter",

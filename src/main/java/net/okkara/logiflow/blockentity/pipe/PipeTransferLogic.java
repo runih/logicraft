@@ -35,12 +35,24 @@ public final class PipeTransferLogic {
      */
     public static boolean tryPullMatching(ItemStack template, IItemHandler requesterInventory, BlockPos requesterPipePos,
                                            LogisticsNetwork network) {
+        return tryPullMatching(template, requesterInventory, requesterPipePos, network, true);
+    }
+
+    /**
+     * @param partial false makes the pull all-or-nothing: nothing is fetched until the network's
+     *                supply endpoints together hold the whole shortfall, which is then fetched at once.
+     */
+    public static boolean tryPullMatching(ItemStack template, IItemHandler requesterInventory, BlockPos requesterPipePos,
+                                           LogisticsNetwork network, boolean partial) {
         if (template.isEmpty() || requesterInventory == null) {
             return false;
         }
         int deficit = template.getCount() - countMatching(requesterInventory, template)
                 - network.countInFlightTo(requesterPipePos, template);
-        if (deficit <= 0 || !network.hasPowerAt(requesterPipePos) || !network.tryConsumeEnergy(LogiFlowConfig.transferCostRF())) {
+        if (deficit <= 0 || !partial && availableInNetwork(template, requesterPipePos, network) < deficit) {
+            return false;
+        }
+        if (!network.hasPowerAt(requesterPipePos) || !network.tryConsumeEnergy(LogiFlowConfig.transferCostRF())) {
             return false;
         }
         // Takes the whole shortfall in one go, drawing on further slots and supply pipes when a
@@ -56,6 +68,17 @@ public final class PipeTransferLogic {
             }
         }
         return remaining < deficit;
+    }
+
+    private static int availableInNetwork(ItemStack template, BlockPos requesterPipePos, LogisticsNetwork network) {
+        int available = 0;
+        for (BlockPos supplyPos : network.supplyEndpointsNear(requesterPipePos)) {
+            IItemHandler supplyInventory = network.inventoryAt(supplyPos);
+            if (supplyInventory != null) {
+                available += countMatching(supplyInventory, template);
+            }
+        }
+        return available;
     }
 
     /**
@@ -181,7 +204,7 @@ public final class PipeTransferLogic {
                                             @Nullable BlockPos excluded) {
         for (BlockPos requestPos : network.requestEndpointsNear(fromPos)) {
             if (!requestPos.equals(excluded) && network.blockEntityAt(requestPos) instanceof PipeBlockEntity requestPipe
-                    && requestPipe.deficitFor(template, network) > 0) {
+                    && requestPipe.pushDeficitFor(template, network) > 0) {
                 return requestPos;
             }
         }

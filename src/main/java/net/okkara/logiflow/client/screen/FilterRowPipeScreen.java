@@ -11,6 +11,9 @@ import net.minecraft.world.entity.player.Inventory;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.menu.FilterRowPipeMenu;
 
+import javax.annotation.Nullable;
+import java.util.function.BooleanSupplier;
+
 /**
  * Shared screen for {@link BasicPipeScreen} and {@link RequestPipeScreen}: one vanilla-styled
  * 176x190 panel ({@code pipe_panel.png} holds the panel, the upgrade/inventory slot cells and one
@@ -55,6 +58,16 @@ public abstract class FilterRowPipeScreen<T extends FilterRowPipeMenu> extends R
 
     protected abstract Component toggleTooltip();
 
+    /** A pipe with a second switch (shown on the priority row, left side) overrides these three. */
+    @Nullable
+    protected Component secondToggleLabel() {
+        return null;
+    }
+
+    protected Component secondToggleTooltip() {
+        return Component.empty();
+    }
+
     @Override
     protected void init() {
         super.init();
@@ -63,14 +76,23 @@ public abstract class FilterRowPipeScreen<T extends FilterRowPipeMenu> extends R
 
         int labelWidth = font.width(toggleLabel());
         int width = labelWidth + LABEL_GAP + SWITCH_WIDTH;
-        ToggleSwitch toggle = addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - width, topPos + TOGGLE_Y, width, labelWidth));
+        ToggleSwitch toggle = addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - width, topPos + TOGGLE_Y, width, labelWidth,
+                toggleLabel(), menu.toggleButtonId(), menu::toggleState));
         toggle.setTooltip(Tooltip.create(toggleTooltip()));
+
+        Component second = secondToggleLabel();
+        if (second != null) {
+            int secondLabelWidth = font.width(second);
+            ToggleSwitch secondToggle = addRenderableWidget(new ToggleSwitch(leftPos + LEFT_EDGE, topPos + PRIORITY_Y,
+                    secondLabelWidth + LABEL_GAP + SWITCH_WIDTH, secondLabelWidth, second, menu.secondToggleButtonId(), menu::secondToggleState));
+            secondToggle.setTooltip(Tooltip.create(secondToggleTooltip()));
+        }
     }
 
-    private void toggle() {
+    private void press(int buttonId) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.gameMode != null) {
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, menu.toggleButtonId());
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, buttonId);
         }
     }
 
@@ -97,15 +119,19 @@ public abstract class FilterRowPipeScreen<T extends FilterRowPipeMenu> extends R
     private final class ToggleSwitch extends AbstractWidget {
 
         private final int labelWidth;
+        private final int buttonId;
+        private final BooleanSupplier state;
 
-        ToggleSwitch(int x, int y, int width, int labelWidth) {
-            super(x, y, width, 14, toggleLabel());
+        ToggleSwitch(int x, int y, int width, int labelWidth, Component label, int buttonId, BooleanSupplier state) {
+            super(x, y, width, 14, label);
             this.labelWidth = labelWidth;
+            this.buttonId = buttonId;
+            this.state = state;
         }
 
         @Override
         public void onClick(double mouseX, double mouseY) {
-            toggle();
+            press(buttonId);
         }
 
         @Override
@@ -114,7 +140,7 @@ public abstract class FilterRowPipeScreen<T extends FilterRowPipeMenu> extends R
 
             int switchX = getX() + labelWidth + LABEL_GAP;
             int switchY = getY() + 1;
-            boolean on = menu.toggleState();
+            boolean on = state.getAsBoolean();
             graphics.fill(switchX, switchY, switchX + SWITCH_WIDTH, switchY + SWITCH_HEIGHT, 0xFF000000);
             graphics.fill(switchX + 1, switchY + 1, switchX + SWITCH_WIDTH - 1, switchY + SWITCH_HEIGHT - 1,
                     on ? SWITCH_ON_COLOR : SWITCH_OFF_COLOR);

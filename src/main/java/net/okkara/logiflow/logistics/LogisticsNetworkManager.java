@@ -94,9 +94,18 @@ public final class LogisticsNetworkManager extends SavedData {
         entity.setUnlimitedLifetime();
         entity.setNeverPickUp();
         entity.setDeltaMovement(Vec3.ZERO);
-        entity.markTransitManaged();
         level.addFreshEntity(entity);
-        transits.add(new PipeItemTransit(entity, path, destinationPipePos, terminal));
+        PipeItemTransit transit = new PipeItemTransit(entity, path, destinationPipePos, terminal);
+        entity.attach(transit);
+        transits.add(transit);
+    }
+
+    /** Re-registers a carrier loaded from disk with the trip it was saved on; false if the saved trip is unusable. */
+    boolean resumeTransit(PipeItemEntity entity, CompoundTag tag) {
+        PipeItemTransit transit = PipeItemTransit.restore(entity, tag);
+        entity.attach(transit);
+        transits.add(transit);
+        return true;
     }
 
     /** Advances every in-flight transit by one tick; called once per level per server tick. */

@@ -49,6 +49,15 @@ public abstract class FilterRowPipeMenu extends RoutingPipeMenu {
 
     public abstract boolean toggleState();
 
+    /** Pipes with a second switch return its button id here (and its state from {@link #secondToggleState}); -1 means none. */
+    public int secondToggleButtonId() {
+        return -1;
+    }
+
+    public boolean secondToggleState() {
+        return false;
+    }
+
     /** What a filter slot is set to when marked with {@code held}. */
     protected abstract ItemStack markerFor(ItemStack held);
 

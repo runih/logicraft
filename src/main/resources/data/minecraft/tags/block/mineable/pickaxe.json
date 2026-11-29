@@ -37,6 +37,7 @@
     {
       "id": "logiflow:create_dynamo",
       "required": false
-    }
+    },
+    "logiflow:storage_vault"
   ]
 }

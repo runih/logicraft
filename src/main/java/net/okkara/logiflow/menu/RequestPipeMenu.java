@@ -17,6 +17,7 @@ import net.okkara.logiflow.registry.ModMenus;
 public class RequestPipeMenu extends FilterRowPipeMenu {
 
     public static final int BUTTON_TOGGLE_DROPS_TO_WORLD = 0;
+    public static final int BUTTON_TOGGLE_PARTIAL = 1;
 
     private final RequestPipeBlockEntity pipe;
 
@@ -37,6 +38,17 @@ public class RequestPipeMenu extends FilterRowPipeMenu {
             @Override
             public void set(int value) {
                 pipe.setDropsToWorld(value != 0);
+            }
+        });
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return pipe.partial() ? 1 : 0;
+            }
+
+            @Override
+            public void set(int value) {
+                pipe.setPartial(value != 0);
             }
         });
     }
@@ -63,6 +75,16 @@ public class RequestPipeMenu extends FilterRowPipeMenu {
     }
 
     @Override
+    public int secondToggleButtonId() {
+        return BUTTON_TOGGLE_PARTIAL;
+    }
+
+    @Override
+    public boolean secondToggleState() {
+        return pipe.partial();
+    }
+
+    @Override
     protected ItemStack markerFor(ItemStack held) {
         return held.copy();
     }
@@ -71,6 +93,10 @@ public class RequestPipeMenu extends FilterRowPipeMenu {
     public boolean clickMenuButton(Player player, int id) {
         if (id == BUTTON_TOGGLE_DROPS_TO_WORLD) {
             pipe.setDropsToWorld(!pipe.dropsToWorld());
+            return true;
+        }
+        if (id == BUTTON_TOGGLE_PARTIAL) {
+            pipe.setPartial(!pipe.partial());
             return true;
         }
         return false;

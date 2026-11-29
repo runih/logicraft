@@ -25,17 +25,19 @@ public final class ModuleConfig {
     public static final String FILTERS = "Filters";
     public static final String PATTERN = "Pattern";
     public static final String INGREDIENT = "Ingredient";
-    /** Request: drop to world. Extractor: blacklist. Basic: accept everything. */
+    /** Request: drop to world. Extractor: blacklist. Basic: accept everything. Polymorph: allow taking the last item of a kind. */
     public static final String TOGGLE = "Toggle";
     public static final String FURNACE_MODE = "FurnaceMode";
+    /** Request: wait until the network holds the whole missing amount before fetching (stored inverted so existing modules stay partial). */
+    public static final String WAIT_FULL = "WaitFull";
 
     private static final String ROOT = "ModuleConfig";
 
     /** Whether a module of this type has a configuration screen. */
     public static boolean isConfigurable(ModuleType type) {
         return switch (type) {
-            case REQUEST, EXTRACTOR, BASIC, CRAFTING -> true;
-            case SUPPLY, POLYMORPH, POWER -> false;
+            case REQUEST, EXTRACTOR, BASIC, CRAFTING, POLYMORPH -> true;
+            case SUPPLY, POWER -> false;
         };
     }
 

@@ -29,6 +29,7 @@ import net.okkara.logiflow.client.screen.PowerConverterScreen;
 import net.okkara.logiflow.client.screen.BasicPipeScreen;
 import net.okkara.logiflow.client.screen.ExtractorPipeScreen;
 import net.okkara.logiflow.client.screen.RequestPipeScreen;
+import net.okkara.logiflow.client.screen.StorageVaultScreen;
 import net.okkara.logiflow.client.screen.WithdrawPipeScreen;
 import net.okkara.logiflow.registry.ModBlockEntities;
 import net.okkara.logiflow.registry.ModBlocks;
@@ -61,11 +62,13 @@ public final class LogiFlowClientSetup {
         event.register(ModMenus.MOBILE_CRAFTING_GRID.get(), MobileCraftingGridScreen::new);
         event.register(ModMenus.MOBILE_CHEST.get(), MobileChestScreen::new);
         event.register(ModMenus.CRAFTING_PIPE.get(), CraftingPipeScreen::new);
+        event.register(ModMenus.STORAGE_VAULT.get(), StorageVaultScreen::new);
     }
 
     @SubscribeEvent
     public static void onRegisterOverlays(RegisterGuiLayersEvent event) {
         event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(LogiFlowMod.MODID, "goggles"), GogglesOverlay.INSTANCE);
+        event.registerAboveAll(ResourceLocation.fromNamespaceAndPath(LogiFlowMod.MODID, "storage_vault"), StorageVaultOverlay.INSTANCE);
     }
 
     @SubscribeEvent
@@ -85,6 +88,7 @@ public final class LogiFlowClientSetup {
         event.registerBlockEntityRenderer(ModBlockEntities.IMPROVED_CRAFTING_GRID.get(), ImprovedCraftingGridRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.AUTOCRAFTER.get(), AutocrafterRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.POWER_CONVERTER.get(), PowerConverterRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.STORAGE_VAULT.get(), StorageVaultRenderer::new);
         // Every pipe type: power lines and Pipe Plugs are drawn by the same renderer.
         event.registerBlockEntityRenderer(ModBlockEntities.CONNECTION_PIPE.get(), PowerConduitRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.ROUTING_PIPE.get(), PowerConduitRenderer::new);

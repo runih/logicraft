@@ -21,6 +21,7 @@ import net.okkara.logiflow.item.PipePlugItem;
 import net.okkara.logiflow.item.PowerUpgradeItem;
 import net.okkara.logiflow.item.goggles.DebugGogglesItem;
 import net.okkara.logiflow.item.memory.RecipeMemoryItem;
+import net.okkara.logiflow.item.storage.StorageCardItem;
 import net.okkara.logiflow.item.module.ModuleType;
 import net.okkara.logiflow.item.module.PipeModuleItem;
 
@@ -106,6 +107,12 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> POWER_CONVERTER = ITEMS.register("power_converter",
             () -> new BlockItem(ModBlocks.POWER_CONVERTER.get(), new Item.Properties()));
 
+    public static final DeferredHolder<Item, Item> STORAGE_VAULT = ITEMS.register("storage_vault",
+            () -> new BlockItem(ModBlocks.STORAGE_VAULT.get(), new Item.Properties()));
+
+    /** Memory cards for the Storage Vault, Mk. I to Mk. V. */
+    public static final List<DeferredHolder<Item, Item>> STORAGE_CARDS = registerStorageCards();
+
     public static final DeferredHolder<Item, Item> POWER_CONTROLLER = ITEMS.register("power_controller",
             () -> new BlockItem(ModBlocks.POWER_CONTROLLER.get(), new Item.Properties()));
 
@@ -155,6 +162,16 @@ public final class ModItems {
                     () -> new RecipeMemoryItem(new Item.Properties().stacksTo(1), t)));
         }
         return memories;
+    }
+
+    private static List<DeferredHolder<Item, Item>> registerStorageCards() {
+        List<DeferredHolder<Item, Item>> cards = new ArrayList<>();
+        for (int tier = 1; tier <= StorageCardItem.MAX_TIER; tier++) {
+            int t = tier;
+            cards.add(ITEMS.register("storage_card_mk" + tier,
+                    () -> new StorageCardItem(new Item.Properties().stacksTo(1), t)));
+        }
+        return cards;
     }
 
     private ModItems() {

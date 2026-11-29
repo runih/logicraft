@@ -194,7 +194,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     @Override
     public boolean actsAsRequestEndpoint() {
-        return hasModule(ModuleType.REQUEST) || hasModule(ModuleType.POLYMORPH) || hasModule(ModuleType.CRAFTING);
+        return hasModule(ModuleType.REQUEST) || hasModule(ModuleType.CRAFTING);
     }
 
     @Override
@@ -282,7 +282,24 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         if (craftable != null && craftable.usesPipeBuffer()) {
             return withCraftBuffer(inventory, false);
         }
+        if (inventory != null && reservesLastItem()) {
+            return new ReserveLastHandler(inventory);
+        }
         return inventory == null && level != null && dropsWhenUnattached() ? new WorldDropHandler(level, worldPosition) : inventory;
+    }
+
+    /** A Polymorph module keeps one item of each kind in the chest unless its "extract last item" setting is on. */
+    private boolean reservesLastItem() {
+        boolean polymorph = false;
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            if (moduleTypeAt(i) == ModuleType.POLYMORPH) {
+                if (flagAt(i, ModuleConfig.TOGGLE)) {
+                    return false;
+                }
+                polymorph = true;
+            }
+        }
+        return polymorph;
     }
 
     @Override
@@ -292,11 +309,17 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     @Override
     public boolean actsAsBasicEndpoint() {
-        return hasModule(ModuleType.BASIC);
+        return hasModule(ModuleType.BASIC) || hasModule(ModuleType.POLYMORPH);
     }
 
     @Override
     public boolean isBasicDestinationFor(ItemStack stack) {
+        if (hasModule(ModuleType.POLYMORPH)) {
+            IItemHandler attached = currentInventory();
+            if (attached != null && PipeTransferLogic.countMatching(attached, stack) > 0) {
+                return true;
+            }
+        }
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
             if (moduleTypeAt(i) == ModuleType.BASIC && level != null
                     && ModuleConfig.contains(moduleSlots.getStackInSlot(i), ModuleConfig.FILTERS, ModuleConfig.FILTER_SLOTS, level.registryAccess(), stack)) {
@@ -317,16 +340,22 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     }
 
     /**
-     * Checks both a Request module's manual filter and a Polymorph module's automatic one (target
-     * = the attached inventory filled entirely with whatever's already present, not just one
-     * stack of it — the downstream insert simulation in {@link PipeTransferLogic} still caps the
-     * actual amount moved to however much room genuinely exists) and returns whichever deficit is
-     * largest, so {@link PipeTransferLogic#findDestination} can treat this pipe as one request
-     * destination regardless of how many request-capable modules it holds or why they want the
-     * item.
+     * Returns the largest deficit across this pipe's Request modules' filters (and a Crafting
+     * module's pending ingredients), so {@link PipeTransferLogic#findDestination} can treat this
+     * pipe as one request destination however many such modules it holds.
      */
     @Override
     public int deficitFor(ItemStack template, LogisticsNetwork network) {
+        return deficit(template, network, true);
+    }
+
+    /** Request modules never accept pushes; only a Crafting module's pending ingredients do. */
+    @Override
+    public int pushDeficitFor(ItemStack template, LogisticsNetwork network) {
+        return deficit(template, network, false);
+    }
+
+    private int deficit(ItemStack template, LogisticsNetwork network, boolean includeRequestModules) {
         if (template.isEmpty()) {
             return 0;
         }
@@ -336,6 +365,9 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             if (need != null && need > 0) {
                 return need;
             }
+        }
+        if (!includeRequestModules) {
+            return 0;
         }
         IItemHandler attached = currentInventory();
         int best = 0;
@@ -353,11 +385,6 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                     continue;
                 }
                 target = filter.getCount();
-            } else if (type == ModuleType.POLYMORPH && attached != null) {
-                if (PipeTransferLogic.countMatching(inventory, template) <= 0) {
-                    continue;
-                }
-                target = inventory.getSlots() * template.getMaxStackSize();
             } else {
                 continue;
             }
@@ -429,7 +456,6 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
         IItemHandler inventory = currentInventory();
 
-        boolean polymorphHandled = false;
         boolean craftingHandled = false;
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
             ModuleType type = moduleTypeAt(i);
@@ -442,18 +468,12 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                     if (target != null) {
                         for (ItemStack filter : filtersAt(i)) {
                             if (!filter.isEmpty()) {
-                                PipeTransferLogic.tryPullMatching(filter, target, worldPosition, network);
+                                PipeTransferLogic.tryPullMatching(filter, target, worldPosition, network, !flagAt(i, ModuleConfig.WAIT_FULL));
                             }
                         }
                     }
                 }
                 case EXTRACTOR -> tickExtractorModule(i, inventory, network);
-                case POLYMORPH -> {
-                    if (!polymorphHandled) {
-                        tickPolymorph(inventory, network);
-                        polymorphHandled = true;
-                    }
-                }
                 case CRAFTING -> {
                     if (!craftingHandled) {
                         NetworkCraftable craftable = networkCraftableFor(attachedCraftable());
@@ -479,27 +499,6 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         List<ItemStack> grid = ModuleConfig.read(moduleSlots.getStackInSlot(slot), ModuleConfig.PATTERN, ModuleConfig.PATTERN_SLOTS, level.registryAccess());
         if (grid.stream().anyMatch(stack -> !stack.isEmpty())) {
             craftable.applyPattern(grid);
-        }
-    }
-
-    /**
-     * Keeps restocking whatever item types already sit in the attached inventory — not capped at
-     * one stack of each, but at "the whole inventory full of it" ({@code slots * maxStackSize}),
-     * so a chest with free slots keeps receiving more instead of stopping once the first slot
-     * tops out. The real ceiling is still whatever room and network stock genuinely exist; this
-     * target is deliberately generous so it's never the thing standing in the way.
-     */
-    private void tickPolymorph(@Nullable IItemHandler inventory, LogisticsNetwork network) {
-        if (inventory == null) {
-            return;
-        }
-        for (int slot = 0; slot < inventory.getSlots(); slot++) {
-            ItemStack stack = inventory.getStackInSlot(slot);
-            if (stack.isEmpty()) {
-                continue;
-            }
-            ItemStack template = stack.copyWithCount(inventory.getSlots() * stack.getMaxStackSize());
-            PipeTransferLogic.tryPullMatching(template, inventory, worldPosition, network);
         }
     }
 

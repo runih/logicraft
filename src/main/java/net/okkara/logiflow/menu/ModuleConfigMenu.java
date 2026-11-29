@@ -31,7 +31,8 @@ import java.util.List;
  * right-clicking the module in hand ({@link Source#hand}).
  *
  * <p>Filter modules show nine phantom filter slots and one toggle; the Crafting module shows the
- * Crafting/Furnace mode selector with a 3x3 recipe or a single furnace ingredient. Phantom slots
+ * Crafting/Furnace mode selector with a 3x3 recipe or a single furnace ingredient; the Polymorph
+ * module has only its toggle. Phantom slots
  * only ever hold markers, same as the pipes' own menus. Positions must match {@code
  * ModuleConfigScreen}.
  */
@@ -41,6 +42,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
     public static final int BUTTON_CRAFTING_MODE = 1;
     public static final int BUTTON_FURNACE_MODE = 2;
     public static final int BUTTON_BACK = 3;
+    public static final int BUTTON_PARTIAL = 4;
 
     public static final int FILTER_X = 8;
     public static final int FILTER_Y = 25;
@@ -50,6 +52,8 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
     public static final int CRAFT_FURNACE_X = 26;
     public static final int CRAFT_FURNACE_Y = 62;
     public static final int CRAFT_INV_TOP = 116;
+    public static final int POLYMORPH_INV_TOP = 52;
+    public static final int REQUEST_INV_TOP = 98;
 
     /** Where the edited module stack lives: in a hand, or in a slot of a Modular Pipe. */
     public record Source(@Nullable InteractionHand hand, @Nullable BlockPos pipePos, int pipeSlot) {
@@ -111,6 +115,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
     private final Source source;
     private final ModuleType type;
     private final boolean craftingLayout;
+    private final boolean toggleOnly;
     private final int playerInvStart;
     private final int hotbarEnd;
     private final int phantomEnd;
@@ -129,6 +134,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
         }
         this.type = ((PipeModuleItem) module.getItem()).type();
         this.craftingLayout = type == ModuleType.CRAFTING;
+        this.toggleOnly = type == ModuleType.POLYMORPH;
 
         var registries = player.level().registryAccess();
         Runnable onChange = this::moduleChanged;
@@ -141,12 +147,14 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
             }
             addSlot(new ModeSlot(ingredient, 0, CRAFT_FURNACE_X, CRAFT_FURNACE_Y, true));
             invTop = CRAFT_INV_TOP;
+        } else if (toggleOnly) {
+            invTop = POLYMORPH_INV_TOP;
         } else {
             ItemStackHandler filters = ModuleConfig.handler(module, ModuleConfig.FILTERS, ModuleConfig.FILTER_SLOTS, registries, onChange);
             for (int i = 0; i < ModuleConfig.FILTER_SLOTS; i++) {
                 addSlot(new PhantomSlot(filters, i, FILTER_X + i * 18, FILTER_Y));
             }
-            invTop = FILTER_INV_TOP;
+            invTop = type == ModuleType.REQUEST ? REQUEST_INV_TOP : FILTER_INV_TOP;
         }
         this.playerInvStart = slots.size();
         addPlayerInventory(playerInventory, invTop);
@@ -155,6 +163,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
 
         addDataSlot(flagSlot(ModuleConfig.TOGGLE));
         addDataSlot(flagSlot(ModuleConfig.FURNACE_MODE));
+        addDataSlot(flagSlot(ModuleConfig.WAIT_FULL));
     }
 
     private DataSlot flagSlot(String key) {
@@ -218,12 +227,20 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
         return source.inPipe();
     }
 
+    public boolean toggleOnly() {
+        return toggleOnly;
+    }
+
     public int inventoryTop() {
-        return craftingLayout ? CRAFT_INV_TOP : FILTER_INV_TOP;
+        return craftingLayout ? CRAFT_INV_TOP : toggleOnly ? POLYMORPH_INV_TOP : type == ModuleType.REQUEST ? REQUEST_INV_TOP : FILTER_INV_TOP;
     }
 
     public boolean toggleState() {
         return ModuleConfig.flag(source.resolve(player), ModuleConfig.TOGGLE);
+    }
+
+    public boolean partialState() {
+        return !ModuleConfig.flag(source.resolve(player), ModuleConfig.WAIT_FULL);
     }
 
     public boolean furnaceMode() {
@@ -257,6 +274,11 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
         switch (id) {
             case BUTTON_TOGGLE -> {
                 ModuleConfig.setFlag(module, ModuleConfig.TOGGLE, !ModuleConfig.flag(module, ModuleConfig.TOGGLE));
+                moduleChanged();
+                return true;
+            }
+            case BUTTON_PARTIAL -> {
+                ModuleConfig.setFlag(module, ModuleConfig.WAIT_FULL, !ModuleConfig.flag(module, ModuleConfig.WAIT_FULL));
                 moduleChanged();
                 return true;
             }
