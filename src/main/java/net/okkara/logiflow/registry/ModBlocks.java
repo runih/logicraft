@@ -133,6 +133,7 @@ public final class ModBlocks {
                     .mapColor(MapColor.METAL)
                     .strength(3.0f, 5.0f)
                     .sound(SoundType.METAL)
+                    .noOcclusion()
                     .lightLevel(state -> state.getValue(PowerControllerBlock.CHARGE) / 2)));
 
     public static final DeferredHolder<Block, Block> POWER_CONVERTER = BLOCKS.register("power_converter",

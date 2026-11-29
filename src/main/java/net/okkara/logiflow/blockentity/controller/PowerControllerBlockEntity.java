@@ -107,8 +107,7 @@ public class PowerControllerBlockEntity extends BlockEntity implements MenuProvi
         freeStorage = free;
         totalStorage = total;
 
-        int used = total - free;
-        int storageLevel = total <= 0 ? 0 : Math.min(PowerControllerBlock.MAX_CHARGE, used * PowerControllerBlock.MAX_CHARGE / total);
+        int storageLevel = total <= 0 ? 0 : Math.min(PowerControllerBlock.MAX_CHARGE, free * PowerControllerBlock.MAX_CHARGE / total);
         BlockState state = getBlockState();
         if (state.getValue(PowerControllerBlock.STORAGE_LEVEL) != storageLevel) {
             level.setBlockAndUpdate(worldPosition, state.setValue(PowerControllerBlock.STORAGE_LEVEL, storageLevel));

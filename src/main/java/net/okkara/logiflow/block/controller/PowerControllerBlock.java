@@ -6,7 +6,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -15,6 +17,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.okkara.logiflow.block.pipe.PipeBlock;
@@ -35,11 +38,11 @@ public class PowerControllerBlock extends Block implements EntityBlock {
     public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, MAX_CHARGE);
 
     /**
-     * How full the network('s) item storage this Controller feeds is, on the same 0-24 scale as
-     * {@link #CHARGE} (excluding the Improved Crafting Grid's buffer — see {@link
-     * net.okkara.logiflow.logistics.LogisticsNetwork#storageStats}) — a second in-world gauge,
+     * How much free item storage the network(s) this Controller feeds have left, on the same 0-24
+     * scale as {@link #CHARGE} (excluding the Improved Crafting Grid's buffer — see {@link
+     * net.okkara.logiflow.logistics.LogisticsNetwork#storageStats}) — the second in-world bar,
      * same treatment as the power one. The blockstate is "multipart" specifically so these two
-     * gauges can be driven by independent conditions (one model layer picked by {@code charge},
+     * bars can be driven by independent conditions (one model layer picked by {@code charge},
      * a separate one picked by {@code storage_level}) instead of needing a model for every
      * combination of the two.
      */
@@ -47,12 +50,48 @@ public class PowerControllerBlock extends Block implements EntityBlock {
 
     public PowerControllerBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(CHARGE, 0).setValue(STORAGE_LEVEL, 0));
+        BlockState state = defaultBlockState().setValue(CHARGE, 0).setValue(STORAGE_LEVEL, 0);
+        for (Direction dir : Direction.values()) {
+            state = state.setValue(PipeBlock.propertyFor(dir), false);
+        }
+        registerDefaultState(state);
     }
 
+    /**
+     * One flag per side, true where a pipe is plugged into this Controller (that pipe's own
+     * {@code power_socket} points back at it) — drives the port collar in the model so the pipe
+     * looks like it continues into the block.
+     */
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(CHARGE, STORAGE_LEVEL);
+        for (Direction dir : Direction.values()) {
+            builder.add(PipeBlock.propertyFor(dir));
+        }
+    }
+
+    @Nullable
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        BlockState state = defaultBlockState();
+        for (Direction dir : Direction.values()) {
+            BlockState neighbor = context.getLevel().getBlockState(context.getClickedPos().relative(dir));
+            state = state.setValue(PipeBlock.propertyFor(dir), isPipePluggedIn(neighbor, dir));
+        }
+        return state;
+    }
+
+    @Override
+    protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
+                                     LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        return state.setValue(PipeBlock.propertyFor(direction), isPipePluggedIn(neighborState, direction));
+    }
+
+    private static boolean isPipePluggedIn(BlockState neighbor, Direction towardNeighbor) {
+        return neighbor.getBlock() instanceof PipeBlock pipe
+                && pipe.supportsControllerAttachment()
+                && neighbor.hasProperty(PipeBlock.POWER_SOCKET)
+                && neighbor.getValue(PipeBlock.POWER_SOCKET) == PipeBlock.Socket.fromDirection(towardNeighbor.getOpposite());
     }
 
     @Nullable
