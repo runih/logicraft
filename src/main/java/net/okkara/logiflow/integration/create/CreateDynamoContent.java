@@ -37,6 +37,7 @@ final class CreateDynamoContent {
                     .strength(3.5f, 6.0f)
                     .sound(SoundType.METAL)
                     .requiresCorrectToolForDrops()
+                    .noOcclusion()
                     .lightLevel(state -> state.getValue(CreateDynamoBlock.LIT) ? 10 : 0)));
 
     static final DeferredHolder<Item, Item> CREATE_DYNAMO_ITEM = ModItems.ITEMS.register("create_dynamo",

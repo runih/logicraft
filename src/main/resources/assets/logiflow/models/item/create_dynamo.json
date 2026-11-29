@@ -1,12 +1,3 @@
 {
-  "parent": "minecraft:block/cube",
-  "textures": {
-    "particle": "logiflow:block/create_dynamo_casing",
-    "north": "logiflow:block/create_dynamo_shaft",
-    "south": "logiflow:block/create_dynamo_output_off",
-    "east": "logiflow:block/create_dynamo_casing",
-    "west": "logiflow:block/create_dynamo_casing",
-    "down": "logiflow:block/create_dynamo_casing",
-    "up": "logiflow:block/create_dynamo_gauge_0"
-  }
+  "parent": "logiflow:block/create_dynamo_item"
 }
