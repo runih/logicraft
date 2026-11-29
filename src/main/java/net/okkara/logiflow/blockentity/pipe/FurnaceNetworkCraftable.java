@@ -28,15 +28,17 @@ import java.util.Map;
  * result are looked up fresh from it every time rather than tracked separately, since a vanilla
  * cooking recipe never needs more than one ingredient to identify.
  *
- * <p>Fuel is deliberately left alone — the furnace manages and consumes its own fuel slot exactly
- * as it always has, on its own vanilla ticker, so a player (or some other mechanism) is still
- * responsible for keeping it lit. This adapter only ever touches the input slot (to feed it) and
- * the result slot (to expose whatever's cooked as real, extractable network supply); {@link
- * #autoCraftTick()} is a no-op since the actual cooking is entirely the furnace's own business.
+ * <p>Fuel is never ordered by this adapter — the furnace manages and consumes its own fuel slot on
+ * its own vanilla ticker. The handler does expose the fuel slot as an insert-only slot, though, so
+ * that another module on the same pipe (a Request module filtered to charcoal, say) can keep the
+ * furnace lit: that module decides what to pull, this handler just doesn't reject it. The input
+ * slot is fed from the configured ingredient and the result slot is exposed as real, extractable
+ * network supply; {@link #autoCraftTick()} is a no-op since the cooking is the furnace's own business.
  */
 public final class FurnaceNetworkCraftable implements NetworkCraftable {
 
     private static final int SLOT_INPUT = 0;
+    private static final int SLOT_FUEL = 1;
     private static final int SLOT_RESULT = 2;
 
     /**
@@ -174,40 +176,52 @@ public final class FurnaceNetworkCraftable implements NetworkCraftable {
     }
 
     /**
-     * Two logical slots regardless of which physical face the pipe is actually attached to: input
-     * (insert-only, restricted to {@link #ingredient}) and result (extract-only). Bypasses the
-     * furnace's own vanilla side restrictions ({@code getSlotsForFace} — input from the top, fuel
-     * from the side, result from the bottom) entirely, by talking to the furnace's {@code
-     * WorldlyContainer} methods directly rather than through its face-restricted capability — the
-     * same reason {@code AutocrafterNetworkHandler} doesn't bother with per-face logic either: this
-     * pipe's whole job is combining input and output into one place regardless of orientation.
+     * Three logical slots regardless of which physical face the pipe is actually attached to: input
+     * (insert-only, restricted to {@link #ingredient}), result (extract-only) and fuel (insert-only,
+     * anything the furnace itself accepts as fuel except the ingredient, so an ingredient that
+     * also burns, like logs, is never spilled into the fuel slot). Bypasses the furnace's own
+     * vanilla side restrictions ({@code getSlotsForFace} — input from the top, fuel from the side,
+     * result from the bottom) entirely, by talking to the furnace's {@code WorldlyContainer}
+     * methods directly rather than through its face-restricted capability — the same reason {@code
+     * AutocrafterNetworkHandler} doesn't bother with per-face logic either: this pipe's whole job
+     * is combining input and output into one place regardless of orientation.
      */
     private final class FurnaceHandler implements IItemHandler {
 
         private static final int HANDLER_SLOT_INPUT = 0;
         private static final int HANDLER_SLOT_RESULT = 1;
+        private static final int HANDLER_SLOT_FUEL = 2;
 
         @Override
         public int getSlots() {
-            return 2;
+            return 3;
+        }
+
+        private int furnaceSlot(int slot) {
+            return switch (slot) {
+                case HANDLER_SLOT_RESULT -> SLOT_RESULT;
+                case HANDLER_SLOT_FUEL -> SLOT_FUEL;
+                default -> SLOT_INPUT;
+            };
         }
 
         @Override
         public ItemStack getStackInSlot(int slot) {
-            return slot == HANDLER_SLOT_RESULT ? furnace.getItem(SLOT_RESULT) : furnace.getItem(SLOT_INPUT);
+            return furnace.getItem(furnaceSlot(slot));
         }
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            if (slot != HANDLER_SLOT_INPUT || stack.isEmpty() || !isItemValid(slot, stack)) {
+            if (slot == HANDLER_SLOT_RESULT || stack.isEmpty() || !isItemValid(slot, stack)) {
                 return stack;
             }
-            ItemStack existing = furnace.getItem(SLOT_INPUT);
+            int target = furnaceSlot(slot);
+            ItemStack existing = furnace.getItem(target);
             int limit = Math.min(stack.getMaxStackSize(), furnace.getMaxStackSize());
             if (existing.isEmpty()) {
                 int toInsert = Math.min(stack.getCount(), limit);
                 if (!simulate) {
-                    furnace.setItem(SLOT_INPUT, stack.copyWithCount(toInsert));
+                    furnace.setItem(target, stack.copyWithCount(toInsert));
                 }
                 return toInsert >= stack.getCount() ? ItemStack.EMPTY : stack.copyWithCount(stack.getCount() - toInsert);
             }
@@ -256,6 +270,9 @@ public final class FurnaceNetworkCraftable implements NetworkCraftable {
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
+            if (slot == HANDLER_SLOT_FUEL) {
+                return furnace.canPlaceItem(SLOT_FUEL, stack) && !ItemStack.isSameItemSameComponents(ingredient, stack);
+            }
             return slot == HANDLER_SLOT_INPUT && !ingredient.isEmpty() && ItemStack.isSameItemSameComponents(ingredient, stack);
         }
     }
