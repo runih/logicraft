@@ -32,6 +32,7 @@ public final class LogiFlowNetworking {
         registrar.playToClient(WithdrawRequestsPacket.TYPE, WithdrawRequestsPacket.STREAM_CODEC, WithdrawRequestsPacket::handle);
         registrar.playToServer(WithdrawCancelPacket.TYPE, WithdrawCancelPacket.STREAM_CODEC, WithdrawCancelPacket::handle);
         registrar.playToServer(ResetAllRequestsPacket.TYPE, ResetAllRequestsPacket.STREAM_CODEC, ResetAllRequestsPacket::handle);
+        registrar.playToServer(VaultSearchPacket.TYPE, VaultSearchPacket.STREAM_CODEC, VaultSearchPacket::handle);
     }
 
     private LogiFlowNetworking() {

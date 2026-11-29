@@ -1,6 +1,8 @@
 package net.okkara.logiflow.menu;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -8,15 +10,18 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logiflow.blockentity.storage.StorageVaultBlockEntity;
+import net.okkara.logiflow.blockentity.storage.VaultSort;
 import net.okkara.logiflow.item.storage.StorageCardItem;
 import net.okkara.logiflow.registry.ModBlocks;
 import net.okkara.logiflow.registry.ModMenus;
 
 import javax.annotation.Nullable;
+import java.util.Locale;
 
 /**
  * A scrollable 9x6 window onto up to 864 vault slots. Only the visible 54 are real menu slots, so
@@ -34,6 +39,9 @@ public class StorageVaultMenu extends AbstractContainerMenu {
     public static final int CARD_X = 8;
     public static final int CARD_Y = 130;
     public static final int INVENTORY_Y = 158;
+    public static final int MAX_QUERY_LENGTH = 32;
+    /** Menu button ids from here up apply a {@link VaultSort} (the mode is the offset); lower ids are scroll rows. */
+    public static final int SORT_BUTTON_BASE = 1000;
 
     private static final int VIEW_SLOTS = COLUMNS * VISIBLE_ROWS;
     private static final int CARD_SLOT = VIEW_SLOTS;
@@ -46,6 +54,12 @@ public class StorageVaultMenu extends AbstractContainerMenu {
     private final ContainerData data;
     private final ContainerLevelAccess access;
     private int scrollRow;
+    private String[] filterTokens = new String[0];
+    @Nullable
+    private int[] matches;
+    private int matchesVersion;
+    /** Client side only: how many vault slots the server says are visible (all of them, or just the search matches). */
+    private int clientVisible;
 
     public StorageVaultMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, null, extraData.readBlockPos(), new SimpleContainerData(2));
@@ -75,6 +89,17 @@ public class StorageVaultMenu extends AbstractContainerMenu {
         this.data = data;
         this.access = ContainerLevelAccess.create(playerInventory.player.level(), pos);
         addDataSlots(data);
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return visibleCount();
+            }
+
+            @Override
+            public void set(int value) {
+                clientVisible = value;
+            }
+        });
 
         ViewContainer view = new ViewContainer();
         for (int i = 0; i < VIEW_SLOTS; i++) {
@@ -103,8 +128,61 @@ public class StorageVaultMenu extends AbstractContainerMenu {
         return StorageCardItem.capacityOfTier(tier());
     }
 
+    /** Slots currently shown: the whole vault, or only those matching the search. */
+    public int visibleCount() {
+        if (vault == null) {
+            return clientVisible;
+        }
+        return filterTokens.length == 0 ? capacity() : matches().length;
+    }
+
     public int totalRows() {
-        return (capacity() + COLUMNS - 1) / COLUMNS;
+        return (visibleCount() + COLUMNS - 1) / COLUMNS;
+    }
+
+    /** Server side: restricts the view to stacks matching {@code query}; "@mod" words match the mod id, others the name. */
+    public void setFilter(String query) {
+        String normalized = query.toLowerCase(Locale.ROOT).replace('_', ' ').trim();
+        if (normalized.length() > MAX_QUERY_LENGTH) {
+            normalized = normalized.substring(0, MAX_QUERY_LENGTH);
+        }
+        filterTokens = normalized.isEmpty() ? new String[0] : normalized.split("\\s+");
+        matches = null;
+        scrollRow = 0;
+    }
+
+    private int[] matches() {
+        int version = vault.contentVersion();
+        if (matches == null || version != matchesVersion) {
+            matchesVersion = version;
+            int capacity = capacity();
+            int[] found = new int[capacity];
+            int count = 0;
+            for (int i = 0; i < capacity; i++) {
+                ItemStack stack = vault.itemHandler().getStackInSlot(i);
+                if (!stack.isEmpty() && matchesFilter(stack)) {
+                    found[count++] = i;
+                }
+            }
+            matches = java.util.Arrays.copyOf(found, count);
+        }
+        return matches;
+    }
+
+    private boolean matchesFilter(ItemStack stack) {
+        String name = stack.getHoverName().getString().toLowerCase(Locale.ROOT);
+        ResourceLocation id = BuiltInRegistries.ITEM.getKey(stack.getItem());
+        String path = id.getPath().replace('_', ' ');
+        for (String token : filterTokens) {
+            if (token.startsWith("@")) {
+                if (!id.getNamespace().contains(token.substring(1))) {
+                    return false;
+                }
+            } else if (!name.contains(token) && !path.contains(token)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public int maxScroll() {
@@ -127,6 +205,12 @@ public class StorageVaultMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (id >= SORT_BUTTON_BASE) {
+            if (vault != null) {
+                vault.sort(VaultSort.byIndex(id - SORT_BUTTON_BASE));
+            }
+            return true;
+        }
         setScroll(id);
         return true;
     }
@@ -184,12 +268,21 @@ public class StorageVaultMenu extends AbstractContainerMenu {
             java.util.Arrays.fill(local, ItemStack.EMPTY);
         }
 
+        /** The vault slot behind a window cell, or -1 when there is none (past the card, or past the last search match). */
         int vaultSlot(int index) {
-            return scrollRow * COLUMNS + index;
+            int position = scrollRow * COLUMNS + index;
+            if (vault == null) {
+                return position;
+            }
+            if (filterTokens.length == 0) {
+                return position < capacity() ? position : -1;
+            }
+            int[] found = matches();
+            return position < found.length ? found[position] : -1;
         }
 
         boolean exists(int index) {
-            return vaultSlot(index) < capacity();
+            return vaultSlot(index) >= 0;
         }
 
         @Override
@@ -268,7 +361,7 @@ public class StorageVaultMenu extends AbstractContainerMenu {
 
         @Override
         public boolean isActive() {
-            return scrollRow * COLUMNS + cell < capacity();
+            return scrollRow * COLUMNS + cell < visibleCount();
         }
 
         @Override

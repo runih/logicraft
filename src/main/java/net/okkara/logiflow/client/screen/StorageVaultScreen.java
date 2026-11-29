@@ -1,11 +1,18 @@
 package net.okkara.logiflow.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logiflow.blockentity.storage.VaultSort;
 import net.okkara.logiflow.menu.StorageVaultMenu;
+import net.okkara.logiflow.network.VaultSearchPacket;
 
 /** Flat-fill window in the Controller's style: a 9x6 scrolling window onto the vault, plus the card slot and a fill gauge. */
 public class StorageVaultScreen extends AbstractContainerScreen<StorageVaultMenu> {
@@ -25,7 +32,18 @@ public class StorageVaultScreen extends AbstractContainerScreen<StorageVaultMenu
     private static final int BAR_Y = 148;
     private static final int BAR_WIDTH = 8 + StorageVaultMenu.COLUMNS * 18 - BAR_X;
 
+    private static final int SEARCH_X = 76;
+    private static final int SEARCH_WIDTH = 68;
+    private static final int SORT_X = 146;
+    private static final int SORT_WIDTH = 36;
+    private static final int TOOLBAR_Y = 4;
+    private static final int TOOLBAR_HEIGHT = 12;
+
     private boolean draggingScrollbar;
+    private EditBox searchBox;
+    private Button sortButton;
+    /** The order last applied, or -1 before the first sort. */
+    private int currentSort = -1;
 
     public StorageVaultScreen(StorageVaultMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -39,6 +57,73 @@ public class StorageVaultScreen extends AbstractContainerScreen<StorageVaultMenu
         titleLabelX = 8;
         titleLabelY = 6;
         inventoryLabelY = 10_000;
+
+        searchBox = new EditBox(font, leftPos + SEARCH_X, topPos + TOOLBAR_Y, SEARCH_WIDTH, TOOLBAR_HEIGHT, Component.translatable("gui.logiflow.storage_vault.search"));
+        searchBox.setMaxLength(StorageVaultMenu.MAX_QUERY_LENGTH);
+        searchBox.setHint(Component.translatable("gui.logiflow.storage_vault.search"));
+        searchBox.setResponder(this::onSearchChanged);
+        addRenderableWidget(searchBox);
+
+        sortButton = addRenderableWidget(new SortButton(leftPos + SORT_X, topPos + TOOLBAR_Y, SORT_WIDTH, TOOLBAR_HEIGHT));
+        updateSortButton();
+    }
+
+    private void onSearchChanged(String query) {
+        menu.setScroll(0);
+        PacketDistributor.sendToServer(new VaultSearchPacket(query));
+    }
+
+    /** Sorts by the next order (left click) or the previous one (right click). */
+    private void sort(int step) {
+        int modes = VaultSort.values().length;
+        currentSort = Math.floorMod(currentSort + step, modes);
+        if (minecraft != null && minecraft.gameMode != null) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, StorageVaultMenu.SORT_BUTTON_BASE + currentSort);
+        }
+        updateSortButton();
+    }
+
+    /** The button's label and tooltip name the order a left click applies next. */
+    private void updateSortButton() {
+        String mode = VaultSort.byIndex(Math.floorMod(currentSort + 1, VaultSort.values().length)).name().toLowerCase(java.util.Locale.ROOT);
+        sortButton.setMessage(Component.translatable("gui.logiflow.storage_vault.sort." + mode));
+        sortButton.setTooltip(Tooltip.create(Component.translatable("gui.logiflow.storage_vault.sort_tooltip",
+                Component.translatable("gui.logiflow.storage_vault.sort_by." + mode))));
+    }
+
+    private final class SortButton extends Button {
+
+        private int step = 1;
+
+        SortButton(int x, int y, int width, int height) {
+            super(x, y, width, height, Component.empty(), button -> {
+            }, DEFAULT_NARRATION);
+        }
+
+        @Override
+        protected boolean isValidClickButton(int button) {
+            return button == 0 || button == 1;
+        }
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            step = button == 1 ? -1 : 1;
+            return super.mouseClicked(mouseX, mouseY, button);
+        }
+
+        @Override
+        public void onPress() {
+            sort(step);
+        }
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (searchBox.isFocused() && keyCode != InputConstants.KEY_ESCAPE) {
+            searchBox.keyPressed(keyCode, scanCode, modifiers);
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -95,6 +180,9 @@ public class StorageVaultScreen extends AbstractContainerScreen<StorageVaultMenu
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (menu.scrollRow() > menu.maxScroll()) {
+            scrollTo(menu.maxScroll());
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
         int capacity = menu.capacity();
         Component header = capacity > 0
@@ -146,6 +234,9 @@ public class StorageVaultScreen extends AbstractContainerScreen<StorageVaultMenu
             draggingScrollbar = true;
             scrollFromMouse(mouseY);
             return true;
+        }
+        if (!searchBox.isMouseOver(mouseX, mouseY)) {
+            searchBox.setFocused(false);
         }
         return super.mouseClicked(mouseX, mouseY, button);
     }

@@ -61,6 +61,7 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
     private ItemStack card = ItemStack.EMPTY;
     private final VaultHandler handler = new VaultHandler();
     private int usedCache;
+    private int contentVersion;
     private boolean usedDirty = true;
     /** The handler changed since the items were last written onto the card. */
     private boolean cardStale;
@@ -118,6 +119,7 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
         flushToCard();
         card = newCard.isEmpty() ? ItemStack.EMPTY : newCard.copyWithCount(1);
         loadFromCard();
+        contentVersion++;
         usedDirty = true;
         refreshCooldown = 0;
         viewDirty = true;
@@ -160,7 +162,51 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
         }
     }
 
+    /** Bumps on every change to the stored items, so cached views of them (a menu's search results) know when to refresh. */
+    public int contentVersion() {
+        return contentVersion;
+    }
+
+    /** Merges stacks of the same item together and lays them out in {@code mode} order from the first slot. */
+    public void sort(VaultSort mode) {
+        if (level == null || level.isClientSide) {
+            return;
+        }
+        List<ItemStack> merged = new ArrayList<>();
+        for (int i = 0; i < MAX_SLOTS; i++) {
+            ItemStack stack = handler.getStackInSlot(i);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            int remaining = stack.getCount();
+            for (ItemStack target : merged) {
+                if (remaining > 0 && target.getCount() < target.getMaxStackSize() && ItemStack.isSameItemSameComponents(target, stack)) {
+                    int moved = Math.min(remaining, target.getMaxStackSize() - target.getCount());
+                    target.grow(moved);
+                    remaining -= moved;
+                }
+            }
+            if (remaining > 0) {
+                merged.add(stack.copyWithCount(remaining));
+            }
+        }
+        merged.sort(mode.comparator(sample -> {
+            int total = 0;
+            for (ItemStack other : merged) {
+                if (ItemStack.isSameItemSameComponents(other, sample)) {
+                    total += other.getCount();
+                }
+            }
+            return total;
+        }));
+        for (int i = 0; i < MAX_SLOTS; i++) {
+            handler.setRaw(i, i < merged.size() ? merged.get(i) : ItemStack.EMPTY);
+        }
+        contentsChanged();
+    }
+
     private void contentsChanged() {
+        contentVersion++;
         cardStale = true;
         usedDirty = true;
         viewDirty = true;

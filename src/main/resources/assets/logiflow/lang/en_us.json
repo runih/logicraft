@@ -277,5 +277,13 @@
   "gui.logiflow.storage_vault.insert_hint": "Insert a card to unlock storage",
   "gui.logiflow.storage_vault.used": "%s / %s slots used (%s%%)",
   "gui.logiflow.storage_vault.overlay": "%s / %s slots (%s%%)",
-  "gui.logiflow.storage_vault.top_item": "%s x %s"
+  "gui.logiflow.storage_vault.top_item": "%s x %s",
+  "gui.logiflow.storage_vault.search": "Search...",
+  "gui.logiflow.storage_vault.sort.name": "A-Z",
+  "gui.logiflow.storage_vault.sort.amount": "Qty",
+  "gui.logiflow.storage_vault.sort.mod": "Mod",
+  "gui.logiflow.storage_vault.sort_by.name": "name",
+  "gui.logiflow.storage_vault.sort_by.amount": "amount",
+  "gui.logiflow.storage_vault.sort_by.mod": "mod",
+  "gui.logiflow.storage_vault.sort_tooltip": "Merge stacks and sort by %s.\nLeft click: next order. Right click: previous order.\nSearch tip: start a word with @ to match a mod."
 }
