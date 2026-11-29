@@ -32,6 +32,13 @@ public final class ModCapabilities {
                 (be, side) -> be.itemHandler());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.AUTOCRAFTER.get(),
                 (be, side) -> side == be.getBlockState().getValue(net.okkara.logiflow.block.crafting.AutocrafterBlock.FACING) ? be.networkHandler() : null);
+        // Attachable pipes take items pushed in from outside (e.g. a Digital Miner's auto-eject).
+        for (var type : java.util.List.of(ModBlockEntities.REQUEST_PIPE.get(), ModBlockEntities.SUPPLY_PIPE.get(),
+                ModBlockEntities.WITHDRAW_PIPE.get(), ModBlockEntities.EXTRACTOR_PIPE.get(),
+                ModBlockEntities.BASIC_PIPE.get(), ModBlockEntities.MODULAR_PIPE.get(),
+                ModBlockEntities.CRAFTING_PIPE.get())) {
+            event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, type, (be, side) -> be.intakeHandler(side));
+        }
     }
 
     private ModCapabilities() {

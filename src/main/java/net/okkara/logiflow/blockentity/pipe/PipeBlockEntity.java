@@ -431,6 +431,20 @@ public abstract class PipeBlockEntity extends BlockEntity {
     }
 
     /**
+     * What an outside block sees when it tries to insert into this pipe from {@code side}, or
+     * {@code null} for a pipe type that never takes items from outside. Anything from the side the
+     * pipe's own inventory is attached on is never routed back into that inventory.
+     */
+    @Nullable
+    public IItemHandler intakeHandler(@Nullable Direction side) {
+        if (!(getBlockState().getBlock() instanceof PipeBlock pipeBlock) || !pipeBlock.supportsInventoryAttachment()
+                || (side != null && isPlugged(side))) {
+            return null;
+        }
+        return new PipeIntakeHandler(this, side != null && side == inventorySide);
+    }
+
+    /**
      * Every direction this pipe currently has an inventory attached on — one at most for every
      * pipe type except {@code SupplyPipeBlockEntity} (overridden there), which can attach on all
      * six at once. Lets a caller that needs the real neighbor position, not just {@link

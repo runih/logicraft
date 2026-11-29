@@ -173,21 +173,27 @@ public final class PipeTransferLogic {
      */
     @Nullable
     private static BlockPos findDestination(ItemStack template, LogisticsNetwork network, BlockPos fromPos) {
+        return findDestination(template, network, fromPos, null);
+    }
+
+    @Nullable
+    private static BlockPos findDestination(ItemStack template, LogisticsNetwork network, BlockPos fromPos,
+                                            @Nullable BlockPos excluded) {
         for (BlockPos requestPos : network.requestEndpointsNear(fromPos)) {
-            if (network.blockEntityAt(requestPos) instanceof PipeBlockEntity requestPipe
+            if (!requestPos.equals(excluded) && network.blockEntityAt(requestPos) instanceof PipeBlockEntity requestPipe
                     && requestPipe.deficitFor(template, network) > 0) {
                 return requestPos;
             }
         }
         List<BlockPos> basics = network.basicEndpointsNear(fromPos);
         for (BlockPos basicPos : basics) {
-            if (network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe
+            if (!basicPos.equals(excluded) && network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe
                     && pipe.isBasicDestinationFor(template) && hasRoomFor(template, network, basicPos)) {
                 return basicPos;
             }
         }
         for (BlockPos basicPos : basics) {
-            if (network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe
+            if (!basicPos.equals(excluded) && network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe
                     && pipe.isBasicCatchAll() && hasRoomFor(template, network, basicPos)) {
                 return basicPos;
             }
@@ -253,6 +259,51 @@ public final class PipeTransferLogic {
         }
         network.beginTransit(path, extracted, toPos, false);
         return extracted.getCount();
+    }
+
+    /**
+     * Takes a stack that an outside block (a Digital Miner's auto-eject, a hopper, ...) is pushing
+     * into the pipe at {@code pipePos} and routes it into the network the way an Extractor's items
+     * are. {@code excludeSelf} keeps the pipe from handing the item straight back to the block it
+     * came from. Returns what could not be taken, so the sender simply keeps the rest.
+     */
+    public static ItemStack acceptFromOutside(BlockPos pipePos, boolean excludeSelf, LogisticsNetwork network,
+                                              ItemStack stack, boolean simulate) {
+        if (stack.isEmpty() || !network.hasPowerAt(pipePos)) {
+            return stack;
+        }
+        BlockPos destinationPos = findDestination(stack, network, pipePos, excludeSelf ? pipePos : null);
+        if (destinationPos == null) {
+            return stack;
+        }
+        IItemHandler destinationInventory = network.inventoryAt(destinationPos);
+        if (destinationInventory == null) {
+            return stack;
+        }
+        ItemStack leftover = ItemHandlerHelper.insertItemStacked(destinationInventory, stack, true);
+        int acceptable = stack.getCount() - leftover.getCount();
+        if (acceptable <= 0) {
+            return stack;
+        }
+        boolean local = destinationPos.equals(pipePos);
+        List<BlockPos> path = local ? List.of() : network.pathBetween(pipePos, destinationPos);
+        if (!local && path.size() < 2) {
+            return stack;
+        }
+        if (simulate) {
+            return stack.copyWithCount(stack.getCount() - acceptable);
+        }
+        if (!network.tryConsumeEnergy(LogiFlowConfig.transferCostRF())) {
+            return stack;
+        }
+        ItemStack moving = stack.copyWithCount(acceptable);
+        if (local) {
+            // Already at the destination pipe: hand it to the attached inventory directly.
+            ItemStack rest = ItemHandlerHelper.insertItemStacked(destinationInventory, moving, false);
+            return stack.copyWithCount(stack.getCount() - acceptable + rest.getCount());
+        }
+        network.beginTransit(path, moving, destinationPos, false);
+        return stack.copyWithCount(stack.getCount() - acceptable);
     }
 
     /**
