@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.okkara.logiflow.LogiFlowMod;
 import net.okkara.logiflow.config.LogiFlowConfig;
@@ -43,6 +44,8 @@ public class CreateDynamoBlockEntity extends KineticBlockEntity {
             energyStorage.generate(rfPerTick);
         }
 
+        pushEnergy();
+
         int charge = Math.min(CreateDynamoBlock.MAX_CHARGE,
                 energyStorage.getEnergyStored() * CreateDynamoBlock.MAX_CHARGE / ENERGY_CAPACITY);
         BlockState state = getBlockState();
@@ -62,17 +65,30 @@ public class CreateDynamoBlockEntity extends KineticBlockEntity {
 
     /**
      * The energy capability provider registered for this block entity type (see {@code
-     * CreateDynamoContent#registerCapabilities}) only exposes this on the dynamo's actual output
-     * face — {@code null} elsewhere, same restriction the old {@code getCapability} override used
-     * to enforce itself.
+     * CreateDynamoContent#registerCapabilities}) exposes this on every face, so a cable or machine
+     * can find it wherever it touches the dynamo. Extract-only: nothing can push into it.
      */
     @Nullable
     public IEnergyStorage energyStorageForSide(@Nullable Direction side) {
-        return side == null || side == getOutputFace() ? energyStorage : null;
+        return energyStorage;
     }
 
-    Direction getOutputFace() {
-        return getBlockState().getValue(CreateDynamoBlock.FACING).getOpposite();
+    /** Offers the buffer to every adjacent energy acceptor (cables, cubes, batteries), since most of them never pull on their own. */
+    private void pushEnergy() {
+        for (Direction dir : Direction.values()) {
+            if (energyStorage.getEnergyStored() <= 0) {
+                return;
+            }
+            IEnergyStorage target = level.getCapability(Capabilities.EnergyStorage.BLOCK, worldPosition.relative(dir), dir.getOpposite());
+            if (target == null || !target.canReceive()) {
+                continue;
+            }
+            int offered = energyStorage.extractEnergy(energyStorage.getEnergyStored(), true);
+            int accepted = target.receiveEnergy(offered, false);
+            if (accepted > 0) {
+                energyStorage.extractEnergy(accepted, false);
+            }
+        }
     }
 
     public int currentRfPerTick() {

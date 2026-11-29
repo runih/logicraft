@@ -38,7 +38,9 @@ public class CreateDynamoBlock extends DirectionalKineticBlock implements IBE<Cr
 
     @Override
     public boolean hasShaftTowards(LevelReader world, BlockPos pos, BlockState state, Direction face) {
-        return face == state.getValue(FACING);
+        // Shaft out of both ends, so dynamos placed in a row along their shaft axis turn each other
+        // and each one adds its own stress impact to the shared network.
+        return face.getAxis() == state.getValue(FACING).getAxis();
     }
 
     @Override
