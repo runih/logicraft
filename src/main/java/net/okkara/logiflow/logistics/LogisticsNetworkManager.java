@@ -94,6 +94,7 @@ public final class LogisticsNetworkManager extends SavedData {
         entity.setUnlimitedLifetime();
         entity.setNeverPickUp();
         entity.setDeltaMovement(Vec3.ZERO);
+        entity.markTransitManaged();
         level.addFreshEntity(entity);
         transits.add(new PipeItemTransit(entity, path, destinationPipePos, terminal));
     }

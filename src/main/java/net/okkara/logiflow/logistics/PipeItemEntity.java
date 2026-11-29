@@ -2,6 +2,7 @@ package net.okkara.logiflow.logistics;
 
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 
@@ -27,6 +28,7 @@ public class PipeItemEntity extends ItemEntity {
     private double syncedY;
     private double syncedZ;
     private boolean hasSyncedPosition;
+    private boolean transitManaged;
     private float heading;
     private float previousHeading;
     private boolean hasHeading;
@@ -52,9 +54,18 @@ public class PipeItemEntity extends ItemEntity {
         hasSyncedPosition = true;
     }
 
+    /** Called once a {@link PipeItemTransit} is driving this entity. Never persisted, so a freshly loaded one is always an orphan. */
+    void markTransitManaged() {
+        transitManaged = true;
+    }
+
     @Override
     public void tick() {
         if (!level().isClientSide) {
+            if (!transitManaged) {
+                releaseOrphan();
+                return;
+            }
             super.tick();
             return;
         }
@@ -81,6 +92,20 @@ public class PipeItemEntity extends ItemEntity {
             }
         }
         tickCount++;
+    }
+
+    /**
+     * Transit state lives only in memory, so after a restart (or a chunk unload) the saved carrier
+     * has nothing driving it and would hang frozen in the pipe. Hand its stack back to the world as
+     * a normal dropped item at the pipe instead of losing it.
+     */
+    private void releaseOrphan() {
+        ItemStack stack = getItem();
+        if (!stack.isEmpty()) {
+            double y = getY() + PipeItemVisuals.VERTICAL_ANCHOR_OFFSET;
+            level().addFreshEntity(new ItemEntity(level(), getX(), y, getZ(), stack.copy()));
+        }
+        discard();
     }
 
     /** Client-only: the direction of travel in degrees (atan2 of z over x), interpolated between ticks. */
