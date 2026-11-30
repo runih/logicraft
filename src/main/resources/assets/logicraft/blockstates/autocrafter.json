@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "facing=down": { "model": "logicraft:block/autocrafter_north" },
+    "facing=up": { "model": "logicraft:block/autocrafter_up" },
+    "facing=north": { "model": "logicraft:block/autocrafter_north" },
+    "facing=south": { "model": "logicraft:block/autocrafter_south" },
+    "facing=west": { "model": "logicraft:block/autocrafter_west" },
+    "facing=east": { "model": "logicraft:block/autocrafter_east" }
+  }
+}

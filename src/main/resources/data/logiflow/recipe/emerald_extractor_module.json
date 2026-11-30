@@ -1,9 +1,0 @@
-{
-  "type": "logiflow:module_fabricating",
-  "ingredients": [
-    { "ingredient": { "item": "logiflow:diamond_extractor_module" }, "count": 1 },
-    { "ingredient": { "item": "minecraft:emerald" }, "count": 1 }
-  ],
-  "result": { "id": "logiflow:emerald_extractor_module", "count": 1 },
-  "rf_cost": 110
-}

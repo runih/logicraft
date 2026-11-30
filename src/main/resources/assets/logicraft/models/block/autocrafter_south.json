@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "logicraft:block/power_controller_casing",
+    "down": "logicraft:block/power_controller_casing",
+    "south": "logicraft:block/power_controller_casing",
+    "north": "minecraft:block/glass",
+    "up": "minecraft:block/glass",
+    "east": "minecraft:block/glass",
+    "west": "minecraft:block/glass"
+  }
+}

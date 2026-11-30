@@ -1,0 +1,5 @@
+{
+  "variants": {
+    "": { "model": "logicraft:block/pipe_fabricator" }
+  }
+}

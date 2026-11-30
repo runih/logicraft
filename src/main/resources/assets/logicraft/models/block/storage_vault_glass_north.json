@@ -1,0 +1,42 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "glass": "logicraft:block/storage_vault_glass",
+    "particle": "logicraft:block/power_controller_steel"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0.6,
+        0.5
+      ],
+      "to": [
+        16,
+        13,
+        0.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#glass",
+          "uv": [
+            0,
+            0,
+            16,
+            12.4
+          ]
+        },
+        "south": {
+          "texture": "#glass",
+          "uv": [
+            0,
+            0,
+            16,
+            12.4
+          ]
+        }
+      }
+    }
+  ]
+}

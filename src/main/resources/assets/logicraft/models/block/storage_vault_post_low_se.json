@@ -1,0 +1,59 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "steel": "logicraft:block/power_controller_steel",
+    "particle": "logicraft:block/power_controller_steel"
+  },
+  "elements": [
+    {
+      "from": [
+        15,
+        0.6,
+        15
+      ],
+      "to": [
+        16,
+        2,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            14,
+            2,
+            15.4
+          ]
+        },
+        "south": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            14,
+            2,
+            15.4
+          ]
+        },
+        "east": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            14,
+            2,
+            15.4
+          ]
+        },
+        "west": {
+          "texture": "#steel",
+          "uv": [
+            1,
+            14,
+            2,
+            15.4
+          ]
+        }
+      }
+    }
+  ]
+}

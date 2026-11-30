@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "R": {
+      "item": "minecraft:redstone_block"
+    },
+    "E": {
+      "item": "minecraft:diamond"
+    },
+    "M": {
+      "item": "minecraft:emerald"
+    }
+  },
+  "pattern": [
+    "RER",
+    "EME",
+    "RER"
+  ],
+  "result": {
+    "id": "logicraft:recipe_memory_mk4",
+    "count": 1
+  }
+}

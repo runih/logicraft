@@ -1,0 +1,9 @@
+{
+  "type": "logicraft:pipe_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "logicraft:iron_extractor_pipe" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:gold_ingot" }, "count": 4 }
+  ],
+  "result": { "id": "logicraft:gold_extractor_pipe", "count": 1 },
+  "rf_cost": 60
+}

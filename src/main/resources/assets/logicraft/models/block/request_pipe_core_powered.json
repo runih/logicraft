@@ -1,0 +1,6 @@
+{
+  "parent": "logicraft:block/pipe_core_shape",
+  "textures": {
+    "pipe": "logicraft:block/request_pipe_core_powered"
+  }
+}

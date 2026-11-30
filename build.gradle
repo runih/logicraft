@@ -81,7 +81,7 @@ configurations {
 }
 
 dependencies {
-    // Optional Create integration (see src/main/java/net/okkara/logiflow/integration/create) —
+    // Optional Create integration (see src/main/java/net/okkara/logicraft/integration/create) —
     // gated at runtime behind ModList.isLoaded("create"), see the mods.toml template for the soft
     // dependency. No "-slim" classifier needed on NeoForge's Create build (unlike Forge's).
     implementation("com.simibubi.create:create-${minecraft_version}:${create_version}") { transitive = false }
@@ -89,14 +89,14 @@ dependencies {
     compileOnly("dev.engine-room.flywheel:flywheel-neoforge-api-${minecraft_version}:${flywheel_version}")
     runtimeOnly("dev.engine-room.flywheel:flywheel-neoforge-${minecraft_version}:${flywheel_version}")
 
-    // Optional JEI integration (see src/main/java/net/okkara/logiflow/integration/jei) — the rest of
+    // Optional JEI integration (see src/main/java/net/okkara/logicraft/integration/jei) — the rest of
     // the mod works without JEI present; the plugin only loads when JEI itself is.
     compileOnly("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
     compileOnly("mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}")
     runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}")
     runtimeOnly("maven.modrinth:mezzconfig:${mezzconfig_version}")
 
-    // Mekanism is only present in the dev runtime so LogiFlow can be tested alongside it.
+    // Mekanism is only present in the dev runtime so LogiCraft can be tested alongside it.
     runtimeOnly("mekanism:Mekanism:${mekanism_version}")
     runtimeOnly("mekanism:Mekanism:${mekanism_version}:generators")
     runtimeOnly("mekanism:Mekanism:${mekanism_version}:additions")

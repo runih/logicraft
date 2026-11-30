@@ -1,0 +1,13 @@
+{
+  "type": "logicraft:pipe_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "logicraft:routing_pipe" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:hopper" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:paper" }, "count": 1 }
+  ],
+  "result": {
+    "id": "logicraft:iron_request_pipe",
+    "count": 1
+  },
+  "rf_cost": 40
+}

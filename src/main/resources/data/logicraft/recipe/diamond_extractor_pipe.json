@@ -1,0 +1,9 @@
+{
+  "type": "logicraft:pipe_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "logicraft:gold_extractor_pipe" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:diamond" }, "count": 2 }
+  ],
+  "result": { "id": "logicraft:diamond_extractor_pipe", "count": 1 },
+  "rf_cost": 90
+}

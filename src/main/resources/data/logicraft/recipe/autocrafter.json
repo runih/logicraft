@@ -1,0 +1,13 @@
+{
+  "type": "logicraft:pipe_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "minecraft:crafting_table" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:dropper" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:iron_ingot" }, "count": 4 }
+  ],
+  "result": {
+    "id": "logicraft:autocrafter",
+    "count": 1
+  },
+  "rf_cost": 60
+}

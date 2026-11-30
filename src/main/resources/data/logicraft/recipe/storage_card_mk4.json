@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "C": {
+      "item": "minecraft:redstone_block"
+    },
+    "E": {
+      "item": "minecraft:emerald"
+    },
+    "M": {
+      "type": "logicraft:empty_storage_card",
+      "item": "logicraft:storage_card_mk3"
+    }
+  },
+  "pattern": [
+    "CEC",
+    "EME",
+    "CEC"
+  ],
+  "result": {
+    "id": "logicraft:storage_card_mk4",
+    "count": 1
+  }
+}

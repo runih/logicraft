@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "active=false": {
+      "model": "logicraft:block/power_converter"
+    },
+    "active=true": {
+      "model": "logicraft:block/power_converter_active"
+    }
+  }
+}

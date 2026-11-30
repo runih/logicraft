@@ -1,0 +1,49 @@
+package net.okkara.logicraft.logistics;
+
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.neoforged.neoforge.items.ItemStackHandler;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The filter items of a Mobile Chest, stored in the item's custom data. */
+public final class MobileChestFilters {
+
+    public static final int COUNT = 3;
+    /** The number of a filtered item the inventory is kept at. */
+    public static final int TARGET = 64;
+
+    private static final String TAG = "MobileFilters";
+
+    private MobileChestFilters() {
+    }
+
+    public static List<ItemStack> read(ItemStack chest, HolderLookup.Provider registries) {
+        List<ItemStack> filters = new ArrayList<>(COUNT);
+        CustomData data = chest.get(DataComponents.CUSTOM_DATA);
+        ItemStackHandler handler = new ItemStackHandler(COUNT);
+        if (data != null) {
+            CompoundTag tag = data.copyTag();
+            if (tag.contains(TAG)) {
+                handler.deserializeNBT(registries, tag.getCompound(TAG));
+            }
+        }
+        for (int i = 0; i < COUNT; i++) {
+            filters.add(handler.getStackInSlot(i).copy());
+        }
+        return filters;
+    }
+
+    public static void write(ItemStack chest, List<ItemStack> filters, HolderLookup.Provider registries) {
+        ItemStackHandler handler = new ItemStackHandler(COUNT);
+        for (int i = 0; i < COUNT && i < filters.size(); i++) {
+            handler.setStackInSlot(i, filters.get(i));
+        }
+        CompoundTag saved = handler.serializeNBT(registries);
+        chest.update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, data -> data.update(tag -> tag.put(TAG, saved)));
+    }
+}

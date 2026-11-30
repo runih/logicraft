@@ -1,0 +1,144 @@
+package net.okkara.logicraft.logistics;
+
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.okkara.logicraft.LogiCraftMod;
+import net.okkara.logicraft.item.MobileChestItem;
+import net.okkara.logicraft.menu.MobileChestMenu;
+
+import java.util.List;
+
+/**
+ * Keeps every filtered item at {@value MobileChestFilters#TARGET} in the player's inventory: the excess is
+ * stored in the Mobile Chest and a shortage is topped up from it.
+ */
+@EventBusSubscriber(modid = LogiCraftMod.MODID)
+public final class MobileChestFilterHandler {
+
+    private static final int INTERVAL = 10;
+
+    private MobileChestFilterHandler() {
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % INTERVAL != 0
+                || player.containerMenu != player.inventoryMenu) {
+            return;
+        }
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack chest = inventory.getItem(i);
+            if (chest.getItem() instanceof MobileChestItem) {
+                balance(player, chest);
+            }
+        }
+    }
+
+    private static void balance(ServerPlayer player, ItemStack chest) {
+        List<ItemStack> filters = MobileChestFilters.read(chest, player.level().registryAccess());
+        if (filters.stream().allMatch(ItemStack::isEmpty)) {
+            return;
+        }
+        SimpleContainer contents = new SimpleContainer(MobileChestMenu.SIZE);
+        chest.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(contents.getItems());
+        boolean changed = false;
+        for (ItemStack filter : filters) {
+            if (!filter.isEmpty()) {
+                changed |= balance(player.getInventory(), contents, filter);
+            }
+        }
+        if (changed) {
+            chest.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(contents.getItems()));
+        }
+    }
+
+    private static boolean balance(Inventory inventory, SimpleContainer contents, ItemStack filter) {
+        int held = count(inventory, filter);
+        if (held > MobileChestFilters.TARGET) {
+            int moved = Math.min(held - MobileChestFilters.TARGET, space(contents, filter));
+            if (moved > 0) {
+                contents.addItem(take(inventory, filter, moved));
+                return true;
+            }
+        } else if (held < MobileChestFilters.TARGET) {
+            int moved = Math.min(Math.min(MobileChestFilters.TARGET - held, count(contents, filter)), space(inventory, filter));
+            if (moved > 0) {
+                inventory.add(takeFromContents(contents, filter, moved));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static int count(Container container, ItemStack filter) {
+        int total = 0;
+        for (int i = 0; i < slots(container); i++) {
+            ItemStack stack = container.getItem(i);
+            if (ItemStack.isSameItemSameComponents(stack, filter)) {
+                total += stack.getCount();
+            }
+        }
+        return total;
+    }
+
+    private static int space(Container container, ItemStack filter) {
+        int max = filter.getMaxStackSize();
+        int free = 0;
+        for (int i = 0; i < slots(container); i++) {
+            ItemStack stack = container.getItem(i);
+            if (stack.isEmpty()) {
+                free += max;
+            } else if (ItemStack.isSameItemSameComponents(stack, filter)) {
+                free += max - stack.getCount();
+            }
+        }
+        return free;
+    }
+
+    /** Only the 36 main slots take part, never armour or offhand. */
+    private static int slots(Container container) {
+        return container instanceof Inventory ? Inventory.INVENTORY_SIZE : container.getContainerSize();
+    }
+
+    /** Takes from the main inventory first and from the hotbar last. */
+    private static ItemStack take(Inventory inventory, ItemStack filter, int amount) {
+        ItemStack taken = filter.copyWithCount(0);
+        for (int i = Inventory.INVENTORY_SIZE - 1; i >= 0 && taken.getCount() < amount; i--) {
+            ItemStack stack = inventory.getItem(i);
+            if (ItemStack.isSameItemSameComponents(stack, filter)) {
+                int part = Math.min(stack.getCount(), amount - taken.getCount());
+                stack.shrink(part);
+                taken.grow(part);
+                if (stack.isEmpty()) {
+                    inventory.setItem(i, ItemStack.EMPTY);
+                }
+            }
+        }
+        return taken;
+    }
+
+    private static ItemStack takeFromContents(SimpleContainer contents, ItemStack filter, int amount) {
+        ItemStack taken = filter.copyWithCount(0);
+        for (int i = 0; i < contents.getContainerSize() && taken.getCount() < amount; i++) {
+            ItemStack stack = contents.getItem(i);
+            if (ItemStack.isSameItemSameComponents(stack, filter)) {
+                int part = Math.min(stack.getCount(), amount - taken.getCount());
+                stack.shrink(part);
+                taken.grow(part);
+                if (stack.isEmpty()) {
+                    contents.setItem(i, ItemStack.EMPTY);
+                }
+            }
+        }
+        return taken;
+    }
+}

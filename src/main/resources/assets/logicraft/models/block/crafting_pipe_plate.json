@@ -1,0 +1,6 @@
+{
+  "parent": "logicraft:block/pipe_plate_shape",
+  "textures": {
+    "plate": "logicraft:block/crafting_pipe_plate"
+  }
+}

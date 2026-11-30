@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "logicraft:block/power_controller_casing",
+    "particle": "logicraft:block/power_controller_casing"
+  }
+}

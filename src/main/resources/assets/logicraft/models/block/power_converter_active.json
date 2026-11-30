@@ -1,0 +1,10 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "particle": "logicraft:block/power_converter_side_active",
+    "bottom": "logicraft:block/power_converter_bottom",
+    "side": "logicraft:block/power_converter_side_active",
+    "top": "logicraft:block/power_converter_top_active"
+  },
+  "render_type": "minecraft:translucent"
+}

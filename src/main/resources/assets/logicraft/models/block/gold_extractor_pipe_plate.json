@@ -1,0 +1,1 @@
+{ "parent": "logicraft:block/pipe_plate_shape", "textures": { "plate": "logicraft:block/gold_extractor_pipe_plate" } }

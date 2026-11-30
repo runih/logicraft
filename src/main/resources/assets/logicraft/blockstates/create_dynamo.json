@@ -1,0 +1,1538 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_off"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_on"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "1"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_1"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "2"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_2"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "3"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_3"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "4"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_4"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "5"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_5"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "6"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_6"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "7"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_7"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "8"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_8"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "9"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_9"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "10"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_10"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "11"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_11"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "12"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_12"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "13"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_13"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "14"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_14"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "15"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_15"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "16"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_16"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "17"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_17"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "18"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_18"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "19"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_19"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "20"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_20"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "21"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_21"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "22"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_22"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "23"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_23"
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "charge": "24"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_24"
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_off",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "1"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "2"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "3"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "4"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "5"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_5",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "6"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_6",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "7"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_7",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "8"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_8",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "9"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_9",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "10"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_10",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "11"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_11",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "12"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_12",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "13"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_13",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "14"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_14",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "15"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_15",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "16"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_16",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "17"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_17",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "18"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_18",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "19"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_19",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "20"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_20",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "21"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_21",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "22"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_22",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "23"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_23",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "charge": "24"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_24",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_off",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "1"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "2"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "3"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "4"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "5"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_5",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "6"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_6",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "7"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_7",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "8"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_8",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "9"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_9",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "10"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_10",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "11"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_11",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "12"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_12",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "13"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_13",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "14"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_14",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "15"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_15",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "16"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_16",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "17"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_17",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "18"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_18",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "19"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_19",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "20"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_20",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "21"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_21",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "22"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_22",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "23"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_23",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "charge": "24"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_24",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_off",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "1"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "2"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "3"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "4"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_4",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "5"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_5",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "6"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_6",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "7"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_7",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "8"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_8",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "9"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_9",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "10"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_10",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "11"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_11",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "12"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_12",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "13"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_13",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "14"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_14",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "15"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_15",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "16"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_16",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "17"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_17",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "18"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_18",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "19"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_19",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "20"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_20",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "21"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_21",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "22"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_22",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "23"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_23",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "charge": "24"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_24",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_off",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_on",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "1"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_1",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "2"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_2",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "3"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_3",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "4"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_4",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "5"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_5",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "6"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_6",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "7"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_7",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "8"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_8",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "9"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_9",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "10"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_10",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "11"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_11",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "12"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_12",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "13"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_13",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "14"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_14",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "15"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_15",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "16"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_16",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "17"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_17",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "18"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_18",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "19"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_19",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "20"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_20",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "21"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_21",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "22"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_22",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "23"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_23",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "charge": "24"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_24",
+        "x": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "lit": "false"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_off",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "lit": "true"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_on",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "1"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_1",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "2"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_2",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "3"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_3",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "4"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_4",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "5"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_5",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "6"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_6",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "7"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_7",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "8"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_8",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "9"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_9",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "10"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_10",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "11"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_11",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "12"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_12",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "13"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_13",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "14"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_14",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "15"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_15",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "16"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_16",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "17"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_17",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "18"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_18",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "19"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_19",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "20"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_20",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "21"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_21",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "22"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_22",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "23"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_23",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "charge": "24"
+      },
+      "apply": {
+        "model": "logicraft:block/create_dynamo_fill_24",
+        "x": 90
+      }
+    }
+  ]
+}

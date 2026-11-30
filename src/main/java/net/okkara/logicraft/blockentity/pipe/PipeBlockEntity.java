@@ -1,0 +1,661 @@
+package net.okkara.logicraft.blockentity.pipe;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.okkara.logicraft.item.FacadeItem;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.Containers;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.world.item.ItemStack;
+import net.okkara.logicraft.block.pipe.ConnectionPipeBlock;
+import net.okkara.logicraft.block.pipe.PipeBlock;
+import net.okkara.logicraft.blockentity.NetworkCraftable;
+import net.okkara.logicraft.logistics.LogisticsNetwork;
+import net.okkara.logicraft.logistics.LogisticsNetworkManager;
+import net.okkara.logicraft.logistics.RouteEntry;
+import net.okkara.logicraft.menu.PipeInfoCapableMenu;
+import net.okkara.logicraft.registry.ModItems;
+import net.okkara.logicraft.network.PipeInfoPacket;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/** Shared base for every pipe block entity: tracks which single side (if any) has an attached inventory. */
+public abstract class PipeBlockEntity extends BlockEntity {
+
+    /** Priority wraps within [0, PRIORITY_RANGE) — higher is preferred wherever multiple same-type pipes compete. */
+    public static final int PRIORITY_RANGE = 10;
+
+    private static final int INFO_SNAPSHOT_INTERVAL_TICKS = 10;
+
+    @Nullable
+    protected Direction inventorySide;
+    /**
+     * Whether {@link #inventorySide}'s neighbor is inset (a chest, a hopper, ...), so the client
+     * knows to draw the gap-bridging socket connector instead of the flush one. Synced as a plain
+     * field rather than a blockstate property — see {@link net.okkara.logicraft.block.pipe.PipeBlock#SOCKET}.
+     * {@code protected} so {@link SupplyPipeBlockEntity}'s own multi-side override can set it too
+     * (purely for facade rendering — its real attachment side set is {@code inventorySides}).
+     */
+    protected boolean socketExtended;
+    /**
+     * 0 = not attached to an inventory, 1 = attached but the network has no power, 2 = attached and
+     * powered — see {@link #updateConnectionStatus()}. Synced as a plain field rather than a
+     * blockstate property, for the same reason as {@link #socketExtended}.
+     */
+    protected int connectionStatus;
+    private int priority;
+    private int itemsRouted;
+    private int infoSnapshotCooldown;
+    protected boolean powerUpgraded;
+    @Nullable
+    private final Map<UUID, PowerLine> powerLines = new LinkedHashMap<>();
+    /** Converters (with a paired Power module in reach) whose conductive pipes this one belongs to, route or not. */
+    private final Set<UUID> powerReach = new HashSet<>();
+    /** Sides with a Pipe Plug on them (bit per Direction data value): no link is made across a plugged side. */
+    private int plugMask;
+    /** The block each side's facade imitates (index = Direction data value), or null for no facade. */
+    private final BlockState[] facades = new BlockState[6];
+
+    /** Hopper-sized stock of ingredients for a crafter this pipe feeds, so several crafts' worth can be requested up front. */
+    private final ItemStackHandler craftBuffer = new ItemStackHandler(5) {
+        @Override
+        protected void onContentsChanged(int slot) {
+            setChanged();
+        }
+    };
+
+    protected PipeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
+    }
+
+    /** Higher values are preferred wherever multiple pipes of the same type compete for the same job — see {@link #adjustPriority}. */
+    public int priority() {
+        return priority;
+    }
+
+    /** Advances priority by one, wrapping back to 0 past {@link #PRIORITY_RANGE} — 1, and returns the new value. */
+    public int cyclePriority() {
+        return adjustPriority(1);
+    }
+
+    /**
+     * Shifts priority by {@code delta} (positive or negative), wrapping within [0, {@link
+     * #PRIORITY_RANGE}) rather than clamping — so a GUI's "-" button past 0 lands on {@code
+     * PRIORITY_RANGE - 1} instead of sticking, same as "+" wrapping past the top back to 0.
+     */
+    public int adjustPriority(int delta) {
+        priority = Math.floorMod(priority + delta, PRIORITY_RANGE);
+        setChanged();
+        return priority;
+    }
+
+    /** How many items have visibly travelled through this pipe in total — a learning/debugging stat, shown in its GUI. */
+    public int itemsRouted() {
+        return itemsRouted;
+    }
+
+    /** Called by {@link net.okkara.logicraft.logistics.PipeItemTransit} whenever a transit passes through this pipe. */
+    public void recordItemsRouted(int count) {
+        itemsRouted += count;
+        setChanged();
+    }
+
+    /** Whether this pipe currently relays RF from a Power Converter — Modular and Connection always do, Routing only once upgraded. */
+    public boolean isPowerConductor() {
+        return powerUpgraded;
+    }
+
+    public boolean isPowerUpgraded() {
+        return powerUpgraded;
+    }
+
+    public void setPowerUpgraded(boolean upgraded) {
+        if (powerUpgraded == upgraded) {
+            return;
+        }
+        powerUpgraded = upgraded;
+        setChanged();
+        syncToClients();
+    }
+
+    /**
+     * One converter's conduit through this pipe: its colour index, the side its power arrives from
+     * (-1 if none), the sides it leaves through and the subset of those that RF is actually moving
+     * out of right now (bit per Direction data value). A pipe only carries a line for a converter that actually has a paired
+     * Power module somewhere downstream.
+     */
+    public record PowerLine(int color, int from, int outArms, int flowArms) {
+        /** Whether RF is moving through this pipe right now (on any of the arms this line leaves through). */
+        public boolean flowing() {
+            return flowArms != 0;
+        }
+    }
+
+    /** The conduits to draw in this pipe, one per converter, in a stable order so each keeps its lane. */
+    public List<PowerLine> powerLines() {
+        List<PowerLine> lines = new ArrayList<>(powerLines.values());
+        lines.sort(Comparator.comparingInt(PowerLine::color));
+        return lines;
+    }
+
+    public boolean isPlugged(Direction dir) {
+        return (plugMask & (1 << dir.get3DDataValue())) != 0;
+    }
+
+    public int plugMask() {
+        return plugMask;
+    }
+
+    /** Only flips the flag and syncs it — the caller re-links the pipe afterwards (see {@code PipeBlock#refreshLinks}). */
+    public void setPlugged(Direction dir, boolean plugged) {
+        int bit = 1 << dir.get3DDataValue();
+        int updated = plugged ? plugMask | bit : plugMask & ~bit;
+        if (updated != plugMask) {
+            plugMask = updated;
+            setChanged();
+            syncToClients();
+        }
+    }
+
+    /** Drops one Pipe Plug item per plugged side when the pipe is broken. */
+    public void dropPlugs(Level level, BlockPos pos) {
+        for (Direction dir : Direction.values()) {
+            if (isPlugged(dir)) {
+                Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, new ItemStack(ModItems.PIPE_PLUG.get()));
+            }
+        }
+    }
+
+    @Nullable
+    public BlockState facade(Direction dir) {
+        return facades[dir.get3DDataValue()];
+    }
+
+    public boolean hasFacades() {
+        for (BlockState facade : facades) {
+            if (facade != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void setFacade(Direction dir, @Nullable BlockState state) {
+        if (facades[dir.get3DDataValue()] != state) {
+            facades[dir.get3DDataValue()] = state;
+            setChanged();
+            syncToClients();
+        }
+    }
+
+    /** Drops one facade item per covered side when the pipe is broken. */
+    public void dropFacades(Level level, BlockPos pos) {
+        for (BlockState facade : facades) {
+            if (facade != null) {
+                Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, FacadeItem.of(facade.getBlock(), 1));
+            }
+        }
+    }
+
+    /** Consecutive crafting passes with nothing to build; transient. */
+    private int idleCraftPasses;
+
+    /** Counts one more idle pass and returns how many in a row there have been; {@code false} resets it. */
+    public int noteCraftIdle(boolean idle) {
+        idleCraftPasses = idle ? idleCraftPasses + 1 : 0;
+        return idleCraftPasses;
+    }
+
+    public ItemStackHandler craftBuffer() {
+        return craftBuffer;
+    }
+
+    /** {@code crafter}'s own handler followed by {@link #craftBuffer}; hidden from supply scans unless {@code visible}. */
+    protected IItemHandler withCraftBuffer(@Nullable IItemHandler crafter, boolean visible) {
+        return crafter == null ? null : new CraftingIngredientView(crafter, craftBuffer, visible);
+    }
+
+    /** What this pipe pulls ingredients into for {@code craftable}: its input handler plus the buffer when it uses one. */
+    public IItemHandler ingredientSink(NetworkCraftable craftable) {
+        return craftable.usesPipeBuffer() ? withCraftBuffer(craftable.ingredientInputHandler(), true) : craftable.ingredientInputHandler();
+    }
+
+    public void dropCraftBuffer(Level level, BlockPos pos) {
+        for (int i = 0; i < craftBuffer.getSlots(); i++) {
+            Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, craftBuffer.getStackInSlot(i));
+        }
+    }
+
+    /** Called by the owning Power Converter; only syncs when something actually changed. */
+    public void setPowerLine(UUID link, PowerLine line) {
+        if (!line.equals(powerLines.put(link, line))) {
+            syncToClients();
+        }
+    }
+
+    public boolean isPowerReached() {
+        return !powerReach.isEmpty();
+    }
+
+    public void setPowerReached(UUID link, boolean reached) {
+        if (reached ? powerReach.add(link) : powerReach.remove(link)) {
+            syncToClients();
+        }
+    }
+
+    public void removePowerLine(UUID link) {
+        if (powerLines.remove(link) != null) {
+            syncToClients();
+        }
+    }
+
+    protected void syncToClients() {
+        if (level != null && !level.isClientSide) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** Drops whatever this pipe physically holds (modules, upgrades) when its block is broken. */
+    public void dropContents(Level level, BlockPos pos) {
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        tag.putInt("Priority", priority);
+        tag.putInt("ItemsRouted", itemsRouted);
+        tag.putBoolean("PowerUpgraded", powerUpgraded);
+        tag.putInt("Plugs", plugMask);
+        CompoundTag facadeTag = new CompoundTag();
+        for (Direction dir : Direction.values()) {
+            BlockState facade = facades[dir.get3DDataValue()];
+            if (facade != null) {
+                facadeTag.putString(dir.getSerializedName(), BuiltInRegistries.BLOCK.getKey(facade.getBlock()).toString());
+            }
+        }
+        tag.put("Facades", facadeTag);
+        if (inventorySide != null) {
+            tag.putString("InventorySide", inventorySide.getSerializedName());
+        }
+        tag.putBoolean("SocketExtended", socketExtended);
+        tag.putInt("ConnectionStatus", connectionStatus);
+        tag.put("CraftBuffer", craftBuffer.serializeNBT(registries));
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        priority = tag.getInt("Priority");
+        itemsRouted = tag.getInt("ItemsRouted");
+        powerUpgraded = tag.getBoolean("PowerUpgraded");
+        plugMask = tag.getInt("Plugs");
+        CompoundTag facadeTag = tag.getCompound("Facades");
+        for (Direction dir : Direction.values()) {
+            BlockState facade = null;
+            ResourceLocation id = ResourceLocation.tryParse(facadeTag.getString(dir.getSerializedName()));
+            if (id != null && facadeTag.contains(dir.getSerializedName())) {
+                facade = BuiltInRegistries.BLOCK.getOptional(id).map(Block::defaultBlockState).filter(FacadeItem::isAllowed).orElse(null);
+            }
+            facades[dir.get3DDataValue()] = facade;
+        }
+        inventorySide = tag.contains("InventorySide") ? Direction.byName(tag.getString("InventorySide")) : null;
+        socketExtended = tag.getBoolean("SocketExtended");
+        connectionStatus = tag.getInt("ConnectionStatus");
+        if (tag.contains("CraftBuffer")) {
+            craftBuffer.deserializeNBT(registries, tag.getCompound("CraftBuffer"));
+        }
+        if (tag.contains("PowerReach")) {
+            powerReach.clear();
+            for (Tag entry : tag.getList("PowerReach", Tag.TAG_INT_ARRAY)) {
+                powerReach.add(NbtUtils.loadUUID(entry));
+            }
+        }
+        if (tag.contains("PowerLines")) {
+            powerLines.clear();
+            ListTag list = tag.getList("PowerLines", Tag.TAG_COMPOUND);
+            for (int i = 0; i < list.size(); i++) {
+                CompoundTag entry = list.getCompound(i);
+                powerLines.put(entry.getUUID("Link"),
+                        new PowerLine(entry.getInt("Color"), entry.getInt("From"), entry.getInt("Out"), entry.getInt("Flow")));
+            }
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = saveWithoutMetadata(registries);
+        ListTag lines = new ListTag();
+        powerLines.forEach((link, line) -> {
+            CompoundTag entry = new CompoundTag();
+            entry.putUUID("Link", link);
+            entry.putInt("Color", line.color());
+            entry.putInt("From", line.from());
+            entry.putInt("Out", line.outArms());
+            entry.putInt("Flow", line.flowArms());
+            lines.add(entry);
+        });
+        tag.put("PowerLines", lines);
+        ListTag reach = new ListTag();
+        powerReach.forEach(link -> reach.add(NbtUtils.createUUID(link)));
+        tag.put("PowerReach", reach);
+        return tag;
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    /**
+     * Pushes a fresh {priority, pass-through count, routing table} snapshot to any player whose
+     * open menu is a {@link PipeInfoCapableMenu} pointed at this pipe — called once per tick from
+     * every "smart" pipe type's own {@code tick()} (not from a bare Connection pipe, which has no
+     * GUI to feed). Throttled the same way {@code WithdrawPipeBlockEntity} throttles its own
+     * network-inventory snapshot, for the same reason: nobody needs this more than a few times a
+     * second, and computing the routing table isn't free.
+     */
+    protected void tickInfoSnapshot(ServerLevel serverLevel) {
+        if (--infoSnapshotCooldown > 0) {
+            return;
+        }
+        infoSnapshotCooldown = INFO_SNAPSHOT_INTERVAL_TICKS;
+        boolean anyViewing = false;
+        for (ServerPlayer player : serverLevel.players()) {
+            if (player.containerMenu instanceof PipeInfoCapableMenu menu && worldPosition.equals(menu.pipePos())) {
+                anyViewing = true;
+                break;
+            }
+        }
+        if (!anyViewing) {
+            return;
+        }
+        LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
+        List<RouteEntry> table = network == null ? List.of() : network.routingTableFrom(worldPosition);
+        for (ServerPlayer player : serverLevel.players()) {
+            if (player.containerMenu instanceof PipeInfoCapableMenu menu && worldPosition.equals(menu.pipePos())) {
+                PacketDistributor.sendToPlayer(player, new PipeInfoPacket(worldPosition, priority, itemsRouted, table));
+            }
+        }
+    }
+
+    @Nullable
+    public Direction inventorySide() {
+        return inventorySide;
+    }
+
+    /** @see #socketExtended */
+    public boolean socketExtended() {
+        return socketExtended;
+    }
+
+    /** @see #connectionStatus */
+    public int connectionStatus() {
+        return connectionStatus;
+    }
+
+    /** The inventory this pipe is attached to, if any. */
+    @Nullable
+    public IItemHandler currentInventory() {
+        if (level == null || inventorySide == null) {
+            return null;
+        }
+        return level.getCapability(Capabilities.ItemHandler.BLOCK, worldPosition.relative(inventorySide), inventorySide.getOpposite());
+    }
+
+    /**
+     * What an outside block sees when it tries to insert into this pipe from {@code side}, or
+     * {@code null} for a pipe type that never takes items from outside. Anything from the side the
+     * pipe's own inventory is attached on is never routed back into that inventory.
+     */
+    @Nullable
+    public IItemHandler intakeHandler(@Nullable Direction side) {
+        if (!(getBlockState().getBlock() instanceof PipeBlock pipeBlock) || !pipeBlock.supportsInventoryAttachment()
+                || (side != null && isPlugged(side))) {
+            return null;
+        }
+        return new PipeIntakeHandler(this, side != null && side == inventorySide);
+    }
+
+    /**
+     * Every direction this pipe currently has an inventory attached on — one at most for every
+     * pipe type except {@code SupplyPipeBlockEntity} (overridden there), which can attach on all
+     * six at once. Lets a caller that needs the real neighbor position, not just {@link
+     * #currentInventory()}'s already-merged handler, enumerate them generically — e.g. {@link
+     * LogisticsNetwork#storageStats} scanning every attached inventory in the network without
+     * double-counting one a Supply pipe touches on several sides.
+     */
+    public List<Direction> attachedInventorySides() {
+        return inventorySide == null ? List.of() : List.of(inventorySide);
+    }
+
+    /**
+     * Re-registers this pipe into the (derived, never-persisted) network graph if it's fallen out
+     * of it — the only way that happens short of the pipe actually being removed is a fresh
+     * {@link LogisticsNetworkManager} starting empty after a world/chunk reload, since nothing
+     * re-fires the placement event for blocks that were already sitting in the world. Call once per
+     * tick from every concrete pipe type so the network self-heals instead of staying empty forever.
+     */
+    protected void ensureNetworkMembership() {
+        if (level instanceof ServerLevel serverLevel
+                && LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition) == null) {
+            LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
+        }
+        updateLinkPowered();
+    }
+
+    /** Keeps {@link ConnectionPipeBlock#LINK_POWERED} in sync with the network's power, checked twice a second. */
+    private void updateLinkPowered() {
+        if (!(level instanceof ServerLevel serverLevel) || (level.getGameTime() + worldPosition.hashCode()) % 10 != 0) {
+            return;
+        }
+        BlockState state = getBlockState();
+        if (!state.hasProperty(ConnectionPipeBlock.LINK_POWERED)) {
+            return;
+        }
+        LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
+        boolean powered = network != null && network.hasPowerAt(worldPosition);
+        if (state.getValue(ConnectionPipeBlock.LINK_POWERED) != powered) {
+            level.setBlockAndUpdate(worldPosition, state.setValue(ConnectionPipeBlock.LINK_POWERED, powered));
+        }
+    }
+
+    /** Re-picks the attachment side if the current one is no longer valid, preferring to keep a still-valid one. */
+    public void recomputeInventoryAttachment() {
+        if (level == null || !(getBlockState().getBlock() instanceof PipeBlock pipeBlock) || !pipeBlock.supportsInventoryAttachment()) {
+            return;
+        }
+        boolean inventoryChanged = false;
+        if (inventorySide == null || !hasInventory(inventorySide)) {
+            Direction found = null;
+            for (Direction dir : Direction.values()) {
+                if (hasInventory(dir)) {
+                    found = dir;
+                    break;
+                }
+            }
+            inventoryChanged = found != inventorySide;
+            inventorySide = found;
+        }
+
+        boolean extended = inventorySide != null && PipeBlock.neighborIsInset(level, worldPosition.relative(inventorySide), inventorySide.getOpposite());
+        if (inventoryChanged || extended != socketExtended) {
+            socketExtended = extended;
+            setChanged();
+            syncToClients();
+        }
+        if (inventoryChanged && level instanceof ServerLevel serverLevel) {
+            LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
+        }
+    }
+
+    /**
+     * Updates {@link #connectionStatus} (0 = not attached to an inventory, 1 = attached but the
+     * network has no power, 2 = attached and powered) from current network state. Used by
+     * Request/Supply/Withdraw/Crafting/Extractor/Basic/Modular pipes — not Connection/Routing
+     * pipes, which have no inventory attachment to be "disconnected" from.
+     */
+    protected void updateConnectionStatus() {
+        if (level == null) {
+            return;
+        }
+        int status;
+        if (deliveryInventory() == null) {
+            status = 0;
+        } else {
+            LogisticsNetwork network = level instanceof ServerLevel serverLevel
+                    ? LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition)
+                    : null;
+            status = (network != null && network.hasPowerAt(worldPosition)) ? 2 : 1;
+        }
+
+        if (status != connectionStatus) {
+            connectionStatus = status;
+            setChanged();
+            syncToClients();
+        }
+    }
+
+    /**
+     * Pushes {@code value} onto one leaf-specific "lit" blockstate boolean, only touching the
+     * block if it actually changed. Light emission ({@code BlockBehaviour.Properties#lightLevel})
+     * can only ever read blockstate, never a block entity field directly, so a single cheap boolean
+     * is kept in blockstate for that purpose alone — everything else about {@link #connectionStatus}
+     * (the socket facade, the per-arm link-diode on/off model) is block-entity-driven only, via
+     * {@link net.okkara.logicraft.client.PowerConduitRenderer}.
+     */
+    protected void syncLitProperty(BooleanProperty property, boolean value) {
+        if (level == null) {
+            return;
+        }
+        BlockState state = getBlockState();
+        if (state.hasProperty(property) && state.getValue(property) != value) {
+            level.setBlockAndUpdate(worldPosition, state.setValue(property, value));
+        }
+    }
+
+    /**
+     * Whether this pipe currently offers itself as a network request destination — true
+     * unconditionally for a dedicated {@code RequestPipeBlockEntity}, and for a Modular Pipe only
+     * while it holds a Request or Polymorph module. Drives {@link
+     * net.okkara.logicraft.logistics.LogisticsNetworkManager#onPipeAdded} registration generically,
+     * so the network doesn't need an {@code instanceof} check per concrete pipe type.
+     */
+    public boolean actsAsRequestEndpoint() {
+        return false;
+    }
+
+    /** @see #actsAsRequestEndpoint() */
+    public boolean actsAsSupplyEndpoint() {
+        return false;
+    }
+
+    /** @see #actsAsRequestEndpoint() */
+    public boolean actsAsBasicEndpoint() {
+        return false;
+    }
+
+    /**
+     * Whether this Basic endpoint is the specific, configured destination for {@code stack} —
+     * checked before any catch-all. False for every pipe type with no per-item configuration.
+     */
+    public boolean isBasicDestinationFor(ItemStack stack) {
+        return false;
+    }
+
+    /** Whether this Basic endpoint takes anything no Request pipe and no specific Basic destination claims. */
+    public boolean isBasicCatchAll() {
+        return actsAsBasicEndpoint();
+    }
+
+    /**
+     * Where items routed to this pipe get inserted. Same as {@link #currentInventory()} except for
+     * a pipe that has somewhere else for them to go when nothing is attached (the Basic pipe drops
+     * them into the world instead).
+     */
+    @Nullable
+    public IItemHandler deliveryInventory() {
+        return currentInventory();
+    }
+
+    /**
+     * True when items delivered here should keep flowing out of an open end of the pipe and drop
+     * there, rather than being inserted into an inventory.
+     */
+    public boolean dropsDeliveriesIntoWorld() {
+        return false;
+    }
+
+    /**
+     * How many more of {@code template}'s item this pipe currently wants, or 0/negative if it
+     * isn't acting as a request destination for it at all. Default is 0 for every pipe type that
+     * never requests anything; {@code RequestPipeBlockEntity} and a Modular Pipe holding a Request
+     * or Polymorph module override this so {@link
+     * net.okkara.logicraft.blockentity.pipe.PipeTransferLogic#findDestination} can check any
+     * request-capable pipe generically instead of needing to know its concrete class.
+     */
+    public int deficitFor(ItemStack template, LogisticsNetwork network) {
+        return 0;
+    }
+
+    /**
+     * How much of {@code template} this pipe wants pushed to it by an Extractor (or any other push
+     * source). Defaults to {@link #deficitFor}; Request pipes and modules override it to 0, since
+     * they only fetch from suppliers themselves and never accept pushed items.
+     */
+    public int pushDeficitFor(ItemStack template, LogisticsNetwork network) {
+        return deficitFor(template, network);
+    }
+
+    /**
+     * The {@link net.okkara.logicraft.blockentity.NetworkCraftable} this pipe is driving, if any —
+     * {@code null} for every pipe type that doesn't attach to one. Lets {@link
+     * LogisticsNetwork#aggregatedInventory()} list what every crafting-capable pipe in the network
+     * is set up to produce generically, the same way {@link #deficitFor} already lets {@link
+     * PipeTransferLogic#findDestination} check any request-capable pipe without an {@code
+     * instanceof} per concrete type.
+     */
+    @Nullable
+    public NetworkCraftable networkCraftable() {
+        return null;
+    }
+
+    /** Whether the neighbor on {@code dir} exposes an item handler capability — never another pipe. */
+    protected boolean hasInventory(Direction dir) {
+        if (level == null) {
+            return false;
+        }
+        BlockPos neighborPos = worldPosition.relative(dir);
+        if (isPlugged(dir) || level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
+            return false;
+        }
+        return level.getCapability(Capabilities.ItemHandler.BLOCK, neighborPos, dir.getOpposite()) != null;
+    }
+}

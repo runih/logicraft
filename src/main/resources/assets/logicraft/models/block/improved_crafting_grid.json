@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "logicraft:block/improved_crafting_grid_top",
+    "bottom": "logicraft:block/improved_crafting_grid_bottom",
+    "side": "logicraft:block/improved_crafting_grid_side",
+    "particle": "logicraft:block/improved_crafting_grid_side"
+  }
+}

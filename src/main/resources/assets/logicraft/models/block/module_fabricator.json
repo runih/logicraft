@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "logicraft:block/request_pipe_plate",
+    "particle": "logicraft:block/request_pipe_plate"
+  }
+}

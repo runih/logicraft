@@ -1,6 +1,0 @@
-{
-  "parent": "logiflow:block/pipe_core_shape",
-  "textures": {
-    "pipe": "logiflow:block/supply_pipe_core_unpowered"
-  }
-}

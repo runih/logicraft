@@ -1,0 +1,318 @@
+{
+  "multipart": [
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_cap"
+      },
+      "when": {
+        "OR": [
+          {
+            "north": "false",
+            "south": "true"
+          },
+          {
+            "north": "false",
+            "east": "false",
+            "south": "false",
+            "west": "false",
+            "up": "false",
+            "down": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_cap",
+        "y": 90
+      },
+      "when": {
+        "OR": [
+          {
+            "east": "false",
+            "west": "true"
+          },
+          {
+            "north": "false",
+            "east": "false",
+            "south": "false",
+            "west": "false",
+            "up": "false",
+            "down": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_cap",
+        "y": 180
+      },
+      "when": {
+        "OR": [
+          {
+            "south": "false",
+            "north": "true"
+          },
+          {
+            "north": "false",
+            "east": "false",
+            "south": "false",
+            "west": "false",
+            "up": "false",
+            "down": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_cap",
+        "y": 270
+      },
+      "when": {
+        "OR": [
+          {
+            "west": "false",
+            "east": "true"
+          },
+          {
+            "north": "false",
+            "east": "false",
+            "south": "false",
+            "west": "false",
+            "up": "false",
+            "down": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_cap",
+        "x": 270
+      },
+      "when": {
+        "OR": [
+          {
+            "up": "false",
+            "down": "true"
+          },
+          {
+            "north": "false",
+            "east": "false",
+            "south": "false",
+            "west": "false",
+            "up": "false",
+            "down": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_cap",
+        "x": 90
+      },
+      "when": {
+        "OR": [
+          {
+            "down": "false",
+            "up": "true"
+          },
+          {
+            "north": "false",
+            "east": "false",
+            "south": "false",
+            "west": "false",
+            "up": "false",
+            "down": "false"
+          }
+        ]
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_arm"
+      },
+      "when": {
+        "north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_arm",
+        "y": 90
+      },
+      "when": {
+        "east": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_arm",
+        "y": 180
+      },
+      "when": {
+        "south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_arm",
+        "y": 270
+      },
+      "when": {
+        "west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_arm",
+        "x": 270
+      },
+      "when": {
+        "up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_arm",
+        "x": 90
+      },
+      "when": {
+        "down": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_link_diode_on"
+      },
+      "when": {
+        "north": "true",
+        "link_powered": "true",
+        "fn_north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_link_diode_off"
+      },
+      "when": {
+        "north": "true",
+        "link_powered": "false",
+        "fn_north": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_link_diode_on",
+        "y": 90
+      },
+      "when": {
+        "east": "true",
+        "link_powered": "true",
+        "fn_east": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_link_diode_off",
+        "y": 90
+      },
+      "when": {
+        "east": "true",
+        "link_powered": "false",
+        "fn_east": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_link_diode_on",
+        "y": 180
+      },
+      "when": {
+        "south": "true",
+        "link_powered": "true",
+        "fn_south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_link_diode_off",
+        "y": 180
+      },
+      "when": {
+        "south": "true",
+        "link_powered": "false",
+        "fn_south": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_link_diode_on",
+        "y": 270
+      },
+      "when": {
+        "west": "true",
+        "link_powered": "true",
+        "fn_west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_link_diode_off",
+        "y": 270
+      },
+      "when": {
+        "west": "true",
+        "link_powered": "false",
+        "fn_west": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_link_diode_on",
+        "x": 270
+      },
+      "when": {
+        "up": "true",
+        "link_powered": "true",
+        "fn_up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_link_diode_off",
+        "x": 270
+      },
+      "when": {
+        "up": "true",
+        "link_powered": "false",
+        "fn_up": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_link_diode_on",
+        "x": 90
+      },
+      "when": {
+        "down": "true",
+        "link_powered": "true",
+        "fn_down": "true"
+      }
+    },
+    {
+      "apply": {
+        "model": "logicraft:block/connection_pipe_link_diode_off",
+        "x": 90
+      },
+      "when": {
+        "down": "true",
+        "link_powered": "false",
+        "fn_down": "true"
+      }
+    }
+  ]
+}

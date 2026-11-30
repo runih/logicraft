@@ -1,0 +1,6 @@
+{
+  "parent": "logicraft:block/pipe_cap_shape",
+  "textures": {
+    "pipe": "logicraft:block/supply_pipe"
+  }
+}

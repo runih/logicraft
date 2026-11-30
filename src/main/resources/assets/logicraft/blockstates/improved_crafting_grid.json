@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "linked=false": {
+      "model": "logicraft:block/improved_crafting_grid"
+    },
+    "linked=true": {
+      "model": "logicraft:block/improved_crafting_grid_linked"
+    }
+  }
+}
