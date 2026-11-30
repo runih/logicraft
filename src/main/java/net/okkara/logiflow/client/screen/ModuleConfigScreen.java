@@ -107,6 +107,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             case REQUEST -> "gui.logiflow.request_pipe.drops_to_world";
             case EXTRACTOR -> "gui.logiflow.extractor_pipe.blacklist";
             case POLYMORPH -> "gui.logiflow.polymorph.allow_last";
+            case SORTER -> "gui.logiflow.sorter.exact";
             default -> "gui.logiflow.basic_pipe.default";
         });
     }
@@ -116,6 +117,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             case REQUEST -> "gui.logiflow.request_pipe.drops_to_world_tooltip";
             case EXTRACTOR -> "gui.logiflow.extractor_pipe.blacklist_tooltip";
             case POLYMORPH -> "gui.logiflow.polymorph.allow_last_tooltip";
+            case SORTER -> "gui.logiflow.sorter.exact_tooltip";
             default -> "gui.logiflow.basic_pipe.accept_everything_tooltip";
         });
     }

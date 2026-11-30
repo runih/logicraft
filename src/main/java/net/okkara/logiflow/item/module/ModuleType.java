@@ -17,6 +17,8 @@ public enum ModuleType {
     BASIC,
     /** No manual filter: keeps restocking whatever item types already sit in the attached inventory. */
     POLYMORPH,
+    /** Passive destination for items from the mods of its filter items (or, optionally, just those exact items). */
+    SORTER,
     /**
      * Lets the attached block pull its own missing ingredients and auto-craft, on demand — see
      * {@code PipeTransferLogic#tryCraftOnDemand}. Works with an Improved Crafting Grid, a

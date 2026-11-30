@@ -50,6 +50,7 @@ public final class ModCreativeTabs {
                             output.accept(ModItems.EXTRACTOR_MODULES.get(tier).get());
                         }
                         output.accept(ModItems.BASIC_MODULE.get());
+                        output.accept(ModItems.SORTER_MODULE.get());
                         output.accept(ModItems.POLYMORPH_MODULE.get());
                         output.accept(ModItems.CRAFTING_MODULE.get());
                         output.accept(ModItems.POWER_MODULE.get());

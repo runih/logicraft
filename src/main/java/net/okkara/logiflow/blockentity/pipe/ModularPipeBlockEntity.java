@@ -3,6 +3,7 @@ package net.okkara.logiflow.blockentity.pipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -309,7 +310,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     @Override
     public boolean actsAsBasicEndpoint() {
-        return hasModule(ModuleType.BASIC) || hasModule(ModuleType.POLYMORPH);
+        return hasModule(ModuleType.BASIC) || hasModule(ModuleType.POLYMORPH) || hasModule(ModuleType.SORTER);
     }
 
     @Override
@@ -323,6 +324,25 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
             if (moduleTypeAt(i) == ModuleType.BASIC && level != null
                     && ModuleConfig.contains(moduleSlots.getStackInSlot(i), ModuleConfig.FILTERS, ModuleConfig.FILTER_SLOTS, level.registryAccess(), stack)) {
+                return true;
+            }
+            if (moduleTypeAt(i) == ModuleType.SORTER && level != null && sorterAccepts(i, stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A Sorter takes items from the mods of its filter items, or only the filter items themselves when its toggle is on. */
+    private boolean sorterAccepts(int slot, ItemStack stack) {
+        ItemStack module = moduleSlots.getStackInSlot(slot);
+        boolean exact = flagAt(slot, ModuleConfig.TOGGLE);
+        String namespace = BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace();
+        for (ItemStack filter : ModuleConfig.read(module, ModuleConfig.FILTERS, ModuleConfig.FILTER_SLOTS, level.registryAccess())) {
+            if (filter.isEmpty()) {
+                continue;
+            }
+            if (exact ? ItemStack.isSameItemSameComponents(filter, stack) : BuiltInRegistries.ITEM.getKey(filter.getItem()).getNamespace().equals(namespace)) {
                 return true;
             }
         }
@@ -484,7 +504,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         craftingHandled = true;
                     }
                 }
-                case SUPPLY, BASIC, POWER -> {
+                case SUPPLY, BASIC, SORTER, POWER -> {
                     // Passive: handled by the endpoint-role flags or the paired Power Converter (Power).
                 }
             }

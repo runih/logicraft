@@ -416,7 +416,7 @@ final class NetworkTerminalPanel {
                 ItemStack stack = entries.get(index).stack();
                 graphics.renderItem(stack, x, y);
                 if (tab == Tab.STORAGE) {
-                    graphics.renderItemDecorations(font, stack, x, y, WithdrawCapableMenu.countLabel(stack.getCount()));
+                    graphics.renderItemDecorations(font, stack, x, y, WithdrawCapableMenu.compactCountLabel(stack.getCount()));
                 }
                 if (selected != null && ItemStack.isSameItemSameComponents(stack, selected)) {
                     graphics.fill(x, y, x + 16, y + 16, SELECTED_TINT);
@@ -535,6 +535,9 @@ final class NetworkTerminalPanel {
             return false;
         }
         List<Component> lines = new ArrayList<>(tooltipLines.apply(hovered.stack()));
+        if (tab == Tab.STORAGE && hovered.stack().getCount() >= 1000) {
+            lines.add(Component.translatable("gui.logiflow.withdraw_pipe.exact_count", String.format("%,d", hovered.stack().getCount())).withStyle(ChatFormatting.GRAY));
+        }
         if (hovered.ingredients() != null && !hovered.ingredients().isEmpty()) {
             lines.add(Component.translatable("gui.logiflow.withdraw_pipe.ingredients").withStyle(ChatFormatting.GRAY));
             List<ItemStack> seen = new ArrayList<>();

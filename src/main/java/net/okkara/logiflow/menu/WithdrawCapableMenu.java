@@ -54,4 +54,18 @@ public interface WithdrawCapableMenu {
     static String countLabel(int count) {
         return count == 0 ? "C" : String.valueOf(count);
     }
+
+    /** Like {@link #countLabel}, but 1000 and up is shortened to fit a slot: 1.5k, 12k, 3.2M. */
+    static String compactCountLabel(int count) {
+        if (count < 1000) {
+            return countLabel(count);
+        }
+        boolean million = count >= 1_000_000;
+        double scaled = count / (million ? 1_000_000.0 : 1000.0);
+        String number = scaled < 10 ? String.valueOf((int) (scaled * 10) / 10.0) : String.valueOf((int) scaled);
+        if (number.endsWith(".0")) {
+            number = number.substring(0, number.length() - 2);
+        }
+        return number + (million ? "M" : "k");
+    }
 }
