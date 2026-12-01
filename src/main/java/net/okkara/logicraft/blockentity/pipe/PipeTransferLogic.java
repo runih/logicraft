@@ -252,8 +252,9 @@ public final class PipeTransferLogic {
     }
 
     /**
-     * Prefers a Request pipe with an unmet deficit over a Basic pipe's catch-all, same as
-     * before — but within each tier, highest {@link PipeBlockEntity#priority()} wins, and a
+     * Prefers a Request pipe with an unmet deficit, then a Basic destination that names the item,
+     * then a pipe receiving the item's mod (Request Mod), then a Basic pipe's catch-all — and within
+     * each tier, highest {@link PipeBlockEntity#priority()} wins, and a
      * priority tie goes to whichever candidate is closest to {@code fromPos} (see {@link
      * LogisticsNetwork#requestEndpointsNear}/{@link LogisticsNetwork#basicEndpointsNear}).
      */
@@ -280,11 +281,63 @@ public final class PipeTransferLogic {
         }
         for (BlockPos basicPos : basics) {
             if (!basicPos.equals(excluded) && network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe
+                    && pipe.isModDestinationFor(template) && hasRoomFor(template, network, basicPos)) {
+                return basicPos;
+            }
+        }
+        for (BlockPos basicPos : basics) {
+            if (!basicPos.equals(excluded) && network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe
                     && pipe.isBasicCatchAll() && hasRoomFor(template, network, basicPos)) {
                 return basicPos;
             }
         }
         return null;
+    }
+
+    /**
+     * Active Request Mod: pulls up to {@code maxItems} of whatever Supply endpoints hold that
+     * {@code wanted} accepts into {@code target}, as stacks in transit. Items a Basic pipe with room
+     * names for itself are left alone, since that pipe outranks a mod match. Returns how many were sent.
+     */
+    public static int pullWanted(Predicate<ItemStack> wanted, @Nullable IItemHandler target, BlockPos pipePos,
+                                 LogisticsNetwork network, int maxItems) {
+        if (target == null || maxItems <= 0 || !network.hasPowerAt(pipePos)) {
+            return 0;
+        }
+        int moved = 0;
+        for (BlockPos supplyPos : network.supplyEndpointsNear(pipePos)) {
+            IItemHandler supply = supplyPos.equals(pipePos) ? null : network.inventoryAt(supplyPos);
+            if (supply == null) {
+                continue;
+            }
+            for (int slot = 0; slot < supply.getSlots() && moved < maxItems; slot++) {
+                ItemStack existing = supply.getStackInSlot(slot);
+                if (existing.isEmpty() || !wanted.test(existing) || claimedByBasic(existing, pipePos, network)) {
+                    continue;
+                }
+                ItemStack probe = supply.extractItem(slot, maxItems - moved, true);
+                int fits = probe.getCount() - ItemHandlerHelper.insertItemStacked(target, probe, true).getCount();
+                int take = fits - network.countInFlightTo(pipePos, existing);
+                if (take <= 0) {
+                    continue;
+                }
+                if (!network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
+                    return moved;
+                }
+                moved += moveFromSlot(supply, target, slot, take, supplyPos, pipePos, network);
+            }
+        }
+        return moved;
+    }
+
+    private static boolean claimedByBasic(ItemStack stack, BlockPos requesterPos, LogisticsNetwork network) {
+        for (BlockPos basicPos : network.basicEndpointsNear(requesterPos)) {
+            if (!basicPos.equals(requesterPos) && network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe
+                    && pipe.isBasicDestinationFor(stack) && hasRoomFor(stack, network, basicPos)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean hasRoomFor(ItemStack template, LogisticsNetwork network, BlockPos pipePos) {

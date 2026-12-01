@@ -2,9 +2,14 @@ package net.okkara.logicraft.item.module;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.item.PowerUpgradeItem;
 
@@ -31,7 +36,7 @@ public final class ModuleConfig {
     public static final String INGREDIENT = "Ingredient";
     /** Power: the Power Upgrades that raise its RF/t. */
     public static final String UPGRADES = "Upgrades";
-    /** Request: drop to world. Extractor: blacklist. Basic: accept everything. Polymorph: allow taking the last item of a kind. Sorter: match the exact filter items instead of their whole mods. */
+    /** Request: drop to world. Extractor: blacklist. Basic: accept everything. Polymorph: allow taking the last item of a kind. Request Mod: active (pull from the network) instead of passive. */
     public static final String TOGGLE = "Toggle";
     public static final String FURNACE_MODE = "FurnaceMode";
     /** Request: wait until the network holds the whole missing amount before fetching (stored inverted so existing modules stay partial). */
@@ -39,12 +44,17 @@ public final class ModuleConfig {
     /** Request: keep the filter's amount in every slot of the attached inventory instead of in total. */
     public static final String PER_SLOT = "PerSlot";
 
+    /** Request Mod: the namespaces of the mods it works on. */
+    public static final String MODS = "Mods";
+    /** Request Mod: the one phantom slot whose item's mod the Add button adds. */
+    public static final String MOD_PICK = "ModPick";
+
     private static final String ROOT = "ModuleConfig";
 
     /** Whether a module of this type has a configuration screen. */
     public static boolean isConfigurable(ModuleType type) {
         return switch (type) {
-            case REQUEST, EXTRACTOR, BASIC, SORTER, CRAFTING, POLYMORPH, POWER -> true;
+            case REQUEST, EXTRACTOR, BASIC, REQUEST_MOD, CRAFTING, POLYMORPH, POWER -> true;
             case SUPPLY -> false;
         };
     }
@@ -112,6 +122,57 @@ public final class ModuleConfig {
             }
         }
         return rate;
+    }
+
+    /** The mod namespaces a Request Mod module works on, in the order they were added. */
+    public static List<String> mods(ItemStack module) {
+        ListTag list = root(module).getList(MODS, Tag.TAG_STRING);
+        List<String> mods = new ArrayList<>(list.size());
+        for (int i = 0; i < list.size(); i++) {
+            mods.add(list.getString(i));
+        }
+        return mods;
+    }
+
+    /** Adds {@code namespace} unless it is already listed; returns whether it was added. */
+    public static boolean addMod(ItemStack module, String namespace) {
+        if (mods(module).contains(namespace)) {
+            return false;
+        }
+        CustomData.update(DataComponents.CUSTOM_DATA, module, tag -> {
+            CompoundTag config = tag.getCompound(ROOT);
+            ListTag list = config.getList(MODS, Tag.TAG_STRING);
+            list.add(StringTag.valueOf(namespace));
+            config.put(MODS, list);
+            tag.put(ROOT, config);
+        });
+        return true;
+    }
+
+    /** Removes the mod at {@code index} of {@link #mods}; returns whether there was one. */
+    public static boolean removeMod(ItemStack module, int index) {
+        if (index < 0 || index >= mods(module).size()) {
+            return false;
+        }
+        CustomData.update(DataComponents.CUSTOM_DATA, module, tag -> {
+            CompoundTag config = tag.getCompound(ROOT);
+            ListTag list = config.getList(MODS, Tag.TAG_STRING);
+            list.remove(index);
+            config.put(MODS, list);
+            tag.put(ROOT, config);
+        });
+        return true;
+    }
+
+    public static String namespaceOf(ItemStack stack) {
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace();
+    }
+
+    /** The mod's own display name ("Create"), or the namespace itself when the mod isn't loaded. */
+    public static String modDisplayName(String namespace) {
+        return ModList.get().getModContainerById(namespace)
+                .map(container -> container.getModInfo().getDisplayName())
+                .orElse(namespace);
     }
 
     public static boolean flag(ItemStack module, String key) {

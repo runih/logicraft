@@ -29,7 +29,8 @@ import java.util.function.BooleanSupplier;
  * The settings screen of one module. Filter modules (Request, Extractor, Basic) show a row of nine
  * phantom filter slots and one toggle switch; the Crafting module shows the Crafting/Furnace mode
  * selector over a 3x3 recipe or a single furnace ingredient, with the product previewed beside
- * it, like the Crafting pipe. Opened from a Modular Pipe it also has a Back button. Slot
+ * it, like the Crafting pipe; the Request Mod module shows its Active toggle, a mod picker with an
+ * Add button and a scrollable list of mods with remove buttons. Opened from a Modular Pipe it also has a Back button. Slot
  * positions must match {@link ModuleConfigMenu}.
  */
 public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu> {
@@ -57,6 +58,23 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
     private static final int SWITCH_ON_COLOR = 0xFF3C9A3C;
     private static final int SWITCH_OFF_COLOR = 0xFF373737;
     private static final int SELECTED_COLOR = 0xFF373737;
+    private static final int MOD_TOGGLE_Y = 20;
+    private static final int MOD_NAME_X = 30;
+    private static final int ADD_WIDTH = 41;
+    private static final int LIST_X = 8;
+    private static final int LIST_Y = 70;
+    private static final int LIST_WIDTH = RIGHT_EDGE - LEFT_EDGE;
+    private static final int ROW_HEIGHT = 13;
+    private static final int LIST_ROWS = 4;
+    private static final int SCROLLBAR_WIDTH = 7;
+    private static final int REMOVE_SIZE = 9;
+    private static final int LIST_BG = 0xFF202020;
+    private static final int LIST_ROW_BG = 0xFF2C2C2C;
+    private static final int REMOVE_BG = 0xFF962828;
+    private static final int HINT_COLOR = 0xFF707070;
+
+    private int listScroll;
+    private Button addButton;
 
     private ItemStack previewResult = ItemStack.EMPTY;
     private final List<ItemStack> previewKey = new ArrayList<>();
@@ -88,9 +106,14 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             Component label = toggleLabel();
             int labelWidth = font.width(label);
             int width = labelWidth + LABEL_GAP + SWITCH_WIDTH;
-            addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - width, topPos + (menu.toggleOnly() ? MODE_Y : TOGGLE_Y), width, labelWidth, label,
+            addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - width, topPos + (menu.toggleOnly() ? MODE_Y : menu.modLayout() ? MOD_TOGGLE_Y : TOGGLE_Y), width, labelWidth, label,
                     ModuleConfigMenu.BUTTON_TOGGLE, menu::toggleState))
                     .setTooltip(Tooltip.create(toggleTooltip()));
+            if (menu.modLayout()) {
+                addButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.request_mod.add"), btn -> press(ModuleConfigMenu.BUTTON_ADD_MOD))
+                        .bounds(leftPos + RIGHT_EDGE - ADD_WIDTH, topPos + ModuleConfigMenu.MOD_SLOT_Y, ADD_WIDTH, 16)
+                        .build());
+            }
             if (menu.type() == ModuleType.REQUEST) {
                 Component partial = Component.translatable("gui.logicraft.request.partial");
                 int partialLabelWidth = font.width(partial);
@@ -113,7 +136,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             case REQUEST -> "gui.logicraft.request_pipe.drops_to_world";
             case EXTRACTOR -> "gui.logicraft.extractor_pipe.blacklist";
             case POLYMORPH -> "gui.logicraft.polymorph.allow_last";
-            case SORTER -> "gui.logicraft.sorter.exact";
+            case REQUEST_MOD -> "gui.logicraft.request_mod.active";
             default -> "gui.logicraft.basic_pipe.default";
         });
     }
@@ -123,9 +146,111 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             case REQUEST -> "gui.logicraft.request_pipe.drops_to_world_tooltip";
             case EXTRACTOR -> "gui.logicraft.extractor_pipe.blacklist_tooltip";
             case POLYMORPH -> "gui.logicraft.polymorph.allow_last_tooltip";
-            case SORTER -> "gui.logicraft.sorter.exact_tooltip";
+            case REQUEST_MOD -> "gui.logicraft.request_mod.active_tooltip";
             default -> "gui.logicraft.basic_pipe.accept_everything_tooltip";
         });
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        if (addButton != null) {
+            boolean canAdd = menu.canAddMod();
+            addButton.active = canAdd;
+            addButton.setTooltip(Tooltip.create(Component.translatable(canAdd || menu.pickedMod() == null
+                    ? "gui.logicraft.request_mod.add_tooltip" : "gui.logicraft.request_mod.already_added")));
+        }
+    }
+
+    private int maxScroll() {
+        return Math.max(0, menu.mods().size() - LIST_ROWS);
+    }
+
+    private boolean overList(double mouseX, double mouseY) {
+        return menu.modLayout() && mouseX >= leftPos + LIST_X && mouseX < leftPos + LIST_X + LIST_WIDTH
+                && mouseY >= topPos + LIST_Y && mouseY < topPos + LIST_Y + LIST_ROWS * ROW_HEIGHT + 2;
+    }
+
+    /** Where a row's remove button sits, as {@code {x, y}} in screen coordinates. */
+    private int[] removeButtonAt(int row, boolean scrollbar) {
+        int x = leftPos + LIST_X + LIST_WIDTH - 1 - (scrollbar ? SCROLLBAR_WIDTH : 0) - REMOVE_SIZE - 2;
+        return new int[] {x, topPos + LIST_Y + 1 + row * ROW_HEIGHT + 2};
+    }
+
+    /** The visible row whose remove button is under the mouse, or -1. */
+    private int removeRowAt(double mouseX, double mouseY) {
+        int size = menu.mods().size();
+        for (int row = 0; row < LIST_ROWS && listScroll + row < size; row++) {
+            int[] at = removeButtonAt(row, size > LIST_ROWS);
+            if (mouseX >= at[0] && mouseX < at[0] + REMOVE_SIZE && mouseY >= at[1] && mouseY < at[1] + REMOVE_SIZE) {
+                return row;
+            }
+        }
+        return -1;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && overList(mouseX, mouseY)) {
+            int row = removeRowAt(mouseX, mouseY);
+            if (row >= 0) {
+                press(ModuleConfigMenu.BUTTON_REMOVE_MOD + listScroll + row);
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (overList(mouseX, mouseY) && maxScroll() > 0) {
+            listScroll = Math.max(0, Math.min(maxScroll(), listScroll - (int) Math.signum(scrollY)));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    private void renderModList(GuiGraphics graphics) {
+        List<String> mods = menu.mods();
+        listScroll = Math.max(0, Math.min(maxScroll(), listScroll));
+        boolean scrollbar = mods.size() > LIST_ROWS;
+        int x = leftPos + LIST_X;
+        int y = topPos + LIST_Y;
+        int height = LIST_ROWS * ROW_HEIGHT;
+        graphics.fill(x, y, x + LIST_WIDTH, y + height + 2, 0xFF373737);
+        graphics.fill(x + LIST_WIDTH - 1, y + 1, x + LIST_WIDTH, y + height + 2, 0xFFFFFFFF);
+        graphics.fill(x, y + height + 1, x + LIST_WIDTH, y + height + 2, 0xFFFFFFFF);
+        graphics.fill(x + 1, y + 1, x + LIST_WIDTH - 1, y + 1 + height, LIST_BG);
+        int textRight = x + LIST_WIDTH - 1 - (scrollbar ? SCROLLBAR_WIDTH : 0) - REMOVE_SIZE - 6;
+        for (int row = 0; row < LIST_ROWS && listScroll + row < mods.size(); row++) {
+            String namespace = mods.get(listScroll + row);
+            int rowY = y + 1 + row * ROW_HEIGHT;
+            if (row % 2 == 0) {
+                graphics.fill(x + 1, rowY, x + LIST_WIDTH - 1 - (scrollbar ? SCROLLBAR_WIDTH : 0), rowY + ROW_HEIGHT, LIST_ROW_BG);
+            }
+            String name = ModuleConfig.modDisplayName(namespace);
+            int nameWidth = font.width(name);
+            graphics.drawString(font, font.plainSubstrByWidth(name, textRight - (x + 4)), x + 4, rowY + 3, 0xFFFFFFFF, false);
+            int idX = x + 4 + nameWidth + 5;
+            if (!name.equals(namespace) && idX < textRight - 10) {
+                graphics.drawString(font, font.plainSubstrByWidth(namespace, textRight - idX), idX, rowY + 3, HINT_COLOR, false);
+            }
+            int[] at = removeButtonAt(row, scrollbar);
+            graphics.fill(at[0] - 1, at[1] - 1, at[0] + REMOVE_SIZE + 1, at[1] + REMOVE_SIZE + 1, 0xFF000000);
+            graphics.fill(at[0], at[1], at[0] + REMOVE_SIZE, at[1] + REMOVE_SIZE, REMOVE_BG);
+            graphics.drawCenteredString(font, "x", at[0] + REMOVE_SIZE / 2 + 1, at[1] + 1, 0xFFFFFFFF);
+        }
+        if (mods.isEmpty()) {
+            graphics.drawCenteredString(font, Component.translatable("gui.logicraft.request_mod.empty"), x + LIST_WIDTH / 2, y + height / 2 - 3, HINT_COLOR);
+        }
+        if (scrollbar) {
+            int barX = x + LIST_WIDTH - 1 - SCROLLBAR_WIDTH;
+            graphics.fill(barX, y + 1, barX + SCROLLBAR_WIDTH, y + 1 + height, 0xFF141414);
+            int thumb = Math.max(8, height * LIST_ROWS / mods.size());
+            int thumbY = y + 1 + (height - thumb) * listScroll / maxScroll();
+            graphics.fill(barX + 1, thumbY, barX + SCROLLBAR_WIDTH - 1, thumbY + thumb, 0xFF8B8B8B);
+            graphics.fill(barX + 1, thumbY, barX + SCROLLBAR_WIDTH - 2, thumbY + 1, 0xFFDDDDDD);
+        }
     }
 
     private void press(int buttonId) {
@@ -143,6 +268,9 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
                 VanillaPanel.slot(graphics, leftPos + slot.x - 1, topPos + slot.y - 1);
             }
         }
+        if (menu.modLayout()) {
+            renderModList(graphics);
+        }
         if (menu.craftingLayout()) {
             graphics.blit(CRAFTING_SPRITES, leftPos + ARROW_X, topPos + ARROW_Y, 176, 48, 22, 15);
             graphics.blit(CRAFTING_SPRITES, leftPos + TARGET_X, topPos + TARGET_Y, 176, 20, 26, 26);
@@ -159,6 +287,17 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         int titleWidth = menu.inPipe() ? RIGHT_EDGE - BACK_WIDTH - 4 - titleLabelX : RIGHT_EDGE - titleLabelX;
         graphics.drawString(font, font.substrByWidth(title, titleWidth).getString(), titleLabelX, titleLabelY, LABEL_COLOR, false);
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, LABEL_COLOR, false);
+        if (menu.modLayout()) {
+            graphics.drawString(font, Component.translatable(menu.toggleState() ? "gui.logicraft.request_mod.mode_active" : "gui.logicraft.request_mod.mode_passive"),
+                    LEFT_EDGE, MOD_TOGGLE_Y + 3, HINT_COLOR, false);
+            String picked = menu.pickedMod();
+            Component slotText = picked == null
+                    ? Component.translatable("gui.logicraft.request_mod.drop_hint").withStyle(style -> style.withColor(HINT_COLOR))
+                    : Component.literal(ModuleConfig.modDisplayName(picked));
+            graphics.drawString(font, font.substrByWidth(slotText, RIGHT_EDGE - ADD_WIDTH - 4 - MOD_NAME_X).getString(),
+                    MOD_NAME_X, ModuleConfigMenu.MOD_SLOT_Y + 5, picked == null ? HINT_COLOR : LABEL_COLOR, false);
+            graphics.drawString(font, Component.translatable("gui.logicraft.request_mod.list"), LEFT_EDGE, LIST_Y - 10, LABEL_COLOR, false);
+        }
         if (menu.powerLayout()) {
             graphics.drawString(font, Component.translatable("gui.logicraft.power_module.rate", menu.powerRate()),
                     ModuleConfigMenu.POWER_SLOT_X, ModuleConfigMenu.POWER_SLOT_Y + 24, LABEL_COLOR, false);
@@ -170,6 +309,9 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
     @Override
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         super.renderTooltip(graphics, mouseX, mouseY);
+        if (menu.modLayout() && overList(mouseX, mouseY) && removeRowAt(mouseX, mouseY) >= 0) {
+            graphics.renderTooltip(font, Component.translatable("gui.logicraft.request_mod.remove"), mouseX, mouseY);
+        }
         if (menu.craftingLayout()) {
             ItemStack result = previewResult();
             if (!result.isEmpty() && isHovering(TARGET_X + 5, TARGET_Y + 5, 16, 16, mouseX, mouseY)) {

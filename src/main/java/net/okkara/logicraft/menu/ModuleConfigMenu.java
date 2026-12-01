@@ -34,7 +34,8 @@ import java.util.List;
  *
  * <p>Filter modules show nine phantom filter slots and one toggle; the Crafting module shows the
  * Crafting/Furnace mode selector with a 3x3 recipe or a single furnace ingredient; the Polymorph
- * module has only its toggle. Phantom slots
+ * module has only its toggle; the Request Mod module has an Active toggle, one phantom slot to pick a
+ * mod from and the list of mods (Add and remove are menu buttons). Phantom slots
  * only ever hold markers, same as the pipes' own menus. Positions must match {@code
  * ModuleConfigScreen}.
  */
@@ -46,6 +47,9 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
     public static final int BUTTON_BACK = 3;
     public static final int BUTTON_PARTIAL = 4;
     public static final int BUTTON_PER_SLOT = 5;
+    public static final int BUTTON_ADD_MOD = 6;
+    /** Request Mod: this id plus the list index removes that mod. */
+    public static final int BUTTON_REMOVE_MOD = 100;
 
     public static final int FILTER_X = 8;
     public static final int FILTER_Y = 25;
@@ -57,6 +61,9 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
     public static final int CRAFT_INV_TOP = 116;
     public static final int POLYMORPH_INV_TOP = 52;
     public static final int REQUEST_INV_TOP = 112;
+    public static final int MOD_SLOT_X = 8;
+    public static final int MOD_SLOT_Y = 40;
+    public static final int MOD_INV_TOP = 138;
     public static final int POWER_SLOT_X = 8;
     public static final int POWER_SLOT_Y = 25;
     public static final int POWER_INV_TOP = 72;
@@ -123,6 +130,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
     private final boolean craftingLayout;
     private final boolean toggleOnly;
     private final boolean powerLayout;
+    private final boolean modLayout;
     private final int playerInvStart;
     private final int hotbarEnd;
     private final int phantomEnd;
@@ -143,6 +151,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
         this.craftingLayout = type == ModuleType.CRAFTING;
         this.toggleOnly = type == ModuleType.POLYMORPH;
         this.powerLayout = type == ModuleType.POWER;
+        this.modLayout = type == ModuleType.REQUEST_MOD;
 
         var registries = player.level().registryAccess();
         Runnable onChange = this::moduleChanged;
@@ -161,6 +170,10 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
                 addSlot(new UpgradeSlot(upgrades, i, POWER_SLOT_X + i * 18, POWER_SLOT_Y));
             }
             invTop = POWER_INV_TOP;
+        } else if (modLayout) {
+            ItemStackHandler pick = ModuleConfig.handler(module, ModuleConfig.MOD_PICK, 1, registries, onChange);
+            addSlot(new PhantomSlot(pick, 0, MOD_SLOT_X, MOD_SLOT_Y));
+            invTop = MOD_INV_TOP;
         } else if (toggleOnly) {
             invTop = POLYMORPH_INV_TOP;
         } else {
@@ -202,7 +215,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
     /** Settings sit inside the pipe's module stack, which the pipe only saves when told. */
     private void moduleChanged() {
         if (source.pipePos() != null && player.level().getBlockEntity(source.pipePos()) instanceof ModularPipeBlockEntity pipe) {
-            pipe.setChanged();
+            pipe.moduleConfigChanged();
         }
     }
 
@@ -259,8 +272,29 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
         return ModuleConfig.powerRate(upgrades);
     }
 
+    public boolean modLayout() {
+        return modLayout;
+    }
+
+    /** The mod namespaces listed on the edited Request Mod module. */
+    public List<String> mods() {
+        return ModuleConfig.mods(source.resolve(player));
+    }
+
+    /** The namespace of the item in the pick slot, or null while it is empty. */
+    @Nullable
+    public String pickedMod() {
+        ItemStack picked = slots.get(0).getItem();
+        return picked.isEmpty() ? null : ModuleConfig.namespaceOf(picked);
+    }
+
+    public boolean canAddMod() {
+        String picked = pickedMod();
+        return picked != null && !mods().contains(picked);
+    }
+
     public int inventoryTop() {
-        return craftingLayout ? CRAFT_INV_TOP : powerLayout ? POWER_INV_TOP : toggleOnly ? POLYMORPH_INV_TOP : type == ModuleType.REQUEST ? REQUEST_INV_TOP : FILTER_INV_TOP;
+        return craftingLayout ? CRAFT_INV_TOP : powerLayout ? POWER_INV_TOP : modLayout ? MOD_INV_TOP : toggleOnly ? POLYMORPH_INV_TOP : type == ModuleType.REQUEST ? REQUEST_INV_TOP : FILTER_INV_TOP;
     }
 
     public boolean toggleState() {
@@ -303,7 +337,20 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
         if (module.isEmpty()) {
             return false;
         }
+        if (modLayout && id >= BUTTON_REMOVE_MOD) {
+            if (ModuleConfig.removeMod(module, id - BUTTON_REMOVE_MOD)) {
+                moduleChanged();
+            }
+            return true;
+        }
         switch (id) {
+            case BUTTON_ADD_MOD -> {
+                String picked = modLayout ? pickedMod() : null;
+                if (picked != null && ModuleConfig.addMod(module, picked)) {
+                    moduleChanged();
+                }
+                return picked != null;
+            }
             case BUTTON_TOGGLE -> {
                 ModuleConfig.setFlag(module, ModuleConfig.TOGGLE, !ModuleConfig.flag(module, ModuleConfig.TOGGLE));
                 moduleChanged();
@@ -373,6 +420,10 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
         }
         if (craftingLayout && furnaceMode()) {
             slots.get(ModuleConfig.PATTERN_SLOTS).set(stack.copyWithCount(1));
+            return ItemStack.EMPTY;
+        }
+        if (modLayout) {
+            slots.get(0).set(stack.copyWithCount(1));
             return ItemStack.EMPTY;
         }
         int count = craftingLayout ? ModuleConfig.PATTERN_SLOTS : ModuleConfig.FILTER_SLOTS;

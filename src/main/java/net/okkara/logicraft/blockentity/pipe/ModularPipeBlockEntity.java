@@ -3,7 +3,6 @@ package net.okkara.logicraft.blockentity.pipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -32,7 +31,9 @@ import net.okkara.logicraft.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -50,6 +51,8 @@ import java.util.UUID;
 public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
 
     private static final int TICK_INTERVAL = 10;
+    /** Most items one active Request Mod module sends per run. */
+    private static final int ACTIVE_MOD_PULL_ITEMS = 64;
 
     private final ItemStackHandler moduleSlots;
     /** Pre-module-config saves kept a slot's filter here; moved onto the module stack on the first tick, see {@link #migrateLegacyFilters}. */
@@ -346,7 +349,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     @Override
     public boolean actsAsBasicEndpoint() {
-        return hasModule(ModuleType.BASIC) || hasModule(ModuleType.POLYMORPH) || hasModule(ModuleType.SORTER);
+        return hasModule(ModuleType.BASIC) || hasModule(ModuleType.POLYMORPH) || hasModule(ModuleType.REQUEST_MOD);
     }
 
     @Override
@@ -362,27 +365,27 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                     && ModuleConfig.contains(moduleSlots.getStackInSlot(i), ModuleConfig.FILTERS, ModuleConfig.FILTER_SLOTS, level.registryAccess(), stack)) {
                 return true;
             }
-            if (moduleTypeAt(i) == ModuleType.SORTER && level != null && sorterAccepts(i, stack)) {
+        }
+        return false;
+    }
+
+    /** A passive Request Mod module takes every item of the mods on its list. */
+    @Override
+    public boolean isModDestinationFor(ItemStack stack) {
+        String namespace = ModuleConfig.namespaceOf(stack);
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            if (moduleTypeAt(i) == ModuleType.REQUEST_MOD && !flagAt(i, ModuleConfig.TOGGLE)
+                    && ModuleConfig.mods(moduleSlots.getStackInSlot(i)).contains(namespace)) {
                 return true;
             }
         }
         return false;
     }
 
-    /** A Sorter takes items from the mods of its filter items, or only the filter items themselves when its toggle is on. */
-    private boolean sorterAccepts(int slot, ItemStack stack) {
-        ItemStack module = moduleSlots.getStackInSlot(slot);
-        boolean exact = flagAt(slot, ModuleConfig.TOGGLE);
-        String namespace = BuiltInRegistries.ITEM.getKey(stack.getItem()).getNamespace();
-        for (ItemStack filter : ModuleConfig.read(module, ModuleConfig.FILTERS, ModuleConfig.FILTER_SLOTS, level.registryAccess())) {
-            if (filter.isEmpty()) {
-                continue;
-            }
-            if (exact ? ItemStack.isSameItemSameComponents(filter, stack) : BuiltInRegistries.ITEM.getKey(filter.getItem()).getNamespace().equals(namespace)) {
-                return true;
-            }
-        }
-        return false;
+    /** Called after a module's settings were edited in place, which the module slots themselves can't notice. */
+    public void moduleConfigChanged() {
+        setChanged();
+        syncToClients();
     }
 
     @Override
@@ -541,7 +544,15 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         craftingHandled = true;
                     }
                 }
-                case SUPPLY, BASIC, SORTER, POWER -> {
+                case REQUEST_MOD -> {
+                    if (inventory != null && flagAt(i, ModuleConfig.TOGGLE)) {
+                        Set<String> mods = new HashSet<>(ModuleConfig.mods(moduleSlots.getStackInSlot(i)));
+                        if (!mods.isEmpty()) {
+                            PipeTransferLogic.pullWanted(stack -> mods.contains(ModuleConfig.namespaceOf(stack)), inventory, worldPosition, network, ACTIVE_MOD_PULL_ITEMS);
+                        }
+                    }
+                }
+                case SUPPLY, BASIC, POWER -> {
                     // Passive: handled by the endpoint-role flags or the paired Power Converter (Power).
                 }
             }

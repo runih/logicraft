@@ -5,7 +5,7 @@
     { "ingredient": { "item": "minecraft:hopper" }, "count": 1 }
   ],
   "result": {
-    "id": "logicraft:sorter_module",
+    "id": "logicraft:request_mod_module",
     "count": 1
   },
   "rf_cost": 30

@@ -77,8 +77,8 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> BASIC_MODULE = ITEMS.register("basic_module",
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.BASIC));
 
-    public static final DeferredHolder<Item, Item> SORTER_MODULE = ITEMS.register("sorter_module",
-            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.SORTER));
+    public static final DeferredHolder<Item, Item> REQUEST_MOD_MODULE = ITEMS.register("request_mod_module",
+            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.REQUEST_MOD));
 
     public static final DeferredHolder<Item, Item> POLYMORPH_MODULE = ITEMS.register("polymorph_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.POLYMORPH));

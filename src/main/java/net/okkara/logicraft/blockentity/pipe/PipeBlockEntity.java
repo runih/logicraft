@@ -613,6 +613,15 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return false;
     }
 
+    /**
+     * Whether this Basic endpoint takes {@code stack} because it belongs to a mod the pipe is set
+     * to receive (a passive Request Mod module). Checked after {@link #isBasicDestinationFor}, so a
+     * Basic pipe that names the exact item wins over a mod match.
+     */
+    public boolean isModDestinationFor(ItemStack stack) {
+        return false;
+    }
+
     /** Whether this Basic endpoint takes anything no Request pipe and no specific Basic destination claims. */
     public boolean isBasicCatchAll() {
         return actsAsBasicEndpoint();

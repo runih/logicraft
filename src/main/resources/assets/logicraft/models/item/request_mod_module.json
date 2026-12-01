@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "logicraft:item/sorter_module"
+    "layer0": "logicraft:item/request_mod_module"
   }
 }
