@@ -30,6 +30,16 @@ public class RequestPipeScreen extends FilterRowPipeScreen<RequestPipeMenu> {
     }
 
     @Override
+    protected Component thirdToggleLabel() {
+        return Component.translatable("gui.logicraft.request.per_slot");
+    }
+
+    @Override
+    protected Component thirdToggleTooltip() {
+        return Component.translatable("gui.logicraft.request.per_slot_tooltip");
+    }
+
+    @Override
     protected Component toggleTooltip() {
         return Component.translatable("gui.logicraft.request_pipe.drops_to_world_tooltip");
     }

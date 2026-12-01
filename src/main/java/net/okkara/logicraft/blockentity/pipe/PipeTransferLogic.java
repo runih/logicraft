@@ -44,14 +44,48 @@ public final class PipeTransferLogic {
      */
     public static boolean tryPullMatching(ItemStack template, IItemHandler requesterInventory, BlockPos requesterPipePos,
                                            LogisticsNetwork network, boolean partial) {
+        return tryPullMatching(template, requesterInventory, requesterPipePos, network, partial, false);
+    }
+
+    /**
+     * @param perSlot true treats {@code template.getCount()} as the amount every slot of the
+     *                inventory should hold instead of a total, so each cell that can take the item
+     *                is topped up to that count (see {@link PerSlotLimitHandler}).
+     */
+    public static boolean tryPullMatching(ItemStack template, IItemHandler requesterInventory, BlockPos requesterPipePos,
+                                           LogisticsNetwork network, boolean partial, boolean perSlot) {
         if (template.isEmpty() || requesterInventory == null) {
             return false;
         }
-        int deficit = template.getCount() - countMatching(requesterInventory, template)
-                - network.countInFlightTo(requesterPipePos, template);
-        if (deficit <= 0 || !partial && availableInNetwork(template, requesterPipePos, network) < deficit) {
+        int deficit;
+        if (perSlot) {
+            deficit = perSlotDeficit(template, requesterInventory, requesterPipePos, network, partial);
+            requesterInventory = new PerSlotLimitHandler(requesterInventory, List.of(template));
+        } else {
+            deficit = stockDeficit(template, requesterInventory, false) - network.countInFlightTo(requesterPipePos, template);
+        }
+        if (deficit <= 0 || !perSlot && !partial && availableInNetwork(template, requesterPipePos, network) < deficit) {
             return false;
         }
+        return pullDeficit(template, deficit, requesterInventory, requesterPipePos, network);
+    }
+
+    /**
+     * Pulls exactly {@code amount} (as far as the network and the inventory's room allow) with no
+     * reference to what the inventory already holds — for an order that tracks what it has
+     * received itself, like the Withdraw pipe's standing want, so using up delivered items
+     * doesn't make them be ordered again.
+     */
+    public static boolean tryPullAmount(ItemStack template, int amount, IItemHandler requesterInventory,
+                                        BlockPos requesterPipePos, LogisticsNetwork network) {
+        if (template.isEmpty() || amount <= 0 || requesterInventory == null) {
+            return false;
+        }
+        return pullDeficit(template, amount, requesterInventory, requesterPipePos, network);
+    }
+
+    private static boolean pullDeficit(ItemStack template, int deficit, IItemHandler requesterInventory,
+                                       BlockPos requesterPipePos, LogisticsNetwork network) {
         if (!network.hasPowerAt(requesterPipePos) || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
             return false;
         }
@@ -68,6 +102,35 @@ public final class PipeTransferLogic {
             }
         }
         return remaining < deficit;
+    }
+
+    /**
+     * What a per-slot request fetches this cycle. Arrivals already in flight count against the
+     * slots they will fill first. With {@code partial} off, only whole slots are fetched: a slot
+     * is topped up once the network holds everything it lacks, so each slot is all-or-nothing
+     * rather than the whole inventory.
+     */
+    private static int perSlotDeficit(ItemStack template, IItemHandler inventory, BlockPos requesterPipePos,
+                                      LogisticsNetwork network, boolean partial) {
+        int inFlight = network.countInFlightTo(requesterPipePos, template);
+        int available = partial ? Integer.MAX_VALUE : availableInNetwork(template, requesterPipePos, network);
+        int deficit = 0;
+        for (int room : PerSlotLimitHandler.slotRooms(inventory, template)) {
+            int covered = Math.min(room, inFlight);
+            inFlight -= covered;
+            room -= covered;
+            if (room <= 0) {
+                continue;
+            }
+            if (!partial) {
+                if (room > available) {
+                    break;
+                }
+                available -= room;
+            }
+            deficit += room;
+        }
+        return deficit;
     }
 
     private static int availableInNetwork(ItemStack template, BlockPos requesterPipePos, LogisticsNetwork network) {
@@ -229,6 +292,18 @@ public final class PipeTransferLogic {
         return inventory != null && ItemHandlerHelper.insertItemStacked(inventory, template.copyWithCount(1), true).isEmpty();
     }
 
+    /** How many more of {@code target}'s item the inventory wants: the target minus what it holds, or with {@code perSlot} the sum of what each slot lacks. */
+    static int stockDeficit(ItemStack target, IItemHandler inventory, boolean perSlot) {
+        if (!perSlot) {
+            return target.getCount() - countMatching(inventory, target);
+        }
+        int room = 0;
+        for (int slotRoom : PerSlotLimitHandler.slotRooms(inventory, target)) {
+            room += slotRoom;
+        }
+        return room;
+    }
+
     static int countMatching(IItemHandler inventory, ItemStack template) {
         int count = 0;
         for (int slot = 0; slot < inventory.getSlots(); slot++) {
@@ -323,6 +398,9 @@ public final class PipeTransferLogic {
         if (local) {
             // Already at the destination pipe: hand it to the attached inventory directly.
             ItemStack rest = ItemHandlerHelper.insertItemStacked(destinationInventory, moving, false);
+            if (network.blockEntityAt(destinationPos) instanceof PipeBlockEntity destinationPipe) {
+                destinationPipe.onItemsDelivered(moving, moving.getCount() - rest.getCount());
+            }
             return stack.copyWithCount(stack.getCount() - acceptable + rest.getCount());
         }
         network.beginTransit(path, moving, destinationPos, false);
@@ -425,6 +503,9 @@ public final class PipeTransferLogic {
         int toBuild = Math.max(demand - stock, craftable.plannedOutput(now));
         PipeBlockEntity self = network.blockEntityAt(pipePos) instanceof PipeBlockEntity pipe ? pipe : null;
         if (toBuild <= 0) {
+            if (self != null) {
+                self.clearIngredientOrders();
+            }
             int idle = self == null ? 0 : self.noteCraftIdle(craftable.plannedOutput(now) <= 0);
             if (craftable.plannedOutput(now) <= 0 && idle >= RETURN_AFTER_IDLE_PASSES) {
                 // Nothing has wanted it for a while: whatever ingredients are still staged go back
@@ -508,6 +589,9 @@ public final class PipeTransferLogic {
         plan.apply(pipePos, network.gameTime());
         Map<Item, Integer> pending = craftable.pendingIngredientNeed();
         if (pending.isEmpty()) {
+            if (network.blockEntityAt(pipePos) instanceof PipeBlockEntity pipe) {
+                pipe.clearIngredientOrders();
+            }
             return;
         }
         boolean activity = pullPendingIngredients(pipePos, craftable, network);
@@ -575,7 +659,7 @@ public final class PipeTransferLogic {
             if (!ItemHandlerHelper.insertItemStacked(sink, one, true).isEmpty()) {
                 continue;
             }
-            boolean sent = tryPullMatching(new ItemStack(entry.getKey(), entry.getValue() * crafts), sink, pipePos, network);
+            boolean sent = pullOrdered(pipe, entry.getKey(), entry.getValue() * crafts - countMatching(sink, one), sink, pipePos, network);
             if (sent) {
                 LogiCraftMod.LOGGER.info("LogiCraft: crafter at {} ({}) prefetching for {} more item(s): {}x {}", pipePos,
                         craftable.displayedResult().getHoverName().getString(), itemsWanted, entry.getValue() * crafts, one.getHoverName().getString());
@@ -592,14 +676,36 @@ public final class PipeTransferLogic {
      * buffer is added back on.
      */
     public static boolean pullPendingIngredients(BlockPos pipePos, NetworkCraftable craftable, LogisticsNetwork network) {
-        IItemHandler buffer = network.blockEntityAt(pipePos) instanceof PipeBlockEntity pipe
-                ? pipe.ingredientSink(craftable) : craftable.ingredientInputHandler();
+        PipeBlockEntity pipe = network.blockEntityAt(pipePos) instanceof PipeBlockEntity found ? found : null;
+        IItemHandler buffer = pipe != null ? pipe.ingredientSink(craftable) : craftable.ingredientInputHandler();
         boolean pulled = false;
         for (Map.Entry<Item, Integer> entry : craftable.pendingIngredientNeed().entrySet()) {
-            ItemStack target = new ItemStack(entry.getKey(), entry.getValue() + countMatching(buffer, new ItemStack(entry.getKey())));
-            pulled |= tryPullMatching(target, buffer, pipePos, network);
+            int need = entry.getValue();
+            if (pipe == null) {
+                pulled |= tryPullMatching(new ItemStack(entry.getKey(), need + countMatching(buffer, new ItemStack(entry.getKey()))), buffer, pipePos, network);
+            } else {
+                pulled |= pullOrdered(pipe, entry.getKey(), need, buffer, pipePos, network);
+            }
         }
         return pulled;
+    }
+
+    /**
+     * Orders {@code item} for a crafter the way a Withdraw pipe orders its want: the first time it
+     * is short, the {@code missing} amount becomes an order recorded on the pipe, and only items arriving through the pipe work it off (see
+     * {@link PipeBlockEntity#onItemsDelivered}). While the order stands the pipe keeps fetching
+     * what is still outstanding and not already in flight, however fast the delivered items get
+     * used, and never re-derives the amount from the grid. An order is trimmed when the crafter
+     * no longer needs it in full.
+     */
+    private static boolean pullOrdered(PipeBlockEntity pipe, Item item, int missing, IItemHandler sink,
+                                       BlockPos pipePos, LogisticsNetwork network) {
+        ItemStack template = new ItemStack(item);
+        int inFlight = network.countInFlightTo(pipePos, template);
+        int order = pipe.ingredientOrder(item);
+        order = order <= 0 ? missing : Math.min(order, missing);
+        pipe.setIngredientOrder(item, order);
+        return tryPullAmount(template, order - inFlight, sink, pipePos, network);
     }
 
     /**

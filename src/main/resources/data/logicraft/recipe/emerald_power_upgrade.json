@@ -1,0 +1,22 @@
+{
+  "type": "logicraft:module_fabricating",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "logicraft:diamond_power_upgrade"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:emerald"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "logicraft:emerald_power_upgrade",
+    "count": 1
+  },
+  "rf_cost": 110
+}

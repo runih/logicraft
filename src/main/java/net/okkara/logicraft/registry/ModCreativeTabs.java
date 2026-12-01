@@ -54,7 +54,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.POLYMORPH_MODULE.get());
                         output.accept(ModItems.CRAFTING_MODULE.get());
                         output.accept(ModItems.POWER_MODULE.get());
-                        output.accept(ModItems.POWER_UPGRADE.get());
+                        for (PipeTier tier : PipeTier.values()) {
+                            output.accept(ModItems.POWER_UPGRADES.get(tier).get());
+                        }
                         output.accept(ModItems.PIPE_PLUG.get());
                         if (FacadeHandler.ENABLED) {
                             for (var block : List.of(Blocks.STONE, Blocks.OAK_PLANKS, Blocks.BRICKS, Blocks.GLASS, Blocks.IRON_BLOCK, Blocks.WHITE_WOOL)) {

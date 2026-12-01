@@ -18,8 +18,8 @@ import net.okkara.logicraft.registry.ModMenus;
 import java.util.UUID;
 
 /**
- * One slot — a Power module (stamped with this converter's link id) or a dye (used up to colour
- * the converter) — plus live gauges,
+ * One pairing slot — a Power module (stamped with this converter's link id) or a dye (used up to colour
+ * the converter) — four upgrade slots for Power Upgrades, plus live gauges,
  * synced through {@link ContainerData}. Stored RF doesn't fit in the 16 bits each data slot
  * carries, so it's split across two.
  */
@@ -31,18 +31,25 @@ public class PowerConverterMenu extends AbstractContainerMenu {
     private static final int RECEIVERS = 3;
     private static final int COLOR_LOW = 4;
     private static final int COLOR_HIGH = 5;
+    private static final int RATE = 6;
+    private static final int CAPACITY_LOW = 7;
+    private static final int CAPACITY_HIGH = 8;
+    private static final int DATA_COUNT = 9;
 
-    private static final int CONVERTER_SLOTS = 1;
+    private static final int CONVERTER_SLOTS = 1 + PowerConverterBlockEntity.UPGRADE_SLOTS;
 
     public static final int MODULE_SLOT_X = 8;
     public static final int MODULE_SLOT_Y = 50;
+    public static final int UPGRADE_SLOT_X = 134;
+    public static final int UPGRADE_SLOT_Y = 48;
+    public static final int UPGRADE_SLOT_STEP = 18;
 
     private final ContainerData data;
     private final ContainerLevelAccess access;
     private final UUID linkId;
 
     public PowerConverterMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, resolve(playerInventory, extraData.readBlockPos()), extraData.readUUID(), new SimpleContainerData(6));
+        this(containerId, playerInventory, resolve(playerInventory, extraData.readBlockPos()), extraData.readUUID(), new SimpleContainerData(DATA_COUNT));
     }
 
     public PowerConverterMenu(int containerId, Inventory playerInventory, PowerConverterBlockEntity converter) {
@@ -56,6 +63,9 @@ public class PowerConverterMenu extends AbstractContainerMenu {
                     case RECEIVERS -> converter.receiverCount();
                     case COLOR_LOW -> converter.colorRgb() & 0xFFFF;
                     case COLOR_HIGH -> converter.colorRgb() >>> 16;
+                    case RATE -> converter.maxRate();
+                    case CAPACITY_LOW -> converter.capacity() & 0xFFFF;
+                    case CAPACITY_HIGH -> converter.capacity() >>> 16;
                     default -> 0;
                 };
             }
@@ -66,7 +76,7 @@ public class PowerConverterMenu extends AbstractContainerMenu {
 
             @Override
             public int getCount() {
-                return 6;
+                return DATA_COUNT;
             }
         });
     }
@@ -79,6 +89,10 @@ public class PowerConverterMenu extends AbstractContainerMenu {
         addDataSlots(data);
 
         addSlot(new SlotItemHandler(converter.moduleSlot(), 0, MODULE_SLOT_X + 1, MODULE_SLOT_Y + 1));
+        for (int i = 0; i < PowerConverterBlockEntity.UPGRADE_SLOTS; i++) {
+            addSlot(new SlotItemHandler(converter.upgradeSlots(), i,
+                    UPGRADE_SLOT_X + 1 + (i % 2) * UPGRADE_SLOT_STEP, UPGRADE_SLOT_Y + 1 + (i / 2) * UPGRADE_SLOT_STEP));
+        }
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, 104 + row * 18));
@@ -105,7 +119,11 @@ public class PowerConverterMenu extends AbstractContainerMenu {
     }
 
     public int energyCapacity() {
-        return PowerConverterBlockEntity.CAPACITY;
+        return (data.get(CAPACITY_HIGH) << 16) | (data.get(CAPACITY_LOW) & 0xFFFF);
+    }
+
+    public int maxRate() {
+        return data.get(RATE);
     }
 
     public int colorRgb() {

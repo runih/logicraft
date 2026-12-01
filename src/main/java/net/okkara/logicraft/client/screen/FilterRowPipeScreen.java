@@ -68,6 +68,16 @@ public abstract class FilterRowPipeScreen<T extends FilterRowPipeMenu> extends R
         return Component.empty();
     }
 
+    /** A pipe with a third switch (shown on the toggle row, left side) overrides these three. */
+    @Nullable
+    protected Component thirdToggleLabel() {
+        return null;
+    }
+
+    protected Component thirdToggleTooltip() {
+        return Component.empty();
+    }
+
     @Override
     protected void init() {
         super.init();
@@ -86,6 +96,14 @@ public abstract class FilterRowPipeScreen<T extends FilterRowPipeMenu> extends R
             ToggleSwitch secondToggle = addRenderableWidget(new ToggleSwitch(leftPos + LEFT_EDGE, topPos + PRIORITY_Y,
                     secondLabelWidth + LABEL_GAP + SWITCH_WIDTH, secondLabelWidth, second, menu.secondToggleButtonId(), menu::secondToggleState));
             secondToggle.setTooltip(Tooltip.create(secondToggleTooltip()));
+        }
+
+        Component third = thirdToggleLabel();
+        if (third != null) {
+            int thirdLabelWidth = font.width(third);
+            ToggleSwitch thirdToggle = addRenderableWidget(new ToggleSwitch(leftPos + LEFT_EDGE, topPos + TOGGLE_Y,
+                    thirdLabelWidth + LABEL_GAP + SWITCH_WIDTH, thirdLabelWidth, third, menu.thirdToggleButtonId(), menu::thirdToggleState));
+            thirdToggle.setTooltip(Tooltip.create(thirdToggleTooltip()));
         }
     }
 

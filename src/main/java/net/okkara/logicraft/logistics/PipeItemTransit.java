@@ -342,6 +342,11 @@ final class PipeItemTransit {
         IItemHandler destination = network == null ? null : network.inventoryAt(destinationPipePos);
         ItemStack stack = entity.getItem();
         ItemStack leftover = destination == null ? stack : ItemHandlerHelper.insertItemStacked(destination, stack, false);
+        if (terminal) {
+            notifyDelivered(level, stack, stack.getCount());
+        } else {
+            notifyDelivered(level, stack, stack.getCount() - leftover.getCount());
+        }
         if (leftover.isEmpty()) {
             entity.discard();
             return true;
@@ -354,6 +359,12 @@ final class PipeItemTransit {
         entity.setItem(leftover);
         beginReturnTrip();
         return false;
+    }
+
+    private void notifyDelivered(ServerLevel level, ItemStack stack, int count) {
+        if (count > 0 && level.getBlockEntity(destinationPipePos) instanceof PipeBlockEntity pipeBE) {
+            pipeBE.onItemsDelivered(stack, count);
+        }
     }
 
     /** Keeps going the way the item was travelling if that end is open; otherwise the first open end with no pipe link. */

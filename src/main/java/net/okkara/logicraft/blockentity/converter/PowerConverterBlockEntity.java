@@ -29,6 +29,7 @@ import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.blockentity.controller.PowerControllerBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logicraft.item.PowerUpgradeItem;
 import net.okkara.logicraft.item.module.ModuleType;
 import net.okkara.logicraft.item.module.PipeModuleItem;
 import net.okkara.logicraft.item.module.PowerLink;
@@ -57,8 +58,11 @@ import java.util.UUID;
  */
 public class PowerConverterBlockEntity extends BlockEntity implements MenuProvider {
 
-    public static final int CAPACITY = 100_000;
-    public static final int MAX_RATE = 1_000;
+    public static final int BASE_CAPACITY = 100_000;
+    public static final int BASE_RATE = 500;
+    public static final int UPGRADE_SLOTS = 4;
+    /** Each RF/t of rate an upgrade adds also adds this much buffer. */
+    private static final int CAPACITY_PER_RATE = 50;
 
     private static final int REFRESH_INTERVAL_TICKS = 10;
     private static final int FLOW_HOLD_TICKS = 20;
@@ -74,6 +78,24 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
 
     private UUID linkId = UUID.randomUUID();
     private final ConverterEnergy energy = new ConverterEnergy();
+    /** Power Upgrades that raise the transfer rate and buffer. */
+    private final ItemStackHandler upgradeSlots = new ItemStackHandler(UPGRADE_SLOTS) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return stack.getItem() instanceof PowerUpgradeItem;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 1;
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            setChanged();
+            applyUpgrades();
+        }
+    };
     private final IEnergyStorage inputOnly = new InputOnlyView(energy);
     /**
      * The one slot: a Power module is stamped with this converter's link id and stays; a dye is
@@ -120,6 +142,10 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
     /** The subset of {@link #lineMask} sides along which RF is actually flowing. */
     private int flowMask;
     private final List<Target> targets = new ArrayList<>();
+    /** RF per tick each module pipe's paired Power modules can deliver, by their tier. */
+    private final Map<BlockPos, Integer> pipeRates = new HashMap<>();
+    /** Per module pipe: the pipes its power passes through on the way from this converter, the module pipe included. */
+    private final Map<BlockPos, List<BlockPos>> routes = new HashMap<>();
     /** Game tick each target last actually accepted RF, so only routes to machines that are drawing power animate. */
     private final Map<Target, Long> lastReceived = new HashMap<>();
     private int refreshCooldown;
@@ -136,6 +162,29 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
 
     public ItemStackHandler moduleSlot() {
         return moduleSlot;
+    }
+
+    public ItemStackHandler upgradeSlots() {
+        return upgradeSlots;
+    }
+
+    /** RF per tick the converter can take in and send out, with its upgrades. */
+    public int maxRate() {
+        int rate = BASE_RATE;
+        for (int i = 0; i < upgradeSlots.getSlots(); i++) {
+            if (upgradeSlots.getStackInSlot(i).getItem() instanceof PowerUpgradeItem upgrade) {
+                rate += upgrade.tier().upgradeRateBonus();
+            }
+        }
+        return rate;
+    }
+
+    public int capacity() {
+        return BASE_CAPACITY + (maxRate() - BASE_RATE) * CAPACITY_PER_RATE;
+    }
+
+    private void applyUpgrades() {
+        energy.configure(capacity(), maxRate());
     }
 
     public int lineMask() {
@@ -209,7 +258,7 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
 
     private void pullFromNeighbors() {
         for (Direction dir : Direction.values()) {
-            int room = energy.receiveEnergy(MAX_RATE, true);
+            int room = energy.receiveEnergy(maxRate(), true);
             if (room <= 0) {
                 return;
             }
@@ -233,8 +282,10 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         if (targets.isEmpty() || energy.getEnergyStored() <= 0) {
             return;
         }
-        int budget = Math.min(MAX_RATE, energy.getEnergyStored());
+        int budget = Math.min(maxRate(), energy.getEnergyStored());
         int remaining = budget;
+        long now = level.getGameTime();
+        Map<BlockPos, Integer> pipeAllowance = new HashMap<>(pipeRates);
         // Two passes so a machine that was full on the first offer doesn't strand RF the others could take.
         for (int pass = 0; pass < 2 && remaining > 0; pass++) {
             for (int i = 0; i < targets.size() && remaining > 0; i++) {
@@ -243,10 +294,17 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
                 if (sink == null || !sink.canReceive()) {
                     continue;
                 }
+                List<BlockPos> route = routes.getOrDefault(target.pipePos(), List.of());
+                int allowance = Math.min(pipeAllowance.getOrDefault(target.pipePos(), 0), routeRoom(route, now));
+                if (allowance <= 0) {
+                    continue;
+                }
                 int share = Math.max(1, remaining / (targets.size() - i));
-                int accepted = sink.receiveEnergy(Math.min(share, remaining), false);
+                int accepted = sink.receiveEnergy(Math.min(Math.min(share, remaining), allowance), false);
                 if (accepted > 0) {
+                    useRoute(route, accepted, now);
                     remaining -= accepted;
+                    pipeAllowance.merge(target.pipePos(), -accepted, Integer::sum);
                     lastReceived.put(target, level.getGameTime());
                 }
             }
@@ -257,6 +315,25 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
             lastDeliveryTick = level.getGameTime();
             lastDelivered = moved;
             setChanged();
+        }
+    }
+
+    /** The least RF any pipe along {@code route} can still pass on this tick. */
+    private int routeRoom(List<BlockPos> route, long now) {
+        int room = Integer.MAX_VALUE;
+        for (BlockPos pos : route) {
+            if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
+                room = Math.min(room, pipe.powerRoom(now));
+            }
+        }
+        return room;
+    }
+
+    private void useRoute(List<BlockPos> route, int amount, long now) {
+        for (BlockPos pos : route) {
+            if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
+                pipe.usePower(amount, now);
+            }
         }
     }
 
@@ -314,10 +391,18 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
 
         targets.clear();
         pipeArms.clear();
+        pipeRates.clear();
+        routes.clear();
         for (BlockPos pipePos : reached.keySet()) {
             if (!(level.getBlockEntity(pipePos) instanceof ModularPipeBlockEntity modular) || !modular.hasPowerModuleLinkedTo(linkId)) {
                 continue;
             }
+            pipeRates.put(pipePos, modular.powerRateFor(linkId));
+            List<BlockPos> route = new ArrayList<>();
+            for (BlockPos step = pipePos; !step.equals(worldPosition); step = step.relative(reached.get(step))) {
+                route.add(step);
+            }
+            routes.put(pipePos, route);
             int arms = 0;
             for (Direction dir : Direction.values()) {
                 BlockPos neighborPos = pipePos.relative(dir);
@@ -462,6 +547,7 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         tag.putUUID("LinkId", linkId);
         tag.putInt("Energy", energy.getEnergyStored());
         tag.put("ModuleSlot", moduleSlot.serializeNBT(registries));
+        tag.put("UpgradeSlots", upgradeSlots.serializeNBT(registries));
         tag.putInt(COLOR_KEY, dyeColor);
     }
 
@@ -485,6 +571,10 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         if (tag.hasUUID("LinkId")) {
             linkId = tag.getUUID("LinkId");
         }
+        if (tag.contains("UpgradeSlots")) {
+            upgradeSlots.deserializeNBT(registries, tag.getCompound("UpgradeSlots"));
+        }
+        applyUpgrades();
         energy.set(tag.getInt("Energy"));
         dyeColor = tag.contains(COLOR_KEY) ? tag.getInt(COLOR_KEY) : NO_DYE;
         lineMask = tag.getInt("LineMask");
@@ -532,7 +622,14 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
 
     private static final class ConverterEnergy extends EnergyStorage {
         ConverterEnergy() {
-            super(CAPACITY, MAX_RATE, MAX_RATE);
+            super(BASE_CAPACITY, BASE_RATE, BASE_RATE);
+        }
+
+        void configure(int newCapacity, int rate) {
+            capacity = newCapacity;
+            maxReceive = rate;
+            maxExtract = rate;
+            energy = Math.min(energy, capacity);
         }
 
         void set(int amount) {

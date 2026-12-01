@@ -26,6 +26,7 @@ import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logicraft.block.pipe.ConnectionPipeBlock;
 import net.okkara.logicraft.block.pipe.PipeBlock;
@@ -40,6 +41,7 @@ import net.okkara.logicraft.network.PipeInfoPacket;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -75,6 +77,8 @@ public abstract class PipeBlockEntity extends BlockEntity {
     private int itemsRouted;
     private int infoSnapshotCooldown;
     protected boolean powerUpgraded;
+    private long powerUsedAt = Long.MIN_VALUE;
+    private int powerUsed;
     @Nullable
     private final Map<UUID, PowerLine> powerLines = new LinkedHashMap<>();
     /** Converters (with a paired Power module in reach) whose conductive pipes this one belongs to, route or not. */
@@ -131,6 +135,25 @@ public abstract class PipeBlockEntity extends BlockEntity {
     /** Whether this pipe currently relays RF from a Power Converter — Modular and Connection always do, Routing only once upgraded. */
     public boolean isPowerConductor() {
         return powerUpgraded;
+    }
+
+    /** Most RF per tick this pipe can pass on for converters; only Routing pipes limit it, by their Power Upgrade's tier. */
+    public int powerThroughputCap() {
+        return Integer.MAX_VALUE;
+    }
+
+    /**
+     * RF this pipe can still pass on during {@code gameTime}. The budget is shared by every
+     * converter routing through the pipe, first come first served within a tick.
+     */
+    public int powerRoom(long gameTime) {
+        int used = powerUsedAt == gameTime ? powerUsed : 0;
+        return Math.max(0, powerThroughputCap() - used);
+    }
+
+    public void usePower(int amount, long gameTime) {
+        powerUsed = (powerUsedAt == gameTime ? powerUsed : 0) + amount;
+        powerUsedAt = gameTime;
     }
 
     public boolean isPowerUpgraded() {
@@ -623,6 +646,35 @@ public abstract class PipeBlockEntity extends BlockEntity {
      */
     public int deficitFor(ItemStack template, LogisticsNetwork network) {
         return 0;
+    }
+
+    /** Called once a transit has handed {@code count} of {@code stack}'s item over to this pipe, so a pipe tracking an order can count it. */
+    public void onItemsDelivered(ItemStack stack, int count) {
+        ingredientOrders.computeIfPresent(stack.getItem(), (item, left) -> left > count ? left - count : null);
+    }
+
+    /**
+     * What this pipe's crafter still has to receive of each ingredient it ordered: it goes down
+     * only as items pass through the pipe ({@link #onItemsDelivered}), never by looking at what the
+     * grid or buffer holds, so consuming a delivery doesn't make it be ordered again. Transient.
+     */
+    private final Map<Item, Integer> ingredientOrders = new HashMap<>();
+
+    public int ingredientOrder(Item item) {
+        return ingredientOrders.getOrDefault(item, 0);
+    }
+
+    public void setIngredientOrder(Item item, int remaining) {
+        if (remaining > 0) {
+            ingredientOrders.put(item, remaining);
+        } else {
+            ingredientOrders.remove(item);
+        }
+    }
+
+    /** Drops every outstanding ingredient order, once nothing wants the crafter's product any more. */
+    public void clearIngredientOrders() {
+        ingredientOrders.clear();
     }
 
     /**

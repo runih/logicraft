@@ -68,6 +68,11 @@ public class RoutingPipeBlockEntity extends ConnectionPipeBlockEntity implements
     }
 
     @Override
+    public int powerThroughputCap() {
+        return upgradeSlot.getStackInSlot(0).getItem() instanceof PowerUpgradeItem upgrade ? upgrade.tier().routingRfPerTick() : 0;
+    }
+
+    @Override
     public void dropContents(Level level, BlockPos pos) {
         Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, upgradeSlot.getStackInSlot(0));
     }

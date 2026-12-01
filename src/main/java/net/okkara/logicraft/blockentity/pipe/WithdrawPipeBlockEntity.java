@@ -41,14 +41,14 @@ public class WithdrawPipeBlockEntity extends RoutingPipeBlockEntity implements M
 
     /**
      * The last item a player tried to withdraw through this pipe that the network couldn't fully
-     * cover from existing stock — {@code count} is the target they asked for, not a one-time pull
-     * amount, same shape as {@code RequestPipeBlockEntity}'s filter. Set by {@code
-     * WithdrawRequestPacket}; read by {@link #deficitFor}, which is what actually lets an
-     * Autocrafter's freshly-crafted output get routed specifically back to whatever this pipe is
-     * attached to (an Improved Crafting Grid's buffer, most likely) instead of wherever else in the
-     * network it would otherwise end up. A one-off order, not a standing stock level: {@link #tick}
-     * clears it the moment the attached inventory has received that much, so using or returning
-     * the items afterwards doesn't make the pipe order them again.
+     * cover from existing stock — {@code count} is how many of it this pipe still has to receive,
+     * and it only goes down as items actually arrive here (see {@link #onItemsDelivered}), never
+     * by looking at what the attached inventory holds, so using or returning the items afterwards
+     * doesn't make the pipe order them again. Set by {@code WithdrawRequestPacket}; read by {@link
+     * #deficitFor}, which is what lets an Autocrafter's freshly-crafted output get routed
+     * specifically back to whatever this pipe is attached to (an Improved Crafting Grid's buffer,
+     * most likely) instead of wherever else in the network it would otherwise end up. {@link #tick}
+     * keeps pulling the rest from the network's stock until it is all in.
      */
     private ItemStack pendingWant = ItemStack.EMPTY;
     private final PipeTier tier;
@@ -85,8 +85,17 @@ public class WithdrawPipeBlockEntity extends RoutingPipeBlockEntity implements M
         if (inventory == null) {
             return 0;
         }
-        return pendingWant.getCount() - PipeTransferLogic.countMatching(inventory, template)
-                - network.countInFlightTo(worldPosition, template);
+        return pendingWant.getCount() - network.countInFlightTo(worldPosition, template);
+    }
+
+    @Override
+    public void onItemsDelivered(ItemStack stack, int count) {
+        if (pendingWant.isEmpty() || !ItemStack.isSameItemSameComponents(pendingWant, stack)) {
+            return;
+        }
+        int left = pendingWant.getCount() - count;
+        pendingWant = left > 0 ? pendingWant.copyWithCount(left) : ItemStack.EMPTY;
+        setChanged();
     }
 
     public void tick() {
@@ -112,15 +121,11 @@ public class WithdrawPipeBlockEntity extends RoutingPipeBlockEntity implements M
         // The actual delivery for #pendingWant: the original withdraw click only ever pulled what
         // was available *at that instant*, so anything still short — including something a
         // Crafting Pipe/module only just started making in response to that same want — needs this
-        // pipe to keep trying on its own, same as RequestPipeBlockEntity already does for its own
-        // filter. Stops once the attached inventory has received the full amount (cleared just below).
+        // pipe to keep trying on its own. Stops once the full amount has arrived (see #onItemsDelivered).
         IItemHandler inventory = currentInventory();
-        if (inventory != null && !pendingWant.isEmpty()
-                && PipeTransferLogic.countMatching(inventory, pendingWant) >= pendingWant.getCount()) {
-            pendingWant = ItemStack.EMPTY;
-        }
         if (network != null && inventory != null && !pendingWant.isEmpty()) {
-            PipeTransferLogic.tryPullMatching(pendingWant, inventory, worldPosition, network);
+            PipeTransferLogic.tryPullAmount(pendingWant,
+                    pendingWant.getCount() - network.countInFlightTo(worldPosition, pendingWant), inventory, worldPosition, network);
         }
 
         tickInfoSnapshot(serverLevel);

@@ -1,0 +1,22 @@
+{
+  "type": "logicraft:module_fabricating",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "logicraft:gold_power_upgrade"
+      },
+      "count": 1
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:diamond"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "logicraft:diamond_power_upgrade",
+    "count": 1
+  },
+  "rf_cost": 70
+}

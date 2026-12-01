@@ -7,6 +7,7 @@ import net.minecraft.network.chat.Style;
  * Material tiers shared by every functional pipe type except the Basic pipe. Items are sent in
  * small batches rather than one at a time so a fast tier doesn't spawn a carrier entity per item:
  * {@code batchSize} items every {@code intervalTicks} ticks adds up to {@code itemsPerSecond}.
+ * Power Upgrades reuse the tiers too, for the RF they add to a Power Converter or Power module and the RF a Routing pipe passes.
  */
 public enum PipeTier {
 
@@ -44,6 +45,36 @@ public enum PipeTier {
 
     public int batchSize() {
         return batchSize;
+    }
+
+    /** RF per tick a Power Upgrade of this tier adds to a Power Converter or Power module (four Emerald ones reach 16k). */
+    public int upgradeRateBonus() {
+        return switch (this) {
+            case IRON -> 750;
+            case GOLD -> 1500;
+            case DIAMOND -> 2500;
+            case EMERALD -> 3875;
+        };
+    }
+
+    /** RF per tick a Routing pipe with a Power Upgrade of this tier can pass on. */
+    public int routingRfPerTick() {
+        return switch (this) {
+            case IRON -> 2000;
+            case GOLD -> 4000;
+            case DIAMOND -> 8000;
+            case EMERALD -> 16000;
+        };
+    }
+
+    public Component routingTooltip() {
+        return Component.translatable("tooltip.logicraft.routing_upgrade_rate", routingRfPerTick())
+                .withStyle(Style.EMPTY.withColor(color));
+    }
+
+    public Component upgradeTooltip() {
+        return Component.translatable("tooltip.logicraft.power_upgrade_rate", upgradeRateBonus())
+                .withStyle(Style.EMPTY.withColor(color));
     }
 
     public Component rateTooltip() {

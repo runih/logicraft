@@ -18,10 +18,10 @@ import net.okkara.logicraft.item.MobileChestItem;
 import net.okkara.logicraft.item.MobileCraftingGridItem;
 import net.okkara.logicraft.item.WelcomeBookletItem;
 import net.okkara.logicraft.item.PipePlugItem;
-import net.okkara.logicraft.item.PowerUpgradeItem;
 import net.okkara.logicraft.item.goggles.DebugGogglesItem;
 import net.okkara.logicraft.item.memory.RecipeMemoryItem;
 import net.okkara.logicraft.item.storage.StorageCardItem;
+import net.okkara.logicraft.item.PowerUpgradeItem;
 import net.okkara.logicraft.item.module.ModuleType;
 import net.okkara.logicraft.item.module.PipeModuleItem;
 
@@ -87,10 +87,10 @@ public final class ModItems {
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.CRAFTING));
 
     public static final DeferredHolder<Item, Item> POWER_MODULE = ITEMS.register("power_module",
-            () -> new PipeModuleItem(new Item.Properties(), ModuleType.POWER));
+            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.POWER));
 
-    public static final DeferredHolder<Item, Item> POWER_UPGRADE = ITEMS.register("power_upgrade",
-            () -> new PowerUpgradeItem(new Item.Properties()));
+    /** The Iron tier keeps the pre-tier id {@code power_upgrade} so existing upgrades stay valid. */
+    public static final Map<PipeTier, DeferredHolder<Item, Item>> POWER_UPGRADES = registerPowerUpgrades();
 
     public static final DeferredHolder<Item, Item> PIPE_PLUG = ITEMS.register("pipe_plug",
             () -> new PipePlugItem(new Item.Properties()));
@@ -153,6 +153,15 @@ public final class ModItems {
         for (PipeTier tier : PipeTier.values()) {
             map.put(tier, ITEMS.register(tier.id() + "_extractor_module",
                     () -> new PipeModuleItem(new Item.Properties().stacksTo(1), tier)));
+        }
+        return map;
+    }
+
+    private static Map<PipeTier, DeferredHolder<Item, Item>> registerPowerUpgrades() {
+        Map<PipeTier, DeferredHolder<Item, Item>> map = new EnumMap<>(PipeTier.class);
+        for (PipeTier tier : PipeTier.values()) {
+            String id = tier == PipeTier.IRON ? "power_upgrade" : tier.id() + "_power_upgrade";
+            map.put(tier, ITEMS.register(id, () -> new PowerUpgradeItem(new Item.Properties(), tier)));
         }
         return map;
     }

@@ -84,7 +84,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
                     .setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_crafting_tooltip")));
             addRenderableWidget(new ModeButton(leftPos + LEFT_EDGE + half, topPos + MODE_Y, RIGHT_EDGE - LEFT_EDGE - half, Component.translatable("gui.logicraft.crafting_pipe.mode_furnace"), true))
                     .setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_furnace_tooltip")));
-        } else {
+        } else if (!menu.powerLayout()) {
             Component label = toggleLabel();
             int labelWidth = font.width(label);
             int width = labelWidth + LABEL_GAP + SWITCH_WIDTH;
@@ -98,6 +98,12 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
                 addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - partialWidth, topPos + TOGGLE_Y + 14, partialWidth, partialLabelWidth,
                         partial, ModuleConfigMenu.BUTTON_PARTIAL, menu::partialState))
                         .setTooltip(Tooltip.create(Component.translatable("gui.logicraft.request.partial_tooltip")));
+                Component perSlot = Component.translatable("gui.logicraft.request.per_slot");
+                int perSlotLabelWidth = font.width(perSlot);
+                int perSlotWidth = perSlotLabelWidth + LABEL_GAP + SWITCH_WIDTH;
+                addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - perSlotWidth, topPos + TOGGLE_Y + 28, perSlotWidth, perSlotLabelWidth,
+                        perSlot, ModuleConfigMenu.BUTTON_PER_SLOT, menu::perSlotState))
+                        .setTooltip(Tooltip.create(Component.translatable("gui.logicraft.request.per_slot_tooltip")));
             }
         }
     }
@@ -153,6 +159,12 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         int titleWidth = menu.inPipe() ? RIGHT_EDGE - BACK_WIDTH - 4 - titleLabelX : RIGHT_EDGE - titleLabelX;
         graphics.drawString(font, font.substrByWidth(title, titleWidth).getString(), titleLabelX, titleLabelY, LABEL_COLOR, false);
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, LABEL_COLOR, false);
+        if (menu.powerLayout()) {
+            graphics.drawString(font, Component.translatable("gui.logicraft.power_module.rate", menu.powerRate()),
+                    ModuleConfigMenu.POWER_SLOT_X, ModuleConfigMenu.POWER_SLOT_Y + 24, LABEL_COLOR, false);
+            graphics.drawString(font, Component.translatable("gui.logicraft.power_module.upgrades_hint"),
+                    ModuleConfigMenu.POWER_SLOT_X + 4 * 18 + 4, ModuleConfigMenu.POWER_SLOT_Y + 5, 0xFF707070, false);
+        }
     }
 
     @Override

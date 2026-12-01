@@ -22,6 +22,8 @@ import net.okkara.logicraft.menu.RequestPipeMenu;
 import net.okkara.logicraft.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 
 public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
 
@@ -40,6 +42,8 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     private boolean dropsToWorld;
     /** Off: wait until the network holds a filter's whole missing amount before fetching any of it. */
     private boolean partial = true;
+    /** On: each filter's amount is kept in every slot of the attached inventory instead of in total. */
+    private boolean perSlot;
 
     public RequestPipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.REQUEST_PIPE.get(), pos, state);
@@ -60,6 +64,15 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     public void setPartial(boolean partial) {
         this.partial = partial;
+        setChanged();
+    }
+
+    public boolean perSlot() {
+        return perSlot;
+    }
+
+    public void setPerSlot(boolean perSlot) {
+        this.perSlot = perSlot;
         setChanged();
     }
 
@@ -88,6 +101,13 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     @Override
     public IItemHandler deliveryInventory() {
         IItemHandler attached = currentInventory();
+        if (attached != null && perSlot) {
+            List<ItemStack> targets = new ArrayList<>();
+            for (int slot = 0; slot < FILTER_SLOT_COUNT; slot++) {
+                targets.add(filterSlots.getStackInSlot(slot));
+            }
+            return new PerSlotLimitHandler(attached, targets);
+        }
         if (attached != null || level == null || !dropsToWorld) {
             return attached;
         }
@@ -121,7 +141,7 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             if (filter.isEmpty() || !ItemStack.isSameItemSameComponents(filter, template)) {
                 continue;
             }
-            return filter.getCount() - PipeTransferLogic.countMatching(inventory, template)
+            return PipeTransferLogic.stockDeficit(filter, inventory, perSlot)
                     - network.countInFlightTo(worldPosition, template);
         }
         return 0;
@@ -158,7 +178,7 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             if (template.isEmpty()) {
                 continue;
             }
-            pulled |= PipeTransferLogic.tryPullMatching(template, inventory, worldPosition, network, partial);
+            pulled |= PipeTransferLogic.tryPullMatching(template, inventory, worldPosition, network, partial, perSlot);
         }
 
         if (pulled) {
@@ -173,6 +193,7 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         tag.put("FilterSlots", filterSlots.serializeNBT(registries));
         tag.putBoolean("DropsToWorld", dropsToWorld);
         tag.putBoolean("Partial", partial);
+        tag.putBoolean("PerSlot", perSlot);
     }
 
     @Override
@@ -188,6 +209,7 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
         dropsToWorld = tag.getBoolean("DropsToWorld");
         partial = !tag.contains("Partial") || tag.getBoolean("Partial");
+        perSlot = tag.getBoolean("PerSlot");
     }
 
     @Override

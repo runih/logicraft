@@ -58,6 +58,15 @@ public abstract class FilterRowPipeMenu extends RoutingPipeMenu {
         return false;
     }
 
+    /** Same for a third switch, shown on the toggle row's left side. */
+    public int thirdToggleButtonId() {
+        return -1;
+    }
+
+    public boolean thirdToggleState() {
+        return false;
+    }
+
     /** What a filter slot is set to when marked with {@code held}. */
     protected abstract ItemStack markerFor(ItemStack held);
 

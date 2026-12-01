@@ -31,6 +31,7 @@ import net.okkara.logicraft.menu.ModularPipeMenu;
 import net.okkara.logicraft.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -163,6 +164,12 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return true;
     }
 
+    /** What a Modular pipe delivers is limited by its Power modules, not by an upgrade slot. */
+    @Override
+    public int powerThroughputCap() {
+        return Integer.MAX_VALUE;
+    }
+
     /** Whether this pipe holds a Power module paired with the Power Converter owning {@code linkId}. */
     public boolean hasPowerModuleLinkedTo(UUID linkId) {
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
@@ -172,6 +179,19 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             }
         }
         return false;
+    }
+
+    /** Total RF per tick this pipe's Power modules paired with {@code linkId} can deliver. */
+    public int powerRateFor(UUID linkId) {
+        int rate = 0;
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            ItemStack stack = moduleSlots.getStackInSlot(i);
+            if (stack.getItem() instanceof PipeModuleItem module && module.type() == ModuleType.POWER
+                    && PowerLink.isLinkedTo(stack, linkId)) {
+                rate += ModuleConfig.powerRate(stack, level.registryAccess());
+            }
+        }
+        return rate;
     }
 
     @Override
@@ -283,10 +303,26 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         if (craftable != null && craftable.usesPipeBuffer()) {
             return withCraftBuffer(inventory, false);
         }
+        inventory = perSlotView(inventory);
         if (inventory != null && reservesLastItem()) {
             return new ReserveLastHandler(inventory);
         }
         return inventory == null && level != null && dropsWhenUnattached() ? new WorldDropHandler(level, worldPosition) : inventory;
+    }
+
+    /** Caps each slot at the filter amount of every Request module set to "per slot", so deliveries spread over the cells. */
+    @Nullable
+    private IItemHandler perSlotView(@Nullable IItemHandler inventory) {
+        if (inventory == null) {
+            return null;
+        }
+        List<ItemStack> targets = new ArrayList<>();
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            if (moduleTypeAt(i) == ModuleType.REQUEST && flagAt(i, ModuleConfig.PER_SLOT)) {
+                targets.addAll(filtersAt(i));
+            }
+        }
+        return targets.isEmpty() ? inventory : new PerSlotLimitHandler(inventory, targets);
     }
 
     /** A Polymorph module keeps one item of each kind in the chest unless its "extract last item" setting is on. */
@@ -394,7 +430,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
             ModuleType type = moduleTypeAt(i);
             IItemHandler inventory = attached;
-            int target;
+            int missing;
             if (type == ModuleType.REQUEST) {
                 inventory = requestTarget(attached, i);
                 if (inventory == null) {
@@ -404,11 +440,11 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 if (filter.isEmpty()) {
                     continue;
                 }
-                target = filter.getCount();
+                missing = PipeTransferLogic.stockDeficit(filter, inventory, flagAt(i, ModuleConfig.PER_SLOT) && attached != null);
             } else {
                 continue;
             }
-            int deficit = target - PipeTransferLogic.countMatching(inventory, template) - network.countInFlightTo(worldPosition, template);
+            int deficit = missing - network.countInFlightTo(worldPosition, template);
             best = Math.max(best, deficit);
         }
         return Math.max(best, 0);
@@ -488,7 +524,8 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                     if (target != null) {
                         for (ItemStack filter : filtersAt(i)) {
                             if (!filter.isEmpty()) {
-                                PipeTransferLogic.tryPullMatching(filter, target, worldPosition, network, !flagAt(i, ModuleConfig.WAIT_FULL));
+                                PipeTransferLogic.tryPullMatching(filter, target, worldPosition, network, !flagAt(i, ModuleConfig.WAIT_FULL),
+                                        inventory != null && flagAt(i, ModuleConfig.PER_SLOT));
                             }
                         }
                     }

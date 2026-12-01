@@ -18,6 +18,7 @@ public class RequestPipeMenu extends FilterRowPipeMenu {
 
     public static final int BUTTON_TOGGLE_DROPS_TO_WORLD = 0;
     public static final int BUTTON_TOGGLE_PARTIAL = 1;
+    public static final int BUTTON_TOGGLE_PER_SLOT = 2;
 
     private final RequestPipeBlockEntity pipe;
 
@@ -49,6 +50,17 @@ public class RequestPipeMenu extends FilterRowPipeMenu {
             @Override
             public void set(int value) {
                 pipe.setPartial(value != 0);
+            }
+        });
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return pipe.perSlot() ? 1 : 0;
+            }
+
+            @Override
+            public void set(int value) {
+                pipe.setPerSlot(value != 0);
             }
         });
     }
@@ -85,6 +97,16 @@ public class RequestPipeMenu extends FilterRowPipeMenu {
     }
 
     @Override
+    public int thirdToggleButtonId() {
+        return BUTTON_TOGGLE_PER_SLOT;
+    }
+
+    @Override
+    public boolean thirdToggleState() {
+        return pipe.perSlot();
+    }
+
+    @Override
     protected ItemStack markerFor(ItemStack held) {
         return held.copy();
     }
@@ -97,6 +119,10 @@ public class RequestPipeMenu extends FilterRowPipeMenu {
         }
         if (id == BUTTON_TOGGLE_PARTIAL) {
             pipe.setPartial(!pipe.partial());
+            return true;
+        }
+        if (id == BUTTON_TOGGLE_PER_SLOT) {
+            pipe.setPerSlot(!pipe.perSlot());
             return true;
         }
         return false;

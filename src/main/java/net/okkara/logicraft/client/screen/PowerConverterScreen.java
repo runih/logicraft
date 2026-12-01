@@ -70,11 +70,15 @@ public class PowerConverterScreen extends AbstractContainerScreen<PowerConverter
         int textX = leftPos + 32;
         graphics.drawString(font, Component.translatable("gui.logicraft.power_converter.link", PowerLink.shortId(menu.linkId())), textX, topPos + 50, 0xFF000000 | menu.colorRgb(), false);
         graphics.drawString(font, Component.translatable("gui.logicraft.power_converter.receivers", menu.receivers()), textX, topPos + 62, 0xFFB0B0B0, false);
-        graphics.drawString(font, Component.translatable("gui.logicraft.power_converter.output", menu.delivered()), textX, topPos + 74, 0xFFB0B0B0, false);
+        graphics.drawString(font, Component.translatable("gui.logicraft.power_converter.output", menu.delivered(), menu.maxRate()), textX, topPos + 74, 0xFFB0B0B0, false);
         graphics.drawString(font, Component.translatable("gui.logicraft.power_converter.hint"), leftPos + 8, topPos + 86, 0xFF808080, false);
 
         if (hoveredSlot != null && hoveredSlot.x == PowerConverterMenu.MODULE_SLOT_X + 1 && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
             graphics.renderTooltip(font, Component.translatable("gui.logicraft.power_converter.dye_hint"), mouseX, mouseY);
+        }
+        if (hoveredSlot != null && hoveredSlot.x >= PowerConverterMenu.UPGRADE_SLOT_X && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()
+                && menu.slots.indexOf(hoveredSlot) < 5) {
+            graphics.renderTooltip(font, Component.translatable("gui.logicraft.power_converter.upgrade_hint", menu.maxRate()), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

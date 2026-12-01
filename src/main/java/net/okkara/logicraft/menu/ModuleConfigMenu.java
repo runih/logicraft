@@ -14,6 +14,8 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
+import net.neoforged.neoforge.items.SlotItemHandler;
+import net.okkara.logicraft.item.PowerUpgradeItem;
 import net.okkara.logicraft.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logicraft.item.module.ModuleConfig;
 import net.okkara.logicraft.item.module.ModuleType;
@@ -25,7 +27,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The settings screen of one module (Request, Extractor, Basic or Crafting), edited in place on
+ * The settings screen of one module (Request, Extractor, Basic, Crafting or Power; the Power module's is four Power Upgrade slots), edited in place on
  * the module's own stack — see {@link ModuleConfig}. It is opened either from the cog next to a
  * module in a Modular Pipe ({@link Source#pipe}, which also offers a Back button) or by
  * right-clicking the module in hand ({@link Source#hand}).
@@ -43,6 +45,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
     public static final int BUTTON_FURNACE_MODE = 2;
     public static final int BUTTON_BACK = 3;
     public static final int BUTTON_PARTIAL = 4;
+    public static final int BUTTON_PER_SLOT = 5;
 
     public static final int FILTER_X = 8;
     public static final int FILTER_Y = 25;
@@ -53,7 +56,10 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
     public static final int CRAFT_FURNACE_Y = 62;
     public static final int CRAFT_INV_TOP = 116;
     public static final int POLYMORPH_INV_TOP = 52;
-    public static final int REQUEST_INV_TOP = 98;
+    public static final int REQUEST_INV_TOP = 112;
+    public static final int POWER_SLOT_X = 8;
+    public static final int POWER_SLOT_Y = 25;
+    public static final int POWER_INV_TOP = 72;
 
     /** Where the edited module stack lives: in a hand, or in a slot of a Modular Pipe. */
     public record Source(@Nullable InteractionHand hand, @Nullable BlockPos pipePos, int pipeSlot) {
@@ -116,6 +122,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
     private final ModuleType type;
     private final boolean craftingLayout;
     private final boolean toggleOnly;
+    private final boolean powerLayout;
     private final int playerInvStart;
     private final int hotbarEnd;
     private final int phantomEnd;
@@ -135,6 +142,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
         this.type = ((PipeModuleItem) module.getItem()).type();
         this.craftingLayout = type == ModuleType.CRAFTING;
         this.toggleOnly = type == ModuleType.POLYMORPH;
+        this.powerLayout = type == ModuleType.POWER;
 
         var registries = player.level().registryAccess();
         Runnable onChange = this::moduleChanged;
@@ -147,6 +155,12 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
             }
             addSlot(new ModeSlot(ingredient, 0, CRAFT_FURNACE_X, CRAFT_FURNACE_Y, true));
             invTop = CRAFT_INV_TOP;
+        } else if (powerLayout) {
+            ItemStackHandler upgrades = ModuleConfig.handler(module, ModuleConfig.UPGRADES, ModuleConfig.POWER_UPGRADE_SLOTS, registries, onChange);
+            for (int i = 0; i < ModuleConfig.POWER_UPGRADE_SLOTS; i++) {
+                addSlot(new UpgradeSlot(upgrades, i, POWER_SLOT_X + i * 18, POWER_SLOT_Y));
+            }
+            invTop = POWER_INV_TOP;
         } else if (toggleOnly) {
             invTop = POLYMORPH_INV_TOP;
         } else {
@@ -159,11 +173,12 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
         this.playerInvStart = slots.size();
         addPlayerInventory(playerInventory, invTop);
         this.hotbarEnd = slots.size();
-        this.phantomEnd = playerInvStart;
+        this.phantomEnd = powerLayout ? 0 : playerInvStart;
 
         addDataSlot(flagSlot(ModuleConfig.TOGGLE));
         addDataSlot(flagSlot(ModuleConfig.FURNACE_MODE));
         addDataSlot(flagSlot(ModuleConfig.WAIT_FULL));
+        addDataSlot(flagSlot(ModuleConfig.PER_SLOT));
     }
 
     private DataSlot flagSlot(String key) {
@@ -231,8 +246,21 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
         return toggleOnly;
     }
 
+    public boolean powerLayout() {
+        return powerLayout;
+    }
+
+    /** RF per tick the edited Power module delivers with the upgrades currently in its slots. */
+    public int powerRate() {
+        List<ItemStack> upgrades = new ArrayList<>(ModuleConfig.POWER_UPGRADE_SLOTS);
+        for (int i = 0; i < ModuleConfig.POWER_UPGRADE_SLOTS; i++) {
+            upgrades.add(slots.get(i).getItem());
+        }
+        return ModuleConfig.powerRate(upgrades);
+    }
+
     public int inventoryTop() {
-        return craftingLayout ? CRAFT_INV_TOP : toggleOnly ? POLYMORPH_INV_TOP : type == ModuleType.REQUEST ? REQUEST_INV_TOP : FILTER_INV_TOP;
+        return craftingLayout ? CRAFT_INV_TOP : powerLayout ? POWER_INV_TOP : toggleOnly ? POLYMORPH_INV_TOP : type == ModuleType.REQUEST ? REQUEST_INV_TOP : FILTER_INV_TOP;
     }
 
     public boolean toggleState() {
@@ -241,6 +269,10 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
 
     public boolean partialState() {
         return !ModuleConfig.flag(source.resolve(player), ModuleConfig.WAIT_FULL);
+    }
+
+    public boolean perSlotState() {
+        return ModuleConfig.flag(source.resolve(player), ModuleConfig.PER_SLOT);
     }
 
     public boolean furnaceMode() {
@@ -279,6 +311,11 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
             }
             case BUTTON_PARTIAL -> {
                 ModuleConfig.setFlag(module, ModuleConfig.WAIT_FULL, !ModuleConfig.flag(module, ModuleConfig.WAIT_FULL));
+                moduleChanged();
+                return true;
+            }
+            case BUTTON_PER_SLOT -> {
+                ModuleConfig.setFlag(module, ModuleConfig.PER_SLOT, !ModuleConfig.flag(module, ModuleConfig.PER_SLOT));
                 moduleChanged();
                 return true;
             }
@@ -324,6 +361,9 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
     /** Shift-clicking an inventory item marks it in the next free phantom slot instead of moving it. */
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
+        if (powerLayout) {
+            return quickMoveUpgrade(index);
+        }
         if (index < playerInvStart || index >= hotbarEnd) {
             return ItemStack.EMPTY;
         }
@@ -353,6 +393,28 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
         return ItemStack.EMPTY;
     }
 
+    /** Power layout: upgrades are real items, so shift-click moves them between the module's slots and the inventory. */
+    private ItemStack quickMoveUpgrade(int index) {
+        Slot slot = slots.get(index);
+        if (!slot.hasItem()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = slot.getItem();
+        ItemStack original = stack.copy();
+        boolean moved = index < playerInvStart
+                ? moveItemStackTo(stack, playerInvStart, hotbarEnd, true)
+                : stack.getItem() instanceof PowerUpgradeItem && moveItemStackTo(stack, 0, playerInvStart, false);
+        if (!moved) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        return original;
+    }
+
     @Override
     public boolean stillValid(Player player) {
         ItemStack module = source.resolve(player);
@@ -361,6 +423,24 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
         }
         BlockPos pos = source.pipePos();
         return pos == null || player.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) <= 64.0;
+    }
+
+    /** A real slot holding one Power Upgrade of the edited Power module. */
+    private static final class UpgradeSlot extends SlotItemHandler {
+
+        UpgradeSlot(IItemHandler handler, int index, int x, int y) {
+            super(handler, index, x, y);
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return stack.getItem() instanceof PowerUpgradeItem;
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return 1;
+        }
     }
 
     /** A phantom slot that's only present in one of the Crafting module's two modes. */
