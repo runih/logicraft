@@ -68,6 +68,12 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    // Boots a real Minecraft registry for JUnit tests, so items and stacks work in src/test.
+    unitTest {
+        enable()
+        testedMod = mods."${mod_id}"
+    }
 }
 
 // Include datagen output as a resource source.
@@ -101,6 +107,13 @@ dependencies {
     runtimeOnly("mekanism:Mekanism:${mekanism_version}:generators")
     runtimeOnly("mekanism:Mekanism:${mekanism_version}:additions")
     runtimeOnly("mekanism:Mekanism:${mekanism_version}:tools")
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
 }
 
 // Expands ${...} placeholders in src/main/templates into real metadata files (neoforge.mods.toml, pack.mcmeta).
