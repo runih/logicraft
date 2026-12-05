@@ -10,6 +10,10 @@ import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.item.storage.EmptyStorageCardIngredient;
 import net.okkara.logicraft.item.storage.StorageCardContents;
 
+/**
+ * Registers data components (typed data attached to an item stack, such as a storage card's
+ * contents) and the custom ingredient types used in recipes.
+ */
 public final class ModDataComponents {
 
     public static final DeferredRegister<DataComponentType<?>> COMPONENTS =

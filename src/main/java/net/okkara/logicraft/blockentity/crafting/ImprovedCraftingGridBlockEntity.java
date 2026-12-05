@@ -42,6 +42,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+/**
+ * Block entity of the Improved Crafting Grid: a crafting table with a persistent buffer that
+ * also acts as a network crafting source ({@link NetworkCraftable}).
+ */
 public class ImprovedCraftingGridBlockEntity extends BlockEntity implements MenuProvider, NetworkCraftable {
 
     public static final int GRID_SIZE = 9;

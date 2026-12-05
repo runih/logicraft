@@ -9,6 +9,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.logistics.PipeItemEntity;
 
+/** Registers the mod's entity types (currently just the item that travels through pipes). */
 public final class ModEntityTypes {
 
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =

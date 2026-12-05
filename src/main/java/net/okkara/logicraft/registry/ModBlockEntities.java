@@ -23,6 +23,11 @@ import net.okkara.logicraft.blockentity.pipe.SupplyPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.WithdrawPipeBlockEntity;
 import net.okkara.logicraft.blockentity.storage.StorageVaultBlockEntity;
 
+/**
+ * Registers the block entity types. A block entity is the object that holds a placed block's
+ * data and ticks every game tick (a pipe's filters, a vault's items and so on). Each type
+ * lists which blocks from {@link ModBlocks} it may be attached to.
+ */
 public final class ModBlockEntities {
 
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITY_TYPES =

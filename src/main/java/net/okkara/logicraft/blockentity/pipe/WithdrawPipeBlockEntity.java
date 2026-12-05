@@ -32,6 +32,10 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Block entity of the Withdraw pipe. It lets a player browse the network's stock and withdraw
+ * items into the attached inventory, and remembers what is still on its way.
+ */
 public class WithdrawPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
 
     private static final int SNAPSHOT_INTERVAL_TICKS = 10;

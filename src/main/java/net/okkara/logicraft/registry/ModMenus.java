@@ -24,6 +24,10 @@ import net.okkara.logicraft.menu.StorageVaultMenu;
 import net.okkara.logicraft.menu.RequestPipeMenu;
 import net.okkara.logicraft.menu.WithdrawPipeMenu;
 
+/**
+ * Registers the menu types. A menu is the server-side half of a GUI (slots and item-moving
+ * rules); the matching client-side screen is bound to it in {@code LogiCraftClientSetup}.
+ */
 public final class ModMenus {
 
     public static final DeferredRegister<MenuType<?>> MENU_TYPES =

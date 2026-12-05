@@ -7,6 +7,7 @@ import net.okkara.logicraft.registry.ModRecipes;
 
 import java.util.List;
 
+/** A Pipe Fabricator recipe: a list of ingredients plus an RF cost that produces a pipe. */
 public final class PipeFabricatorRecipe extends AbstractFabricatorRecipe {
 
     public PipeFabricatorRecipe(List<FabricatorIngredient> ingredients, ItemStack result, int rfCost) {

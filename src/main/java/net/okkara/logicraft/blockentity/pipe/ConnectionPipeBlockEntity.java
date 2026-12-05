@@ -9,6 +9,11 @@ import net.okkara.logicraft.block.pipe.ConnectionPipeBlock;
 import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.registry.ModBlockEntities;
 
+/**
+ * Block entity of the Connection pipe, the base of the pipe family
+ * (Connection → Routing → Request/Supply/Crafting/Withdraw). It joins a logistics network,
+ * keeps the {@code CONNECTED} block state up to date and relays power from a Power Converter.
+ */
 public class ConnectionPipeBlockEntity extends PipeBlockEntity {
 
     public ConnectionPipeBlockEntity(BlockPos pos, BlockState state) {

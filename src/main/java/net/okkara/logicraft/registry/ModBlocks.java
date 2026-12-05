@@ -31,6 +31,12 @@ import net.okkara.logicraft.block.pipe.RoutingPipeBlock;
 import net.okkara.logicraft.block.pipe.SupplyPipeBlock;
 import net.okkara.logicraft.block.pipe.WithdrawPipeBlock;
 
+/**
+ * Registers every block in the mod. A {@link DeferredRegister} collects the blocks and NeoForge
+ * creates them at the right moment during startup; each {@link DeferredHolder} is a handle you
+ * call {@code .get()} on later. Every block here has a matching item in {@link ModItems} and,
+ * when it stores data, a block entity type in {@link ModBlockEntities}.
+ */
 public final class ModBlocks {
 
     public static final DeferredRegister<Block> BLOCKS =

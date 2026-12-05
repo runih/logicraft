@@ -25,6 +25,11 @@ import net.okkara.logicraft.item.PowerUpgradeItem;
 import net.okkara.logicraft.item.module.ModuleType;
 import net.okkara.logicraft.item.module.PipeModuleItem;
 
+/**
+ * Registers every item in the mod: the block items for {@link ModBlocks} plus standalone items
+ * such as modules, upgrades and goggles. Tiered pipes are kept in a map keyed by
+ * {@link PipeTier} so code can look up the item for any tier.
+ */
 public final class ModItems {
 
     public static final DeferredRegister<Item> ITEMS =

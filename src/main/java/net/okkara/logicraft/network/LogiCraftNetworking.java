@@ -4,6 +4,12 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
+/**
+ * Registers every network packet. Each packet is declared as {@code playToServer} (sent by the
+ * client, handled on the server) or {@code playToClient} (the opposite). To add a packet: create
+ * the packet class with a {@code TYPE}, a {@code STREAM_CODEC} and a {@code handle} method, then
+ * add one line to {@link #registerPayloads}.
+ */
 public final class LogiCraftNetworking {
 
     private static final String PROTOCOL_VERSION = "1";

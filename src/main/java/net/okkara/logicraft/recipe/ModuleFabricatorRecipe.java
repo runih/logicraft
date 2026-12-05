@@ -7,6 +7,7 @@ import net.okkara.logicraft.registry.ModRecipes;
 
 import java.util.List;
 
+/** A Module Fabricator recipe: a list of ingredients plus an RF cost that produces a module or upgrade. */
 public final class ModuleFabricatorRecipe extends AbstractFabricatorRecipe {
 
     public ModuleFabricatorRecipe(List<FabricatorIngredient> ingredients, ItemStack result, int rfCost) {

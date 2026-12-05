@@ -12,7 +12,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.energy.EnergyStorage;
@@ -35,6 +34,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Block entity of the Power Controller: the network's energy buffer. It receives RF from
+ * outside, tracks the network's requests and hands out its GUI.
+ */
 public class PowerControllerBlockEntity extends BlockEntity implements MenuProvider {
 
     private static final int CAPACITY = 8_000;

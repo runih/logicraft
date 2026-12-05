@@ -12,6 +12,7 @@ import net.okkara.logicraft.recipe.FacadeRecipe;
 import net.okkara.logicraft.recipe.ModuleFabricatorRecipe;
 import net.okkara.logicraft.recipe.PipeFabricatorRecipe;
 
+/** Registers the recipe types and serializers used by the Pipe and Module Fabricators. */
 public final class ModRecipes {
 
     public static final DeferredRegister<RecipeType<?>> TYPES =

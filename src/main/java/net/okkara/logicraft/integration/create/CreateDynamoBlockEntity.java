@@ -12,6 +12,7 @@ import net.okkara.logicraft.config.LogiCraftConfig;
 
 import javax.annotation.Nullable;
 
+/** Block entity of the Create Dynamo: converts the rotation speed it receives into RF in its buffer. */
 public class CreateDynamoBlockEntity extends KineticBlockEntity {
 
     private static final int ENERGY_CAPACITY = 8_000; // same buffer size as the Power Controller

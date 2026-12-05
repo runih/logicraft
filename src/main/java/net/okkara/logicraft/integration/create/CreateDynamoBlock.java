@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
+/** Optional Create integration: a kinetic block that turns rotation into RF. */
 public class CreateDynamoBlock extends DirectionalKineticBlock implements IBE<CreateDynamoBlockEntity> {
 
     public static final BooleanProperty LIT = BlockStateProperties.LIT;

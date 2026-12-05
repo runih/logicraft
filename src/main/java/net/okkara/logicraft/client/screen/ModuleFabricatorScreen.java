@@ -6,6 +6,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.okkara.logicraft.menu.ModuleFabricatorMenu;
 import net.okkara.logicraft.recipe.ModuleFabricatorRecipe;
 
+/** GUI for the Module Fabricator; all shared behaviour lives in {@link AbstractFabricatorScreen}. */
 public class ModuleFabricatorScreen extends AbstractFabricatorScreen<ModuleFabricatorRecipe, ModuleFabricatorMenu> {
 
     public ModuleFabricatorScreen(ModuleFabricatorMenu menu, Inventory playerInventory, Component title) {

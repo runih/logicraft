@@ -6,7 +6,6 @@ import mezz.jei.api.constants.RecipeTypes;
 import mezz.jei.api.registration.IRecipeTransferRegistration;
 import net.minecraft.resources.ResourceLocation;
 import net.okkara.logicraft.LogiCraftMod;
-import net.okkara.logicraft.registry.ModMenus;
 
 /**
  * Lets JEI's recipe-transfer button fill the Improved Crafting Grid's 3x3 grid from the player's

@@ -24,6 +24,10 @@ import net.okkara.logicraft.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
 
+/**
+ * Block entity of the Routing pipe. Adds a power-upgrade slot on top of a Connection pipe and is
+ * the base class of every pipe that does real work (Request, Supply, Crafting, Withdraw).
+ */
 public class RoutingPipeBlockEntity extends ConnectionPipeBlockEntity implements MenuProvider {
 
     private final ItemStackHandler upgradeSlot = new ItemStackHandler(1) {

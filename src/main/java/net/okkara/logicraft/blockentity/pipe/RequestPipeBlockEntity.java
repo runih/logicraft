@@ -25,6 +25,10 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Block entity of the Request pipe. It keeps the attached inventory stocked with the items set
+ * in its filter slots by pulling them from the logistics network.
+ */
 public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
 
     public static final int FILTER_SLOT_COUNT = 9;
