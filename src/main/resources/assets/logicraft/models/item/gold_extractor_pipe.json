@@ -4,8 +4,7 @@
  "textures": {
   "pipe": "logicraft:block/extractor_pipe",
   "plate": "logicraft:block/gold_extractor_pipe_plate",
-  "particle": "#pipe",
-  "tier": "logicraft:block/pipe_tier_gold"
+  "particle": "#pipe"
  },
  "elements": [
   {
@@ -843,7 +842,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "up": {
      "uv": [
@@ -852,7 +851,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "east": {
      "uv": [
@@ -861,7 +860,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "west": {
      "uv": [
@@ -870,7 +869,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "north": {
      "uv": [
@@ -879,7 +878,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "south": {
      "uv": [
@@ -888,7 +887,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     }
    }
   },
@@ -911,7 +910,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "up": {
      "uv": [
@@ -920,7 +919,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "east": {
      "uv": [
@@ -929,7 +928,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "west": {
      "uv": [
@@ -938,7 +937,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "north": {
      "uv": [
@@ -947,7 +946,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "south": {
      "uv": [
@@ -956,7 +955,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     }
    }
   },
@@ -979,7 +978,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "up": {
      "uv": [
@@ -988,7 +987,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "east": {
      "uv": [
@@ -997,7 +996,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "west": {
      "uv": [
@@ -1006,7 +1005,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "north": {
      "uv": [
@@ -1015,7 +1014,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "south": {
      "uv": [
@@ -1024,7 +1023,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     }
    }
   },
@@ -1047,7 +1046,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "up": {
      "uv": [
@@ -1056,7 +1055,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "east": {
      "uv": [
@@ -1065,7 +1064,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "west": {
      "uv": [
@@ -1074,7 +1073,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "north": {
      "uv": [
@@ -1083,7 +1082,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "south": {
      "uv": [
@@ -1092,7 +1091,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     }
    }
   },
@@ -1115,7 +1114,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "up": {
      "uv": [
@@ -1124,7 +1123,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "east": {
      "uv": [
@@ -1133,7 +1132,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "west": {
      "uv": [
@@ -1142,7 +1141,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "north": {
      "uv": [
@@ -1151,7 +1150,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "south": {
      "uv": [
@@ -1160,7 +1159,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     }
    }
   },
@@ -1183,7 +1182,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "up": {
      "uv": [
@@ -1192,7 +1191,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "east": {
      "uv": [
@@ -1201,7 +1200,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "west": {
      "uv": [
@@ -1210,7 +1209,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "north": {
      "uv": [
@@ -1219,7 +1218,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "south": {
      "uv": [
@@ -1228,7 +1227,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     }
    }
   },
@@ -1251,7 +1250,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "up": {
      "uv": [
@@ -1260,7 +1259,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "east": {
      "uv": [
@@ -1269,7 +1268,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "west": {
      "uv": [
@@ -1278,7 +1277,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "north": {
      "uv": [
@@ -1287,7 +1286,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "south": {
      "uv": [
@@ -1296,7 +1295,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     }
    }
   },
@@ -1319,7 +1318,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "up": {
      "uv": [
@@ -1328,7 +1327,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "east": {
      "uv": [
@@ -1337,7 +1336,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "west": {
      "uv": [
@@ -1346,7 +1345,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "north": {
      "uv": [
@@ -1355,7 +1354,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     },
     "south": {
      "uv": [
@@ -1364,7 +1363,7 @@
       16,
       16
      ],
-     "texture": "#tier"
+     "texture": "#pipe"
     }
    }
   }
