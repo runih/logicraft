@@ -35,6 +35,7 @@ public final class ModCreativeTabs {
                             output.accept(ModItems.EXTRACTOR_PIPES.get(tier).get());
                         }
                         output.accept(ModItems.BASIC_PIPE.get());
+                        output.accept(ModItems.TERMINUS_PIPE.get());
                         for (PipeTier tier : PipeTier.values()) {
                             output.accept(ModItems.WITHDRAW_PIPES.get(tier).get());
                         }

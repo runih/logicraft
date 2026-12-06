@@ -10,6 +10,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -38,7 +39,12 @@ public class BasicPipeBlockEntity extends RoutingPipeBlockEntity implements Menu
     private boolean acceptsEverything;
 
     public BasicPipeBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.BASIC_PIPE.get(), pos, state);
+        this(ModBlockEntities.BASIC_PIPE.get(), pos, state);
+    }
+
+    /** Lets a pipe built on the Basic pipe (the Terminus pipe) pass its own registered type up. */
+    protected BasicPipeBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
     }
 
     public ItemStackHandler filterSlots() {
@@ -71,6 +77,11 @@ public class BasicPipeBlockEntity extends RoutingPipeBlockEntity implements Menu
 
     @Override
     public boolean isBasicDestinationFor(ItemStack stack) {
+        return filtersContain(stack);
+    }
+
+    /** Whether any filter slot names the same item as {@code stack}. */
+    protected boolean filtersContain(ItemStack stack) {
         for (int slot = 0; slot < FILTER_SLOT_COUNT; slot++) {
             ItemStack filter = filterSlots.getStackInSlot(slot);
             if (!filter.isEmpty() && ItemStack.isSameItemSameComponents(filter, stack)) {

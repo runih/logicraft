@@ -622,6 +622,14 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return false;
     }
 
+    /**
+     * Whether this endpoint is the overflow destination for {@code stack}: where it goes when a
+     * specific Basic destination for it exists but is full (a Terminus pipe).
+     */
+    public boolean isOverflowDestinationFor(ItemStack stack) {
+        return false;
+    }
+
     /** Whether this Basic endpoint takes anything no Request pipe and no specific Basic destination claims. */
     public boolean isBasicCatchAll() {
         return actsAsBasicEndpoint();

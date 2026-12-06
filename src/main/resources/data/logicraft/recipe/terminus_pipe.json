@@ -1,0 +1,12 @@
+{
+  "type": "logicraft:pipe_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "logicraft:basic_pipe" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:dropper" }, "count": 1 }
+  ],
+  "result": {
+    "id": "logicraft:terminus_pipe",
+    "count": 1
+  },
+  "rf_cost": 30
+}

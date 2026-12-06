@@ -9,6 +9,7 @@ import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.menu.AutocrafterMenu;
 import net.okkara.logicraft.menu.CraftingPipeMenu;
 import net.okkara.logicraft.menu.BasicPipeMenu;
+import net.okkara.logicraft.menu.TerminusPipeMenu;
 import net.okkara.logicraft.menu.ExtractorPipeMenu;
 import net.okkara.logicraft.menu.ImprovedCraftingGridMenu;
 import net.okkara.logicraft.menu.ModularPipeMenu;
@@ -40,6 +41,9 @@ public final class ModMenus {
             () -> IMenuTypeExtension.create(ExtractorPipeMenu::new));
     public static final DeferredHolder<MenuType<?>, MenuType<BasicPipeMenu>> BASIC_PIPE = MENU_TYPES.register("basic_pipe",
             () -> IMenuTypeExtension.create(BasicPipeMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<TerminusPipeMenu>> TERMINUS_PIPE = MENU_TYPES.register("terminus_pipe",
+            () -> IMenuTypeExtension.create(TerminusPipeMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<WithdrawPipeMenu>> WITHDRAW_PIPE = MENU_TYPES.register("withdraw_pipe",
             () -> IMenuTypeExtension.create(WithdrawPipeMenu::new));

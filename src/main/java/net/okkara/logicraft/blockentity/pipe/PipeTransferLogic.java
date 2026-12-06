@@ -252,8 +252,9 @@ public final class PipeTransferLogic {
     }
 
     /**
-     * Prefers a Request pipe with an unmet deficit, then a Basic destination that names the item,
-     * then a pipe receiving the item's mod (Request Mod), then a Basic pipe's catch-all — and within
+     * Prefers a Request pipe with an unmet deficit, then a Basic destination that names the item
+     * (or, if that one is full, a Terminus pipe that takes its overflow), then a pipe receiving the
+     * item's mod (Request Mod), then a Basic pipe's catch-all — and within
      * each tier, highest {@link PipeBlockEntity#priority()} wins, and a
      * priority tie goes to whichever candidate is closest to {@code fromPos} (see {@link
      * LogisticsNetwork#requestEndpointsNear}/{@link LogisticsNetwork#basicEndpointsNear}).
@@ -273,10 +274,32 @@ public final class PipeTransferLogic {
             }
         }
         List<BlockPos> basics = network.basicEndpointsNear(fromPos);
+        boolean specificDestinationFull = false;
         for (BlockPos basicPos : basics) {
             if (!basicPos.equals(excluded) && network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe
-                    && pipe.isBasicDestinationFor(template) && hasRoomFor(template, network, basicPos)) {
-                return basicPos;
+                    && pipe.isBasicDestinationFor(template)) {
+                if (hasRoomFor(template, network, basicPos)) {
+                    return basicPos;
+                }
+                specificDestinationFull = true;
+            }
+        }
+        if (specificDestinationFull) {
+            // The item has a specific home that is full: a Terminus pipe takes the overflow instead
+            // of a catch-all. If a Terminus lists it but is full too, the item waits rather than
+            // falling through to the catch-all.
+            boolean terminusExists = false;
+            for (BlockPos basicPos : basics) {
+                if (!basicPos.equals(excluded) && network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe
+                        && pipe.isOverflowDestinationFor(template)) {
+                    if (hasRoomFor(template, network, basicPos)) {
+                        return basicPos;
+                    }
+                    terminusExists = true;
+                }
+            }
+            if (terminusExists) {
+                return null;
             }
         }
         for (BlockPos basicPos : basics) {

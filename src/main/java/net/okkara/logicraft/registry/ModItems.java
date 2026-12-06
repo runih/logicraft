@@ -56,6 +56,9 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> BASIC_PIPE = ITEMS.register("basic_pipe",
             () -> new BlockItem(ModBlocks.BASIC_PIPE.get(), new Item.Properties()));
 
+    public static final DeferredHolder<Item, Item> TERMINUS_PIPE = ITEMS.register("terminus_pipe",
+            () -> new BlockItem(ModBlocks.TERMINUS_PIPE.get(), new Item.Properties()));
+
     public static final Map<PipeTier, DeferredHolder<Item, Item>> CRAFTING_PIPES =
             registerTieredPipeItems("crafting_pipe", ModBlocks.CRAFTING_PIPES);
 

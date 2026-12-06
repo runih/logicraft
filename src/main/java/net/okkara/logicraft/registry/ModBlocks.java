@@ -28,6 +28,7 @@ import net.okkara.logicraft.block.pipe.ModularPipeBlock;
 import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.block.pipe.RequestPipeBlock;
 import net.okkara.logicraft.block.pipe.RoutingPipeBlock;
+import net.okkara.logicraft.block.pipe.TerminusPipeBlock;
 import net.okkara.logicraft.block.pipe.SupplyPipeBlock;
 import net.okkara.logicraft.block.pipe.WithdrawPipeBlock;
 
@@ -92,6 +93,14 @@ public final class ModBlocks {
 
     public static final DeferredHolder<Block, Block> BASIC_PIPE = BLOCKS.register("basic_pipe",
             () -> new BasicPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(BasicPipeBlock.POWERED) ? 4 : 0)));
+
+    public static final DeferredHolder<Block, Block> TERMINUS_PIPE = BLOCKS.register("terminus_pipe",
+            () -> new TerminusPipeBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(1.5f)
                     .sound(SoundType.METAL)

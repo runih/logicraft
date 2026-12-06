@@ -5,6 +5,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.DataSlot;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logicraft.blockentity.pipe.BasicPipeBlockEntity;
 import net.okkara.logicraft.registry.ModMenus;
@@ -25,7 +26,12 @@ public class BasicPipeMenu extends FilterRowPipeMenu {
     }
 
     public BasicPipeMenu(int containerId, Inventory playerInventory, BasicPipeBlockEntity pipeBlockEntity) {
-        super(ModMenus.BASIC_PIPE.get(), containerId, playerInventory, pipeBlockEntity, pipeBlockEntity.filterSlots());
+        this(ModMenus.BASIC_PIPE.get(), containerId, playerInventory, pipeBlockEntity);
+    }
+
+    /** Lets the Terminus pipe's menu reuse this one's slots and toggle under its own menu type. */
+    protected BasicPipeMenu(MenuType<?> type, int containerId, Inventory playerInventory, BasicPipeBlockEntity pipeBlockEntity) {
+        super(type, containerId, playerInventory, pipeBlockEntity, pipeBlockEntity.filterSlots());
         this.pipe = pipeBlockEntity;
 
         addDataSlot(new DataSlot() {
@@ -41,7 +47,7 @@ public class BasicPipeMenu extends FilterRowPipeMenu {
         });
     }
 
-    private static BasicPipeBlockEntity resolvePipe(Inventory inventory, BlockPos pos) {
+    protected static BasicPipeBlockEntity resolvePipe(Inventory inventory, BlockPos pos) {
         if (inventory.player.level().getBlockEntity(pos) instanceof BasicPipeBlockEntity pipe) {
             return pipe;
         }
