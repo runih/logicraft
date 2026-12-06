@@ -13,7 +13,9 @@ public final class LogisticsTicking {
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Pre event) {
         if (event.getLevel() instanceof ServerLevel serverLevel) {
-            LogisticsNetworkManager.get(serverLevel).tickTransits();
+            LogisticsNetworkManager manager = LogisticsNetworkManager.get(serverLevel);
+            manager.tickTransits();
+            manager.tickOrders();
         }
     }
 

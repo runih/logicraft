@@ -184,7 +184,8 @@ public final class PipeTransferLogic {
                 if (extracted.isEmpty()) {
                     continue;
                 }
-                network.beginTransit(path, extracted, destinationPipePos, true);
+                // Only a Withdraw pipe, which has no inventory, drops what arrives; any other pipe takes it into its inventory or sends it back.
+                network.beginTransit(path, extracted, destinationPipePos, network.blockEntityAt(destinationPipePos) instanceof WithdrawPipeBlockEntity);
                 remaining -= extracted.getCount();
             }
         }
@@ -270,7 +271,7 @@ public final class PipeTransferLogic {
                                             @Nullable BlockPos excluded) {
         for (BlockPos requestPos : network.requestEndpointsNear(fromPos)) {
             if (!requestPos.equals(excluded) && network.blockEntityAt(requestPos) instanceof PipeBlockEntity requestPipe
-                    && requestPipe.pushDeficitFor(template, network) > 0) {
+                    && requestPipe.totalPushDeficitFor(template, network) > 0) {
                 return requestPos;
             }
         }
@@ -672,7 +673,7 @@ public final class PipeTransferLogic {
             if (!(network.blockEntityAt(requestPos) instanceof PipeBlockEntity requestPipe) || requestPipe.networkCraftable() != null) {
                 continue;
             }
-            int deficit = requestPipe.deficitFor(product, network);
+            int deficit = requestPipe.totalDeficitFor(product, network);
             IItemHandler destination = network.inventoryAt(requestPos);
             if (deficit <= 0 || destination == null || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
                 continue;
@@ -831,7 +832,7 @@ public final class PipeTransferLogic {
                 if (!includeCrafters && requestPipe.networkCraftable() != null) {
                     continue;
                 }
-                total += Math.max(0, requestPipe.deficitFor(product, network));
+                total += requestPipe.totalDeficitFor(product, network);
             }
         }
         return total;

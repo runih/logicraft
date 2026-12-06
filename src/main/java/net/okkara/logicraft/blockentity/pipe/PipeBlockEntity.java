@@ -665,9 +665,82 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return 0;
     }
 
+    /**
+     * What {@code craftable} still lacks of {@code template}'s item, net of what is already on its
+     * way here or waiting in this pipe's craft buffer. Without that, an ingredient another crafter
+     * makes would look wanted again the moment it left that crafter's output, and be made twice.
+     */
+    protected final int missingIngredientNet(NetworkCraftable craftable, ItemStack template, LogisticsNetwork network) {
+        int need = craftable.pendingIngredientNeed().getOrDefault(template.getItem(), 0);
+        if (need <= 0) {
+            return 0;
+        }
+        need -= network.countInFlightTo(worldPosition, template);
+        if (craftable.usesPipeBuffer()) {
+            need -= PipeTransferLogic.countMatching(craftBuffer, template);
+        }
+        return Math.max(0, need);
+    }
+
     /** Called once a transit has handed {@code count} of {@code stack}'s item over to this pipe, so a pipe tracking an order can count it. */
     public void onItemsDelivered(ItemStack stack, int count) {
         ingredientOrders.computeIfPresent(stack.getItem(), (item, left) -> left > count ? left - count : null);
+        if (!pendingWant.isEmpty() && ItemStack.isSameItemSameComponents(pendingWant, stack)) {
+            int left = pendingWant.getCount() - count;
+            setPendingWant(left > 0 ? pendingWant.copyWithCount(left) : ItemStack.EMPTY);
+        }
+    }
+
+    /**
+     * What a player ordered to this pipe through a Withdraw pipe or a Logistics Tablet and that
+     * hasn't arrived yet. {@code count} only goes down as items actually arrive ({@link
+     * #onItemsDelivered}), never by looking at what the attached inventory holds, so using the items
+     * afterwards doesn't make them be ordered again. While it is set the pipe also counts as a
+     * request destination (see {@link LogisticsNetwork#setOrderTarget}), which is what lets a
+     * Crafting pipe's finished product be routed here. Transient.
+     */
+    private ItemStack pendingWant = ItemStack.EMPTY;
+
+    public ItemStack pendingWant() {
+        return pendingWant;
+    }
+
+    public void setPendingWant(ItemStack wanted) {
+        this.pendingWant = wanted;
+        setChanged();
+        if (level instanceof ServerLevel serverLevel) {
+            LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
+            if (network != null) {
+                network.setOrderTarget(worldPosition, !wanted.isEmpty());
+            }
+        }
+    }
+
+    /** How many of {@code template} the standing order still lacks, net of what's already on its way here. */
+    public int orderDeficit(ItemStack template, LogisticsNetwork network) {
+        if (pendingWant.isEmpty() || !ItemStack.isSameItemSameComponents(pendingWant, template) || deliveryInventory() == null) {
+            return 0;
+        }
+        return Math.max(0, pendingWant.getCount() - network.countInFlightTo(worldPosition, template));
+    }
+
+    /** {@link #deficitFor} plus the standing order: everything this pipe currently wants of {@code template}. */
+    public final int totalDeficitFor(ItemStack template, LogisticsNetwork network) {
+        return Math.max(0, deficitFor(template, network)) + orderDeficit(template, network);
+    }
+
+    /** {@link #pushDeficitFor} plus the standing order. */
+    public final int totalPushDeficitFor(ItemStack template, LogisticsNetwork network) {
+        return Math.max(0, pushDeficitFor(template, network)) + orderDeficit(template, network);
+    }
+
+    /** Keeps pulling the rest of the standing order out of the network's stock, called a few times a second while one is open. */
+    public void tickPendingWant(LogisticsNetwork network) {
+        IItemHandler inventory = deliveryInventory();
+        if (inventory != null && !pendingWant.isEmpty()) {
+            PipeTransferLogic.tryPullAmount(pendingWant,
+                    pendingWant.getCount() - network.countInFlightTo(worldPosition, pendingWant), inventory, worldPosition, network);
+        }
     }
 
     /**

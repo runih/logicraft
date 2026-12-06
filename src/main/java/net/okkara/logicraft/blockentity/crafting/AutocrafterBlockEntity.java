@@ -20,6 +20,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -414,9 +415,9 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
             return Map.of();
         }
         Map<Item, Integer> recipe = new LinkedHashMap<>();
-        for (ItemStack template : slotTemplate) {
-            // A damageable ingredient is a catalyst that's never consumed — see consumeGrid.
-            if (!template.isEmpty() && !template.isDamageableItem()) {
+        for (int i = 0; i < GRID_SIZE; i++) {
+            ItemStack template = slotTemplate.get(i);
+            if (!template.isEmpty() && !isCatalyst(i)) {
                 recipe.merge(template.getItem(), 1, Integer::sum);
             }
         }
@@ -679,8 +680,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
         @Override
         public ItemStack getStackInSlot(int slot) {
-            ItemStack stack = grid.get(slot);
-            return stack.isDamageableItem() ? ItemStack.EMPTY : stack;
+            return isCatalyst(slot) ? ItemStack.EMPTY : grid.get(slot);
         }
 
         @Override
@@ -691,7 +691,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
             ItemStack stack = grid.get(slot);
-            if (stack.isEmpty() || stack.isDamageableItem() || amount <= 0) {
+            if (stack.isEmpty() || isCatalyst(slot) || amount <= 0) {
                 return ItemStack.EMPTY;
             }
             ItemStack out = stack.copyWithCount(Math.min(amount, stack.getCount()));
@@ -778,13 +778,56 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         return match.map(holder -> holder.value().assemble(craftingView.asCraftInput(), level.registryAccess())).orElse(ItemStack.EMPTY);
     }
 
+    private List<ItemStack> catalystKey = List.of();
+    private boolean[] catalystSlots = new boolean[GRID_SIZE];
+
+    /**
+     * Whether the item in {@code slot} stays put when the pattern is crafted — a tool or wand (e.g.
+     * a MineColonies builder's wand) that the recipe itself hands back, so it is present but never
+     * consumed, slot for slot until the whole grid is unlocked (see the class doc on {@link #locked}).
+     * A damageable item the recipe does not hand back, like the bow in a Dispenser, is an ordinary
+     * ingredient. Without a matching recipe to ask, any damageable item counts as a catalyst.
+     */
+    private boolean isCatalyst(int slot) {
+        if (!sameTemplate(catalystKey)) {
+            catalystKey = slotTemplate.stream().map(ItemStack::copy).toList();
+            catalystSlots = computeCatalystSlots();
+        }
+        return catalystSlots[slot];
+    }
+
+    private boolean sameTemplate(List<ItemStack> key) {
+        if (key.size() != GRID_SIZE) {
+            return false;
+        }
+        for (int i = 0; i < GRID_SIZE; i++) {
+            if (!ItemStack.isSameItemSameComponents(key.get(i), slotTemplate.get(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean[] computeCatalystSlots() {
+        boolean[] result = new boolean[GRID_SIZE];
+        CraftingInput input = CraftingInput.of(3, 3, slotTemplate);
+        Optional<RecipeHolder<CraftingRecipe>> match = level == null ? Optional.empty()
+                : level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, input, level);
+        List<ItemStack> remaining = match.map(holder -> (List<ItemStack>) holder.value().getRemainingItems(input)).orElse(null);
+        for (int i = 0; i < GRID_SIZE; i++) {
+            ItemStack template = slotTemplate.get(i);
+            if (template.isEmpty() || !template.isDamageableItem()) {
+                continue;
+            }
+            result[i] = remaining == null || !remaining.get(i).isEmpty();
+        }
+        return result;
+    }
+
     private void consumeGrid() {
         for (int i = 0; i < GRID_SIZE; i++) {
             ItemStack stack = grid.get(i);
-            // A damageable ingredient (a tool/wand, e.g. a MineColonies builder's wand) is treated
-            // as a catalyst rather than a material: present but never consumed, so it just stays put
-            // slot for slot until the whole grid is unlocked — see the class doc on #locked.
-            if (!stack.isEmpty() && !stack.isDamageableItem()) {
+            if (!stack.isEmpty() && !isCatalyst(i)) {
                 stack.shrink(1);
                 if (stack.isEmpty()) {
                     grid.set(i, ItemStack.EMPTY);

@@ -15,6 +15,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.item.FacadeItem;
 import net.okkara.logicraft.item.MobileChestItem;
+import net.okkara.logicraft.item.LogisticsTabletItem;
 import net.okkara.logicraft.item.MobileCraftingGridItem;
 import net.okkara.logicraft.item.WelcomeBookletItem;
 import net.okkara.logicraft.item.PipePlugItem;
@@ -111,6 +112,9 @@ public final class ModItems {
 
     public static final DeferredHolder<Item, Item> MOBILE_CRAFTING_GRID = ITEMS.register("mobile_crafting_grid",
             () -> new MobileCraftingGridItem(new Item.Properties().stacksTo(1)));
+
+    public static final DeferredHolder<Item, Item> LOGISTICS_TABLET = ITEMS.register("logistics_tablet",
+            () -> new LogisticsTabletItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredHolder<Item, Item> WELCOME_BOOKLET = ITEMS.register("welcome_booklet",
             () -> new WelcomeBookletItem(new Item.Properties().stacksTo(1)));

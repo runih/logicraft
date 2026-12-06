@@ -420,8 +420,8 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
         NetworkCraftable craftable = hasModule(ModuleType.CRAFTING) ? networkCraftableFor(attachedCraftable()) : null;
         if (craftable != null) {
-            Integer need = craftable.pendingIngredientNeed().get(template.getItem());
-            if (need != null && need > 0) {
+            int need = missingIngredientNet(craftable, template, network);
+            if (need > 0) {
                 return need;
             }
         }

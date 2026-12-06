@@ -132,7 +132,7 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
         if (template.isEmpty() || craftable == null) {
             return 0;
         }
-        return craftable.pendingIngredientNeed().getOrDefault(template.getItem(), 0);
+        return missingIngredientNet(craftable, template, network);
     }
 
     @Nullable

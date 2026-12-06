@@ -17,9 +17,10 @@ import net.minecraft.world.item.component.CustomData;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.blockentity.pipe.PipeTransferLogic;
-import net.okkara.logicraft.blockentity.pipe.WithdrawPipeBlockEntity;
+import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
 import net.okkara.logicraft.logistics.LogisticsNetworkManager;
+import net.okkara.logicraft.logistics.RemoteOrdering;
 import net.okkara.logicraft.menu.WithdrawCapableMenu;
 
 import javax.annotation.Nullable;
@@ -110,16 +111,16 @@ public class WithdrawRequestPacket implements CustomPacketPayload {
                     }
                 }
             }
-            if (serverLevel.getBlockEntity(pipePos) instanceof WithdrawPipeBlockEntity pipeBE) {
+            if (serverLevel.getBlockEntity(pipePos) instanceof PipeBlockEntity pipeBE) {
                 // Whatever's still short after taking existing stock becomes this pipe's standing
-                // "I want this" signal (see WithdrawPipeBlockEntity#deficitFor) — if some Autocrafter
+                // "I want this" signal (see PipeBlockEntity#orderDeficit) — if some Autocrafter
                 // elsewhere in the network is set up to produce it, this is what gets its next
                 // finished craft routed specifically back here instead of wherever else the network
                 // would otherwise send it.
                 if (requestedCount > toWithdraw) {
                     pipeBE.setPendingWant(template.copyWithCount(requestedCount));
                 }
-                pipeBE.sendInventorySnapshot(player);
+                RemoteOrdering.sendInventorySnapshot(player, pipeBE);
             }
         });
     }

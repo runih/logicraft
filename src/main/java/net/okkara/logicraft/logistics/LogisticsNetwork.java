@@ -14,7 +14,6 @@ import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.registry.ModBlockEntities;
-import net.okkara.logicraft.blockentity.pipe.WithdrawPipeBlockEntity;
 import net.okkara.logicraft.config.LogiCraftConfig;
 
 import javax.annotation.Nullable;
@@ -26,6 +25,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -45,6 +45,8 @@ public final class LogisticsNetwork {
     private final LogisticsNetworkManager manager;
     private final Map<BlockPos, Set<Direction>> connections = new HashMap<>();
     private final List<BlockPos> requestEndpoints = new ArrayList<>();
+    /** Pipes with a standing order (see {@link PipeBlockEntity#pendingWant()}); they count as request destinations while it lasts. */
+    private final Set<BlockPos> orderTargets = new LinkedHashSet<>();
     private final List<BlockPos> supplyEndpoints = new ArrayList<>();
     private final List<BlockPos> basicEndpoints = new ArrayList<>();
     // Source block position -> the side of that source block facing the adjacent pipe.
@@ -83,7 +85,7 @@ public final class LogisticsNetwork {
 
     /** Highest {@link PipeBlockEntity#priority()} first, so a player can prefer one Request pipe over another when stock is scarce. */
     public List<BlockPos> requestEndpoints() {
-        return sortedByPriorityDescending(requestEndpoints);
+        return sortedByPriorityDescending(allRequestPositions());
     }
 
     /** Highest {@link PipeBlockEntity#priority()} first, so a player can prefer one Supply pipe's inventory over another's. */
@@ -105,7 +107,34 @@ public final class LogisticsNetwork {
      * there isn't a higher priority" elsewhere in the network.
      */
     public List<BlockPos> requestEndpointsNear(BlockPos origin) {
-        return sortedByPriorityThenDistance(requestEndpoints, origin);
+        return sortedByPriorityThenDistance(allRequestPositions(), origin);
+    }
+
+    private List<BlockPos> allRequestPositions() {
+        if (orderTargets.isEmpty()) {
+            return requestEndpoints;
+        }
+        List<BlockPos> all = new ArrayList<>(requestEndpoints);
+        for (BlockPos target : orderTargets) {
+            if (!all.contains(target)) {
+                all.add(target);
+            }
+        }
+        return all;
+    }
+
+    /** A copy of the pipes that currently have a standing order. */
+    List<BlockPos> orderTargets() {
+        return List.copyOf(orderTargets);
+    }
+
+    /** Marks or unmarks {@code pos} as a pipe with a standing order, so it counts as a request destination while it has one. */
+    public void setOrderTarget(BlockPos pos, boolean hasOrder) {
+        if (hasOrder) {
+            orderTargets.add(pos);
+        } else {
+            orderTargets.remove(pos);
+        }
     }
 
     /** @see #requestEndpointsNear */
@@ -556,7 +585,7 @@ public final class LogisticsNetwork {
 
     /**
      * Every Withdraw pipe in this network with a standing {@link
-     * net.okkara.logicraft.blockentity.pipe.WithdrawPipeBlockEntity#pendingWant} that isn't fully
+     * net.okkara.logicraft.blockentity.pipe.PipeBlockEntity#pendingWant} that isn't fully
      * covered yet — the Power Controller's requests view. {@code crafting} flags a row whose item
      * some Crafting Pipe/module in this network is currently set up to produce, since that's what
      * {@link net.okkara.logicraft.blockentity.pipe.PipeTransferLogic#tryCraftOnDemand} is reacting
@@ -565,14 +594,14 @@ public final class LogisticsNetwork {
     public List<PendingRequestInfo> pendingRequests() {
         List<PendingRequestInfo> result = new ArrayList<>();
         for (BlockPos pos : connections.keySet()) {
-            if (!(level.getBlockEntity(pos) instanceof WithdrawPipeBlockEntity withdrawPipe)) {
+            if (!(level.getBlockEntity(pos) instanceof PipeBlockEntity orderedPipe)) {
                 continue;
             }
-            ItemStack wanted = withdrawPipe.pendingWant();
+            ItemStack wanted = orderedPipe.pendingWant();
             if (wanted.isEmpty()) {
                 continue;
             }
-            int outstanding = withdrawPipe.deficitFor(wanted, this);
+            int outstanding = orderedPipe.orderDeficit(wanted, this);
             if (outstanding <= 0) {
                 continue;
             }
@@ -596,8 +625,8 @@ public final class LogisticsNetwork {
 
     /** Clears one Withdraw pipe's standing want — the Power Controller requests view's per-row cancel. */
     public void cancelPendingWant(BlockPos withdrawPipePos) {
-        if (level.getBlockEntity(withdrawPipePos) instanceof WithdrawPipeBlockEntity withdrawPipe) {
-            withdrawPipe.setPendingWant(ItemStack.EMPTY);
+        if (level.getBlockEntity(withdrawPipePos) instanceof PipeBlockEntity orderedPipe) {
+            orderedPipe.setPendingWant(ItemStack.EMPTY);
         }
     }
 
@@ -609,8 +638,8 @@ public final class LogisticsNetwork {
     public void resetAllRequests() {
         manager.cancelTransitsTouching(this);
         for (BlockPos pos : connections.keySet()) {
-            if (level.getBlockEntity(pos) instanceof WithdrawPipeBlockEntity withdrawPipe) {
-                withdrawPipe.setPendingWant(ItemStack.EMPTY);
+            if (level.getBlockEntity(pos) instanceof PipeBlockEntity orderedPipe) {
+                orderedPipe.setPendingWant(ItemStack.EMPTY);
             }
         }
     }

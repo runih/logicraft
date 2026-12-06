@@ -108,6 +108,23 @@ public final class LogisticsNetworkManager extends SavedData {
         return true;
     }
 
+    /** How often, in ticks, every pipe with a standing order tries to pull the rest of it out of the network's stock. */
+    private static final int ORDER_PULL_INTERVAL_TICKS = 5;
+
+    /** Lets every pipe with a standing order keep pulling it from stock; called once per level per server tick. */
+    public void tickOrders() {
+        if (level.getGameTime() % ORDER_PULL_INTERVAL_TICKS != 0) {
+            return;
+        }
+        for (LogisticsNetwork network : List.copyOf(networks.values())) {
+            for (BlockPos pos : network.orderTargets()) {
+                if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
+                    pipe.tickPendingWant(network);
+                }
+            }
+        }
+    }
+
     /** Advances every in-flight transit by one tick; called once per level per server tick. */
     public void tickTransits() {
         transits.removeIf(transit -> transit.tick(level));
@@ -238,6 +255,9 @@ public final class LogisticsNetworkManager extends SavedData {
                 }
                 if (pipeBE.actsAsBasicEndpoint()) {
                     network.addBasicEndpoint(pipePos);
+                }
+                if (!pipeBE.pendingWant().isEmpty()) {
+                    network.setOrderTarget(pipePos, true);
                 }
             }
             network.addPipe(pipePos, linked);

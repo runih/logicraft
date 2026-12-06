@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "G": { "item": "minecraft:glass_pane" },
+    "I": { "item": "minecraft:iron_ingot" },
+    "W": { "item": "logicraft:iron_withdraw_pipe" },
+    "R": { "item": "minecraft:redstone" }
+  },
+  "pattern": [
+    "GGG",
+    "IWI",
+    "IRI"
+  ],
+  "result": {
+    "id": "logicraft:logistics_tablet",
+    "count": 1
+  }
+}

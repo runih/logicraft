@@ -8,6 +8,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.menu.AutocrafterMenu;
 import net.okkara.logicraft.menu.CraftingPipeMenu;
+import net.okkara.logicraft.menu.LogisticsTabletMenu;
 import net.okkara.logicraft.menu.BasicPipeMenu;
 import net.okkara.logicraft.menu.TerminusPipeMenu;
 import net.okkara.logicraft.menu.ExtractorPipeMenu;
@@ -83,6 +84,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<MobileCraftingGridMenu>> MOBILE_CRAFTING_GRID = MENU_TYPES.register("mobile_crafting_grid",
             () -> IMenuTypeExtension.create((id, inventory, buf) -> new MobileCraftingGridMenu(id, inventory)));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<LogisticsTabletMenu>> LOGISTICS_TABLET = MENU_TYPES.register("logistics_tablet",
+            () -> IMenuTypeExtension.create(LogisticsTabletMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<MobileChestMenu>> MOBILE_CHEST = MENU_TYPES.register("mobile_chest",
             () -> IMenuTypeExtension.create((id, inventory, buf) -> new MobileChestMenu(id, inventory)));

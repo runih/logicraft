@@ -9,7 +9,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.okkara.logicraft.LogiCraftMod;
-import net.okkara.logicraft.blockentity.pipe.WithdrawPipeBlockEntity;
+import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logicraft.logistics.RemoteOrdering;
 import net.okkara.logicraft.menu.WithdrawCapableMenu;
 
 /**
@@ -57,9 +58,9 @@ public class WithdrawCancelPacket implements CustomPacketPayload {
                     || !(player.containerMenu instanceof WithdrawCapableMenu menu) || !pipePos.equals(menu.withdrawPipePos())) {
                 return;
             }
-            if (serverLevel.getBlockEntity(pipePos) instanceof WithdrawPipeBlockEntity pipe) {
-                pipe.cancelRequests(target);
-                pipe.sendRequestsSnapshot(player);
+            if (serverLevel.getBlockEntity(pipePos) instanceof PipeBlockEntity pipe) {
+                RemoteOrdering.cancelRequests(pipe, target);
+                RemoteOrdering.sendRequestsSnapshot(player, pipe);
             }
         });
     }

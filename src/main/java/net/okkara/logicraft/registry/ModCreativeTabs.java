@@ -74,6 +74,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.IMPROVED_CRAFTING_GRID.get());
                         output.accept(ModItems.MOBILE_CHEST.get());
                         output.accept(ModItems.MOBILE_CRAFTING_GRID.get());
+                        output.accept(ModItems.LOGISTICS_TABLET.get());
                         output.accept(ModItems.WELCOME_BOOKLET.get());
                         for (var memory : ModItems.RECIPE_MEMORIES) {
                             output.accept(memory.get());
