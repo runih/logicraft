@@ -75,6 +75,8 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
     static final int CELL_MISSING = 2;
 
     static final float GRID_TURN_DEGREES = 90F;
+    /** Counter-clockwise seen from above; applied on top of the shared layout, to the Autocrafter only. */
+    private static final float AUTOCRAFTER_EXTRA_TURN_DEGREES = 90F;
 
     private final ItemRenderer itemRenderer;
     private final BlockRenderDispatcher blockRenderDispatcher;
@@ -96,6 +98,13 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
 
         NonNullList<ItemStack> grid = autocrafter.grid();
         NonNullList<ItemStack> template = autocrafter.slotTemplate();
+
+        // The Autocrafter's recipe layout is turned one more quarter turn counter-clockwise than the
+        // shared layout the Improved Crafting Grid uses, so the whole grid is rotated about the block's centre.
+        poseStack.pushPose();
+        poseStack.translate(0.5, 0, 0.5);
+        poseStack.mulPose(Axis.YP.rotationDegrees(AUTOCRAFTER_EXTRA_TURN_DEGREES));
+        poseStack.translate(-0.5, 0, -0.5);
 
         for (int i = 0; i < grid.size(); i++) {
             ItemStack real = grid.get(i);
@@ -136,6 +145,7 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
         poseStack.popPose();
 
         renderDividerGrid(grid, poseStack, bufferSource);
+        poseStack.popPose();
 
         renderBufferIndicator(autocrafter.outputStack(), level, poseStack, bufferSource, packedLight, packedOverlay);
 
