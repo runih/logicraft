@@ -1,0 +1,44 @@
+package net.okkara.logicraft.blockentity.fabricator;
+
+/**
+ * Timing of the Pipe Fabricator's assembly animation, shared by the server (which plays the sounds
+ * and sparks on the beat) and the client renderer (which draws the moving parts), so the two can
+ * never drift apart. Everything is expressed as a fraction of the whole craft, 0.0 to 1.0.
+ */
+public final class FabricatorAnimation {
+
+    /** How long a craft takes from pressing Create until the result lands in the output slot. */
+    public static final int DURATION_TICKS = 40;
+
+    /** The ingredients fly into the middle and merge into the pipe until this point. */
+    public static final float ASSEMBLE_END = 0.45F;
+
+    /** The moments the press hits the pipe, as fractions of the craft. */
+    public static final float[] STROKES = {0.5F, 0.7F, 0.9F};
+
+    /** How long the press takes to come down onto the pipe (and again to go back up), as a fraction of the craft. */
+    public static final float STROKE_HALF_WIDTH = 0.06F;
+
+    /** How far down the press is at {@code progress}: 0 = resting up, 1 = pressing on the pipe. */
+    public static float pressDepth(float progress) {
+        float depth = 0F;
+        for (float stroke : STROKES) {
+            float distance = Math.abs(progress - stroke) / STROKE_HALF_WIDTH;
+            depth = Math.max(depth, 1F - distance);
+        }
+        return Math.max(0F, depth);
+    }
+
+    /** Whether the press hits the pipe on exactly this tick of the craft. */
+    public static boolean isStrokeTick(int elapsedTicks) {
+        for (float stroke : STROKES) {
+            if (Math.round(stroke * DURATION_TICKS) == elapsedTicks) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private FabricatorAnimation() {
+    }
+}

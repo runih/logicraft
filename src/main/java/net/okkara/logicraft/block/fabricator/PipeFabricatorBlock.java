@@ -9,10 +9,14 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.okkara.logicraft.blockentity.fabricator.AbstractFabricatorBlockEntity;
 import net.okkara.logicraft.blockentity.fabricator.PipeFabricatorBlockEntity;
+import net.okkara.logicraft.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
 
@@ -27,6 +31,12 @@ public class PipeFabricatorBlock extends Block implements EntityBlock {
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new PipeFabricatorBlockEntity(pos, state);
+    }
+
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return AbstractFabricatorBlockEntity.serverTicker(level, type, ModBlockEntities.PIPE_FABRICATOR.get());
     }
 
     @Override
@@ -44,6 +54,7 @@ public class PipeFabricatorBlock extends Block implements EntityBlock {
             if (level.getBlockEntity(pos) instanceof PipeFabricatorBlockEntity fabricator) {
                 Containers.dropContents(level, pos, fabricator.grid());
                 Containers.dropContents(level, pos, fabricator.output());
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), fabricator.craftingResult());
             }
             super.onRemove(state, level, pos, newState, isMoving);
         }

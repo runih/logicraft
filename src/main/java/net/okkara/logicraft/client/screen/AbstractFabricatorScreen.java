@@ -1,6 +1,8 @@
 package net.okkara.logicraft.client.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -9,6 +11,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logicraft.blockentity.fabricator.FabricatorCraftStatus;
 import net.okkara.logicraft.menu.AbstractFabricatorMenu;
 import net.okkara.logicraft.network.SelectFabricatorRecipePacket;
 import net.okkara.logicraft.recipe.AbstractFabricatorRecipe;
@@ -16,6 +19,7 @@ import net.okkara.logicraft.recipe.FabricatorIngredient;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Shared chrome for both Fabricators: a scrollable build-list on the left (click an entry to pick
@@ -39,6 +43,7 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
     private static final int GAUGE_BORDER = 0xFF8B8B8B;
     private static final int GAUGE_READY = 0xFF3A8B3A;
     private static final int GAUGE_NOT_READY = 0xFFB3401E;
+    private static final int PROGRESS_FILL = 0xFFE0902A;
 
     private static final int LIST_X = 8;
     private static final int LIST_Y = 20;
@@ -52,6 +57,8 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
     private static final int GAUGE_HEIGHT = 8;
 
     private int scrollOffset;
+    private Button craftButton;
+    private FabricatorCraftStatus shownStatus;
 
     protected AbstractFabricatorScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -66,6 +73,58 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
         this.titleLabelY = 6;
         this.inventoryLabelX = 8;
         this.inventoryLabelY = 130;
+        craftButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.fabricator.create"),
+                        button -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, AbstractFabricatorMenu.CRAFT_BUTTON_ID))
+                .bounds(leftPos + craftButtonX(), topPos + craftButtonY(), craftButtonWidth(), 20)
+                .build());
+        shownStatus = null;
+        updateCraftButton();
+    }
+
+    /** Where the Create button sits inside the panel — the two Fabricators have free space in different places. */
+    protected abstract int craftButtonX();
+
+    protected abstract int craftButtonY();
+
+    protected abstract int craftButtonWidth();
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        updateCraftButton();
+    }
+
+    /** Enables Create only when the selected item can be built right now; otherwise a tooltip says what's missing. */
+    private void updateCraftButton() {
+        FabricatorCraftStatus status = menu.craftStatus();
+        if (status == shownStatus) {
+            return;
+        }
+        shownStatus = status;
+        craftButton.active = status == FabricatorCraftStatus.READY;
+        craftButton.setMessage(Component.translatable(status == FabricatorCraftStatus.BUSY
+                ? "gui.logicraft.fabricator.assembling" : "gui.logicraft.fabricator.create"));
+        boolean hasHint = status != FabricatorCraftStatus.READY && status != FabricatorCraftStatus.BUSY;
+        craftButton.setTooltip(hasHint
+                ? Tooltip.create(Component.translatable("gui.logicraft.fabricator.status." + status.name().toLowerCase(Locale.ROOT)))
+                : null);
+    }
+
+    /** A thin bar under the Create button that fills while the machine assembles. */
+    private void renderCraftProgress(GuiGraphics graphics, float partialTick) {
+        float progress = menu.craftProgress(partialTick);
+        if (progress < 0F) {
+            return;
+        }
+        int x = leftPos + craftButtonX();
+        int y = topPos + craftButtonY() + 24;
+        int width = craftButtonWidth();
+        graphics.fill(x, y, x + width, y + 6, GAUGE_BG);
+        graphics.fill(x, y, x + (int) (width * progress), y + 6, PROGRESS_FILL);
+        graphics.fill(x, y, x + width, y + 1, GAUGE_BORDER);
+        graphics.fill(x, y + 5, x + width, y + 6, GAUGE_BORDER);
+        graphics.fill(x, y, x + 1, y + 6, GAUGE_BORDER);
+        graphics.fill(x + width - 1, y, x + width, y + 6, GAUGE_BORDER);
     }
 
     @Override
@@ -96,6 +155,7 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
         renderBuildList(graphics, mouseX, mouseY);
         renderGhosts(graphics, mouseX, mouseY);
         renderStatus(graphics);
+        renderCraftProgress(graphics, partialTick);
     }
 
     private void renderBuildList(GuiGraphics graphics, int mouseX, int mouseY) {

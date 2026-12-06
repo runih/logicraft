@@ -41,8 +41,8 @@ import java.util.List;
  * as many times as it takes to catch up, or until the network runs out of an ingredient. Also the
  * gateway the rest of the network reaches it through — a supply endpoint for whatever it's made (so
  * a Request/Withdraw pipe elsewhere can pull the result out) and a request endpoint for whatever
- * it's still missing (so an Extractor pipe elsewhere can push ingredients toward it), both driven
- * by {@link #deficitFor} rather than a player-set filter.
+ * it's still missing, driven by {@link #deficitFor} rather than a player-set filter. That request
+ * side only feeds the demand planning: nothing is ever pushed into it (see {@link #pushDeficitFor}).
  */
 public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
 
@@ -118,6 +118,12 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
     @Override
     public boolean actsAsRequestEndpoint() {
         return true;
+    }
+
+    /** Never accepts pushed items: ingredients only arrive because this pipe ordered them for a craft something wants. */
+    @Override
+    public int pushDeficitFor(ItemStack template, LogisticsNetwork network) {
+        return 0;
     }
 
     @Override

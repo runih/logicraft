@@ -179,7 +179,8 @@ public final class ModBlocks {
             () -> new PipeFabricatorBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(3.0f)
-                    .sound(SoundType.METAL)));
+                    .sound(SoundType.METAL)
+                    .noOcclusion()));
 
     public static final DeferredHolder<Block, Block> MODULE_FABRICATOR = BLOCKS.register("module_fabricator",
             () -> new ModuleFabricatorBlock(BlockBehaviour.Properties.of()

@@ -405,16 +405,16 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
      */
     @Override
     public int deficitFor(ItemStack template, LogisticsNetwork network) {
-        return deficit(template, network, true);
+        return deficit(template, network);
     }
 
-    /** Request modules never accept pushes; only a Crafting module's pending ingredients do. */
+    /** Neither Request modules nor a Crafting module accept pushes; a Crafting module only receives what it ordered for a craft. */
     @Override
     public int pushDeficitFor(ItemStack template, LogisticsNetwork network) {
-        return deficit(template, network, false);
+        return 0;
     }
 
-    private int deficit(ItemStack template, LogisticsNetwork network, boolean includeRequestModules) {
+    private int deficit(ItemStack template, LogisticsNetwork network) {
         if (template.isEmpty()) {
             return 0;
         }
@@ -424,9 +424,6 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             if (need != null && need > 0) {
                 return need;
             }
-        }
-        if (!includeRequestModules) {
-            return 0;
         }
         IItemHandler attached = currentInventory();
         int best = 0;

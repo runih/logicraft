@@ -14,6 +14,21 @@ public class PipeFabricatorScreen extends AbstractFabricatorScreen<PipeFabricato
     }
 
     @Override
+    protected int craftButtonX() {
+        return 100;
+    }
+
+    @Override
+    protected int craftButtonY() {
+        return 46;
+    }
+
+    @Override
+    protected int craftButtonWidth() {
+        return 92;
+    }
+
+    @Override
     protected void renderCraftAreaDecorations(GuiGraphics graphics) {
         int centerX = leftPos + 163;
         int centerY = topPos + 28;

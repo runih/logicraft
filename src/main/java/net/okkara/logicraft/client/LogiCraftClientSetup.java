@@ -91,6 +91,7 @@ public final class LogiCraftClientSetup {
         event.registerBlockEntityRenderer(ModBlockEntities.AUTOCRAFTER.get(), AutocrafterRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.POWER_CONVERTER.get(), PowerConverterRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.STORAGE_VAULT.get(), StorageVaultRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.PIPE_FABRICATOR.get(), PipeFabricatorRenderer::new);
         // Every pipe type: power lines and Pipe Plugs are drawn by the same renderer.
         event.registerBlockEntityRenderer(ModBlockEntities.CONNECTION_PIPE.get(), PowerConduitRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.ROUTING_PIPE.get(), PowerConduitRenderer::new);

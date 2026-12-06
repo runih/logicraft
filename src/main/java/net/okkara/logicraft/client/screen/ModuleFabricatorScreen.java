@@ -14,6 +14,21 @@ public class ModuleFabricatorScreen extends AbstractFabricatorScreen<ModuleFabri
     }
 
     @Override
+    protected int craftButtonX() {
+        return 146;
+    }
+
+    @Override
+    protected int craftButtonY() {
+        return 46;
+    }
+
+    @Override
+    protected int craftButtonWidth() {
+        return 46;
+    }
+
+    @Override
     protected void renderCraftAreaDecorations(GuiGraphics graphics) {
         drawDownArrow(graphics, leftPos + 128, topPos + 74, 0xFFC0C0C0);
     }

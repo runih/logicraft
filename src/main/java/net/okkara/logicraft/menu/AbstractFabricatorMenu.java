@@ -13,6 +13,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.okkara.logicraft.blockentity.fabricator.AbstractFabricatorBlockEntity;
+import net.okkara.logicraft.blockentity.fabricator.FabricatorCraftStatus;
 import net.okkara.logicraft.recipe.AbstractFabricatorRecipe;
 
 import javax.annotation.Nullable;
@@ -31,6 +32,7 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
     public static final int RESULT_SLOT_INDEX = GRID_SLOT_COUNT;
     public static final int PLAYER_INVENTORY_SLOT_START = RESULT_SLOT_INDEX + 1;
     public static final int PLAYER_INVENTORY_SLOT_COUNT = 36;
+    public static final int CRAFT_BUTTON_ID = 0;
 
     private static final int INV_LEFT = 8;
     private static final int INV_TOP = 142;
@@ -109,7 +111,30 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
 
     @Override
     public void selectRecipe(@Nullable ResourceLocation recipeId) {
+        if (fabricator.isCrafting()) {
+            return;
+        }
         fabricator.setSelectedRecipeId(recipeId);
+    }
+
+    /** Why the Create button can or can't be pressed — computed from the same synced state the screen shows. */
+    public FabricatorCraftStatus craftStatus() {
+        return fabricator.craftStatus(selectedRecipe(), cachedBufferedEnergy);
+    }
+
+    /** 0.0 to 1.0 while the machine is assembling, -1 when idle. */
+    public float craftProgress(float partialTick) {
+        return fabricator.craftProgress(partialTick);
+    }
+
+    /** The screen's Create button sends this id through vanilla's menu-button packet. */
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (id == CRAFT_BUTTON_ID) {
+            fabricator.startCraft();
+            return true;
+        }
+        return false;
     }
 
     /** The network's currently buffered RF, for the screen's "ready to work" gauge — synced from the server like any other {@link ContainerData}. */

@@ -23,6 +23,11 @@ public class PipeFabricatorBlockEntity extends AbstractFabricatorBlockEntity {
     }
 
     @Override
+    protected int craftDurationTicks() {
+        return FabricatorAnimation.DURATION_TICKS;
+    }
+
+    @Override
     public Component getDisplayName() {
         return Component.translatable("block.logicraft.pipe_fabricator");
     }
