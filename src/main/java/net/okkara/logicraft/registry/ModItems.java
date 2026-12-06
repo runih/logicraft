@@ -99,6 +99,9 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> POWER_MODULE = ITEMS.register("power_module",
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.POWER));
 
+    public static final DeferredHolder<Item, Item> REDSTONE_MODULE = ITEMS.register("redstone_module",
+            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.REDSTONE));
+
     /** The Iron tier keeps the pre-tier id {@code power_upgrade} so existing upgrades stay valid. */
     public static final Map<PipeTier, DeferredHolder<Item, Item>> POWER_UPGRADES = registerPowerUpgrades();
 

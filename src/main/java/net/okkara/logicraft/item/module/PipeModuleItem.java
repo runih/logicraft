@@ -17,6 +17,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.blockentity.storage.StorageVaultBlockEntity;
 import net.okkara.logicraft.block.pipe.PipeTier;
+import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.menu.ModuleConfigMenu;
 
 import javax.annotation.Nullable;
@@ -128,6 +129,12 @@ public class PipeModuleItem extends Item {
         }
         if (type == ModuleType.BASIC) {
             tooltip.add(Component.translatable("item.logicraft.basic_module.copy_hint").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        if (type == ModuleType.REDSTONE && context.registries() != null) {
+            UUID channel = ModuleConfig.getUuid(stack, RedstoneModuleConfig.CHANNEL);
+            if (channel != null) {
+                tooltip.add(Component.translatable("item.logicraft.redstone_module.channel", SignalLink.shortId(channel)).withStyle(ChatFormatting.RED));
+            }
         }
         if (type == ModuleType.POWER) {
             if (context.registries() != null) {

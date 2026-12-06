@@ -20,10 +20,13 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.block.pipe.ModularPipeBlock;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
+import net.okkara.logicraft.blockentity.redstone.SignalBroadcaster;
+import net.okkara.logicraft.blockentity.redstone.SignalReceiver;
 import net.okkara.logicraft.item.module.ModuleConfig;
 import net.okkara.logicraft.item.module.ModuleType;
 import net.okkara.logicraft.item.module.PipeModuleItem;
 import net.okkara.logicraft.item.module.PowerLink;
+import net.okkara.logicraft.item.module.RedstoneModuleConfig;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
 import net.okkara.logicraft.logistics.LogisticsNetworkManager;
 import net.okkara.logicraft.menu.ModularPipeMenu;
@@ -31,6 +34,7 @@ import net.okkara.logicraft.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -48,7 +52,7 @@ import java.util.UUID;
  * button here or by right-clicking the module in hand; this pipe only reads them back off
  * whatever stacks sit in its slots.
  */
-public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
+public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider, SignalReceiver {
 
     private static final int TICK_INTERVAL = 10;
     /** Most items one active Request Mod module sends per run. */
@@ -60,11 +64,17 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     /** Fractional items an Extractor module has earned but not yet sent, so slow tiers can run below one item per cycle. */
     private final double[] extractBudget;
     private int tickCooldown;
+    /** A Redstone module's input silent for this long counts as level 0, matching the Output Link's timeout. */
+    private static final int SIGNAL_TIMEOUT_TICKS = 25;
+    /** Per module slot: the Redstone module's settings and live state; rebuilt when the module or its settings change. */
+    private final RedstoneRuntime[] redstone;
+    private boolean redstoneDirty = true;
     private final FurnaceNetworkCraftable.Orders furnaceOrders = new FurnaceNetworkCraftable.Orders();
 
     public ModularPipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.MODULAR_PIPE.get(), pos, state);
         int slots = ((ModularPipeBlock) state.getBlock()).moduleSlotCount();
+        this.redstone = new RedstoneRuntime[slots];
         this.moduleSlots = new ItemStackHandler(slots) {
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
@@ -73,6 +83,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
             @Override
             protected void onContentsChanged(int slot) {
+                redstoneDirty = true;
                 setChanged();
                 syncToClients();
                 if (level instanceof ServerLevel serverLevel) {
@@ -200,6 +211,12 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     @Override
     public void dropContents(Level level, BlockPos pos) {
         super.dropContents(level, pos);
+        for (int i = 0; i < redstone.length; i++) {
+            if (redstone[i] != null) {
+                redstone[i].broadcaster.release();
+                redstone[i] = null;
+            }
+        }
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
             Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, moduleSlots.getStackInSlot(i));
         }
@@ -384,6 +401,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     /** Called after a module's settings were edited in place, which the module slots themselves can't notice. */
     public void moduleConfigChanged() {
+        redstoneDirty = true;
         setChanged();
         syncToClients();
     }
@@ -500,6 +518,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         updateConnectionStatus();
         syncLitProperty(ModularPipeBlock.POWERED, connectionStatus() == 2);
         tickInfoSnapshot(serverLevel);
+        tickRedstoneModules(serverLevel.getGameTime());
 
         if (--tickCooldown > 0) {
             return;
@@ -549,8 +568,116 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         }
                     }
                 }
-                case SUPPLY, BASIC, POWER -> {
-                    // Passive: handled by the endpoint-role flags or the paired Power Converter (Power).
+                case SUPPLY, BASIC, POWER, REDSTONE -> {
+                    // Passive: handled by the endpoint-role flags, the paired Power Converter (Power), or every tick in tickRedstoneModules.
+                }
+            }
+        }
+    }
+
+    /** The live state of one Redstone module: its settings, the levels last heard on its inputs, and the sender for its output. */
+    private final class RedstoneRuntime {
+        final RedstoneModuleConfig.Snapshot config;
+        final int[] levels = new int[RedstoneModuleConfig.INPUTS];
+        final long[] lastReceived = new long[RedstoneModuleConfig.INPUTS];
+        final SignalBroadcaster broadcaster;
+        boolean on;
+
+        RedstoneRuntime(RedstoneModuleConfig.Snapshot config, SignalBroadcaster broadcaster) {
+            this.config = config;
+            this.broadcaster = broadcaster;
+            Arrays.fill(lastReceived, Long.MIN_VALUE / 2);
+        }
+
+        int levelOf(int input, long now) {
+            return now - lastReceived[input] > SIGNAL_TIMEOUT_TICKS ? 0 : levels[input];
+        }
+    }
+
+    /** Whether the Redstone module in {@code slot} is currently sending, for the GUI. */
+    public boolean redstoneOutputOn(int slot) {
+        return slot >= 0 && slot < redstone.length && redstone[slot] != null && redstone[slot].on;
+    }
+
+    /** The level last heard on one input of the Redstone module in {@code slot} (0 when silent), for the GUI. */
+    public int redstoneInputLevel(int slot, int input) {
+        if (slot < 0 || slot >= redstone.length || redstone[slot] == null || level == null) {
+            return 0;
+        }
+        return redstone[slot].levelOf(input, level.getGameTime());
+    }
+
+    private void rebuildRedstoneModules() {
+        redstoneDirty = false;
+        for (int i = 0; i < redstone.length; i++) {
+            ItemStack module = moduleSlots.getStackInSlot(i);
+            RedstoneRuntime old = redstone[i];
+            if (moduleTypeAt(i) != ModuleType.REDSTONE || level == null) {
+                if (old != null) {
+                    old.broadcaster.release();
+                    redstone[i] = null;
+                }
+                continue;
+            }
+            UUID channel = RedstoneModuleConfig.channel(module);
+            RedstoneModuleConfig.Snapshot config = RedstoneModuleConfig.read(module, level.registryAccess());
+            boolean sameChannel = old != null && channel.equals(old.config.output());
+            if (old != null && !sameChannel) {
+                old.broadcaster.release();
+            }
+            SignalBroadcaster broadcaster = sameChannel ? old.broadcaster
+                    : new SignalBroadcaster(this, () -> channel, () -> { }, true);
+            RedstoneRuntime fresh = new RedstoneRuntime(config, broadcaster);
+            if (sameChannel) {
+                // Keep what was heard so editing a setting doesn't blank the gate for a moment.
+                System.arraycopy(old.levels, 0, fresh.levels, 0, fresh.levels.length);
+                System.arraycopy(old.lastReceived, 0, fresh.lastReceived, 0, fresh.lastReceived.length);
+            }
+            redstone[i] = fresh;
+        }
+    }
+
+    private void tickRedstoneModules(long now) {
+        if (redstoneDirty) {
+            rebuildRedstoneModules();
+            setChanged();
+        }
+        for (RedstoneRuntime runtime : redstone) {
+            if (runtime == null) {
+                continue;
+            }
+            RedstoneModuleConfig.Snapshot config = runtime.config;
+            boolean[] keyed = new boolean[RedstoneModuleConfig.INPUTS];
+            boolean[] satisfied = new boolean[RedstoneModuleConfig.INPUTS];
+            for (int i = 0; i < keyed.length; i++) {
+                keyed[i] = config.inputs()[i] != null;
+                satisfied[i] = RedstoneModuleConfig.isSatisfied(runtime.levelOf(i, now), config.thresholds()[i], config.inverted()[i]);
+            }
+            runtime.on = RedstoneModuleConfig.evaluate(config.gate(), config.invertOutput(), keyed, satisfied);
+            runtime.broadcaster.update(runtime.on ? config.outputLevel() : 0);
+        }
+    }
+
+    @Override
+    public boolean listensTo(UUID channel) {
+        for (RedstoneRuntime runtime : redstone) {
+            if (runtime != null && Arrays.asList(runtime.config.inputs()).contains(channel)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    public void receive(UUID channel, int signal, long now) {
+        for (RedstoneRuntime runtime : redstone) {
+            if (runtime == null) {
+                continue;
+            }
+            for (int i = 0; i < runtime.config.inputs().length; i++) {
+                if (channel.equals(runtime.config.inputs()[i])) {
+                    runtime.levels[i] = signal;
+                    runtime.lastReceived[i] = now;
                 }
             }
         }
@@ -582,6 +709,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         if (tag.contains("ModuleSlots")) {
             moduleSlots.deserializeNBT(registries, tag.getCompound("ModuleSlots"));
         }
+        redstoneDirty = true;
         if (tag.contains("RequestFilters")) {
             legacyFilters.deserializeNBT(registries, tag.getCompound("RequestFilters"));
         }

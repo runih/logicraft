@@ -56,6 +56,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.POLYMORPH_MODULE.get());
                         output.accept(ModItems.CRAFTING_MODULE.get());
                         output.accept(ModItems.POWER_MODULE.get());
+                        output.accept(ModItems.REDSTONE_MODULE.get());
                         for (PipeTier tier : PipeTier.values()) {
                             output.accept(ModItems.POWER_UPGRADES.get(tier).get());
                         }

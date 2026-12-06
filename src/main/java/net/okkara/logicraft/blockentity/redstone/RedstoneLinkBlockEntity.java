@@ -1,7 +1,6 @@
 package net.okkara.logicraft.blockentity.redstone;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
@@ -17,45 +16,26 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
-import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.block.redstone.RedstoneLinkBlock;
-import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.item.SignalKeyItem;
 import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.menu.RedstoneLinkMenu;
 import net.okkara.logicraft.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /**
- * One end of a redstone channel. As an <b>Input</b> it reads the strongest signal around it and, every
- * few ticks, hands that level to every Output link in reach that holds a Signal Key stamped with this
- * Input's {@link #linkId()}. "In reach" means connected through conductive pipes (see {@link
- * PipeBlockEntity#isSignalConductor()}), found by the same kind of flood fill the Power Converter
- * uses; the pipes along the way draw the same kind of conduit line, in red. As an <b>Output</b> it
- * emits whatever level it was last handed, and falls back to 0 when nothing refreshes it.
+ * One end of a redstone channel. As an <b>Input</b> it reads the strongest signal around it and sends it, through a
+ * {@link SignalBroadcaster}, to every receiver in reach that follows this Input's {@link #linkId()}. As an
+ * <b>Output</b> it follows the channel of the key in its slot, emits whatever level it was last handed, and falls
+ * back to 0 when nothing refreshes it.
  */
-public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider {
+public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider, SignalReceiver {
 
     private static final String LINK_KEY = "LinkId";
-    private static final int REFRESH_INTERVAL_TICKS = 10;
-    /** How often an Input re-sends an unchanged level, so Outputs know it is still there. */
-    private static final int HEARTBEAT_TICKS = 5;
     /** An Output drops back to 0 once nothing has refreshed it for this long. */
     private static final int TIMEOUT_TICKS = 25;
-    /** How long the conduit keeps animating after the signal last was above 0, so a fast clock doesn't make it flicker. */
-    private static final int FLOW_HOLD_TICKS = 10;
-    private static final int MAX_REACH = 1024;
-    private static final int LINE_COLOR = 0xE53935;
 
     private UUID linkId = UUID.randomUUID();
 
@@ -85,20 +65,7 @@ public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider
         }
     };
 
-    /** An Output link in reach of this Input: the link, the pipe it touches, and the side of that pipe it is on. */
-    private record Target(BlockPos linkPos, BlockPos pipePos, Direction face) {
-    }
-
-    /** Every conductive pipe reached last refresh, mapped to the side the signal arrives from. */
-    private final Map<BlockPos, Direction> reached = new HashMap<>();
-    private final List<Target> targets = new ArrayList<>();
-    /** Pipes on a route from this Input to an Output, mapped to the sides that route leaves through. */
-    private final Map<BlockPos, Integer> lit = new HashMap<>();
-    private final Set<BlockPos> publishedReach = new HashSet<>();
-    private int refreshCooldown;
-    private int heartbeat;
-    private long lastActiveTick = Long.MIN_VALUE / 2;
-    private boolean flowShown;
+    private final SignalBroadcaster broadcaster = new SignalBroadcaster(this, () -> linkId, this::stampKey);
 
     private long lastReceived = Long.MIN_VALUE;
 
@@ -133,7 +100,7 @@ public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider
         if (isOutputMode()) {
             return level != null && lastReceived != Long.MIN_VALUE && level.getGameTime() - lastReceived <= TIMEOUT_TICKS ? 1 : 0;
         }
-        return targets.size();
+        return broadcaster.receiverCount();
     }
 
     /** Switches between Input and Output; refused while a key is in the slot, since its channel would no longer fit. */
@@ -146,7 +113,6 @@ public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider
         level.setBlock(worldPosition, state.setValue(RedstoneLinkBlock.OUTPUT, !state.getValue(RedstoneLinkBlock.OUTPUT))
                 .setValue(RedstoneLinkBlock.POWER, 0), Block.UPDATE_ALL);
         lastReceived = Long.MIN_VALUE;
-        refreshCooldown = 0;
         return true;
     }
 
@@ -172,7 +138,13 @@ public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider
         }
     }
 
+    @Override
+    public boolean listensTo(UUID channel) {
+        return isOutputMode() && SignalLink.isLinkedTo(keySlot.getStackInSlot(0), channel);
+    }
+
     /** Called by the Input driving this Output; ignored unless the key in the slot is for that channel. */
+    @Override
     public void receive(UUID channel, int signal, long now) {
         if (level == null || !isOutputMode() || !SignalLink.isLinkedTo(keySlot.getStackInSlot(0), channel)) {
             return;
@@ -182,35 +154,11 @@ public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider
     }
 
     private void tickInput() {
-        long now = level.getGameTime();
         int signal = level.getBestNeighborSignal(worldPosition);
-        boolean changed = signal != power();
-        if (changed) {
+        if (signal != power()) {
             setPower(signal);
         }
-        if (signal > 0) {
-            lastActiveTick = now;
-        }
-        if (--refreshCooldown <= 0) {
-            refreshCooldown = REFRESH_INTERVAL_TICKS;
-            stampKey();
-            refreshReach();
-            applyLines(now);
-        } else if ((now - lastActiveTick <= FLOW_HOLD_TICKS) != flowShown) {
-            applyLines(now);
-        }
-        if (changed || --heartbeat <= 0) {
-            heartbeat = HEARTBEAT_TICKS;
-            pushToTargets(signal, now);
-        }
-    }
-
-    private void pushToTargets(int signal, long now) {
-        for (Target target : targets) {
-            if (level.isLoaded(target.linkPos()) && level.getBlockEntity(target.linkPos()) instanceof RedstoneLinkBlockEntity output) {
-                output.receive(linkId, signal, now);
-            }
-        }
+        broadcaster.update(signal);
     }
 
     private void setPower(int signal) {
@@ -229,172 +177,9 @@ public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider
         }
     }
 
-    @Nullable
-    private PipeBlockEntity conductorAt(BlockPos pos) {
-        if (!level.hasChunkAt(pos)) {
-            return null;
-        }
-        return level.getBlockEntity(pos) instanceof PipeBlockEntity pipe && pipe.isSignalConductor() ? pipe : null;
-    }
-
-    private void refreshReach() {
-        // Pipes placed before this link only pick up their arm towards it on a neighbour update, so nudge any still missing it.
-        for (Direction dir : Direction.values()) {
-            BlockPos adjacent = worldPosition.relative(dir);
-            BlockState adjacentState = level.getBlockState(adjacent);
-            if (adjacentState.getBlock() instanceof PipeBlock && !adjacentState.getValue(PipeBlock.propertyFor(dir.getOpposite()))) {
-                PipeBlock.refreshLinks(level, adjacent);
-            }
-        }
-        Map<BlockPos, Direction> newReach = new HashMap<>();
-        Deque<BlockPos> queue = new ArrayDeque<>();
-        for (Direction dir : Direction.values()) {
-            BlockPos next = worldPosition.relative(dir);
-            if (conductorAt(next) instanceof PipeBlockEntity first && !first.isPlugged(dir.getOpposite())) {
-                newReach.put(next, dir.getOpposite());
-                queue.add(next);
-            }
-        }
-        while (!queue.isEmpty() && newReach.size() < MAX_REACH) {
-            BlockPos current = queue.poll();
-            BlockState currentState = level.getBlockState(current);
-            if (!(currentState.getBlock() instanceof PipeBlock)) {
-                continue;
-            }
-            for (Direction dir : Direction.values()) {
-                if (!currentState.getValue(PipeBlock.propertyFor(dir))) {
-                    continue;
-                }
-                BlockPos next = current.relative(dir);
-                if (newReach.containsKey(next) || conductorAt(next) == null) {
-                    continue;
-                }
-                BlockState nextState = level.getBlockState(next);
-                if (nextState.getBlock() instanceof PipeBlock && nextState.getValue(PipeBlock.propertyFor(dir.getOpposite()))) {
-                    newReach.put(next, dir.getOpposite());
-                    queue.add(next);
-                }
-            }
-        }
-        reached.clear();
-        reached.putAll(newReach);
-
-        targets.clear();
-        for (BlockPos pipePos : reached.keySet()) {
-            PipeBlockEntity pipe = level.getBlockEntity(pipePos) instanceof PipeBlockEntity found ? found : null;
-            for (Direction dir : Direction.values()) {
-                BlockPos neighborPos = pipePos.relative(dir);
-                if (pipe == null || neighborPos.equals(worldPosition) || pipe.isPlugged(dir)) {
-                    continue;
-                }
-                if (level.getBlockEntity(neighborPos) instanceof RedstoneLinkBlockEntity other && other.isOutputMode()
-                        && SignalLink.isLinkedTo(other.keySlot.getStackInSlot(0), linkId)) {
-                    targets.add(new Target(neighborPos, pipePos, dir));
-                }
-            }
-        }
-
-        Map<BlockPos, Integer> newLit = new HashMap<>();
-        for (Target target : targets) {
-            newLit.merge(target.pipePos(), 1 << target.face().get3DDataValue(), (a, b) -> a | b);
-            BlockPos current = target.pipePos();
-            while (true) {
-                Direction towardsParent = reached.get(current);
-                BlockPos parent = current.relative(towardsParent);
-                if (parent.equals(worldPosition)) {
-                    break;
-                }
-                boolean seen = newLit.containsKey(parent);
-                newLit.merge(parent, 1 << towardsParent.getOpposite().get3DDataValue(), (a, b) -> a | b);
-                if (seen) {
-                    break;
-                }
-                current = parent;
-            }
-        }
-        for (BlockPos stale : lit.keySet()) {
-            if (!newLit.containsKey(stale) && level.getBlockEntity(stale) instanceof PipeBlockEntity pipe) {
-                pipe.removePowerLine(linkId);
-            }
-        }
-        lit.clear();
-        lit.putAll(newLit);
-
-        Set<BlockPos> reachNow = targets.isEmpty() ? Set.of() : reached.keySet();
-        publishedReach.removeIf(pos -> {
-            if (reachNow.contains(pos)) {
-                return false;
-            }
-            if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
-                pipe.setPowerReached(linkId, false);
-            }
-            return true;
-        });
-        for (BlockPos pos : reachNow) {
-            if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
-                pipe.setPowerReached(linkId, true);
-                publishedReach.add(pos);
-            }
-        }
-    }
-
-    /** Draws the conduit through every pipe on a route to an Output; its pulses move while the signal is up. */
-    private void applyLines(long now) {
-        flowShown = now - lastActiveTick <= FLOW_HOLD_TICKS;
-        Map<BlockPos, Integer> flowArms = new HashMap<>();
-        if (flowShown) {
-            for (Target target : targets) {
-                flowArms.merge(target.pipePos(), 1 << target.face().get3DDataValue(), (a, b) -> a | b);
-                BlockPos current = target.pipePos();
-                while (true) {
-                    Direction towardsParent = reached.get(current);
-                    BlockPos parent = current.relative(towardsParent);
-                    if (parent.equals(worldPosition)) {
-                        break;
-                    }
-                    int bit = 1 << towardsParent.getOpposite().get3DDataValue();
-                    if ((flowArms.getOrDefault(parent, 0) & bit) != 0) {
-                        break;
-                    }
-                    flowArms.merge(parent, bit, (a, b) -> a | b);
-                    current = parent;
-                }
-            }
-        }
-        for (Map.Entry<BlockPos, Integer> entry : lit.entrySet()) {
-            if (level.getBlockEntity(entry.getKey()) instanceof PipeBlockEntity pipe) {
-                Direction from = reached.get(entry.getKey());
-                pipe.setPowerLine(linkId, new PipeBlockEntity.PowerLine(LINE_COLOR, from.get3DDataValue(), entry.getValue(),
-                        flowArms.getOrDefault(entry.getKey(), 0)));
-            }
-        }
-    }
-
     /** Stops every pipe this link was driving from showing its line, and lets its Outputs go quiet — called when it is broken or switched. */
     public void release() {
-        if (level == null || level.isClientSide) {
-            return;
-        }
-        for (Target target : targets) {
-            if (level.isLoaded(target.linkPos()) && level.getBlockEntity(target.linkPos()) instanceof RedstoneLinkBlockEntity output) {
-                output.receive(linkId, 0, level.getGameTime());
-            }
-        }
-        for (BlockPos pos : lit.keySet()) {
-            if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
-                pipe.removePowerLine(linkId);
-            }
-        }
-        for (BlockPos pos : publishedReach) {
-            if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
-                pipe.setPowerReached(linkId, false);
-            }
-        }
-        publishedReach.clear();
-        lit.clear();
-        reached.clear();
-        targets.clear();
-        flowShown = false;
+        broadcaster.release();
     }
 
     @Override

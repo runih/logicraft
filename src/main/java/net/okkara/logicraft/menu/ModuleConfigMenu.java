@@ -121,6 +121,11 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         if (module.isEmpty() || !ModuleConfig.isConfigurable(((PipeModuleItem) module.getItem()).type())) {
             return;
         }
+        if (((PipeModuleItem) module.getItem()).type() == ModuleType.REDSTONE) {
+            player.openMenu(new SimpleMenuProvider((containerId, inventory, ignored) -> new RedstoneModuleMenu(containerId, inventory, source),
+                    module.getHoverName()), source::write);
+            return;
+        }
         player.openMenu(new SimpleMenuProvider((containerId, inventory, ignored) -> new ModuleConfigMenu(containerId, inventory, source),
                 module.getHoverName()), source::write);
     }

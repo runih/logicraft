@@ -13,8 +13,10 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.item.PowerUpgradeItem;
 
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * A module's own settings (filters, toggles, crafting recipe), stored in the module stack's custom
@@ -54,7 +56,7 @@ public final class ModuleConfig {
     /** Whether a module of this type has a configuration screen. */
     public static boolean isConfigurable(ModuleType type) {
         return switch (type) {
-            case REQUEST, EXTRACTOR, BASIC, REQUEST_MOD, CRAFTING, POLYMORPH, POWER -> true;
+            case REQUEST, EXTRACTOR, BASIC, REQUEST_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE -> true;
             case SUPPLY -> false;
         };
     }
@@ -173,6 +175,46 @@ public final class ModuleConfig {
         return ModList.get().getModContainerById(namespace)
                 .map(container -> container.getModInfo().getDisplayName())
                 .orElse(namespace);
+    }
+
+    public static int getInt(ItemStack module, String key, int fallback) {
+        CompoundTag root = root(module);
+        return root.contains(key) ? root.getInt(key) : fallback;
+    }
+
+    public static void setInt(ItemStack module, String key, int value) {
+        CustomData.update(DataComponents.CUSTOM_DATA, module, tag -> {
+            CompoundTag config = tag.getCompound(ROOT);
+            config.putInt(key, value);
+            tag.put(ROOT, config);
+        });
+    }
+
+    @Nullable
+    public static UUID getUuid(ItemStack module, String key) {
+        CompoundTag root = root(module);
+        return root.hasUUID(key) ? root.getUUID(key) : null;
+    }
+
+    public static void setUuid(ItemStack module, String key, UUID value) {
+        CustomData.update(DataComponents.CUSTOM_DATA, module, tag -> {
+            CompoundTag config = tag.getCompound(ROOT);
+            config.putUUID(key, value);
+            tag.put(ROOT, config);
+        });
+    }
+
+    /** The raw tag stored under {@code key}, or an empty one. */
+    public static CompoundTag getTag(ItemStack module, String key) {
+        return root(module).getCompound(key);
+    }
+
+    public static void setTag(ItemStack module, String key, CompoundTag value) {
+        CustomData.update(DataComponents.CUSTOM_DATA, module, tag -> {
+            CompoundTag config = tag.getCompound(ROOT);
+            config.put(key, value);
+            tag.put(ROOT, config);
+        });
     }
 
     public static boolean flag(ItemStack module, String key) {

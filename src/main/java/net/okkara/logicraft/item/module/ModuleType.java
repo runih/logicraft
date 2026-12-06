@@ -33,5 +33,10 @@ public enum ModuleType {
      * Delivers RF into whatever energy-capable block touches this Modular Pipe, drawn from the
      * Power Converter this module is paired with — see {@link PowerLink}.
      */
-    POWER
+    POWER,
+    /**
+     * Combines up to four redstone channels (Signal Keys) with an AND / OR / XOR gate and sends the result on a channel
+     * of its own — see {@link RedstoneModuleConfig}. Runs on the Modular Pipe itself, with no attached block needed.
+     */
+    REDSTONE
 }
