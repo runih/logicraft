@@ -400,6 +400,11 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     @Override
+    public void clearPlannedOutputs() {
+        plannedOutputs.clear();
+    }
+
+    @Override
     public int plannedOutput(long gameTime) {
         plannedOutputs.values().removeIf(order -> order.expiresAt() <= gameTime);
         int largest = 0;
@@ -721,6 +726,13 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     @Nullable
     public IItemHandler returnableIngredients() {
         return locked && !keepsGridStocked() ? returnView : null;
+    }
+
+    /** Unlike the automatic return, a manual reset also empties a grid that Collect/Drop mode keeps stocked (it refills on its own). */
+    @Override
+    @Nullable
+    public IItemHandler resettableIngredients() {
+        return locked ? returnView : null;
     }
 
     @Override

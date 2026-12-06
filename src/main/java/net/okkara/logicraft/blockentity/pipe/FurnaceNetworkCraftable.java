@@ -62,6 +62,10 @@ public final class FurnaceNetworkCraftable implements NetworkCraftable {
             }
         }
 
+        void clear() {
+            orders.clear();
+        }
+
         void noteProduced(int count) {
             produced += count;
         }
@@ -130,6 +134,11 @@ public final class FurnaceNetworkCraftable implements NetworkCraftable {
     @Override
     public void setPlannedOutput(BlockPos source, int units, long expiresAtGameTime) {
         orders.set(source, units, expiresAtGameTime);
+    }
+
+    @Override
+    public void clearPlannedOutputs() {
+        orders.clear();
     }
 
     @Override

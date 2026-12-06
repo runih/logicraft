@@ -253,6 +253,19 @@ public final class PipeTransferLogic {
         return moved;
     }
 
+    /** The nearest Terminus-style overflow pipe that lists {@code stack}, has room for it and can be reached from {@code fromPos}. */
+    @Nullable
+    public static BlockPos findOverflowDestination(ItemStack stack, LogisticsNetwork network, BlockPos fromPos, BlockPos excluded) {
+        for (BlockPos basicPos : network.basicEndpointsNear(fromPos)) {
+            if (!basicPos.equals(excluded) && network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe
+                    && pipe.isOverflowDestinationFor(stack) && hasRoomFor(stack, network, basicPos)
+                    && network.pathBetween(fromPos, basicPos).size() >= 2) {
+                return basicPos;
+            }
+        }
+        return null;
+    }
+
     /**
      * Prefers a Request pipe with an unmet deficit, then a Basic destination that names the item
      * (or, if that one is full, a Terminus pipe that takes its overflow), then a pipe receiving the

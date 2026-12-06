@@ -75,6 +75,8 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
     private ItemStack previewResult = ItemStack.EMPTY;
     private final List<ItemStack> previewKey = new ArrayList<>();
     private boolean previewFurnace;
+    private CraftingContentsView contentsView;
+    private final List<AbstractWidget> setupWidgets = new ArrayList<>();
 
     public ModuleConfigScreen(ModuleConfigMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -86,6 +88,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
     @Override
     protected void init() {
         super.init();
+        setupWidgets.clear();
         if (menu.inPipe()) {
             addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.module.back"), btn -> press(ModuleConfigMenu.BUTTON_BACK))
                     .bounds(leftPos + RIGHT_EDGE - BACK_WIDTH, topPos + 4, BACK_WIDTH, 14)
@@ -94,10 +97,14 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         }
         if (menu.craftingLayout()) {
             int half = (RIGHT_EDGE - LEFT_EDGE) / 2;
-            addRenderableWidget(new ModeButton(leftPos + LEFT_EDGE, topPos + MODE_Y, half, Component.translatable("gui.logicraft.crafting_pipe.mode_crafting"), false))
-                    .setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_crafting_tooltip")));
-            addRenderableWidget(new ModeButton(leftPos + LEFT_EDGE + half, topPos + MODE_Y, RIGHT_EDGE - LEFT_EDGE - half, Component.translatable("gui.logicraft.crafting_pipe.mode_furnace"), true))
-                    .setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_furnace_tooltip")));
+            setupWidgets.add(addRenderableWidget(new ModeButton(leftPos + LEFT_EDGE, topPos + MODE_Y, half, Component.translatable("gui.logicraft.crafting_pipe.mode_crafting"), false)));
+            setupWidgets.add(addRenderableWidget(new ModeButton(leftPos + LEFT_EDGE + half, topPos + MODE_Y, RIGHT_EDGE - LEFT_EDGE - half, Component.translatable("gui.logicraft.crafting_pipe.mode_furnace"), true)));
+            setupWidgets.get(0).setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_crafting_tooltip")));
+            setupWidgets.get(1).setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_furnace_tooltip")));
+            if (menu.inPipe()) {
+                contentsView = new CraftingContentsView(menu.contentsLink(), menu.containerId, font);
+                contentsView.widgets(leftPos, topPos).forEach(this::addRenderableWidget);
+            }
         } else if (!menu.powerLayout()) {
             Component label = toggleLabel();
             int labelWidth = font.width(label);
@@ -267,6 +274,14 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         if (menu.modLayout()) {
             renderModList(graphics);
         }
+        if (contentsView != null) {
+            boolean showingContents = contentsView.showing();
+            setupWidgets.forEach(widget -> widget.visible = !showingContents);
+            contentsView.renderBg(graphics);
+            if (showingContents) {
+                return;
+            }
+        }
         if (menu.craftingLayout()) {
             graphics.blit(CRAFTING_SPRITES, leftPos + ARROW_X, topPos + ARROW_Y, 176, 48, 22, 15);
             graphics.blit(CRAFTING_SPRITES, leftPos + TARGET_X, topPos + TARGET_Y, 176, 20, 26, 26);
@@ -308,7 +323,10 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         if (menu.modLayout() && overList(mouseX, mouseY) && removeRowAt(mouseX, mouseY) >= 0) {
             graphics.renderTooltip(font, Component.translatable("gui.logicraft.request_mod.remove"), mouseX, mouseY);
         }
-        if (menu.craftingLayout()) {
+        if (contentsView != null) {
+            contentsView.renderTooltip(graphics, mouseX, mouseY);
+        }
+        if (menu.craftingLayout() && (contentsView == null || !contentsView.showing())) {
             ItemStack result = previewResult();
             if (!result.isEmpty() && isHovering(TARGET_X + 5, TARGET_Y + 5, 16, 16, mouseX, mouseY)) {
                 graphics.renderTooltip(font, result, mouseX, mouseY);

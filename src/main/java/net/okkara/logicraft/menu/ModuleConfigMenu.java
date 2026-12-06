@@ -17,6 +17,7 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.okkara.logicraft.item.PowerUpgradeItem;
 import net.okkara.logicraft.blockentity.pipe.ModularPipeBlockEntity;
+import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.item.module.ModuleConfig;
 import net.okkara.logicraft.item.module.ModuleType;
 import net.okkara.logicraft.item.module.PipeModuleItem;
@@ -39,7 +40,7 @@ import java.util.List;
  * only ever hold markers, same as the pipes' own menus. Positions must match {@code
  * ModuleConfigScreen}.
  */
-public class ModuleConfigMenu extends AbstractContainerMenu {
+public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingContentsMenu {
 
     public static final int BUTTON_TOGGLE = 0;
     public static final int BUTTON_CRAFTING_MODE = 1;
@@ -126,6 +127,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
 
     private final Player player;
     private final Source source;
+    private final CraftingContentsLink contents = new CraftingContentsLink(this::sourcePipe);
     private final ModuleType type;
     private final boolean craftingLayout;
     private final boolean toggleOnly;
@@ -247,6 +249,23 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
         return type;
     }
 
+    @Nullable
+    private PipeBlockEntity sourcePipe() {
+        BlockPos pos = source.pipePos();
+        return pos != null && player.level().getBlockEntity(pos) instanceof PipeBlockEntity pipe ? pipe : null;
+    }
+
+    @Override
+    public CraftingContentsLink contentsLink() {
+        return contents;
+    }
+
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        contents.tick(player);
+    }
+
     public boolean craftingLayout() {
         return craftingLayout;
     }
@@ -365,6 +384,9 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
                 ModuleConfig.setFlag(module, ModuleConfig.PER_SLOT, !ModuleConfig.flag(module, ModuleConfig.PER_SLOT));
                 moduleChanged();
                 return true;
+            }
+            case CraftingContentsLink.BUTTON_SHOW, CraftingContentsLink.BUTTON_HIDE, CraftingContentsLink.BUTTON_SEND_ALL -> {
+                return craftingLayout && inPipe() && contents.handleButton(player, id);
             }
             case BUTTON_CRAFTING_MODE, BUTTON_FURNACE_MODE -> {
                 ModuleConfig.setFlag(module, ModuleConfig.FURNACE_MODE, id == BUTTON_FURNACE_MODE);
@@ -506,7 +528,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu {
 
         @Override
         public boolean isActive() {
-            return furnaceMode() == furnaceSlot;
+            return !contents.showing() && furnaceMode() == furnaceSlot;
         }
     }
 }

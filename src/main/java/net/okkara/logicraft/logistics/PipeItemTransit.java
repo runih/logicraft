@@ -13,6 +13,7 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logicraft.blockentity.pipe.PipeTransferLogic;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -50,7 +51,9 @@ final class PipeItemTransit {
     private final long id = NEXT_ID.incrementAndGet();
     private final ItemEntity entity;
     private final BlockPos sourcePipePos;
-    private final BlockPos destinationPipePos;
+    private BlockPos destinationPipePos;
+    /** Set once a rejected delivery has been sent on to an overflow (Terminus) pipe, so it only ever happens once per trip. */
+    private boolean overflowed;
     private final boolean terminal;
     private final int totalHops;
     private BlockPos previousPos;
@@ -90,6 +93,7 @@ final class PipeItemTransit {
         this.currentPos = BlockPos.of(tag.getLong("Current"));
         this.nextPos = BlockPos.of(tag.getLong("Next"));
         this.returning = tag.getBoolean("Returning");
+        this.overflowed = tag.getBoolean("Overflowed");
         this.speed = START_SPEED_PER_TICK;
         this.exitDirection = tag.contains("Exit") ? Direction.byName(tag.getString("Exit")) : null;
         this.networkGraceTicks = NETWORK_GRACE_TICKS;
@@ -113,6 +117,7 @@ final class PipeItemTransit {
         tag.putLong("Current", currentPos.asLong());
         tag.putLong("Next", nextPos.asLong());
         tag.putBoolean("Returning", returning);
+        tag.putBoolean("Overflowed", overflowed);
         if (exitDirection != null) {
             tag.putString("Exit", exitDirection.getName());
         }
@@ -138,6 +143,11 @@ final class PipeItemTransit {
 
     BlockPos sourcePipePos() {
         return sourcePipePos;
+    }
+
+    /** Turns this transit around so it carries its stack back to where it came from instead of on to its destination. */
+    void recall() {
+        returning = true;
     }
 
     /** True once a rejected delivery has turned this transit around to head back toward {@link #sourcePipePos}. */
@@ -357,8 +367,34 @@ final class PipeItemTransit {
             return true;
         }
         entity.setItem(leftover);
+        if (!overflowed && network != null && redirectToOverflow(level, network, leftover)) {
+            return false;
+        }
         beginReturnTrip();
         return false;
+    }
+
+    /**
+     * A specific Basic destination that turned out to be full (it filled up while this stack was on
+     * its way) sends the rest on to a Terminus pipe that takes the item, instead of back to the source.
+     */
+    private boolean redirectToOverflow(ServerLevel level, LogisticsNetwork network, ItemStack leftover) {
+        if (!(level.getBlockEntity(destinationPipePos) instanceof PipeBlockEntity failed) || !failed.isBasicDestinationFor(leftover)) {
+            return false;
+        }
+        BlockPos overflow = PipeTransferLogic.findOverflowDestination(leftover, network, currentPos, destinationPipePos);
+        if (overflow == null) {
+            return false;
+        }
+        List<BlockPos> path = network.pathBetween(currentPos, overflow);
+        if (path.size() < 2) {
+            return false;
+        }
+        overflowed = true;
+        destinationPipePos = overflow;
+        nextPos = path.get(1);
+        speed = START_SPEED_PER_TICK;
+        return true;
     }
 
     private void notifyDelivered(ServerLevel level, ItemStack stack, int count) {

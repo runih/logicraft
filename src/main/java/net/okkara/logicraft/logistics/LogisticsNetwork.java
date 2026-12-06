@@ -573,6 +573,11 @@ public final class LogisticsNetwork {
         return manager.countInFlightTo(destinationPipePos, template);
     }
 
+    /** @see LogisticsNetworkManager#recallTransitsTo */
+    public int recallTransitsTo(BlockPos destinationPipePos) {
+        return manager.recallTransitsTo(destinationPipePos);
+    }
+
     /** @see LogisticsNetworkManager#transitsTouching */
     public List<TransitInfo> activeTransits() {
         return manager.transitsTouching(this);

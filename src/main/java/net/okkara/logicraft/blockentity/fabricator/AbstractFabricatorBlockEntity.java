@@ -315,6 +315,16 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
         return view == null ? 0 : view.plannedOutput(gameTime);
     }
 
+    @Override
+    public void clearPlannedOutputs() {
+        plannedOutputs.clear();
+    }
+
+    @Override
+    public IItemHandler resettableIngredients() {
+        return gridView;
+    }
+
     void setPlannedOutput(Item item, BlockPos source, int units, long expiresAtGameTime) {
         OrderKey key = new OrderKey(source, item);
         if (units <= 0) {

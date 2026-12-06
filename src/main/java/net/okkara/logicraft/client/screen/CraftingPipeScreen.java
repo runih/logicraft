@@ -58,6 +58,8 @@ public class CraftingPipeScreen extends RoutingPipeScreen<CraftingPipeMenu> {
     private ItemStack previewResult = ItemStack.EMPTY;
     private final List<ItemStack> previewKey = new ArrayList<>();
     private boolean previewFurnace;
+    private CraftingContentsView contentsView;
+    private final List<AbstractWidget> setupWidgets = new ArrayList<>();
 
     public CraftingPipeScreen(CraftingPipeMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -69,18 +71,30 @@ public class CraftingPipeScreen extends RoutingPipeScreen<CraftingPipeMenu> {
     @Override
     protected void init() {
         super.init();
+        setupWidgets.clear();
 
         int half = (RIGHT_EDGE - LEFT_EDGE) / 2;
-        addRenderableWidget(new ModeButton(leftPos + LEFT_EDGE, topPos + MODE_Y, half, Component.translatable("gui.logicraft.crafting_pipe.mode_crafting"), false))
-                .setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_crafting_tooltip")));
-        addRenderableWidget(new ModeButton(leftPos + LEFT_EDGE + half, topPos + MODE_Y, RIGHT_EDGE - LEFT_EDGE - half, Component.translatable("gui.logicraft.crafting_pipe.mode_furnace"), true))
-                .setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_furnace_tooltip")));
+        setupWidgets.add(addRenderableWidget(new ModeButton(leftPos + LEFT_EDGE, topPos + MODE_Y, half, Component.translatable("gui.logicraft.crafting_pipe.mode_crafting"), false)));
+        setupWidgets.add(addRenderableWidget(new ModeButton(leftPos + LEFT_EDGE + half, topPos + MODE_Y, RIGHT_EDGE - LEFT_EDGE - half, Component.translatable("gui.logicraft.crafting_pipe.mode_furnace"), true)));
+        setupWidgets.get(0).setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_crafting_tooltip")));
+        setupWidgets.get(1).setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_furnace_tooltip")));
+        contentsView = new CraftingContentsView(menu.contentsLink(), menu.containerId, font);
+        contentsView.widgets(leftPos, topPos).forEach(this::addRenderableWidget);
         addCompactRoutingControls(PRIORITY_Y, ROUTED_Y);
     }
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         graphics.blit(TEXTURE, leftPos, topPos, 0, 0, WIDTH, HEIGHT);
+        boolean showingContents = contentsView.showing();
+        setupWidgets.forEach(widget -> widget.visible = !showingContents);
+        if (!menu.getSlot(CraftingPipeMenu.UPGRADE_SLOT).hasItem()) {
+            graphics.blit(UPGRADE_BOLT, leftPos + UPGRADE_SLOT_X, topPos + UPGRADE_SLOT_Y, 0, 0, 16, 16, 16, 16);
+        }
+        contentsView.renderBg(graphics);
+        if (showingContents) {
+            return;
+        }
         if (menu.furnaceMode()) {
             graphics.blit(TEXTURE, leftPos + FURNACE_CELL_X, topPos + FURNACE_CELL_Y, 176, 0, 18, 18);
         } else {
@@ -92,9 +106,6 @@ public class CraftingPipeScreen extends RoutingPipeScreen<CraftingPipeMenu> {
         }
         graphics.blit(TEXTURE, leftPos + ARROW_X, topPos + ARROW_Y, 176, 48, 22, 15);
         graphics.blit(TEXTURE, leftPos + TARGET_X, topPos + TARGET_Y, 176, 20, 26, 26);
-        if (!menu.getSlot(CraftingPipeMenu.UPGRADE_SLOT).hasItem()) {
-            graphics.blit(UPGRADE_BOLT, leftPos + UPGRADE_SLOT_X, topPos + UPGRADE_SLOT_Y, 0, 0, 16, 16, 16, 16);
-        }
 
         ItemStack result = previewResult();
         if (!result.isEmpty()) {
@@ -113,8 +124,9 @@ public class CraftingPipeScreen extends RoutingPipeScreen<CraftingPipeMenu> {
     @Override
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         super.renderTooltip(graphics, mouseX, mouseY);
+        contentsView.renderTooltip(graphics, mouseX, mouseY);
         ItemStack result = previewResult();
-        if (!result.isEmpty() && isHovering(TARGET_X + 5, TARGET_Y + 5, 16, 16, mouseX, mouseY)) {
+        if (!contentsView.showing() && !result.isEmpty() && isHovering(TARGET_X + 5, TARGET_Y + 5, 16, 16, mouseX, mouseY)) {
             graphics.renderTooltip(font, result, mouseX, mouseY);
         }
     }

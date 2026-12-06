@@ -24,7 +24,7 @@ import java.util.List;
  * with {@link #BUTTON_CRAFTING_MODE}/{@link #BUTTON_FURNACE_MODE}. Positions must match
  * {@code CraftingPipeScreen}.
  */
-public class CraftingPipeMenu extends RoutingPipeMenu {
+public class CraftingPipeMenu extends RoutingPipeMenu implements CraftingContentsMenu {
 
     public static final int BUTTON_CRAFTING_MODE = 0;
     public static final int BUTTON_FURNACE_MODE = 1;
@@ -36,6 +36,8 @@ public class CraftingPipeMenu extends RoutingPipeMenu {
     private static final int HOTBAR_END = PLAYER_INV_START + 36;
 
     private final CraftingPipeBlockEntity pipe;
+    private final CraftingContentsLink contents;
+    private final Player viewer;
 
     public CraftingPipeMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, resolvePipe(playerInventory, extraData.readBlockPos()));
@@ -44,6 +46,8 @@ public class CraftingPipeMenu extends RoutingPipeMenu {
     public CraftingPipeMenu(int containerId, Inventory playerInventory, CraftingPipeBlockEntity pipeBlockEntity) {
         super(ModMenus.CRAFTING_PIPE.get(), containerId, pipeBlockEntity);
         this.pipe = pipeBlockEntity;
+        this.viewer = playerInventory.player;
+        this.contents = new CraftingContentsLink(() -> pipe);
         addUpgradeSlot(152, 5);
         for (int i = 0; i < CraftingPipeBlockEntity.PATTERN_SIZE; i++) {
             addSlot(new ModeSlot(pipeBlockEntity.craftingPattern(), i, 8 + (i % 3) * 18, 44 + (i / 3) * 18, false));
@@ -89,7 +93,21 @@ public class CraftingPipeMenu extends RoutingPipeMenu {
     }
 
     @Override
+    public CraftingContentsLink contentsLink() {
+        return contents;
+    }
+
+    @Override
+    public void broadcastChanges() {
+        super.broadcastChanges();
+        contents.tick(viewer);
+    }
+
+    @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (contents.handleButton(player, id)) {
+            return true;
+        }
         if (id == BUTTON_CRAFTING_MODE || id == BUTTON_FURNACE_MODE) {
             pipe.setFurnaceMode(id == BUTTON_FURNACE_MODE);
             return true;
@@ -175,7 +193,7 @@ public class CraftingPipeMenu extends RoutingPipeMenu {
 
         @Override
         public boolean isActive() {
-            return pipe.furnaceMode() == furnaceSlot;
+            return !contents.showing() && pipe.furnaceMode() == furnaceSlot;
         }
     }
 }

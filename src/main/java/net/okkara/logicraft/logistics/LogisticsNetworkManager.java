@@ -172,6 +172,18 @@ public final class LogisticsNetworkManager extends SavedData {
         return false;
     }
 
+    /** Sends every transit still heading for {@code destination} back to its source, so nothing more arrives there. */
+    int recallTransitsTo(BlockPos destination) {
+        int recalled = 0;
+        for (PipeItemTransit transit : transits) {
+            if (!transit.isReturning() && transit.destinationPipePos().equals(destination)) {
+                transit.recall();
+                recalled++;
+            }
+        }
+        return recalled;
+    }
+
     /** Cancels and drops every transit touching {@code network} — the "reset everything" action. */
     void cancelTransitsTouching(LogisticsNetwork network) {
         transits.removeIf(transit -> {

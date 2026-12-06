@@ -192,6 +192,11 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
     }
 
     @Override
+    public void clearPlannedOutputs() {
+        orders.clear();
+    }
+
+    @Override
     public int plannedOutput(long gameTime) {
         return orders.remaining(gameTime);
     }

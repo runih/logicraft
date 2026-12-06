@@ -147,6 +147,20 @@ public interface NetworkCraftable {
     default void applyPattern(List<ItemStack> grid) {
     }
 
+    /** Drops every build order steering this crafter, whoever placed it — a manual reset from a Crafting pipe's Contents tab. A no-op by default. */
+    default void clearPlannedOutputs() {
+    }
+
+    /**
+     * Ingredients sitting in the crafter that a manual reset may pull back out, extractable. Unlike
+     * {@link #returnableIngredients} this is never used automatically, so it may include a half-assembled
+     * grid. Defaults to {@link #returnableIngredients}.
+     */
+    @Nullable
+    default IItemHandler resettableIngredients() {
+        return returnableIngredients();
+    }
+
     /** The most still left to make on any unexpired {@link #setPlannedOutput} order; 0 when nothing's asking. */
     default int plannedOutput(long gameTime) {
         return 0;
