@@ -579,8 +579,15 @@ public final class PipeTransferLogic {
                 wantedFromOutside |= outside;
             }
         }
-        boolean craftedAnything = false;
+        // Parts other wanted recipes need go first, so the machine builds them before taking on the recipe that waits for them.
+        List<NetworkCraftable> ordered = new ArrayList<>();
         for (NetworkCraftable variant : wanted) {
+            Item product = variant.displayedResult().getItem();
+            boolean feedsAnother = wanted.stream().anyMatch(other -> other != variant && other.recipeIngredients().containsKey(product));
+            ordered.add(feedsAnother ? 0 : ordered.size(), variant);
+        }
+        boolean craftedAnything = false;
+        for (NetworkCraftable variant : ordered) {
             // Standing orders this pipe placed upstream belong to all its variants, so one with nothing
             // wanted from outside mustn't cancel what another one just ordered.
             craftedAnything |= craftOnDemand(pipePos, variant, network, !wantedFromOutside);
@@ -827,7 +834,49 @@ public final class PipeTransferLogic {
         int order = pipe.ingredientOrder(item);
         order = order <= 0 ? missing : Math.min(order, missing);
         pipe.setIngredientOrder(item, order);
-        return tryPullAmount(template, order - inFlight, sink, pipePos, network);
+        boolean pulled = tryPullAmount(template, order - inFlight, sink, pipePos, network);
+        if (!pulled) {
+            explainStalledOrder(template, order - inFlight, sink, pipePos, network);
+        }
+        return pulled;
+    }
+
+    private static final Map<Long, Long> STALL_LOGGED = new java.util.HashMap<>();
+
+    /** Logs, at most every 10 seconds per pipe and item, why an ingredient order that should have been sent moved nothing. */
+    private static void explainStalledOrder(ItemStack template, int amount, IItemHandler sink, BlockPos pipePos, LogisticsNetwork network) {
+        long now = network.gameTime();
+        long key = pipePos.asLong() * 31 + template.getItem().hashCode();
+        Long last = STALL_LOGGED.get(key);
+        if (last != null && now - last < 200) {
+            return;
+        }
+        STALL_LOGGED.put(key, now);
+        String name = template.getHoverName().getString();
+        if (amount <= 0) {
+            LogiCraftMod.LOGGER.info("LogiCraft: crafter at {} is waiting on {} already in flight ({} on its way)", pipePos, name, network.countInFlightTo(pipePos, template));
+            return;
+        }
+        if (!network.hasPowerAt(pipePos)) {
+            LogiCraftMod.LOGGER.info("LogiCraft: crafter at {} can't order {}: its pipe has no power", pipePos, name);
+            return;
+        }
+        boolean anyHeld = false;
+        for (BlockPos supplyPos : network.supplyEndpointsNear(pipePos)) {
+            IItemHandler inventory = network.inventoryAt(supplyPos);
+            int held = inventory == null ? 0 : countMatching(inventory, template);
+            if (held <= 0) {
+                continue;
+            }
+            anyHeld = true;
+            int offered = Math.min(amount, held);
+            int accepted = offered - ItemHandlerHelper.insertItemStacked(sink, template.copyWithCount(offered), true).getCount();
+            LogiCraftMod.LOGGER.info("LogiCraft: crafter at {} wants {}x {}; supply at {} holds {} but nothing was sent (path {} pipes, crafter would accept {})",
+                    pipePos, amount, name, supplyPos, held, network.pathBetween(supplyPos, pipePos).size(), accepted);
+        }
+        if (!anyHeld) {
+            LogiCraftMod.LOGGER.info("LogiCraft: crafter at {} wants {}x {} but no supply endpoint (of {}) holds any", pipePos, amount, name, network.supplyEndpoints().size());
+        }
     }
 
     /**

@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.blockentity.pipe.PipeTransferLogic;
@@ -367,14 +368,27 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
             return false;
         }
         AbstractFabricatorRecipe current = resolveSelectedRecipe();
-        if (current != null && plannedOutput(current.rawResult().getItem(), level.getGameTime()) > 0) {
+        // A recipe that makes one of the current recipe's own ingredients may cut in, or the machine would wait forever on a part only it can build.
+        if (current != null && plannedOutput(current.rawResult().getItem(), level.getGameTime()) > 0 && !usedBy(current, recipe.rawResult())) {
             return false;
         }
         if (!sendBackWhatDoesNotFit(recipe)) {
             return false;
         }
         setSelectedRecipeId(id);
+        moveOutputIntoGrid(recipe);
         return true;
+    }
+
+    /** A finished part the new recipe uses (a routing pipe built for a crafting pipe) goes straight into the grid instead of out through the network and back. */
+    private void moveOutputIntoGrid(AbstractFabricatorRecipe recipe) {
+        ItemStack finished = output.get(0);
+        if (finished.isEmpty() || !usedBy(recipe, finished)) {
+            return;
+        }
+        ItemStack leftover = ItemHandlerHelper.insertItemStacked(itemHandler, finished.copy(), false);
+        output.set(0, leftover);
+        syncToClients();
     }
 
     private boolean sendBackWhatDoesNotFit(AbstractFabricatorRecipe recipe) {
@@ -386,14 +400,14 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
                 clear &= stack.isEmpty() || usedBy(recipe, stack);
             }
             ItemStack finished = output.get(0);
-            clear &= finished.isEmpty() || ItemStack.isSameItemSameComponents(finished, recipe.rawResult());
+            clear &= finished.isEmpty() || ItemStack.isSameItemSameComponents(finished, recipe.rawResult()) || usedBy(recipe, finished);
             if (clear) {
                 return true;
             }
             if (attempt == 0 && network != null && pipePos != null) {
                 PipeTransferLogic.pushUpTo(gridView, pipePos, network, 64, stack -> !usedBy(recipe, stack));
                 PipeTransferLogic.pushUpTo(outputView, pipePos, network, 64,
-                        stack -> !ItemStack.isSameItemSameComponents(stack, recipe.rawResult()));
+                        stack -> !ItemStack.isSameItemSameComponents(stack, recipe.rawResult()) && !usedBy(recipe, stack));
             }
         }
         return false;

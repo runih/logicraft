@@ -87,6 +87,13 @@ final class NetworkTerminalPanel {
     private static final float ARRIVING_PROGRESS = 0.9f;
 
     private static final int LABEL_COLOR = 0xFF404040;
+    private static final int DIALOG_X = 6;
+    private static final int DIALOG_Y = 44;
+    private static final int DIALOG_WIDTH = WIDTH - 12;
+    private static final int DIALOG_HEIGHT = 70;
+    private static final int DIALOG_BUTTON_Y = 46;
+    private static final int DIALOG_BUTTON_WIDTH = 70;
+    private static final int DIALOG_BUTTON_HEIGHT = 16;
     private static final int GREY_TEXT = 0xFF707070;
     private static final int SELECTED_TINT = 0x8080FF80;
     private static final int HOVER_TINT = 0x80FFFFFF;
@@ -116,6 +123,11 @@ final class NetworkTerminalPanel {
     private EditBox searchBox;
     private EditBox amountBox;
     private Button withdrawButton;
+    /** The "are you sure" dialog shown over the panel after pressing Craft; null while closed. */
+    @Nullable
+    private ItemStack confirmStack;
+    private int confirmAmount;
+    private int confirmTypes;
     private final List<AbstractWidget> gridWidgets = new ArrayList<>();
     private final List<AbstractWidget> requestWidgets = new ArrayList<>();
 
@@ -291,7 +303,9 @@ final class NetworkTerminalPanel {
     /** Call once per frame before drawing. */
     void update() {
         refreshEntries();
-        withdrawButton.active = selected != null && amount > 0;
+        withdrawButton.active = selected != null && amount > 0 && confirmStack == null;
+        withdrawButton.setMessage(Component.translatable(tab == Tab.CRAFTING
+                ? "gui.logicraft.withdraw_pipe.craft" : "gui.logicraft.withdraw_pipe.withdraw"));
         scrollOffset = Math.min(scrollOffset, maxScroll());
     }
 
@@ -519,6 +533,10 @@ final class NetworkTerminalPanel {
 
     /** Draws the tooltip for whatever the mouse is over; returns false when there is none, so the screen can draw its own. */
     boolean renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (confirmStack != null) {
+            renderConfirmDialog(graphics, mouseX, mouseY);
+            return true;
+        }
         if (tab == Tab.REQUESTS) {
             List<RequestRow> rowsData = requestRows();
             for (int i = 0; i < requestCapacity() && requestScroll + i < rowsData.size(); i++) {
@@ -579,6 +597,16 @@ final class NetworkTerminalPanel {
      * handling has run.
      */
     boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (confirmStack != null) {
+            if (button == 0) {
+                if (isOverDialogButton(mouseX, mouseY, true)) {
+                    confirmCraft();
+                } else if (isOverDialogButton(mouseX, mouseY, false)) {
+                    closeConfirm();
+                }
+            }
+            return true;
+        }
         if (button != 0) {
             return false;
         }
@@ -620,6 +648,9 @@ final class NetworkTerminalPanel {
 
     /** True if the wheel moved the panel's list, i.e. the mouse was over the panel's own column. */
     boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
+        if (confirmStack != null) {
+            return true;
+        }
         if (mouseX < left || mouseX >= left + WIDTH || mouseY < top || mouseY >= top + controlsBottom()) {
             return false;
         }
@@ -633,6 +664,14 @@ final class NetworkTerminalPanel {
     }
 
     boolean keyPressed(int keyCode) {
+        if (confirmStack != null) {
+            if (keyCode == 257 || keyCode == 335) {
+                confirmCraft();
+            } else if (keyCode == 256) {
+                closeConfirm();
+            }
+            return true;
+        }
         if ((keyCode == 257 || keyCode == 335) && amountBox.isFocused()) {
             doWithdraw();
             return true;
@@ -641,15 +680,103 @@ final class NetworkTerminalPanel {
     }
 
     private void doWithdraw() {
-        BlockPos pipePos = menu.withdrawPipePos();
-        if (selected == null || amount <= 0 || pipePos == null) {
+        if (selected == null || amount <= 0 || menu.withdrawPipePos() == null) {
             return;
         }
-        var itemId = BuiltInRegistries.ITEM.getKey(selected.getItem());
+        if (tab == Tab.CRAFTING) {
+            confirmStack = selected.copy();
+            confirmAmount = amount;
+            confirmTypes = ingredientTypes(selected);
+            setFocus.accept(null);
+            return;
+        }
+        sendWithdraw(selected, amount);
+    }
+
+    /** How many different items the recipe for {@code result} uses. */
+    private int ingredientTypes(ItemStack result) {
+        for (NetworkRecipe recipe : menu.networkRecipes()) {
+            if (ItemStack.isSameItemSameComponents(recipe.result(), result)) {
+                List<ItemStack> distinct = new ArrayList<>();
+                for (ItemStack ingredient : recipe.ingredients()) {
+                    if (!ingredient.isEmpty() && distinct.stream().noneMatch(other -> ItemStack.isSameItemSameComponents(other, ingredient))) {
+                        distinct.add(ingredient);
+                    }
+                }
+                return distinct.size();
+            }
+        }
+        return 0;
+    }
+
+    private void confirmCraft() {
+        if (confirmStack != null) {
+            sendWithdraw(confirmStack, confirmAmount);
+        }
+        closeConfirm();
+    }
+
+    private void closeConfirm() {
+        confirmStack = null;
+        if (tab != Tab.REQUESTS) {
+            setFocus.accept(searchBox);
+        }
+    }
+
+    private int dialogLeft() {
+        return left + DIALOG_X;
+    }
+
+    private int dialogTop() {
+        return top + DIALOG_Y;
+    }
+
+    private int dialogButtonX(boolean confirm) {
+        int gap = DIALOG_WIDTH - 2 * DIALOG_BUTTON_WIDTH;
+        return dialogLeft() + (confirm ? gap / 3 : DIALOG_WIDTH - DIALOG_BUTTON_WIDTH - gap / 3);
+    }
+
+    private boolean isOverDialogButton(double mouseX, double mouseY, boolean confirm) {
+        int x = dialogButtonX(confirm);
+        int y = dialogTop() + DIALOG_BUTTON_Y;
+        return mouseX >= x && mouseX < x + DIALOG_BUTTON_WIDTH && mouseY >= y && mouseY < y + DIALOG_BUTTON_HEIGHT;
+    }
+
+    private void renderConfirmDialog(GuiGraphics graphics, int mouseX, int mouseY) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 400);
+        graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), 0xA0000000);
+        VanillaPanel.panel(graphics, dialogLeft(), dialogTop(), DIALOG_WIDTH, DIALOG_HEIGHT);
+        int x = dialogLeft() + 8;
+        int y = dialogTop() + 8;
+        graphics.renderItem(confirmStack, x, y);
+        Component title = Component.translatable("gui.logicraft.withdraw_pipe.confirm_title", confirmAmount, confirmStack.getHoverName());
+        graphics.drawString(font, fit(title.getString(), DIALOG_WIDTH - 36), x + 22, y + 4, LABEL_COLOR, false);
+        Component types = Component.translatable(confirmTypes == 1
+                ? "gui.logicraft.withdraw_pipe.confirm_types_one" : "gui.logicraft.withdraw_pipe.confirm_types", confirmTypes);
+        graphics.drawString(font, fit(types.getString(), DIALOG_WIDTH - 16), x, y + 24, LABEL_COLOR, false);
+        for (boolean confirm : new boolean[]{true, false}) {
+            int buttonX = dialogButtonX(confirm);
+            int buttonY = dialogTop() + DIALOG_BUTTON_Y;
+            graphics.blitSprite(isOverDialogButton(mouseX, mouseY, confirm) ? BUTTON_HIGHLIGHTED_SPRITE : BUTTON_SPRITE,
+                    buttonX, buttonY, DIALOG_BUTTON_WIDTH, DIALOG_BUTTON_HEIGHT);
+            graphics.drawCenteredString(font, Component.translatable(confirm
+                            ? "gui.logicraft.withdraw_pipe.confirm_yes" : "gui.logicraft.withdraw_pipe.confirm_no"),
+                    buttonX + DIALOG_BUTTON_WIDTH / 2, buttonY + (DIALOG_BUTTON_HEIGHT - 8) / 2, 0xFFFFFFFF);
+        }
+        graphics.pose().popPose();
+    }
+
+    private void sendWithdraw(ItemStack stack, int count) {
+        BlockPos pipePos = menu.withdrawPipePos();
+        if (pipePos == null) {
+            return;
+        }
+        var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
         if (itemId == null) {
             return;
         }
-        var customData = selected.get(DataComponents.CUSTOM_DATA);
-        PacketDistributor.sendToServer(new WithdrawRequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), amount));
+        var customData = stack.get(DataComponents.CUSTOM_DATA);
+        PacketDistributor.sendToServer(new WithdrawRequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), count));
     }
 }

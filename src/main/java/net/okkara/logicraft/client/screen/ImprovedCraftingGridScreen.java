@@ -365,6 +365,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         refreshSavedRecipes();
         updateSaveButton();
         super.render(graphics, mouseX, mouseY, partialTick);
+        renderTooltip(graphics, mouseX, mouseY);
         renderInsertSlotTooltip(graphics, mouseX, mouseY);
         renderMemorySlotTooltip(graphics, mouseX, mouseY);
         renderShortageTooltip(graphics, mouseX, mouseY);

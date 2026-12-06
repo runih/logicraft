@@ -77,6 +77,7 @@ public class WithdrawPipeScreen extends RoutingPipeScreen<WithdrawPipeMenu> {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         network.update();
         super.render(graphics, mouseX, mouseY, partialTick);
+        renderTooltip(graphics, mouseX, mouseY);
     }
 
     @Override
