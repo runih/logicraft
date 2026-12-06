@@ -14,6 +14,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.item.FacadeItem;
+import net.okkara.logicraft.item.SignalKeyItem;
 import net.okkara.logicraft.item.MobileChestItem;
 import net.okkara.logicraft.item.LogisticsTabletItem;
 import net.okkara.logicraft.item.MobileCraftingGridItem;
@@ -121,6 +122,12 @@ public final class ModItems {
 
     public static final DeferredHolder<Item, Item> POWER_CONVERTER = ITEMS.register("power_converter",
             () -> new BlockItem(ModBlocks.POWER_CONVERTER.get(), new Item.Properties()));
+
+    public static final DeferredHolder<Item, Item> REDSTONE_LINK = ITEMS.register("redstone_link",
+            () -> new BlockItem(ModBlocks.REDSTONE_LINK.get(), new Item.Properties()));
+
+    public static final DeferredHolder<Item, Item> SIGNAL_KEY = ITEMS.register("signal_key",
+            () -> new SignalKeyItem(new Item.Properties().stacksTo(16)));
 
     public static final DeferredHolder<Item, Item> STORAGE_VAULT = ITEMS.register("storage_vault",
             () -> new BlockItem(ModBlocks.STORAGE_VAULT.get(), new Item.Properties()));

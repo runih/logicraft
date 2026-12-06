@@ -16,6 +16,7 @@ import net.okkara.logicraft.menu.ImprovedCraftingGridMenu;
 import net.okkara.logicraft.menu.ModularPipeMenu;
 import net.okkara.logicraft.menu.ModuleConfigMenu;
 import net.okkara.logicraft.menu.ModuleFabricatorMenu;
+import net.okkara.logicraft.menu.RedstoneLinkMenu;
 import net.okkara.logicraft.menu.MobileChestMenu;
 import net.okkara.logicraft.menu.MobileCraftingGridMenu;
 import net.okkara.logicraft.menu.PipeFabricatorMenu;
@@ -69,6 +70,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<PowerConverterMenu>> POWER_CONVERTER = MENU_TYPES.register("power_converter",
             () -> IMenuTypeExtension.create(PowerConverterMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<RedstoneLinkMenu>> REDSTONE_LINK = MENU_TYPES.register("redstone_link",
+            () -> IMenuTypeExtension.create(RedstoneLinkMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<PipeFabricatorMenu>> PIPE_FABRICATOR = MENU_TYPES.register("pipe_fabricator",
             () -> IMenuTypeExtension.create(PipeFabricatorMenu::new));

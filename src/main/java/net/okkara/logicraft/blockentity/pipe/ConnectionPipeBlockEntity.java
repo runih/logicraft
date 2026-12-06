@@ -31,6 +31,11 @@ public class ConnectionPipeBlockEntity extends PipeBlockEntity {
         return true;
     }
 
+    @Override
+    public boolean isSignalConductor() {
+        return true;
+    }
+
     public void tick() {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;

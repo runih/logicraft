@@ -137,6 +137,14 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return powerUpgraded;
     }
 
+    /**
+     * Whether this pipe carries redstone signals between Redstone Links. Unlike RF this needs no upgrade:
+     * Connection pipes, Routing pipes and everything built on them always do.
+     */
+    public boolean isSignalConductor() {
+        return false;
+    }
+
     /** Most RF per tick this pipe can pass on for converters; only Routing pipes limit it, by their Power Upgrade's tier. */
     public int powerThroughputCap() {
         return Integer.MAX_VALUE;

@@ -14,6 +14,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.okkara.logicraft.block.converter.PowerConverterBlock;
+import net.okkara.logicraft.block.redstone.RedstoneLinkBlock;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -169,6 +170,11 @@ public abstract class PipeBlock extends Block implements EntityBlock {
         return false;
     }
 
+    /** Whether this pipe type always carries redstone signals, so it draws an arm towards an adjacent Redstone Link. */
+    protected boolean linksToRedstoneLink() {
+        return false;
+    }
+
     /** Whether this pipe type may attach directly to a Power Controller — Supply pipes only. */
     public abstract boolean supportsControllerAttachment();
 
@@ -308,6 +314,9 @@ public abstract class PipeBlock extends Block implements EntityBlock {
             return !isPlugged(level, neighborPos, direction.getOpposite());
         }
         if (linksToPowerConverter() && level.getBlockState(neighborPos).getBlock() instanceof PowerConverterBlock) {
+            return true;
+        }
+        if (linksToRedstoneLink() && level.getBlockState(neighborPos).getBlock() instanceof RedstoneLinkBlock) {
             return true;
         }
         // Capability lookups need the full Level, not just BlockGetter — but both call sites

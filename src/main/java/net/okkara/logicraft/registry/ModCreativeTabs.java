@@ -67,6 +67,8 @@ public final class ModCreativeTabs {
                         }
                         output.accept(ModItems.POWER_CONVERTER.get());
                         output.accept(ModItems.POWER_CONTROLLER.get());
+                        output.accept(ModItems.REDSTONE_LINK.get());
+                        output.accept(ModItems.SIGNAL_KEY.get());
                         output.accept(ModItems.STORAGE_VAULT.get());
                         for (var card : ModItems.STORAGE_CARDS) {
                             output.accept(card.get());

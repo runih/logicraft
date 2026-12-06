@@ -82,6 +82,11 @@ public class ConnectionPipeBlock extends PipeBlock {
     }
 
     @Override
+    protected boolean linksToRedstoneLink() {
+        return true;
+    }
+
+    @Override
     public boolean routesDeterministically() {
         return false;
     }

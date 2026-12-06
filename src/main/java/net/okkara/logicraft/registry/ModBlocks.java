@@ -14,6 +14,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.block.controller.PowerControllerBlock;
 import net.okkara.logicraft.block.converter.PowerConverterBlock;
+import net.okkara.logicraft.block.redstone.RedstoneLinkBlock;
 import net.okkara.logicraft.block.storage.StorageVaultBlock;
 import net.okkara.logicraft.block.crafting.AutocrafterBlock;
 import net.okkara.logicraft.block.crafting.ImprovedCraftingGridBlock;
@@ -174,6 +175,13 @@ public final class ModBlocks {
                     .sound(SoundType.WOOD)
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(ImprovedCraftingGridBlock.LINKED) ? 7 : 0)));
+
+    public static final DeferredHolder<Block, Block> REDSTONE_LINK = BLOCKS.register("redstone_link",
+            () -> new RedstoneLinkBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0f)
+                    .sound(SoundType.METAL)
+                    .lightLevel(state -> state.getValue(RedstoneLinkBlock.POWER) > 0 ? 6 : 0)));
 
     public static final DeferredHolder<Block, Block> PIPE_FABRICATOR = BLOCKS.register("pipe_fabricator",
             () -> new PipeFabricatorBlock(BlockBehaviour.Properties.of()

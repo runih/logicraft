@@ -8,6 +8,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.blockentity.controller.PowerControllerBlockEntity;
 import net.okkara.logicraft.blockentity.converter.PowerConverterBlockEntity;
+import net.okkara.logicraft.blockentity.redstone.RedstoneLinkBlockEntity;
 import net.okkara.logicraft.blockentity.crafting.AutocrafterBlockEntity;
 import net.okkara.logicraft.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logicraft.blockentity.fabricator.ModuleFabricatorBlockEntity;
@@ -59,6 +60,10 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PowerConverterBlockEntity>> POWER_CONVERTER =
             BLOCK_ENTITY_TYPES.register("power_converter",
                     () -> BlockEntityType.Builder.of(PowerConverterBlockEntity::new, ModBlocks.POWER_CONVERTER.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RedstoneLinkBlockEntity>> REDSTONE_LINK =
+            BLOCK_ENTITY_TYPES.register("redstone_link",
+                    () -> BlockEntityType.Builder.of(RedstoneLinkBlockEntity::new, ModBlocks.REDSTONE_LINK.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WithdrawPipeBlockEntity>> WITHDRAW_PIPE =
             BLOCK_ENTITY_TYPES.register("withdraw_pipe",
