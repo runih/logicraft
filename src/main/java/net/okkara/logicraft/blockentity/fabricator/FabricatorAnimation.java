@@ -29,6 +29,27 @@ public final class FabricatorAnimation {
         return Math.max(0F, depth);
     }
 
+    /** The Module Fabricator's laser traces this many rows across the module between {@link #ASSEMBLE_END} and the end. */
+    public static final int LASER_ROWS = 4;
+
+    /** How far through the laser's sweep the craft is: 0 before it starts, 1 at the end. */
+    public static float laserSweep(float progress) {
+        return Math.max(0F, Math.min(1F, (progress - ASSEMBLE_END) / (1F - ASSEMBLE_END)));
+    }
+
+    /**
+     * Where the laser is aimed on the module's surface during its sweep, each as -0.5 to 0.5 across it:
+     * {@code [x, z]}. It zig-zags along the rows from one side to the other.
+     */
+    public static float[] laserSpot(float progress) {
+        float scan = laserSweep(progress) * LASER_ROWS;
+        int row = Math.min((int) scan, LASER_ROWS - 1);
+        float along = scan - row;
+        float x = (row % 2 == 0 ? along : 1F - along) - 0.5F;
+        float z = scan / LASER_ROWS - 0.5F;
+        return new float[]{x, z};
+    }
+
     /** Whether the press hits the pipe on exactly this tick of the craft. */
     public static boolean isStrokeTick(int elapsedTicks) {
         for (float stroke : STROKES) {

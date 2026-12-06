@@ -542,7 +542,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
             finishCraft();
         } else {
             craftStartTick = level.getGameTime();
-            level.playSound(null, worldPosition, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.5F, 1.4F);
+            playCraftStartSound();
             syncToClients();
         }
         return true;
@@ -555,11 +555,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
             return;
         }
         int elapsed = (int) (level.getGameTime() - craftStartTick);
-        if (FabricatorAnimation.isStrokeTick(elapsed)) {
-            level.playSound(null, worldPosition, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.35F, 1.5F);
-            serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                    worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, 6, 0.2, 0.05, 0.2, 0.15);
-        }
+        onCraftTick(serverLevel, elapsed);
         if (elapsed >= craftDurationTicks()) {
             finishCraft();
         }
@@ -580,9 +576,27 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
         craftStartTick = NO_CRAFT;
         loadedElapsed = -1;
         if (level != null) {
-            level.playSound(null, worldPosition, SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 0.8F, 1.0F);
+            playCraftDoneSound();
         }
         syncToClients();
+    }
+
+    /** The sound when a craft starts. Fabricators with their own style (a laser, say) override this and the two below. */
+    protected void playCraftStartSound() {
+        level.playSound(null, worldPosition, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 0.5F, 1.4F);
+    }
+
+    /** Called every server tick while a craft runs, to play the beats of the animation; {@code elapsed} counts ticks since the start. */
+    protected void onCraftTick(ServerLevel serverLevel, int elapsed) {
+        if (FabricatorAnimation.isStrokeTick(elapsed)) {
+            level.playSound(null, worldPosition, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.35F, 1.5F);
+            serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                    worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, 6, 0.2, 0.05, 0.2, 0.15);
+        }
+    }
+
+    protected void playCraftDoneSound() {
+        level.playSound(null, worldPosition, SoundEvents.SMITHING_TABLE_USE, SoundSource.BLOCKS, 0.8F, 1.0F);
     }
 
     private boolean outputHasRoomFor(ItemStack result) {
