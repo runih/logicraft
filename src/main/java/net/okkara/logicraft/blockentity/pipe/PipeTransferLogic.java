@@ -13,6 +13,7 @@ import net.okkara.logicraft.config.LogiCraftConfig;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
@@ -545,6 +546,35 @@ public final class PipeTransferLogic {
         if (craftable == null) {
             return false;
         }
+        List<NetworkCraftable> variants = craftable.variants();
+        if (variants.size() == 1 && variants.get(0) == craftable) {
+            return craftOnDemand(pipePos, craftable, network, true);
+        }
+        // A crafter that can make many things (a Fabricator): only look at the ones somebody wants right now.
+        List<NetworkCraftable> wanted = new ArrayList<>();
+        boolean wantedFromOutside = false;
+        long now = network.gameTime();
+        for (NetworkCraftable variant : variants) {
+            ItemStack product = variant.displayedResult();
+            if (product.isEmpty()) {
+                continue;
+            }
+            boolean outside = totalOutstandingDemand(product, network, false) > 0;
+            if (outside || variant.plannedOutput(now) > 0) {
+                wanted.add(variant);
+                wantedFromOutside |= outside;
+            }
+        }
+        boolean craftedAnything = false;
+        for (NetworkCraftable variant : wanted) {
+            // Standing orders this pipe placed upstream belong to all its variants, so one with nothing
+            // wanted from outside mustn't cancel what another one just ordered.
+            craftedAnything |= craftOnDemand(pipePos, variant, network, !wantedFromOutside);
+        }
+        return craftedAnything;
+    }
+
+    private static boolean craftOnDemand(BlockPos pipePos, NetworkCraftable craftable, LogisticsNetwork network, boolean mayCancelOrders) {
         if (craftable.keepsGridStocked()) {
             keepGridStocked(pipePos, craftable, network);
             return false;
@@ -564,13 +594,15 @@ public final class PipeTransferLogic {
         if (externalDemand > 0) {
             CraftingPlanner.plan(network, product.getItem(), externalDemand).apply(pipePos, now);
         }
-        if (externalDemand <= 0) {
+        if (externalDemand <= 0 && mayCancelOrders) {
             // Nobody outside wants it any more: drop every standing order this pipe placed, here
             // and upstream, before working out the target, or a stale one would be mistaken for
             // fresh demand and built again.
             for (BlockPos pos : network.pipePositions()) {
-                if (network.blockEntityAt(pos) instanceof PipeBlockEntity other && other.networkCraftable() != null) {
-                    other.networkCraftable().setPlannedOutput(pipePos, 0, 0);
+                if (network.blockEntityAt(pos) instanceof PipeBlockEntity other) {
+                    for (NetworkCraftable crafter : other.networkCraftables()) {
+                        crafter.setPlannedOutput(pipePos, 0, 0);
+                    }
                 }
             }
         }

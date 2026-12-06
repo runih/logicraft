@@ -28,10 +28,11 @@ public final class CraftingPlanner {
     public static final int PLAN_TTL_TICKS = 30;
 
     /** {@code units} is how many more of the crafter's result it has to make for the plan. */
-    public record Entry(NetworkCraftable craftable, int units) {
+    public record Entry(BlockPos pos, NetworkCraftable craftable, int units) {
     }
 
-    public record Plan(Map<BlockPos, Entry> entries, Map<Item, Integer> missing) {
+    /** Keyed by the crafter itself rather than its position: one Fabricator offers a crafter per recipe. */
+    public record Plan(Map<NetworkCraftable, Entry> entries, Map<Item, Integer> missing) {
 
         /** Hands every crafter in the plan its share, tagged with {@code source} so overlapping plans from different requests add up. */
         public void apply(BlockPos source, long gameTime) {
@@ -41,7 +42,7 @@ public final class CraftingPlanner {
         }
 
         public boolean hasUpstream(BlockPos root) {
-            return entries.keySet().stream().anyMatch(pos -> !pos.equals(root));
+            return entries.values().stream().anyMatch(entry -> !entry.pos().equals(root));
         }
     }
 
@@ -51,7 +52,7 @@ public final class CraftingPlanner {
     private final LogisticsNetwork network;
     private final Map<Item, List<Producer>> producers = new HashMap<>();
     private final Map<Item, Integer> stockLeft = new HashMap<>();
-    private final Map<BlockPos, Entry> entries = new LinkedHashMap<>();
+    private final Map<NetworkCraftable, Entry> entries = new LinkedHashMap<>();
     private final Map<Item, Integer> missing = new LinkedHashMap<>();
 
     private CraftingPlanner(LogisticsNetwork network) {
@@ -60,17 +61,18 @@ public final class CraftingPlanner {
             if (!(network.blockEntityAt(pos) instanceof PipeBlockEntity pipe)) {
                 continue;
             }
-            NetworkCraftable craftable = pipe.networkCraftable();
-            if (craftable == null || !craftable.suppliesNetwork()) {
-                continue;
+            for (NetworkCraftable craftable : pipe.networkCraftables()) {
+                if (!craftable.suppliesNetwork()) {
+                    continue;
+                }
+                ItemStack result = craftable.displayedResult();
+                Map<Item, Integer> recipe = craftable.recipeIngredients();
+                if (result.isEmpty() || recipe.isEmpty()) {
+                    continue;
+                }
+                producers.computeIfAbsent(result.getItem(), item -> new ArrayList<>())
+                        .add(new Producer(pos, craftable, Math.max(1, result.getCount()), recipe, stagedAt(network, pos, craftable)));
             }
-            ItemStack result = craftable.displayedResult();
-            Map<Item, Integer> recipe = craftable.recipeIngredients();
-            if (result.isEmpty() || recipe.isEmpty()) {
-                continue;
-            }
-            producers.computeIfAbsent(result.getItem(), item -> new ArrayList<>())
-                    .add(new Producer(pos, craftable, Math.max(1, result.getCount()), recipe, stagedAt(network, pos, craftable)));
         }
     }
 
@@ -89,7 +91,7 @@ public final class CraftingPlanner {
     public static Plan planCrafts(LogisticsNetwork network, BlockPos rootPos, NetworkCraftable root, int crafts) {
         CraftingPlanner planner = new CraftingPlanner(network);
         ItemStack result = root.displayedResult();
-        planner.entries.put(rootPos, new Entry(root, crafts * Math.max(1, result.getCount())));
+        planner.entries.put(root, new Entry(rootPos, root, crafts * Math.max(1, result.getCount())));
         Map<Item, Integer> staged = stagedAt(network, rootPos, root);
         Set<Item> path = new HashSet<>();
         if (!result.isEmpty()) {
@@ -148,9 +150,9 @@ public final class CraftingPlanner {
         // Entries hold only what's still missing, which the crafter counts down as it builds, so
         // stock being taken out meanwhile never makes it build more than that.
         int shortfall = amount;
-        entries.compute(producer.pos(), (pos, old) -> old == null
-                ? new Entry(producer.craftable(), shortfall)
-                : new Entry(old.craftable(), old.units() + shortfall));
+        entries.compute(producer.craftable(), (crafter, old) -> old == null
+                ? new Entry(producer.pos(), crafter, shortfall)
+                : new Entry(old.pos(), crafter, old.units() + shortfall));
         int crafts = (amount + producer.resultCount() - 1) / producer.resultCount();
         path.add(item);
         needIngredients(producer.recipe(), producer.stagedLeft(), crafts, path);

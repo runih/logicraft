@@ -324,15 +324,13 @@ public final class LogisticsNetwork {
             if (!(level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE)) {
                 continue;
             }
-            NetworkCraftable craftable = pipeBE.networkCraftable();
-            if (craftable == null) {
-                continue;
+            for (NetworkCraftable craftable : pipeBE.networkCraftables()) {
+                ItemStack produced = craftable.displayedResult();
+                if (produced.isEmpty() || merged.stream().anyMatch(existing -> ItemStack.isSameItemSameComponents(existing, produced))) {
+                    continue;
+                }
+                merged.add(produced.copyWithCount(0));
             }
-            ItemStack produced = craftable.displayedResult();
-            if (produced.isEmpty() || merged.stream().anyMatch(existing -> ItemStack.isSameItemSameComponents(existing, produced))) {
-                continue;
-            }
-            merged.add(produced.copyWithCount(0));
         }
         return merged;
     }
@@ -350,19 +348,17 @@ public final class LogisticsNetwork {
             if (!(level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE)) {
                 continue;
             }
-            NetworkCraftable craftable = pipeBE.networkCraftable();
-            if (craftable == null) {
-                continue;
-            }
-            ItemStack result = craftable.displayedResult();
-            if (result.isEmpty()) {
-                continue;
-            }
-            List<ItemStack> ingredients = craftable.displayedIngredients();
-            boolean duplicate = recipes.stream().anyMatch(existing -> ItemStack.isSameItemSameComponents(existing.result(), result)
-                    && sameIngredients(existing.ingredients(), ingredients));
-            if (!duplicate) {
-                recipes.add(new NetworkRecipe(ingredients, result));
+            for (NetworkCraftable craftable : pipeBE.networkCraftables()) {
+                ItemStack result = craftable.displayedResult();
+                if (result.isEmpty()) {
+                    continue;
+                }
+                List<ItemStack> ingredients = craftable.displayedIngredients();
+                boolean duplicate = recipes.stream().anyMatch(existing -> ItemStack.isSameItemSameComponents(existing.result(), result)
+                        && sameIngredients(existing.ingredients(), ingredients));
+                if (!duplicate) {
+                    recipes.add(new NetworkRecipe(ingredients, result));
+                }
             }
         }
         return recipes;
@@ -588,9 +584,10 @@ public final class LogisticsNetwork {
     private boolean isAnyCraftingPipeProducing(ItemStack template) {
         for (BlockPos pos : connections.keySet()) {
             if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE) {
-                NetworkCraftable craftable = pipeBE.networkCraftable();
-                if (craftable != null && ItemStack.isSameItemSameComponents(craftable.displayedResult(), template)) {
-                    return true;
+                for (NetworkCraftable craftable : pipeBE.networkCraftables()) {
+                    if (ItemStack.isSameItemSameComponents(craftable.displayedResult(), template)) {
+                        return true;
+                    }
                 }
             }
         }

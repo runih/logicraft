@@ -27,6 +27,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
+import net.okkara.logicraft.blockentity.pipe.PipeTransferLogic;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
 import net.okkara.logicraft.logistics.LogisticsNetworkManager;
 import net.okkara.logicraft.recipe.AbstractFabricatorRecipe;
@@ -34,7 +35,10 @@ import net.okkara.logicraft.recipe.FabricatorIngredient;
 import net.okkara.logicraft.recipe.FabricatorRecipeInput;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -50,6 +54,9 @@ import java.util.Map;
  * ingredients and RF right away, plays the build animation, and only then drops the result into
  * the output slot — a plain accumulator a player (or an attached pipe) draws from afterward, the
  * same shape as a furnace's output slot.
+ * Through a Crafting Pipe the selected recipe also becomes something the network can build: a
+ * Withdraw pipe lists {@link #displayedResult} as requestable, and while a build order is open
+ * ({@link #plannedOutput}) the pipe fetches the ingredients and triggers each craft.
  */
 public abstract class AbstractFabricatorBlockEntity extends BlockEntity implements MenuProvider, NetworkCraftable {
 
@@ -69,6 +76,97 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
     private int loadedElapsed = -1;
     /** The finished item waiting inside the machine for the animation to end. */
     private ItemStack craftingResult = ItemStack.EMPTY;
+
+    private record OrderKey(BlockPos source, Item item) {
+    }
+
+    private record PlannedOutput(int units, long expiresAt, long producedAtOrder) {
+    }
+
+    /** Build orders currently steering this fabricator, per originating request and item; transient and self-expiring. */
+    private final Map<OrderKey, PlannedOutput> plannedOutputs = new HashMap<>();
+    /** Items finished since loading, per item — what build orders count down against. */
+    private final Map<Item, Long> producedTotals = new HashMap<>();
+    /** One network-facing view per recipe, kept so the planner sees the same object every time. */
+    private final Map<ResourceLocation, FabricatorRecipeView> recipeViews = new HashMap<>();
+
+    /** Just the three grid slots, so ingredients left over from another recipe can be sent back into the network. */
+    private final IItemHandler gridView = new IItemHandler() {
+        @Override
+        public int getSlots() {
+            return GRID_SIZE;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return grid.get(slot);
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            return stack;
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            ItemStack existing = grid.get(slot);
+            if (existing.isEmpty() || amount <= 0) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack taken = existing.copyWithCount(Math.min(amount, existing.getCount()));
+            if (!simulate) {
+                existing.shrink(taken.getCount());
+                if (existing.isEmpty()) {
+                    grid.set(slot, ItemStack.EMPTY);
+                }
+                syncToClients();
+            }
+            return taken;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 64;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return false;
+        }
+    };
+
+    /** Only the output slot, for a Crafting Pipe to count and collect finished results without mistaking the grid for stock. */
+    private final IItemHandler outputView = new IItemHandler() {
+        @Override
+        public int getSlots() {
+            return 1;
+        }
+
+        @Override
+        public ItemStack getStackInSlot(int slot) {
+            return output.get(0);
+        }
+
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            return stack;
+        }
+
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            return itemHandler.extractItem(3, amount, simulate);
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 64;
+        }
+
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return false;
+        }
+    };
 
     protected AbstractFabricatorBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -93,40 +191,206 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
         return itemHandler;
     }
 
+    /** Every recipe this kind of Fabricator knows, for the network to offer as things it can build. */
+    protected abstract List<? extends RecipeHolder<? extends AbstractFabricatorRecipe>> allRecipes();
+
+    /** One crafter per recipe, so a Withdraw pipe can request any of them — see {@link FabricatorRecipeView}. */
+    @Override
+    public List<NetworkCraftable> variants() {
+        List<NetworkCraftable> variants = new ArrayList<>();
+        if (level == null) {
+            return variants;
+        }
+        for (RecipeHolder<? extends AbstractFabricatorRecipe> holder : allRecipes()) {
+            variants.add(viewFor(holder.id(), holder.value()));
+        }
+        return variants;
+    }
+
+    private FabricatorRecipeView viewFor(ResourceLocation id, AbstractFabricatorRecipe recipe) {
+        return recipeViews.compute(id, (key, old) -> old != null && old.recipe() == recipe ? old : new FabricatorRecipeView(this, id, recipe));
+    }
+
+    /** The view of whatever recipe is selected on the machine right now, or null. */
+    @Nullable
+    private FabricatorRecipeView selectedView() {
+        AbstractFabricatorRecipe recipe = resolveSelectedRecipe();
+        return recipe == null || selectedRecipeId == null ? null : viewFor(selectedRecipeId, recipe);
+    }
+
     /**
-     * Each still-unmet {@link FabricatorIngredient} of the selected recipe, reported as its result
-     * item and declared count — the same greedy per-slot matching the screen's ghost icons use, just
-     * aggregated into item totals for a Crafting Pipe/Module to pull toward instead of rendered.
+     * What the selected recipe still lacks in the grid. Empty unless an order wants more of it than
+     * is already being made (see {@link #plannedOutput}), so a Crafting Pipe only fetches
+     * ingredients for a craft somebody asked for.
      */
     @Override
     public Map<Item, Integer> pendingIngredientNeed() {
+        FabricatorRecipeView view = selectedView();
+        return view == null ? new LinkedHashMap<>() : view.pendingIngredientNeed();
+    }
+
+    /**
+     * Each still-unmet {@link FabricatorIngredient} of {@code recipe}, reported as its result item and
+     * the count still missing — the same greedy per-slot matching the screen's ghost icons use, with
+     * a partly filled slot counted as part of the way there.
+     */
+    Map<Item, Integer> missingIngredients(AbstractFabricatorRecipe recipe) {
         Map<Item, Integer> need = new LinkedHashMap<>();
-        AbstractFabricatorRecipe recipe = resolveSelectedRecipe();
-        if (recipe == null) {
-            return need;
-        }
         boolean[] used = new boolean[grid.size()];
         for (FabricatorIngredient requirement : recipe.fabricatorIngredients()) {
-            boolean satisfied = false;
-            for (int i = 0; i < grid.size(); i++) {
-                if (used[i]) {
-                    continue;
-                }
-                ItemStack stack = grid.get(i);
-                if (!stack.isEmpty() && requirement.matches(stack)) {
-                    used[i] = true;
-                    satisfied = true;
-                    break;
-                }
+            if (claimSlot(requirement, used, true) >= 0) {
+                continue;
             }
-            if (!satisfied) {
-                ItemStack[] options = requirement.ingredient().getItems();
-                if (options.length > 0) {
-                    need.merge(options[0].getItem(), requirement.count(), Integer::max);
-                }
+            ItemStack[] options = requirement.ingredient().getItems();
+            if (options.length == 0) {
+                continue;
             }
+            int held = 0;
+            int partial = claimSlot(requirement, used, false);
+            if (partial >= 0 && grid.get(partial).is(options[0].getItem())) {
+                held = grid.get(partial).getCount();
+            }
+            need.merge(options[0].getItem(), requirement.count() - held, Integer::max);
         }
         return need;
+    }
+
+    /** Marks and returns the first unused grid slot holding {@code requirement} (in full if {@code fully}), or -1. */
+    private int claimSlot(FabricatorIngredient requirement, boolean[] used, boolean fully) {
+        for (int i = 0; i < grid.size(); i++) {
+            ItemStack stack = grid.get(i);
+            if (!used[i] && !stack.isEmpty() && (fully ? requirement.matches(stack) : requirement.ingredient().test(stack))) {
+                used[i] = true;
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    @Override
+    public ItemStack displayedResult() {
+        FabricatorRecipeView view = selectedView();
+        return view == null ? ItemStack.EMPTY : view.displayedResult();
+    }
+
+    @Override
+    public List<ItemStack> displayedIngredients() {
+        FabricatorRecipeView view = selectedView();
+        return view == null ? List.of() : view.displayedIngredients();
+    }
+
+    @Override
+    public Map<Item, Integer> recipeIngredients() {
+        FabricatorRecipeView view = selectedView();
+        return view == null ? Map.of() : view.recipeIngredients();
+    }
+
+    @Override
+    public Map<Item, Integer> stagedIngredients() {
+        Map<Item, Integer> staged = new HashMap<>();
+        for (ItemStack stack : grid) {
+            if (!stack.isEmpty()) {
+                staged.merge(stack.getItem(), stack.getCount(), Integer::sum);
+            }
+        }
+        return staged;
+    }
+
+    @Override
+    public IItemHandler outputInventory() {
+        return outputView;
+    }
+
+    @Override
+    public void setPlannedOutput(BlockPos source, int units, long expiresAtGameTime) {
+        FabricatorRecipeView view = selectedView();
+        if (view != null) {
+            view.setPlannedOutput(source, units, expiresAtGameTime);
+        }
+    }
+
+    @Override
+    public int plannedOutput(long gameTime) {
+        FabricatorRecipeView view = selectedView();
+        return view == null ? 0 : view.plannedOutput(gameTime);
+    }
+
+    void setPlannedOutput(Item item, BlockPos source, int units, long expiresAtGameTime) {
+        OrderKey key = new OrderKey(source, item);
+        if (units <= 0) {
+            plannedOutputs.remove(key);
+        } else {
+            plannedOutputs.put(key, new PlannedOutput(units, expiresAtGameTime, producedTotals.getOrDefault(item, 0L)));
+        }
+    }
+
+    /** How many more of {@code item} the open build orders still want made. */
+    int plannedOutput(Item item, long gameTime) {
+        plannedOutputs.values().removeIf(order -> order.expiresAt() <= gameTime);
+        int largest = 0;
+        long produced = producedTotals.getOrDefault(item, 0L);
+        for (Map.Entry<OrderKey, PlannedOutput> order : plannedOutputs.entrySet()) {
+            if (order.getKey().item() == item) {
+                PlannedOutput planned = order.getValue();
+                largest = Math.max(largest, planned.units() - (int) Math.min(Integer.MAX_VALUE, produced - planned.producedAtOrder()));
+            }
+        }
+        return largest;
+    }
+
+    /** How many of {@code item} are being built right now and so already count towards an order. */
+    int craftingCountOf(Item item) {
+        return craftingResult.is(item) ? craftingResult.getCount() : 0;
+    }
+
+    /**
+     * Switches the machine over to {@code recipe} for a network order, if it can: nothing may be
+     * mid-craft, the recipe it's on must have no order left, and whatever is in its slots that the
+     * new recipe has no use for is first sent back into the network. Returns whether it is now
+     * set to that recipe.
+     */
+    boolean claimRecipe(ResourceLocation id, AbstractFabricatorRecipe recipe) {
+        if (id.equals(selectedRecipeId)) {
+            return true;
+        }
+        if (isCrafting() || level == null) {
+            return false;
+        }
+        AbstractFabricatorRecipe current = resolveSelectedRecipe();
+        if (current != null && plannedOutput(current.rawResult().getItem(), level.getGameTime()) > 0) {
+            return false;
+        }
+        if (!sendBackWhatDoesNotFit(recipe)) {
+            return false;
+        }
+        setSelectedRecipeId(id);
+        return true;
+    }
+
+    private boolean sendBackWhatDoesNotFit(AbstractFabricatorRecipe recipe) {
+        LogisticsNetwork network = attachedNetwork();
+        BlockPos pipePos = attachedPipePos();
+        for (int attempt = 0; attempt < 2; attempt++) {
+            boolean clear = true;
+            for (ItemStack stack : grid) {
+                clear &= stack.isEmpty() || usedBy(recipe, stack);
+            }
+            ItemStack finished = output.get(0);
+            clear &= finished.isEmpty() || ItemStack.isSameItemSameComponents(finished, recipe.rawResult());
+            if (clear) {
+                return true;
+            }
+            if (attempt == 0 && network != null && pipePos != null) {
+                PipeTransferLogic.pushUpTo(gridView, pipePos, network, 64, stack -> !usedBy(recipe, stack));
+                PipeTransferLogic.pushUpTo(outputView, pipePos, network, 64,
+                        stack -> !ItemStack.isSameItemSameComponents(stack, recipe.rawResult()));
+            }
+        }
+        return false;
+    }
+
+    private static boolean usedBy(AbstractFabricatorRecipe recipe, ItemStack stack) {
+        return recipe.fabricatorIngredients().stream().anyMatch(requirement -> requirement.ingredient().test(stack));
     }
 
     @Nullable
@@ -287,6 +551,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
         } else {
             existingOutput.grow(craftingResult.getCount());
         }
+        producedTotals.merge(craftingResult.getItem(), (long) craftingResult.getCount(), Long::sum);
         craftingResult = ItemStack.EMPTY;
         craftStartTick = NO_CRAFT;
         loadedElapsed = -1;
@@ -370,16 +635,21 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
      */
     @Nullable
     private LogisticsNetwork attachedNetwork() {
+        BlockPos pipePos = attachedPipePos();
+        return pipePos == null || !(level instanceof ServerLevel serverLevel) ? null : LogisticsNetworkManager.get(serverLevel).networkAt(pipePos);
+    }
+
+    /** The adjacent pipe that belongs to a network, if any — the one this Fabricator talks to the network through. */
+    @Nullable
+    private BlockPos attachedPipePos() {
         if (!(level instanceof ServerLevel serverLevel)) {
             return null;
         }
         for (Direction dir : Direction.values()) {
             BlockPos neighborPos = worldPosition.relative(dir);
-            if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
-                LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(neighborPos);
-                if (network != null) {
-                    return network;
-                }
+            if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock
+                    && LogisticsNetworkManager.get(serverLevel).networkAt(neighborPos) != null) {
+                return neighborPos;
             }
         }
         return null;

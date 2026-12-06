@@ -716,6 +716,12 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return null;
     }
 
+    /** Everything the attached crafter can be asked to make — see {@link NetworkCraftable#variants()}; empty when nothing is driven. */
+    public List<NetworkCraftable> networkCraftables() {
+        NetworkCraftable craftable = networkCraftable();
+        return craftable == null ? List.of() : craftable.variants();
+    }
+
     /** Whether the neighbor on {@code dir} exposes an item handler capability — never another pipe. */
     protected boolean hasInventory(Direction dir) {
         if (level == null) {

@@ -32,6 +32,16 @@ public interface NetworkCraftable {
         return false;
     }
 
+    /**
+     * The separate things this crafter can be asked to make. Most crafters have exactly one (themselves,
+     * set up with a single pattern); a Fabricator can build any recipe it knows, so it returns one
+     * view per recipe — each with its own result, ingredients and build orders — which the network
+     * lists, plans and orders from independently. Only one of them can use the machine at a time.
+     */
+    default List<NetworkCraftable> variants() {
+        return List.of(this);
+    }
+
     /** Item types (and how many more units) the current pattern still needs to complete — empty if nothing's missing or no pattern is set. */
     Map<Item, Integer> pendingIngredientNeed();
 
