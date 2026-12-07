@@ -10,6 +10,7 @@ import net.okkara.logicraft.menu.AutocrafterMenu;
 import net.okkara.logicraft.menu.CraftingPipeMenu;
 import net.okkara.logicraft.menu.LogisticsTabletMenu;
 import net.okkara.logicraft.menu.BasicPipeMenu;
+import net.okkara.logicraft.menu.RedstonePipeMenu;
 import net.okkara.logicraft.menu.TerminusPipeMenu;
 import net.okkara.logicraft.menu.ExtractorPipeMenu;
 import net.okkara.logicraft.menu.ImprovedCraftingGridMenu;
@@ -74,6 +75,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<RedstoneLinkMenu>> REDSTONE_LINK = MENU_TYPES.register("redstone_link",
             () -> IMenuTypeExtension.create(RedstoneLinkMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<RedstonePipeMenu>> REDSTONE_PIPE = MENU_TYPES.register("redstone_pipe",
+            () -> IMenuTypeExtension.create(RedstonePipeMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<RedstoneModuleMenu>> REDSTONE_MODULE = MENU_TYPES.register("redstone_module",
             () -> IMenuTypeExtension.create(RedstoneModuleMenu::new));

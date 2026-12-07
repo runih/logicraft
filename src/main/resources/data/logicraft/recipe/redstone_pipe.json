@@ -1,0 +1,13 @@
+{
+  "type": "logicraft:pipe_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "logicraft:routing_pipe" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:redstone" }, "count": 4 },
+    { "ingredient": { "item": "minecraft:comparator" }, "count": 1 }
+  ],
+  "result": {
+    "id": "logicraft:redstone_pipe",
+    "count": 1
+  },
+  "rf_cost": 30
+}

@@ -34,6 +34,7 @@ import net.okkara.logicraft.client.screen.BasicPipeScreen;
 import net.okkara.logicraft.client.screen.ExtractorPipeScreen;
 import net.okkara.logicraft.client.screen.RequestPipeScreen;
 import net.okkara.logicraft.client.screen.StorageVaultScreen;
+import net.okkara.logicraft.client.screen.RedstonePipeScreen;
 import net.okkara.logicraft.client.screen.TerminusPipeScreen;
 import net.okkara.logicraft.client.screen.WithdrawPipeScreen;
 import net.okkara.logicraft.item.SignalKeyItem;
@@ -61,6 +62,7 @@ public final class LogiCraftClientSetup {
         event.register(ModMenus.REQUEST_PIPE.get(), RequestPipeScreen::new);
         event.register(ModMenus.BASIC_PIPE.get(), BasicPipeScreen::new);
         event.register(ModMenus.TERMINUS_PIPE.get(), TerminusPipeScreen::new);
+        event.register(ModMenus.REDSTONE_PIPE.get(), RedstonePipeScreen::new);
         event.register(ModMenus.EXTRACTOR_PIPE.get(), ExtractorPipeScreen::new);
         event.register(ModMenus.WITHDRAW_PIPE.get(), WithdrawPipeScreen::new);
         event.register(ModMenus.IMPROVED_CRAFTING_GRID.get(), ImprovedCraftingGridScreen::new);
@@ -118,6 +120,7 @@ public final class LogiCraftClientSetup {
         event.registerBlockEntityRenderer(ModBlockEntities.EXTRACTOR_PIPE.get(), PowerConduitRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.BASIC_PIPE.get(), PowerConduitRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.TERMINUS_PIPE.get(), PowerConduitRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.REDSTONE_PIPE.get(), PowerConduitRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CRAFTING_PIPE.get(), PowerConduitRenderer::new);
     }
 

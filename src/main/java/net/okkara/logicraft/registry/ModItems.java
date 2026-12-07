@@ -58,6 +58,8 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> BASIC_PIPE = ITEMS.register("basic_pipe",
             () -> new BlockItem(ModBlocks.BASIC_PIPE.get(), new Item.Properties()));
 
+    public static final DeferredHolder<Item, Item> REDSTONE_PIPE = ITEMS.register("redstone_pipe",
+            () -> new BlockItem(ModBlocks.REDSTONE_PIPE.get(), new Item.Properties()));
     public static final DeferredHolder<Item, Item> TERMINUS_PIPE = ITEMS.register("terminus_pipe",
             () -> new BlockItem(ModBlocks.TERMINUS_PIPE.get(), new Item.Properties()));
 

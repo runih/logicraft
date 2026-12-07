@@ -21,6 +21,7 @@ import net.okkara.logicraft.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.RoutingPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.SupplyPipeBlockEntity;
+import net.okkara.logicraft.blockentity.pipe.RedstonePipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.TerminusPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.WithdrawPipeBlockEntity;
 import net.okkara.logicraft.blockentity.storage.StorageVaultBlockEntity;
@@ -82,6 +83,10 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BasicPipeBlockEntity>> BASIC_PIPE =
             BLOCK_ENTITY_TYPES.register("basic_pipe",
                     () -> BlockEntityType.Builder.of(BasicPipeBlockEntity::new, ModBlocks.BASIC_PIPE.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RedstonePipeBlockEntity>> REDSTONE_PIPE =
+            BLOCK_ENTITY_TYPES.register("redstone_pipe",
+                    () -> BlockEntityType.Builder.of(RedstonePipeBlockEntity::new, ModBlocks.REDSTONE_PIPE.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TerminusPipeBlockEntity>> TERMINUS_PIPE =
             BLOCK_ENTITY_TYPES.register("terminus_pipe",
