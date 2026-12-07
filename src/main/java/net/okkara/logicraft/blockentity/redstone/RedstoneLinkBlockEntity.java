@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.block.redstone.RedstoneLinkBlock;
 import net.okkara.logicraft.item.SignalKeyItem;
+import net.okkara.logicraft.item.SignalKeyItem;
 import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.menu.RedstoneLinkMenu;
 import net.okkara.logicraft.registry.ModBlockEntities;
@@ -158,6 +159,7 @@ public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider
         if (signal != power()) {
             setPower(signal);
         }
+        broadcaster.setColor(SignalKeyItem.colorOf(keySlot.getStackInSlot(0)));
         broadcaster.update(signal);
     }
 

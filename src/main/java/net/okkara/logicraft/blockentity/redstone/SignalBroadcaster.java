@@ -7,6 +7,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logicraft.item.SignalKeyItem;
 
 import javax.annotation.Nullable;
 import java.util.ArrayDeque;
@@ -35,7 +36,6 @@ public final class SignalBroadcaster {
     /** How long the conduit keeps animating after the signal last was above 0, so a fast clock doesn't make it flicker. */
     private static final int FLOW_HOLD_TICKS = 10;
     private static final int MAX_REACH = 1024;
-    private static final int LINE_COLOR = 0xE53935;
 
     /** A receiver in reach: its position, the pipe it touches, and the side of that pipe it is on (none when the receiver is that pipe). */
     private record Target(BlockPos linkPos, BlockPos pipePos, @Nullable Direction face) {
@@ -66,6 +66,7 @@ public final class SignalBroadcaster {
     private int lastSignal = -1;
     private long lastActiveTick = Long.MIN_VALUE / 2;
     private boolean flowShown;
+    private int lineColor = SignalKeyItem.DEFAULT_COLOR;
     /** The channel last sent on, so {@link #release} can still clean up after the owner has lost it. */
     @Nullable
     private UUID activeChannel;
@@ -79,6 +80,14 @@ public final class SignalBroadcaster {
         this.channelSource = channelSource;
         this.beforeRefresh = beforeRefresh;
         this.ownerIsPipe = ownerIsPipe;
+    }
+
+    /** Sets the colour of the conduit this sender draws; pipes pick up a change within a refresh. */
+    public void setColor(int rgb) {
+        if (rgb != lineColor) {
+            lineColor = rgb;
+            refreshCooldown = 0;
+        }
     }
 
     public int receiverCount() {
@@ -273,7 +282,7 @@ public final class SignalBroadcaster {
         for (Map.Entry<BlockPos, Integer> entry : lit.entrySet()) {
             if (level.getBlockEntity(entry.getKey()) instanceof PipeBlockEntity pipe) {
                 Direction from = reached.get(entry.getKey());
-                pipe.setPowerLine(channel, new PipeBlockEntity.PowerLine(LINE_COLOR, from == null ? -1 : from.get3DDataValue(), entry.getValue(),
+                pipe.setPowerLine(channel, new PipeBlockEntity.PowerLine(lineColor, from == null ? -1 : from.get3DDataValue(), entry.getValue(),
                         flowArms.getOrDefault(entry.getKey(), 0)));
             }
         }

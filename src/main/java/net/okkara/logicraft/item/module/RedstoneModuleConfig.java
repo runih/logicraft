@@ -35,9 +35,9 @@ public final class RedstoneModuleConfig {
     private static final String THRESHOLD = "Threshold";
     private static final String INVERT = "Invert";
 
-    /** Everything the pipe needs each tick, read once per change. */
+    /** Everything the pipe needs each tick, read once per change; {@code color} is that of the key in the output slot. */
     public record Snapshot(UUID[] inputs, int[] thresholds, boolean[] inverted, int gate, boolean invertOutput, int outputLevel,
-                           @Nullable UUID output) {
+                           @Nullable UUID output, int color) {
     }
 
     public static Snapshot read(ItemStack module, HolderLookup.Provider registries) {
@@ -51,7 +51,7 @@ public final class RedstoneModuleConfig {
             inverted[i] = isInverted(module, i);
         }
         return new Snapshot(inputs, thresholds, inverted, gate(module), ModuleConfig.flag(module, INVERT_OUTPUT), outputLevel(module),
-                ModuleConfig.getUuid(module, CHANNEL));
+                ModuleConfig.getUuid(module, CHANNEL), SignalKeyItem.colorOf(keys.get(OUTPUT_SLOT)));
     }
 
     /** The module's own output channel, created on first use. */

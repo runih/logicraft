@@ -654,6 +654,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 satisfied[i] = RedstoneModuleConfig.isSatisfied(runtime.levelOf(i, now), config.thresholds()[i], config.inverted()[i]);
             }
             runtime.on = RedstoneModuleConfig.evaluate(config.gate(), config.invertOutput(), keyed, satisfied);
+            runtime.broadcaster.setColor(config.color());
             runtime.broadcaster.update(runtime.on ? config.outputLevel() : 0);
         }
     }

@@ -5,6 +5,7 @@ import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
@@ -35,6 +36,7 @@ import net.okkara.logicraft.client.screen.RequestPipeScreen;
 import net.okkara.logicraft.client.screen.StorageVaultScreen;
 import net.okkara.logicraft.client.screen.TerminusPipeScreen;
 import net.okkara.logicraft.client.screen.WithdrawPipeScreen;
+import net.okkara.logicraft.item.SignalKeyItem;
 import net.okkara.logicraft.registry.ModBlockEntities;
 import net.okkara.logicraft.registry.ModBlocks;
 import net.okkara.logicraft.registry.ModEntityTypes;
@@ -47,6 +49,12 @@ import net.okkara.logicraft.registry.ModMenus;
  */
 @EventBusSubscriber(modid = LogiCraftMod.MODID, value = Dist.CLIENT)
 public final class LogiCraftClientSetup {
+
+    @SubscribeEvent
+    public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
+        // Only the key's light (layer 1) takes the dye colour.
+        event.register((stack, tintIndex) -> tintIndex == 1 ? 0xFF000000 | SignalKeyItem.colorOf(stack) : -1, ModItems.SIGNAL_KEY.get());
+    }
 
     @SubscribeEvent
     public static void onRegisterScreens(RegisterMenuScreensEvent event) {
