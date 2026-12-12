@@ -190,6 +190,7 @@ public final class ModBlocks {
                     .mapColor(MapColor.METAL)
                     .strength(3.0f)
                     .sound(SoundType.METAL)
+                    .noOcclusion()
                     .lightLevel(state -> state.getValue(RedstoneLinkBlock.POWER) > 0 ? 6 : 0)));
 
     public static final DeferredHolder<Block, Block> PIPE_FABRICATOR = BLOCKS.register("pipe_fabricator",

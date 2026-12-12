@@ -106,6 +106,7 @@ public final class LogiCraftClientSetup {
         event.registerBlockEntityRenderer(ModBlockEntities.IMPROVED_CRAFTING_GRID.get(), ImprovedCraftingGridRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.AUTOCRAFTER.get(), AutocrafterRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.POWER_CONVERTER.get(), PowerConverterRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.REDSTONE_LINK.get(), RedstoneLinkRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.STORAGE_VAULT.get(), StorageVaultRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.PIPE_FABRICATOR.get(), context -> new FabricatorRenderer<>(context, FabricatorRenderer.Layout.PIPE, new float[]{0.88F, 0.56F, 0.16F}));
         event.registerBlockEntityRenderer(ModBlockEntities.MODULE_FABRICATOR.get(),
