@@ -78,6 +78,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.REMOTE_VAULT.get());
                         output.accept(ModItems.REMOTE_KEY_CARD.get());
                         output.accept(ModItems.REMOTE_CHEST.get());
+                        output.accept(ModItems.CHUNK_ROD.get());
                         for (var card : ModItems.STORAGE_CARDS) {
                             output.accept(card.get());
                         }

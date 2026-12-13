@@ -153,6 +153,9 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> REMOTE_VAULT = ITEMS.register("remote_vault",
             () -> new BlockItem(ModBlocks.REMOTE_VAULT.get(), new Item.Properties()));
 
+    public static final DeferredHolder<Item, Item> CHUNK_ROD = ITEMS.register("chunk_rod",
+            () -> new BlockItem(ModBlocks.CHUNK_ROD.get(), new Item.Properties()));
+
     public static final DeferredHolder<Item, Item> REMOTE_KEY_CARD = ITEMS.register("remote_key_card",
             () -> new RemoteKeyCardItem(new Item.Properties().stacksTo(16)));
 

@@ -12,6 +12,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logicraft.LogiCraftMod;
+import net.okkara.logicraft.block.ChunkRodBlock;
 import net.okkara.logicraft.block.controller.PowerControllerBlock;
 import net.okkara.logicraft.block.converter.PowerConverterBlock;
 import net.okkara.logicraft.block.redstone.RedstoneLinkBlock;
@@ -167,6 +168,14 @@ public final class ModBlocks {
                     .mapColor(MapColor.METAL)
                     .strength(3.0f, 5.0f)
                     .sound(SoundType.METAL)
+                    .noOcclusion()));
+
+    public static final DeferredHolder<Block, Block> CHUNK_ROD = BLOCKS.register("chunk_rod",
+            () -> new ChunkRodBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f, 3.0f)
+                    .sound(SoundType.METAL)
+                    .lightLevel(state -> 10)
                     .noOcclusion()));
 
     public static final DeferredHolder<Block, Block> POWER_CONTROLLER = BLOCKS.register("power_controller",

@@ -6,6 +6,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logicraft.LogiCraftMod;
+import net.okkara.logicraft.blockentity.ChunkRodBlockEntity;
 import net.okkara.logicraft.blockentity.controller.PowerControllerBlockEntity;
 import net.okkara.logicraft.blockentity.converter.PowerConverterBlockEntity;
 import net.okkara.logicraft.blockentity.redstone.RedstoneLinkBlockEntity;
@@ -62,6 +63,10 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RemoteVaultBlockEntity>> REMOTE_VAULT =
             BLOCK_ENTITY_TYPES.register("remote_vault",
                     () -> BlockEntityType.Builder.of(RemoteVaultBlockEntity::new, ModBlocks.REMOTE_VAULT.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ChunkRodBlockEntity>> CHUNK_ROD =
+            BLOCK_ENTITY_TYPES.register("chunk_rod",
+                    () -> BlockEntityType.Builder.of(ChunkRodBlockEntity::new, ModBlocks.CHUNK_ROD.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PowerConverterBlockEntity>> POWER_CONVERTER =
             BLOCK_ENTITY_TYPES.register("power_converter",

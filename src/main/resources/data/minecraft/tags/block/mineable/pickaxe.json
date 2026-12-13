@@ -42,6 +42,7 @@
       "required": false
     },
     "logicraft:storage_vault",
-    "logicraft:remote_vault"
+    "logicraft:remote_vault",
+    "logicraft:chunk_rod"
   ]
 }

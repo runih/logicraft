@@ -446,5 +446,15 @@
   "gui.logicraft.logic_card.split": "Split",
   "gui.logicraft.logic_card.join": "Join:",
   "gui.logicraft.logic_card.out": "Out",
-  "gui.logicraft.logic_card.split_hint": "Row 1's key is sorted by each mask"
+  "gui.logicraft.logic_card.split_hint": "Row 1's key is sorted by each mask",
+  "block.logicraft.chunk_rod": "Chunk Rod",
+  "item.logicraft.chunk_rod": "Chunk Rod",
+  "message.logicraft.chunk_rod.exists": "This chunk already has a Chunk Rod",
+  "message.logicraft.chunk_rod.side.0": "Chunk Rod: info on the north border",
+  "message.logicraft.chunk_rod.side.1": "Chunk Rod: info on the east border",
+  "message.logicraft.chunk_rod.side.2": "Chunk Rod: info on the south border",
+  "message.logicraft.chunk_rod.side.3": "Chunk Rod: info on the west border",
+  "message.logicraft.chunk_rod.mode.0": "Chunk Rod: borders and info",
+  "message.logicraft.chunk_rod.mode.1": "Chunk Rod: borders only",
+  "message.logicraft.chunk_rod.mode.2": "Chunk Rod: off"
 }
