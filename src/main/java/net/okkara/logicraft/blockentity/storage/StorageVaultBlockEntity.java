@@ -17,6 +17,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -71,7 +72,11 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
     private int clientTier;
 
     public StorageVaultBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.STORAGE_VAULT.get(), pos, state);
+        this(ModBlockEntities.STORAGE_VAULT.get(), pos, state);
+    }
+
+    protected StorageVaultBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
     }
 
     public IItemHandler itemHandler() {

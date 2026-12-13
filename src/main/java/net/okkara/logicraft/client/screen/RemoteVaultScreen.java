@@ -1,0 +1,215 @@
+package net.okkara.logicraft.client.screen;
+
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.okkara.logicraft.item.RemoteLink;
+import net.okkara.logicraft.menu.RemoteVaultMenu;
+import net.okkara.logicraft.menu.StorageVaultMenu;
+
+/**
+ * The vault window restyled as a hologram: no panel and no slot boxes, just glass, cyan brackets and glowing pads under the
+ * items. Beside it sits a dock for the Remote Key Cards, with the active card of a Remote Chest lit.
+ */
+public class RemoteVaultScreen extends StorageVaultScreen {
+
+    private static final int CYAN = 0xFF50EBD2;
+    private static final int EMERALD = 0xFF3CEB96;
+    private static final int RED = 0xFFFF7864;
+    private static final int DIM = 0xFF7FB5AE;
+    private static final int GLASS = 0x6008222A;
+    private static final int DIVIDER_X = 194;
+    private static final int TEXT_X = RemoteVaultMenu.KEY_X + 22;
+    private static final int TEXT_WIDTH = 72;
+
+    private final RemoteVaultMenu remote;
+    private int hoveredCard = -1;
+
+    public RemoteVaultScreen(StorageVaultMenu menu, Inventory playerInventory, Component title) {
+        super(menu, playerInventory, title);
+        this.remote = (RemoteVaultMenu) menu;
+        this.imageWidth = 300;
+    }
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        hoveredCard = cardAt(mouseX, mouseY);
+        super.render(graphics, mouseX, mouseY, partialTick);
+    }
+
+    /** The card row under the mouse that could be picked (chest mode, linked, not the active one), or -1. */
+    private int cardAt(double mouseX, double mouseY) {
+        if (remote.mode() != RemoteVaultMenu.Mode.CHEST || mouseX < leftPos + RemoteVaultMenu.KEY_X + 20 || mouseX >= leftPos + imageWidth - 2) {
+            return -1;
+        }
+        int row = (int) Math.floor((mouseY - topPos - RemoteVaultMenu.KEY_Y + 4) / RemoteVaultMenu.KEY_PITCH);
+        if (row < 0 || row >= remote.cardCount()) {
+            return -1;
+        }
+        return RemoteLink.get(remote.card(row)) != null && row != remote.activeCard() ? row : -1;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int row = cardAt(mouseX, mouseY);
+        if (button == 0 && row >= 0 && minecraft != null && minecraft.gameMode != null) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, RemoteVaultMenu.SELECT_BUTTON_BASE + row);
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        int x0 = leftPos;
+        int y0 = topPos;
+        int x1 = leftPos + imageWidth;
+        int y1 = topPos + imageHeight;
+        graphics.fill(x0, y0, x1, y1, GLASS);
+        for (int y = y0 + 2; y < y1; y += 4) {
+            graphics.fill(x0, y, x1, y + 1, 0x0A80FFE6);
+        }
+        brackets(graphics, x0, y0, x1, y1, 10, CYAN);
+        graphics.fill(x0 + 20, y0, x1 - 20, y0 + 1, 0x4050EBD2);
+        graphics.fill(x0 + DIVIDER_X, y0 + 14, x0 + DIVIDER_X + 1, y0 + 150, 0x3050EBD2);
+
+        for (Slot slot : menu.slots) {
+            if (!slot.isActive()) {
+                continue;
+            }
+            int x = x0 + slot.x;
+            int y = y0 + slot.y;
+            if (slot.container instanceof Inventory) {
+                pad(graphics, x, y, slot.hasItem(), 0x38);
+            } else if (slot.x >= RemoteVaultMenu.KEY_X) {
+                cardFrame(graphics, x, y, slot.getContainerSlot());
+            } else if (slot.x == StorageVaultMenu.CARD_X && slot.y == StorageVaultMenu.CARD_Y) {
+                int color = TIER_COLORS[Math.max(0, Math.min(menu.tier(), TIER_COLORS.length - 1))];
+                brackets(graphics, x - 2, y - 2, x + 18, y + 18, 4, color);
+            } else {
+                pad(graphics, x, y, slot.hasItem(), 0x80);
+            }
+        }
+
+        renderTrack(graphics);
+        renderGauge(graphics);
+    }
+
+    private static void brackets(GuiGraphics graphics, int x0, int y0, int x1, int y1, int length, int color) {
+        graphics.fill(x0, y0, x0 + length, y0 + 1, color);
+        graphics.fill(x0, y0, x0 + 1, y0 + length, color);
+        graphics.fill(x1 - length, y0, x1, y0 + 1, color);
+        graphics.fill(x1 - 1, y0, x1, y0 + length, color);
+        graphics.fill(x0, y1 - 1, x0 + length, y1, color);
+        graphics.fill(x0, y1 - length, x0 + 1, y1, color);
+        graphics.fill(x1 - length, y1 - 1, x1, y1, color);
+        graphics.fill(x1 - 1, y1 - length, x1, y1, color);
+    }
+
+    /** A soft glow under an item, or a lone dot where there is none. */
+    private static void pad(GuiGraphics graphics, int x, int y, boolean filled, int alpha) {
+        if (filled) {
+            graphics.fill(x + 2, y + 15, x + 14, y + 16, alpha << 24 | 0x40FFC8);
+            graphics.fill(x + 4, y + 16, x + 12, y + 17, (alpha / 2) << 24 | 0x40FFC8);
+        } else {
+            graphics.fill(x + 7, y + 8, x + 9, y + 10, (alpha / 2) << 24 | 0x80FFE6);
+        }
+    }
+
+    private void cardFrame(GuiGraphics graphics, int x, int y, int index) {
+        boolean chest = remote.mode() == RemoteVaultMenu.Mode.CHEST;
+        boolean active = chest && index == remote.activeCard() && RemoteLink.get(remote.card(index)) != null;
+        boolean linked = RemoteLink.get(remote.card(index)) != null;
+        if (active) {
+            graphics.fill(x - 3, y - 3, x + 19, y + 19, 0x403CEB96);
+        }
+        int color = active ? EMERALD : linked ? CYAN : 0x6050EBD2;
+        brackets(graphics, x - 2, y - 2, x + 18, y + 18, 5, color);
+        if (!linked && !remote.card(index).isEmpty()) {
+            return;
+        }
+        if (remote.card(index).isEmpty()) {
+            graphics.fill(x + 7, y + 8, x + 9, y + 10, 0x6050EBD2);
+        }
+    }
+
+    private void renderTrack(GuiGraphics graphics) {
+        int x = leftPos + TRACK_X + TRACK_WIDTH / 2;
+        int y = topPos + TRACK_Y;
+        graphics.fill(x, y, x + 1, y + TRACK_HEIGHT, 0x3050EBD2);
+        int max = menu.maxScroll();
+        if (max > 0) {
+            int thumbHeight = Math.max(14, TRACK_HEIGHT * 6 / menu.totalRows());
+            int thumbY = (TRACK_HEIGHT - thumbHeight) * menu.scrollRow() / max;
+            graphics.fill(x - 1, y + thumbY, x + 2, y + thumbY + thumbHeight, EMERALD);
+        }
+    }
+
+    private void renderGauge(GuiGraphics graphics) {
+        int capacity = menu.capacity();
+        int x = leftPos + BAR_X;
+        int y = topPos + BAR_Y;
+        graphics.fill(x, y + 2, x + BAR_WIDTH, y + 4, 0x4050EBD2);
+        if (capacity > 0) {
+            float fraction = menu.used() / (float) capacity;
+            int color = fraction >= 1F ? 0xFFFF4A4A : fraction > 0.75F ? 0xFFFFB02E : EMERALD;
+            graphics.fill(x, y + 1, x + Math.round(BAR_WIDTH * fraction), y + 5, color);
+        }
+    }
+
+    @Override
+    protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+        graphics.drawString(font, title, titleLabelX, titleLabelY, CYAN, false);
+        boolean chest = remote.mode() == RemoteVaultMenu.Mode.CHEST;
+        graphics.drawString(font, Component.translatable(chest ? "gui.logicraft.remote_vault.cards" : "gui.logicraft.remote_vault.card"),
+                RemoteVaultMenu.KEY_X, 6, CYAN, false);
+
+        if (chest) {
+            for (int i = 0; i < remote.cardCount(); i++) {
+                renderCardText(graphics, i);
+            }
+            Component status = Component.translatable(remote.online() ? "gui.logicraft.remote_vault.stable" : "gui.logicraft.remote_vault.no_signal");
+            graphics.drawString(font, status, RemoteVaultMenu.KEY_X, 164, remote.online() ? EMERALD : RED, false);
+            if (!remote.online()) {
+                graphics.drawWordWrap(font, Component.translatable("gui.logicraft.remote_vault.offline_hint"),
+                        RemoteVaultMenu.KEY_X, 176, imageWidth - RemoteVaultMenu.KEY_X - 6, DIM);
+            }
+        } else {
+            graphics.drawWordWrap(font, Component.translatable("gui.logicraft.remote_vault.stamp_hint"),
+                    TEXT_X, RemoteVaultMenu.KEY_Y - 2, TEXT_WIDTH, DIM);
+        }
+
+        if (!remote.online()) {
+            Component none = Component.translatable("gui.logicraft.remote_vault.no_signal");
+            graphics.drawCenteredString(font, none, 8 + 81, 62, RED);
+            graphics.drawWordWrap(font, Component.translatable("gui.logicraft.remote_vault.offline_detail"), 20, 78, 150, DIM);
+        }
+    }
+
+    private void renderCardText(GuiGraphics graphics, int index) {
+        ItemStack card = remote.card(index);
+        int y = RemoteVaultMenu.KEY_Y + index * RemoteVaultMenu.KEY_PITCH;
+        RemoteLink.Link link = RemoteLink.get(card);
+        if (card.isEmpty()) {
+            graphics.drawString(font, Component.translatable("gui.logicraft.remote_vault.empty_slot"), TEXT_X, y + 4, 0xFF4F7F7A, false);
+            return;
+        }
+        if (link == null) {
+            graphics.drawString(font, Component.translatable("gui.logicraft.remote_vault.blank_card"), TEXT_X, y + 4, DIM, false);
+            return;
+        }
+        boolean active = index == remote.activeCard();
+        String name = card.has(DataComponents.CUSTOM_NAME)
+                ? card.getHoverName().getString()
+                : link.pos().pos().getX() + " " + link.pos().pos().getY() + " " + link.pos().pos().getZ();
+        graphics.drawString(font, font.plainSubstrByWidth(name, TEXT_WIDTH), TEXT_X, y,
+                active ? 0xFFFFFFFF : index == hoveredCard ? CYAN : 0xFFB4DCD6, false);
+        Component sub = active
+                ? Component.translatable("gui.logicraft.remote_vault.active")
+                : Component.literal(link.pos().dimension().location().getPath());
+        graphics.drawString(font, sub, TEXT_X, y + 10, active ? EMERALD : index == hoveredCard ? CYAN : DIM, false);
+    }
+}

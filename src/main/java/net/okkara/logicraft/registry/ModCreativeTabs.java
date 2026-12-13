@@ -75,6 +75,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.REDSTONE_LINK.get());
                         output.accept(ModItems.SIGNAL_KEY.get());
                         output.accept(ModItems.STORAGE_VAULT.get());
+                        output.accept(ModItems.REMOTE_VAULT.get());
+                        output.accept(ModItems.REMOTE_KEY_CARD.get());
+                        output.accept(ModItems.REMOTE_CHEST.get());
                         for (var card : ModItems.STORAGE_CARDS) {
                             output.accept(card.get());
                         }

@@ -41,6 +41,7 @@
       "id": "logicraft:create_dynamo",
       "required": false
     },
-    "logicraft:storage_vault"
+    "logicraft:storage_vault",
+    "logicraft:remote_vault"
   ]
 }

@@ -24,6 +24,7 @@ import net.okkara.logicraft.blockentity.pipe.SupplyPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.RedstonePipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.TerminusPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.WithdrawPipeBlockEntity;
+import net.okkara.logicraft.blockentity.storage.RemoteVaultBlockEntity;
 import net.okkara.logicraft.blockentity.storage.StorageVaultBlockEntity;
 
 /**
@@ -57,6 +58,10 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StorageVaultBlockEntity>> STORAGE_VAULT =
             BLOCK_ENTITY_TYPES.register("storage_vault",
                     () -> BlockEntityType.Builder.of(StorageVaultBlockEntity::new, ModBlocks.STORAGE_VAULT.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RemoteVaultBlockEntity>> REMOTE_VAULT =
+            BLOCK_ENTITY_TYPES.register("remote_vault",
+                    () -> BlockEntityType.Builder.of(RemoteVaultBlockEntity::new, ModBlocks.REMOTE_VAULT.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PowerConverterBlockEntity>> POWER_CONVERTER =
             BLOCK_ENTITY_TYPES.register("power_converter",

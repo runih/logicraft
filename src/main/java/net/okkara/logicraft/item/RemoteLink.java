@@ -1,0 +1,79 @@
+package net.okkara.logicraft.item;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.Level;
+import net.okkara.logicraft.blockentity.storage.RemoteVaultBlockEntity;
+
+import javax.annotation.Nullable;
+import java.util.UUID;
+
+/**
+ * The pairing between a Remote Vault and its Remote Key Cards: the vault owns a UUID, and a card stamped with that UUID (and the
+ * vault's dimension and position, so the card knows where to look) opens it. Kept in the stack's custom data like {@link SignalLink}.
+ */
+public final class RemoteLink {
+
+    private static final String KEY = "RemoteVault";
+
+    /** Where a key points: the vault's id and place. */
+    public record Link(UUID id, GlobalPos pos) {
+    }
+
+    @Nullable
+    public static Link get(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null || !data.contains(KEY)) {
+            return null;
+        }
+        CompoundTag tag = data.copyTag().getCompound(KEY);
+        ResourceLocation dimension = ResourceLocation.tryParse(tag.getString("Dim"));
+        if (!tag.hasUUID("Id") || dimension == null) {
+            return null;
+        }
+        return new Link(tag.getUUID("Id"), GlobalPos.of(ResourceKey.create(Registries.DIMENSION, dimension), BlockPos.of(tag.getLong("Pos"))));
+    }
+
+    public static void stamp(ItemStack stack, UUID id, GlobalPos pos) {
+        CompoundTag link = new CompoundTag();
+        link.putUUID("Id", id);
+        link.putString("Dim", pos.dimension().location().toString());
+        link.putLong("Pos", pos.pos().asLong());
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.put(KEY, link));
+    }
+
+    /** The vault {@code card} points at, or null when the card is blank, the place isn't loaded, or no such vault stands there any more. */
+    @Nullable
+    public static RemoteVaultBlockEntity resolve(MinecraftServer server, ItemStack card) {
+        Link link = get(card);
+        if (link == null) {
+            return null;
+        }
+        ServerLevel level = server.getLevel(link.pos().dimension());
+        if (level == null || !level.isLoaded(link.pos().pos())) {
+            return null;
+        }
+        return level.getBlockEntity(link.pos().pos()) instanceof RemoteVaultBlockEntity vault && vault.vaultId().equals(link.id()) ? vault : null;
+    }
+
+    public static String describe(Link link) {
+        BlockPos pos = link.pos().pos();
+        return pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + " (" + link.pos().dimension().location().getPath() + ")";
+    }
+
+    public static boolean sameDimension(Link link, Level level) {
+        return link.pos().dimension().equals(level.dimension());
+    }
+
+    private RemoteLink() {
+    }
+}

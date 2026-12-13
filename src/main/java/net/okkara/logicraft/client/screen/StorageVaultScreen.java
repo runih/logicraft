@@ -19,18 +19,18 @@ public class StorageVaultScreen extends AbstractContainerScreen<StorageVaultMenu
 
     private static final int PANEL_BG = 0xC0101010;
     private static final int PANEL_BORDER = 0xFF3A3A3A;
-    private static final int SLOT_BORDER = 0xFF8B8B8B;
-    private static final int SLOT_BG = 0xFF373737;
-    private static final int BAR_BG = 0xFF2A2A2A;
-    private static final int[] TIER_COLORS = {0xFF5A5A5A, 0xFF96A5B4, 0xFFD6803C, 0xFFFFCD3C, 0xFF46E1FF, 0xFFBE6EFF};
+    protected static final int SLOT_BORDER = 0xFF8B8B8B;
+    protected static final int SLOT_BG = 0xFF373737;
+    protected static final int BAR_BG = 0xFF2A2A2A;
+    protected static final int[] TIER_COLORS = {0xFF5A5A5A, 0xFF96A5B4, 0xFFD6803C, 0xFFFFCD3C, 0xFF46E1FF, 0xFFBE6EFF};
 
-    private static final int TRACK_X = 8 + StorageVaultMenu.COLUMNS * 18 + 4;
-    private static final int TRACK_WIDTH = 8;
-    private static final int TRACK_Y = StorageVaultMenu.VIEW_Y;
-    private static final int TRACK_HEIGHT = StorageVaultMenu.VISIBLE_ROWS * 18;
-    private static final int BAR_X = 30;
-    private static final int BAR_Y = 148;
-    private static final int BAR_WIDTH = 8 + StorageVaultMenu.COLUMNS * 18 - BAR_X;
+    protected static final int TRACK_X = 8 + StorageVaultMenu.COLUMNS * 18 + 4;
+    protected static final int TRACK_WIDTH = 8;
+    protected static final int TRACK_Y = StorageVaultMenu.VIEW_Y;
+    protected static final int TRACK_HEIGHT = StorageVaultMenu.VISIBLE_ROWS * 18;
+    protected static final int BAR_X = 30;
+    protected static final int BAR_Y = 148;
+    protected static final int BAR_WIDTH = 8 + StorageVaultMenu.COLUMNS * 18 - BAR_X;
 
     private static final int SEARCH_X = 76;
     private static final int SEARCH_WIDTH = 68;
@@ -185,6 +185,10 @@ public class StorageVaultScreen extends AbstractContainerScreen<StorageVaultMenu
         }
         super.render(graphics, mouseX, mouseY, partialTick);
         int capacity = menu.capacity();
+        if (!menu.online()) {
+            renderTooltip(graphics, mouseX, mouseY);
+            return;
+        }
         Component header = capacity > 0
                 ? Component.translatable("gui.logicraft.storage_vault.card", romanTier(menu.tier()), capacity)
                 : Component.translatable("gui.logicraft.storage_vault.no_card");

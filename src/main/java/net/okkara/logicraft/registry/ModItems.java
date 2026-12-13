@@ -16,6 +16,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.item.FacadeItem;
+import net.okkara.logicraft.item.RemoteChestItem;
+import net.okkara.logicraft.item.RemoteKeyCardItem;
 import net.okkara.logicraft.item.SignalKeyItem;
 import net.okkara.logicraft.item.MobileChestItem;
 import net.okkara.logicraft.item.LogisticsTabletItem;
@@ -147,6 +149,15 @@ public final class ModItems {
 
     public static final DeferredHolder<Item, Item> STORAGE_VAULT = ITEMS.register("storage_vault",
             () -> new BlockItem(ModBlocks.STORAGE_VAULT.get(), new Item.Properties()));
+
+    public static final DeferredHolder<Item, Item> REMOTE_VAULT = ITEMS.register("remote_vault",
+            () -> new BlockItem(ModBlocks.REMOTE_VAULT.get(), new Item.Properties()));
+
+    public static final DeferredHolder<Item, Item> REMOTE_KEY_CARD = ITEMS.register("remote_key_card",
+            () -> new RemoteKeyCardItem(new Item.Properties().stacksTo(16)));
+
+    public static final DeferredHolder<Item, Item> REMOTE_CHEST = ITEMS.register("remote_chest",
+            () -> new RemoteChestItem(new Item.Properties()));
 
     /** Memory cards for the Storage Vault, Mk. I to Mk. V. */
     public static final List<DeferredHolder<Item, Item>> STORAGE_CARDS = registerStorageCards();

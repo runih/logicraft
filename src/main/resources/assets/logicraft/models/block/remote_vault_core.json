@@ -1,0 +1,16 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "core": "logicraft:block/remote_vault_core",
+    "particle": "logicraft:block/power_controller_steel"
+  },
+  "elements": [
+    {
+      "from": [3, 2, 3],
+      "to": [13, 2.5, 13],
+      "faces": {
+        "up": { "texture": "#core", "uv": [0, 0, 16, 16] }
+      }
+    }
+  ]
+}

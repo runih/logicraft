@@ -27,6 +27,7 @@ import net.okkara.logicraft.menu.PipeFabricatorMenu;
 import net.okkara.logicraft.menu.PipeInfoMenu;
 import net.okkara.logicraft.menu.PowerControllerMenu;
 import net.okkara.logicraft.menu.PowerConverterMenu;
+import net.okkara.logicraft.menu.RemoteVaultMenu;
 import net.okkara.logicraft.menu.StorageVaultMenu;
 import net.okkara.logicraft.menu.RequestPipeMenu;
 import net.okkara.logicraft.menu.WithdrawPipeMenu;
@@ -71,6 +72,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<StorageVaultMenu>> STORAGE_VAULT = MENU_TYPES.register("storage_vault",
             () -> IMenuTypeExtension.create(StorageVaultMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<RemoteVaultMenu>> REMOTE_VAULT = MENU_TYPES.register("remote_vault",
+            () -> IMenuTypeExtension.create(RemoteVaultMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<PowerConverterMenu>> POWER_CONVERTER = MENU_TYPES.register("power_converter",
             () -> IMenuTypeExtension.create(PowerConverterMenu::new));

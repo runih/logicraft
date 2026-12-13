@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "item": "logicraft:storage_card_mk1"
+    },
+    "E": {
+      "item": "minecraft:emerald"
+    },
+    "C": {
+      "item": "minecraft:chest"
+    }
+  },
+  "pattern": [
+    "ISI",
+    "ECE",
+    "III"
+  ],
+  "result": {
+    "id": "logicraft:remote_chest",
+    "count": 1
+  }
+}

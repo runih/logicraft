@@ -2,6 +2,8 @@ package net.okkara.logicraft.client;
 
 import net.neoforged.api.distmarker.Dist;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.item.ItemProperties;
+import net.okkara.logicraft.item.RemoteLink;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
@@ -35,6 +37,7 @@ import net.okkara.logicraft.client.screen.RedstoneModuleScreen;
 import net.okkara.logicraft.client.screen.BasicPipeScreen;
 import net.okkara.logicraft.client.screen.ExtractorPipeScreen;
 import net.okkara.logicraft.client.screen.RequestPipeScreen;
+import net.okkara.logicraft.client.screen.RemoteVaultScreen;
 import net.okkara.logicraft.client.screen.StorageVaultScreen;
 import net.okkara.logicraft.client.screen.RedstonePipeScreen;
 import net.okkara.logicraft.client.screen.TerminusPipeScreen;
@@ -85,6 +88,7 @@ public final class LogiCraftClientSetup {
         event.register(ModMenus.MOBILE_CHEST.get(), MobileChestScreen::new);
         event.register(ModMenus.CRAFTING_PIPE.get(), CraftingPipeScreen::new);
         event.register(ModMenus.STORAGE_VAULT.get(), StorageVaultScreen::new);
+        event.register(ModMenus.REMOTE_VAULT.get(), RemoteVaultScreen::new);
     }
 
     @SubscribeEvent
@@ -112,6 +116,7 @@ public final class LogiCraftClientSetup {
         event.registerBlockEntityRenderer(ModBlockEntities.POWER_CONVERTER.get(), PowerConverterRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.REDSTONE_LINK.get(), RedstoneLinkRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.STORAGE_VAULT.get(), StorageVaultRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.REMOTE_VAULT.get(), RemoteVaultRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.PIPE_FABRICATOR.get(), context -> new FabricatorRenderer<>(context, FabricatorRenderer.Layout.PIPE, new float[]{0.88F, 0.56F, 0.16F}));
         event.registerBlockEntityRenderer(ModBlockEntities.MODULE_FABRICATOR.get(),
                 context -> new FabricatorRenderer<>(context, FabricatorRenderer.Layout.MODULE, new float[]{0.31F, 0.58F, 0.92F}));
@@ -136,7 +141,12 @@ public final class LogiCraftClientSetup {
      */
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
-        event.enqueueWork(() -> ItemBlockRenderTypes.setRenderLayer(ModBlocks.AUTOCRAFTER.get(), RenderType.translucent()));
+        event.enqueueWork(() -> {
+            ItemBlockRenderTypes.setRenderLayer(ModBlocks.AUTOCRAFTER.get(), RenderType.translucent());
+            ItemProperties.register(ModItems.REMOTE_KEY_CARD.get(),
+                    ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "linked"),
+                    (stack, level, entity, seed) -> RemoteLink.get(stack) != null ? 1F : 0F);
+        });
     }
 
     private LogiCraftClientSetup() {

@@ -29,7 +29,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.okkara.logicraft.blockentity.storage.StorageVaultBlockEntity;
 import net.okkara.logicraft.item.storage.StorageCardItem;
 import net.okkara.logicraft.registry.ModBlockEntities;
-import net.okkara.logicraft.registry.ModItems;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -97,9 +96,14 @@ public class StorageVaultBlock extends Block implements EntityBlock {
     @Nullable
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-        return !level.isClientSide && type == ModBlockEntities.STORAGE_VAULT.get()
+        return !level.isClientSide && type == vaultType()
                 ? (lvl, pos, st, be) -> ((StorageVaultBlockEntity) be).serverTick()
                 : null;
+    }
+
+    /** The block entity type this block creates; a variant block overrides it together with {@link #newBlockEntity}. */
+    protected BlockEntityType<? extends StorageVaultBlockEntity> vaultType() {
+        return ModBlockEntities.STORAGE_VAULT.get();
     }
 
     /** Right-clicking with a card installs it (returning a replaced one), if the vault can still hold what's in it. */
@@ -136,7 +140,7 @@ public class StorageVaultBlock extends Block implements EntityBlock {
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         List<ItemStack> drops = new ArrayList<>();
-        drops.add(new ItemStack(ModItems.STORAGE_VAULT.get()));
+        drops.add(new ItemStack(this));
         if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof StorageVaultBlockEntity vault && !vault.card().isEmpty()) {
             drops.add(vault.card().copy());
         }

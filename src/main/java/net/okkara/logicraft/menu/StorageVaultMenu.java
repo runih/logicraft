@@ -11,6 +11,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.DataSlot;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -45,12 +46,13 @@ public class StorageVaultMenu extends AbstractContainerMenu {
 
     private static final int VIEW_SLOTS = COLUMNS * VISIBLE_ROWS;
     private static final int CARD_SLOT = VIEW_SLOTS;
-    private static final int PLAYER_START = CARD_SLOT + 1;
+    protected static final int PLAYER_START = CARD_SLOT + 1;
+    protected static final int PLAYER_SLOTS = 36;
     private static final int DATA_TIER = 0;
     private static final int DATA_USED = 1;
 
     @Nullable
-    private final StorageVaultBlockEntity vault;
+    private StorageVaultBlockEntity vault;
     private final ContainerData data;
     private final ContainerLevelAccess access;
     private int scrollRow;
@@ -62,31 +64,36 @@ public class StorageVaultMenu extends AbstractContainerMenu {
     private int clientVisible;
 
     public StorageVaultMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, null, extraData.readBlockPos(), new SimpleContainerData(2));
+        this(ModMenus.STORAGE_VAULT.get(), containerId, playerInventory, null, extraData.readBlockPos());
     }
 
     public StorageVaultMenu(int containerId, Inventory playerInventory, StorageVaultBlockEntity vault) {
-        this(containerId, playerInventory, vault, vault.getBlockPos(), new ContainerData() {
+        this(ModMenus.STORAGE_VAULT.get(), containerId, playerInventory, vault, vault.getBlockPos());
+    }
+
+    /** For variants of the window (the remote vault); {@code vault} is null on the client, and on a server when the vault is out of reach. */
+    protected StorageVaultMenu(MenuType<?> type, int containerId, Inventory playerInventory, @Nullable StorageVaultBlockEntity vault, BlockPos pos) {
+        super(type, containerId);
+        this.vault = vault;
+        this.data = new ContainerData() {
+            private final int[] synced = new int[2];
+
             @Override
             public int get(int index) {
-                return index == DATA_TIER ? vault.tier() : vault.usedSlots();
+                StorageVaultBlockEntity current = StorageVaultMenu.this.vault;
+                return current == null ? synced[index] : index == DATA_TIER ? current.tier() : current.usedSlots();
             }
 
             @Override
             public void set(int index, int value) {
+                synced[index] = value;
             }
 
             @Override
             public int getCount() {
                 return 2;
             }
-        });
-    }
-
-    private StorageVaultMenu(int containerId, Inventory playerInventory, @Nullable StorageVaultBlockEntity vault, BlockPos pos, ContainerData data) {
-        super(ModMenus.STORAGE_VAULT.get(), containerId);
-        this.vault = vault;
-        this.data = data;
+        };
         this.access = ContainerLevelAccess.create(playerInventory.player.level(), pos);
         addDataSlots(data);
         addDataSlot(new DataSlot() {
@@ -114,6 +121,25 @@ public class StorageVaultMenu extends AbstractContainerMenu {
         for (int col = 0; col < 9; col++) {
             addSlot(new Slot(playerInventory, col, 8 + col * 18, INVENTORY_Y + 58));
         }
+    }
+
+    /** Whether there is a vault to work on; false only for a remote window whose vault is out of reach. */
+    public boolean online() {
+        return true;
+    }
+
+    /** The vault behind the window; null on the client, and on a server when a remote vault is out of reach. */
+    @Nullable
+    protected StorageVaultBlockEntity vault() {
+        return vault;
+    }
+
+    /** Server side: points the window at another vault (or none), back at the top of its contents. */
+    protected void bindVault(@Nullable StorageVaultBlockEntity newVault) {
+        vault = newVault;
+        filterTokens = new String[0];
+        matches = null;
+        scrollRow = 0;
     }
 
     public int tier() {
@@ -447,8 +473,18 @@ public class StorageVaultMenu extends AbstractContainerMenu {
         }
 
         @Override
-        public boolean mayPlace(ItemStack stack) {
-            return stack.getItem() instanceof StorageCardItem;
+        public boolean isActive() {
+            return online() && cardSlotAvailable();
         }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return isActive() && stack.getItem() instanceof StorageCardItem;
+        }
+    }
+
+    /** Whether the card slot can be used at all; a Remote Chest window keeps it out of reach. */
+    protected boolean cardSlotAvailable() {
+        return true;
     }
 }

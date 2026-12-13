@@ -114,6 +114,8 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // The block-state caches of the vault and pipe blocks overflow Gradle's default 512 MB test heap.
+    maxHeapSize = '2G'
 }
 
 // Expands ${...} placeholders in src/main/templates into real metadata files (neoforge.mods.toml, pack.mcmeta).

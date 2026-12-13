@@ -1,0 +1,33 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "steel": "logicraft:block/power_controller_steel",
+    "lid": "logicraft:block/power_controller_lid_side",
+    "base": "logicraft:block/storage_vault_base",
+    "glass": "logicraft:block/remote_vault_glass",
+    "slot": "logicraft:block/storage_vault_slot",
+    "card_top": "logicraft:block/storage_vault_card_top",
+    "top": "logicraft:block/storage_vault_top_0",
+    "tier": "logicraft:block/storage_vault_tier_1",
+    "core": "logicraft:block/remote_vault_core",
+    "particle": "logicraft:block/power_controller_steel"
+  },
+  "elements": [
+    {"from":[15,2,0],"to":[16,13,1],"faces":{"north":{"texture":"#steel","uv":[1,1,2,12]},"south":{"texture":"#steel","uv":[1,1,2,12]},"east":{"texture":"#steel","uv":[1,1,2,12]},"west":{"texture":"#steel","uv":[1,1,2,12]}}},
+    {"from":[0,2,0],"to":[1,13,1],"faces":{"north":{"texture":"#steel","uv":[1,1,2,12]},"south":{"texture":"#steel","uv":[1,1,2,12]},"east":{"texture":"#steel","uv":[1,1,2,12]},"west":{"texture":"#steel","uv":[1,1,2,12]}}},
+    {"from":[15,2,15],"to":[16,13,16],"faces":{"north":{"texture":"#steel","uv":[1,1,2,12]},"south":{"texture":"#steel","uv":[1,1,2,12]},"east":{"texture":"#steel","uv":[1,1,2,12]},"west":{"texture":"#steel","uv":[1,1,2,12]}}},
+    {"from":[0,2,15],"to":[1,13,16],"faces":{"north":{"texture":"#steel","uv":[1,1,2,12]},"south":{"texture":"#steel","uv":[1,1,2,12]},"east":{"texture":"#steel","uv":[1,1,2,12]},"west":{"texture":"#steel","uv":[1,1,2,12]}}},
+    {"from":[0,0,0],"to":[16,2,16],"faces":{"north":{"texture":"#steel","uv":[0,14,16,16]},"south":{"texture":"#steel","uv":[0,14,16,16]},"east":{"texture":"#steel","uv":[0,14,16,16]},"west":{"texture":"#steel","uv":[0,14,16,16]},"up":{"texture":"#base","uv":[0,0,16,16]},"down":{"texture":"#steel","uv":[0,0,16,16]}}},
+    {"from":[0,13,0],"to":[16,16,16],"faces":{"north":{"texture":"#lid","uv":[0,0,16,3]},"south":{"texture":"#lid","uv":[0,0,16,3]},"east":{"texture":"#lid","uv":[0,0,16,3]},"west":{"texture":"#lid","uv":[0,0,16,3]},"down":{"texture":"#steel","uv":[0,0,16,16]}}},
+    {"from":[0,0.6,0.5],"to":[16,13,0.5],"faces":{"north":{"texture":"#glass","uv":[0,0,16,12.4]},"south":{"texture":"#glass","uv":[0,0,16,12.4]}}},
+    {"from":[0,0.6,15.5],"to":[16,13,15.5],"faces":{"north":{"texture":"#glass","uv":[0,0,16,12.4]},"south":{"texture":"#glass","uv":[0,0,16,12.4]}}},
+    {"from":[15.5,0.6,0],"to":[15.5,13,16],"faces":{"east":{"texture":"#glass","uv":[0,0,16,12.4]},"west":{"texture":"#glass","uv":[0,0,16,12.4]}}},
+    {"from":[0.5,0.6,0],"to":[0.5,13,16],"faces":{"east":{"texture":"#glass","uv":[0,0,16,12.4]},"west":{"texture":"#glass","uv":[0,0,16,12.4]}}},
+    {"from":[3,2,3],"to":[13,2.5,13],"faces":{"up":{"texture":"#core","uv":[0,0,16,16]}}},
+    {"from":[6.5,5.5,6.5],"to":[9.5,8.5,9.5],"faces":{"north":{"texture":"#core","uv":[4,4,12,12]},"south":{"texture":"#core","uv":[4,4,12,12]},"east":{"texture":"#core","uv":[4,4,12,12]},"west":{"texture":"#core","uv":[4,4,12,12]},"up":{"texture":"#core","uv":[4,4,12,12]},"down":{"texture":"#core","uv":[4,4,12,12]}}},
+    {"from":[0,16,0],"to":[16,16,16],"faces":{"up":{"texture":"#top","uv":[0,0,16,16]}}},
+    {"from":[2,14,-0.1],"to":[13.5,15,0],"faces":{"north":{"texture":"#slot","uv":[0,0,16,16]}}},
+    {"from":[3,13.5,-2],"to":[13,15.5,1],"faces":{"north":{"texture":"#tier","uv":[0,0,10,2]},"up":{"texture":"#card_top","uv":[0,0,10,3]},"down":{"texture":"#steel","uv":[2,2,12,5]},"east":{"texture":"#steel","uv":[2,2,5,4]},"west":{"texture":"#steel","uv":[2,2,5,4]}}}
+  ]
+}

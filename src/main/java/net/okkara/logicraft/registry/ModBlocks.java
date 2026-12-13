@@ -15,6 +15,7 @@ import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.block.controller.PowerControllerBlock;
 import net.okkara.logicraft.block.converter.PowerConverterBlock;
 import net.okkara.logicraft.block.redstone.RedstoneLinkBlock;
+import net.okkara.logicraft.block.storage.RemoteVaultBlock;
 import net.okkara.logicraft.block.storage.StorageVaultBlock;
 import net.okkara.logicraft.block.crafting.AutocrafterBlock;
 import net.okkara.logicraft.block.crafting.ImprovedCraftingGridBlock;
@@ -156,6 +157,13 @@ public final class ModBlocks {
 
     public static final DeferredHolder<Block, Block> STORAGE_VAULT = BLOCKS.register("storage_vault",
             () -> new StorageVaultBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0f, 5.0f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()));
+
+    public static final DeferredHolder<Block, Block> REMOTE_VAULT = BLOCKS.register("remote_vault",
+            () -> new RemoteVaultBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(3.0f, 5.0f)
                     .sound(SoundType.METAL)
