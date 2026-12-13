@@ -15,13 +15,17 @@ import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logicraft.block.storage.RemoteVaultBlock;
+import net.okkara.logicraft.blockentity.redstone.RemoteSignals;
 import net.okkara.logicraft.blockentity.storage.RemoteVaultBlockEntity;
+import net.okkara.logicraft.item.PairedSignalKeyItem;
 import net.okkara.logicraft.item.RemoteChestItem;
 import net.okkara.logicraft.item.RemoteKeyCardItem;
 import net.okkara.logicraft.item.RemoteLink;
+import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.registry.ModMenus;
 
 import javax.annotation.Nullable;
+import java.util.UUID;
 
 /**
  * The Storage Vault window with a column of Remote Key Card slots beside it, in two flavours:
@@ -40,6 +44,9 @@ public class RemoteVaultMenu extends StorageVaultMenu {
     public static final int KEY_X = 202;
     public static final int KEY_Y = 22;
     public static final int KEY_PITCH = 26;
+    /** The Paired Signal Key slot under the cards, and the menu button that toggles the signal it sends. */
+    public static final int SIGNAL_Y = 166;
+    public static final int SIGNAL_BUTTON = 3000;
 
     private static final int RESOLVE_INTERVAL = 20;
     private static final int VIEW_INTERVAL = 10;
@@ -51,6 +58,10 @@ public class RemoteVaultMenu extends StorageVaultMenu {
     private final KeyContainer cards;
     private final int firstKeySlot;
     private int activeKey;
+    private boolean signalOn;
+    /** Server side: the channel of the key in the signal slot, to notice it being taken out. */
+    @Nullable
+    private UUID signalChannel;
     private boolean clientOnline;
     private int ticks;
 
@@ -72,21 +83,26 @@ public class RemoteVaultMenu extends StorageVaultMenu {
         this.hand = hand;
         this.player = playerInventory.player;
         this.pos = pos;
-        this.cards = new KeyContainer(mode == Mode.BLOCK ? 1 : RemoteChestItem.KEYS);
+        this.cards = new KeyContainer(mode == Mode.BLOCK ? 1 : RemoteChestItem.KEYS + 1);
         if (!player.level().isClientSide) {
             if (mode == Mode.BLOCK && vault != null) {
                 cards.items.set(0, vault.stampKey());
             } else if (mode == Mode.CHEST && player.getItemInHand(hand).getItem() instanceof RemoteChestItem) {
                 ItemStack chest = player.getItemInHand(hand);
+                NonNullList<ItemStack> stored = RemoteChestItem.slots(chest);
                 for (int i = 0; i < cards.items.size(); i++) {
-                    cards.items.set(i, RemoteChestItem.keys(chest).get(i));
+                    cards.items.set(i, stored.get(i));
                 }
                 activeKey = RemoteChestItem.active(chest);
+                signalOn = RemoteChestItem.signalOn(chest);
+                signalChannel = SignalLink.get(stored.get(RemoteChestItem.SIGNAL_SLOT));
             }
         }
         this.firstKeySlot = slots.size();
         for (int i = 0; i < cards.getContainerSize(); i++) {
-            addSlot(new KeySlot(cards, i, KEY_X, KEY_Y + i * KEY_PITCH));
+            addSlot(i < RemoteChestItem.KEYS
+                    ? new KeySlot(cards, i, KEY_X, KEY_Y + i * KEY_PITCH)
+                    : new SignalKeySlot(cards, i, KEY_X, SIGNAL_Y));
         }
         addDataSlot(new DataSlot() {
             @Override
@@ -97,6 +113,17 @@ public class RemoteVaultMenu extends StorageVaultMenu {
             @Override
             public void set(int value) {
                 activeKey = value;
+            }
+        });
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return signalOn ? 1 : 0;
+            }
+
+            @Override
+            public void set(int value) {
+                signalOn = value != 0;
             }
         });
         addDataSlot(new DataSlot() {
@@ -150,8 +177,18 @@ public class RemoteVaultMenu extends StorageVaultMenu {
         return mode;
     }
 
+    /** How many Remote Key Card slots there are (the chest's Paired Signal Key slot is not one). */
     public int cardCount() {
-        return cards.getContainerSize();
+        return mode == Mode.BLOCK ? 1 : RemoteChestItem.KEYS;
+    }
+
+    /** The Paired Signal Key in a Remote Chest, or empty. */
+    public ItemStack signalKey() {
+        return mode == Mode.CHEST ? cards.getItem(RemoteChestItem.SIGNAL_SLOT) : ItemStack.EMPTY;
+    }
+
+    public boolean signalOn() {
+        return signalOn;
     }
 
     public ItemStack card(int index) {
@@ -179,11 +216,15 @@ public class RemoteVaultMenu extends StorageVaultMenu {
 
     @Override
     public boolean clickMenuButton(Player clicker, int id) {
+        if (id == SIGNAL_BUTTON) {
+            toggleSignal();
+            return true;
+        }
         if (id < SELECT_BUTTON_BASE) {
             return super.clickMenuButton(clicker, id);
         }
         int index = id - SELECT_BUTTON_BASE;
-        if (mode == Mode.CHEST && index >= 0 && index < cards.getContainerSize() && RemoteLink.get(cards.getItem(index)) != null) {
+        if (mode == Mode.CHEST && index >= 0 && index < cardCount() && RemoteLink.get(cards.getItem(index)) != null) {
             activeKey = index;
             ItemStack chest = player.getItemInHand(hand);
             if (chest.getItem() instanceof RemoteChestItem) {
@@ -192,6 +233,18 @@ public class RemoteVaultMenu extends StorageVaultMenu {
             refreshVault();
         }
         return true;
+    }
+
+    /** Server side: flips the chest's signal, and tells the paired Output Links at once instead of on the chest's next refresh. */
+    private void toggleSignal() {
+        ItemStack chest = player.getItemInHand(hand);
+        if (mode != Mode.CHEST || player.level().isClientSide || !(chest.getItem() instanceof RemoteChestItem)
+                || !(signalKey().getItem() instanceof PairedSignalKeyItem)) {
+            return;
+        }
+        signalOn = !signalOn;
+        RemoteChestItem.setSignalOn(chest, signalOn);
+        RemoteChestItem.sendSignal(chest, player.getServer());
     }
 
     /** Server side: follows the active card to its vault, which may have just become reachable or gone out of reach. */
@@ -248,7 +301,7 @@ public class RemoteVaultMenu extends StorageVaultMenu {
     @Override
     public ItemStack quickMoveStack(Player who, int index) {
         Slot slot = slots.get(index);
-        if (slot.hasItem() && (index >= firstKeySlot || slot.getItem().getItem() instanceof RemoteKeyCardItem && index >= PLAYER_START)) {
+        if (slot.hasItem() && (index >= firstKeySlot || isKeyItem(slot.getItem()) && index >= PLAYER_START)) {
             ItemStack stack = slot.getItem();
             ItemStack original = stack.copy();
             boolean moved = index >= firstKeySlot
@@ -267,6 +320,25 @@ public class RemoteVaultMenu extends StorageVaultMenu {
             }
         }
         return super.quickMoveStack(who, index);
+    }
+
+    /** Server side: taking the Paired Signal Key out switches the signal off, and tells that key's Output Links so. */
+    private void releaseRemovedKey(ItemStack chest) {
+        UUID now = SignalLink.get(items().get(RemoteChestItem.SIGNAL_SLOT));
+        if (signalChannel != null && !signalChannel.equals(now)) {
+            RemoteSignals.send(player.getServer(), signalChannel, 0);
+            signalOn = false;
+            RemoteChestItem.setSignalOn(chest, false);
+        }
+        signalChannel = now;
+    }
+
+    private NonNullList<ItemStack> items() {
+        return cards.items;
+    }
+
+    private static boolean isKeyItem(ItemStack stack) {
+        return stack.getItem() instanceof RemoteKeyCardItem || stack.getItem() instanceof PairedSignalKeyItem;
     }
 
     /** The cards: kept here on both sides, and on the server also written back to the vault (block) or the Remote Chest (chest) on every change. */
@@ -290,6 +362,7 @@ public class RemoteVaultMenu extends StorageVaultMenu {
                 ItemStack chest = player.getItemInHand(hand);
                 if (chest.getItem() instanceof RemoteChestItem) {
                     RemoteChestItem.setKeys(chest, items);
+                    releaseRemovedKey(chest);
                 }
             }
         }
@@ -343,6 +416,24 @@ public class RemoteVaultMenu extends StorageVaultMenu {
         public void clearContent() {
             items.clear();
             persist();
+        }
+    }
+
+    /** Takes a stamped Paired Signal Key only; a chest's signal toggle sends on its channel. */
+    private final class SignalKeySlot extends Slot {
+
+        SignalKeySlot(Container container, int index, int x, int y) {
+            super(container, index, x, y);
+        }
+
+        @Override
+        public int getMaxStackSize() {
+            return 1;
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            return stack.getItem() instanceof PairedSignalKeyItem && SignalLink.get(stack) != null;
         }
     }
 

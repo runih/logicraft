@@ -5,6 +5,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.block.Blocks;
 import net.okkara.logicraft.item.FacadeItem;
+import net.okkara.logicraft.item.PairedSignalKeyItem;
 import net.okkara.logicraft.logistics.FacadeHandler;
 import java.util.List;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -74,6 +75,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.POWER_CONTROLLER.get());
                         output.accept(ModItems.REDSTONE_LINK.get());
                         output.accept(ModItems.SIGNAL_KEY.get());
+                        output.accept(PairedSignalKeyItem.pair(1));
                         output.accept(ModItems.STORAGE_VAULT.get());
                         output.accept(ModItems.REMOTE_VAULT.get());
                         output.accept(ModItems.REMOTE_KEY_CARD.get());

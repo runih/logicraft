@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "logicraft:item/signal_key_paired",
+    "layer1": "logicraft:item/signal_key_light",
+    "layer2": "logicraft:item/signal_key_glint"
+  }
+}

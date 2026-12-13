@@ -1,5 +1,6 @@
 {
   "values": [
-    "logicraft:signal_key"
+    "logicraft:signal_key",
+    "logicraft:paired_signal_key"
   ]
 }

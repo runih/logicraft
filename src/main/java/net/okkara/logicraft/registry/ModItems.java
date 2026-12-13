@@ -18,6 +18,7 @@ import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.item.FacadeItem;
 import net.okkara.logicraft.item.RemoteChestItem;
 import net.okkara.logicraft.item.RemoteKeyCardItem;
+import net.okkara.logicraft.item.PairedSignalKeyItem;
 import net.okkara.logicraft.item.SignalKeyItem;
 import net.okkara.logicraft.item.MobileChestItem;
 import net.okkara.logicraft.item.LogisticsTabletItem;
@@ -146,6 +147,9 @@ public final class ModItems {
 
     public static final DeferredHolder<Item, Item> SIGNAL_KEY = ITEMS.register("signal_key",
             () -> new SignalKeyItem(new Item.Properties().stacksTo(16)));
+
+    public static final DeferredHolder<Item, Item> PAIRED_SIGNAL_KEY = ITEMS.register("paired_signal_key",
+            () -> new PairedSignalKeyItem(new Item.Properties().stacksTo(16)));
 
     public static final DeferredHolder<Item, Item> STORAGE_VAULT = ITEMS.register("storage_vault",
             () -> new BlockItem(ModBlocks.STORAGE_VAULT.get(), new Item.Properties()));

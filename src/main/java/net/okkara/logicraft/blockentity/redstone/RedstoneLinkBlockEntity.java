@@ -1,6 +1,8 @@
 package net.okkara.logicraft.blockentity.redstone;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.core.component.DataComponents;
@@ -18,12 +20,12 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.block.redstone.RedstoneLinkBlock;
 import net.okkara.logicraft.item.SignalKeyItem;
-import net.okkara.logicraft.item.SignalKeyItem;
 import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.menu.RedstoneLinkMenu;
 import net.okkara.logicraft.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -69,6 +71,11 @@ public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider
     private final SignalBroadcaster broadcaster = new SignalBroadcaster(this, () -> linkId, this::stampKey);
 
     private long lastReceived = Long.MIN_VALUE;
+    /** The channel this Output is registered under with {@link RemoteSignals}, so it can be found while its chunk is unloaded. */
+    @Nullable
+    private UUID registeredChannel;
+    /** Server side: the signal an Input currently hands to the block on each side. */
+    private final int[] relayed = new int[6];
 
     public RedstoneLinkBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.REDSTONE_LINK.get(), pos, state);
@@ -110,6 +117,7 @@ public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider
             return false;
         }
         release();
+        java.util.Arrays.fill(relayed, 0);
         BlockState state = getBlockState();
         level.setBlock(worldPosition, state.setValue(RedstoneLinkBlock.OUTPUT, !state.getValue(RedstoneLinkBlock.OUTPUT))
                 .setValue(RedstoneLinkBlock.POWER, 0), Block.UPDATE_ALL);
@@ -130,6 +138,20 @@ public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider
 
     private void tickOutput() {
         long now = level.getGameTime();
+        UUID channel = channel();
+        if (!Objects.equals(channel, registeredChannel)) {
+            unregisterRemote();
+            if (channel != null) {
+                RemoteSignals.register(level.getServer(), channel, GlobalPos.of(level.dimension(), worldPosition));
+                registeredChannel = channel;
+            }
+        }
+        int remote = channel == null ? -1 : RemoteSignals.signal(level.getServer(), channel);
+        if (remote >= 0) {
+            lastReceived = now;
+            setPower(remote);
+            return;
+        }
         if (power() > 0) {
             if (lastReceived == Long.MIN_VALUE) {
                 lastReceived = now;
@@ -155,12 +177,46 @@ public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider
     }
 
     private void tickInput() {
-        int signal = level.getBestNeighborSignal(worldPosition);
+        int[] reading = new int[6];
+        int signal = 0;
+        for (Direction side : Direction.values()) {
+            reading[side.ordinal()] = level.getSignal(worldPosition.relative(side), side);
+            signal = Math.max(signal, reading[side.ordinal()]);
+        }
         if (signal != power()) {
             setPower(signal);
         }
+        relay(reading);
         broadcaster.setColor(SignalKeyItem.colorOf(keySlot.getStackInSlot(0)));
         broadcaster.update(signal);
+    }
+
+    /**
+     * An Input hands what it reads on to every side except the one the signal came from, so it can power a block
+     * beside it directly. Working from the readings of the other sides keeps two neighbours from latching each other.
+     */
+    private void relay(int[] reading) {
+        boolean changed = false;
+        for (Direction side : Direction.values()) {
+            int strongest = 0;
+            for (Direction other : Direction.values()) {
+                if (other != side) {
+                    strongest = Math.max(strongest, reading[other.ordinal()]);
+                }
+            }
+            if (relayed[side.ordinal()] != strongest) {
+                relayed[side.ordinal()] = strongest;
+                changed = true;
+            }
+        }
+        if (changed) {
+            this.level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+        }
+    }
+
+    /** The signal this link gives the block on {@code side}. */
+    public int signalTowards(Direction side) {
+        return isOutputMode() ? power() : relayed[side.ordinal()];
     }
 
     private void setPower(int signal) {
@@ -181,7 +237,16 @@ public class RedstoneLinkBlockEntity extends BlockEntity implements MenuProvider
 
     /** Stops every pipe this link was driving from showing its line, and lets its Outputs go quiet — called when it is broken or switched. */
     public void release() {
+        unregisterRemote();
         broadcaster.release();
+    }
+
+    /** Forgets this Output's place among the links a Remote Chest can wake. */
+    private void unregisterRemote() {
+        if (registeredChannel != null && level != null && !level.isClientSide) {
+            RemoteSignals.unregister(level.getServer(), registeredChannel, GlobalPos.of(level.dimension(), worldPosition));
+        }
+        registeredChannel = null;
     }
 
     @Override

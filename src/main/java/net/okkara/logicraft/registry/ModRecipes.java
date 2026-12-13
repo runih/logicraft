@@ -10,6 +10,7 @@ import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.recipe.FabricatorRecipeSerializer;
 import net.okkara.logicraft.recipe.FacadeRecipe;
 import net.okkara.logicraft.recipe.ModuleFabricatorRecipe;
+import net.okkara.logicraft.recipe.PairedSignalKeyRecipe;
 import net.okkara.logicraft.recipe.PipeFabricatorRecipe;
 
 /** Registers the recipe types and serializers used by the Pipe and Module Fabricators. */
@@ -44,6 +45,9 @@ public final class ModRecipes {
 
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<FacadeRecipe>> FACADE_SERIALIZER =
             SERIALIZERS.register("facade", () -> new SimpleCraftingRecipeSerializer<>(FacadeRecipe::new));
+
+    public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<PairedSignalKeyRecipe>> PAIRED_SIGNAL_KEY_SERIALIZER =
+            SERIALIZERS.register("paired_signal_key", () -> new SimpleCraftingRecipeSerializer<>(PairedSignalKeyRecipe::new));
 
     private ModRecipes() {
     }

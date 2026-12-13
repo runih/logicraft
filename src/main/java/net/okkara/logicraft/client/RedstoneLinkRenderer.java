@@ -78,11 +78,16 @@ public class RedstoneLinkRenderer implements BlockEntityRenderer<RedstoneLinkBlo
         Matrix4f pose = poseStack.last().pose();
         VertexConsumer glow = bufferSource.getBuffer(RenderType.lightning());
         for (Direction side : Direction.values()) {
-            if (!takesPart(level, pos, side, output)) {
+            BlockPos neighbourPos = pos.relative(side);
+            BlockState neighbour = level.getBlockState(neighbourPos);
+            boolean reads = !output && active && level.getSignal(neighbourPos, side) > 0;
+            // An active Input also hands its signal on to the blocks on its other sides.
+            boolean relays = !output && active && !reads && RedstoneLinkBlock.usesSignal(neighbour);
+            if (!takesPart(level, pos, side, output) && !relays) {
                 continue;
             }
-            // An Input only arcs from a neighbour that is actually powering it; an Output arcs to every neighbour it feeds.
-            boolean arcs = active && (output || level.getSignal(pos.relative(side), side) > 0);
+            // An Input arcs from the neighbour powering it and to the others it feeds; an Output arcs to every neighbour it feeds.
+            boolean arcs = active && (output || reads || relays);
             port(glow, pose, side, arcs ? 1F : 0.35F);
             if (arcs) {
                 arc(glow, pose, side, power, (long) (time / 2F));

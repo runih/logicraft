@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 import net.minecraft.world.phys.BlockHitResult;
+import net.okkara.logicraft.block.ChunkRodBlock;
 import net.okkara.logicraft.blockentity.redstone.RedstoneLinkBlockEntity;
 import net.okkara.logicraft.registry.ModBlockEntities;
 
@@ -61,6 +62,20 @@ public class RedstoneLinkBlock extends Block implements EntityBlock {
                 : null;
     }
 
+    /**
+     * Whether a block beside an Input can actually make use of a relayed signal: anything with a redstone-driven state
+     * (lit, powered, open, extended...) and the Chunk Rod. Plain blocks like dirt or stone don't, so no lightning goes there.
+     */
+    public static boolean usesSignal(BlockState state) {
+        if (state.getBlock() instanceof ChunkRodBlock) {
+            return true;
+        }
+        return state.hasProperty(BlockStateProperties.POWERED) || state.hasProperty(BlockStateProperties.LIT)
+                || state.hasProperty(BlockStateProperties.TRIGGERED) || state.hasProperty(BlockStateProperties.EXTENDED)
+                || state.hasProperty(BlockStateProperties.OPEN) || state.hasProperty(BlockStateProperties.POWER)
+                || state.hasProperty(BlockStateProperties.ENABLED) || state.hasProperty(BlockStateProperties.UNSTABLE);
+    }
+
     @Override
     public boolean isSignalSource(BlockState state) {
         return state.getValue(OUTPUT);
@@ -68,7 +83,11 @@ public class RedstoneLinkBlock extends Block implements EntityBlock {
 
     @Override
     public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
-        return state.getValue(OUTPUT) ? state.getValue(POWER) : 0;
+        if (state.getValue(OUTPUT)) {
+            return state.getValue(POWER);
+        }
+        // The signal reaches the block on the side opposite to the direction being asked about.
+        return level.getBlockEntity(pos) instanceof RedstoneLinkBlockEntity link ? link.signalTowards(direction.getOpposite()) : 0;
     }
 
     @Override

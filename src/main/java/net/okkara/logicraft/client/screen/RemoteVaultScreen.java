@@ -6,9 +6,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.okkara.logicraft.item.RemoteChestItem;
 import net.okkara.logicraft.item.RemoteLink;
+import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.menu.RemoteVaultMenu;
 import net.okkara.logicraft.menu.StorageVaultMenu;
+
+import java.util.UUID;
 
 /**
  * The vault window restyled as a hologram: no panel and no slot boxes, just glass, cyan brackets and glowing pads under the
@@ -24,6 +28,12 @@ public class RemoteVaultScreen extends StorageVaultScreen {
     private static final int DIVIDER_X = 194;
     private static final int TEXT_X = RemoteVaultMenu.KEY_X + 22;
     private static final int TEXT_WIDTH = 72;
+    private static final int SIGNAL = 0xFFFF4646;
+    private static final int SIGNAL_DIVIDER_Y = 150;
+    private static final int TOGGLE_X = RemoteVaultMenu.KEY_X;
+    private static final int TOGGLE_Y = 190;
+    private static final int TOGGLE_WIDTH = 88;
+    private static final int TOGGLE_HEIGHT = 14;
 
     private final RemoteVaultMenu remote;
     private int hoveredCard = -1;
@@ -52,8 +62,18 @@ public class RemoteVaultScreen extends StorageVaultScreen {
         return RemoteLink.get(remote.card(row)) != null && row != remote.activeCard() ? row : -1;
     }
 
+    private boolean overToggle(double mouseX, double mouseY) {
+        return remote.mode() == RemoteVaultMenu.Mode.CHEST
+                && mouseX >= leftPos + TOGGLE_X && mouseX < leftPos + TOGGLE_X + TOGGLE_WIDTH
+                && mouseY >= topPos + TOGGLE_Y && mouseY < topPos + TOGGLE_Y + TOGGLE_HEIGHT;
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && overToggle(mouseX, mouseY) && !remote.signalKey().isEmpty() && minecraft != null && minecraft.gameMode != null) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, RemoteVaultMenu.SIGNAL_BUTTON);
+            return true;
+        }
         int row = cardAt(mouseX, mouseY);
         if (button == 0 && row >= 0 && minecraft != null && minecraft.gameMode != null) {
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, RemoteVaultMenu.SELECT_BUTTON_BASE + row);
@@ -84,6 +104,8 @@ public class RemoteVaultScreen extends StorageVaultScreen {
             int y = y0 + slot.y;
             if (slot.container instanceof Inventory) {
                 pad(graphics, x, y, slot.hasItem(), 0x38);
+            } else if (slot.x >= RemoteVaultMenu.KEY_X && slot.getContainerSlot() == RemoteChestItem.SIGNAL_SLOT) {
+                signalFrame(graphics, x, y);
             } else if (slot.x >= RemoteVaultMenu.KEY_X) {
                 cardFrame(graphics, x, y, slot.getContainerSlot());
             } else if (slot.x == StorageVaultMenu.CARD_X && slot.y == StorageVaultMenu.CARD_Y) {
@@ -96,6 +118,46 @@ public class RemoteVaultScreen extends StorageVaultScreen {
 
         renderTrack(graphics);
         renderGauge(graphics);
+        if (remote.mode() == RemoteVaultMenu.Mode.CHEST) {
+            graphics.fill(x0 + RemoteVaultMenu.KEY_X - 4, y0 + SIGNAL_DIVIDER_Y, x1 - 8, y0 + SIGNAL_DIVIDER_Y + 1, 0x4050EBD2);
+            renderToggle(graphics, mouseX, mouseY);
+        }
+    }
+
+    private boolean signalSending() {
+        return remote.signalOn() && !remote.signalKey().isEmpty();
+    }
+
+    private void signalFrame(GuiGraphics graphics, int x, int y) {
+        boolean sending = signalSending();
+        if (sending) {
+            graphics.fill(x - 3, y - 3, x + 19, y + 19, 0x46FF4646);
+        }
+        brackets(graphics, x - 2, y - 2, x + 18, y + 18, 5, sending ? SIGNAL : remote.signalKey().isEmpty() ? 0x6050EBD2 : CYAN);
+        if (remote.signalKey().isEmpty()) {
+            graphics.fill(x + 7, y + 8, x + 9, y + 10, 0x6050EBD2);
+        }
+    }
+
+    private void renderToggle(GuiGraphics graphics, int mouseX, int mouseY) {
+        int x = leftPos + TOGGLE_X;
+        int y = topPos + TOGGLE_Y;
+        boolean enabled = !remote.signalKey().isEmpty();
+        boolean on = signalSending();
+        int accent = on ? SIGNAL : enabled ? CYAN : 0x6050EBD2;
+        if (overToggle(mouseX, mouseY) && enabled) {
+            accent = on ? 0xFFFF8A80 : EMERALD;
+        }
+        graphics.fill(x, y, x + TOGGLE_WIDTH, y + TOGGLE_HEIGHT, on ? 0x50FF4646 : 0x40000000);
+        graphics.fill(x, y, x + TOGGLE_WIDTH, y + 1, accent);
+        graphics.fill(x, y + TOGGLE_HEIGHT - 1, x + TOGGLE_WIDTH, y + TOGGLE_HEIGHT, accent);
+        graphics.fill(x, y, x + 1, y + TOGGLE_HEIGHT, accent);
+        graphics.fill(x + TOGGLE_WIDTH - 1, y, x + TOGGLE_WIDTH, y + TOGGLE_HEIGHT, accent);
+        int knobX = on ? x + TOGGLE_WIDTH - 12 : x + 3;
+        graphics.fill(knobX, y + 3, knobX + 8, y + 11, on ? SIGNAL : enabled ? 0xFF466068 : 0xFF2F4044);
+        if (on) {
+            graphics.fill(knobX + 2, y + 5, knobX + 4, y + 7, 0xFFFFC0B8);
+        }
     }
 
     private static void brackets(GuiGraphics graphics, int x0, int y0, int x1, int y1, int length, int color) {
@@ -171,11 +233,12 @@ public class RemoteVaultScreen extends StorageVaultScreen {
             for (int i = 0; i < remote.cardCount(); i++) {
                 renderCardText(graphics, i);
             }
+            renderSignalText(graphics);
             Component status = Component.translatable(remote.online() ? "gui.logicraft.remote_vault.stable" : "gui.logicraft.remote_vault.no_signal");
-            graphics.drawString(font, status, RemoteVaultMenu.KEY_X, 164, remote.online() ? EMERALD : RED, false);
+            graphics.drawString(font, status, RemoteVaultMenu.KEY_X, 210, remote.online() ? EMERALD : RED, false);
             if (!remote.online()) {
                 graphics.drawWordWrap(font, Component.translatable("gui.logicraft.remote_vault.offline_hint"),
-                        RemoteVaultMenu.KEY_X, 176, imageWidth - RemoteVaultMenu.KEY_X - 6, DIM);
+                        RemoteVaultMenu.KEY_X, 221, imageWidth - RemoteVaultMenu.KEY_X - 6, DIM);
             }
         } else {
             graphics.drawWordWrap(font, Component.translatable("gui.logicraft.remote_vault.stamp_hint"),
@@ -187,6 +250,22 @@ public class RemoteVaultScreen extends StorageVaultScreen {
             graphics.drawCenteredString(font, none, 8 + 81, 62, RED);
             graphics.drawWordWrap(font, Component.translatable("gui.logicraft.remote_vault.offline_detail"), 20, 78, 150, DIM);
         }
+    }
+
+    private void renderSignalText(GuiGraphics graphics) {
+        boolean sending = signalSending();
+        graphics.drawString(font, Component.translatable("gui.logicraft.remote_vault.signal"), RemoteVaultMenu.KEY_X, 154, sending ? SIGNAL : CYAN, false);
+        ItemStack key = remote.signalKey();
+        UUID channel = SignalLink.get(key);
+        if (key.isEmpty() || channel == null) {
+            graphics.drawString(font, Component.translatable("gui.logicraft.remote_vault.signal_key_empty"), TEXT_X, RemoteVaultMenu.SIGNAL_Y + 4, 0xFF4F7F7A, false);
+        } else {
+            graphics.drawString(font, Component.translatable("gui.logicraft.remote_vault.signal_key"), TEXT_X, RemoteVaultMenu.SIGNAL_Y, 0xFFFFFFFF, false);
+            graphics.drawString(font, font.plainSubstrByWidth(Component.translatable("item.logicraft.signal_key.channel", SignalLink.shortId(channel)).getString(), TEXT_WIDTH),
+                    TEXT_X, RemoteVaultMenu.SIGNAL_Y + 10, DIM, false);
+        }
+        Component label = Component.translatable(sending ? "gui.logicraft.remote_vault.signal_on" : "gui.logicraft.remote_vault.signal_off");
+        graphics.drawString(font, label, TOGGLE_X + (sending ? 8 : 15), TOGGLE_Y + 3, sending ? 0xFFFFDCD7 : key.isEmpty() ? 0xFF4F7F7A : DIM, false);
     }
 
     private void renderCardText(GuiGraphics graphics, int index) {

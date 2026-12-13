@@ -59,7 +59,8 @@ public final class LogiCraftClientSetup {
     @SubscribeEvent
     public static void onRegisterItemColors(RegisterColorHandlersEvent.Item event) {
         // Only the key's light (layer 1) takes the dye colour.
-        event.register((stack, tintIndex) -> tintIndex == 1 ? 0xFF000000 | SignalKeyItem.colorOf(stack) : -1, ModItems.SIGNAL_KEY.get());
+        event.register((stack, tintIndex) -> tintIndex == 1 ? 0xFF000000 | SignalKeyItem.colorOf(stack) : -1,
+                ModItems.SIGNAL_KEY.get(), ModItems.PAIRED_SIGNAL_KEY.get());
     }
 
     @SubscribeEvent
