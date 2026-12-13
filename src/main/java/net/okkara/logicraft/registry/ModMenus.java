@@ -18,6 +18,8 @@ import net.okkara.logicraft.menu.ModularPipeMenu;
 import net.okkara.logicraft.menu.ModuleConfigMenu;
 import net.okkara.logicraft.menu.ModuleFabricatorMenu;
 import net.okkara.logicraft.menu.RedstoneLinkMenu;
+import net.okkara.logicraft.menu.LogicCardMenu;
+import net.okkara.logicraft.menu.MaskCardMenu;
 import net.okkara.logicraft.menu.RedstoneModuleMenu;
 import net.okkara.logicraft.menu.MobileChestMenu;
 import net.okkara.logicraft.menu.MobileCraftingGridMenu;
@@ -81,6 +83,12 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<RedstoneModuleMenu>> REDSTONE_MODULE = MENU_TYPES.register("redstone_module",
             () -> IMenuTypeExtension.create(RedstoneModuleMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<LogicCardMenu>> LOGIC_CARD = MENU_TYPES.register("logic_card",
+            () -> IMenuTypeExtension.create(LogicCardMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<MaskCardMenu>> MASK_CARD = MENU_TYPES.register("mask_card",
+            () -> IMenuTypeExtension.create(MaskCardMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<PipeFabricatorMenu>> PIPE_FABRICATOR = MENU_TYPES.register("pipe_fabricator",
             () -> IMenuTypeExtension.create(PipeFabricatorMenu::new));

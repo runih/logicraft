@@ -29,6 +29,8 @@ import net.okkara.logicraft.client.screen.PipeInfoScreen;
 import net.okkara.logicraft.client.screen.PowerControllerScreen;
 import net.okkara.logicraft.client.screen.PowerConverterScreen;
 import net.okkara.logicraft.client.screen.RedstoneLinkScreen;
+import net.okkara.logicraft.client.screen.LogicCardScreen;
+import net.okkara.logicraft.client.screen.MaskCardScreen;
 import net.okkara.logicraft.client.screen.RedstoneModuleScreen;
 import net.okkara.logicraft.client.screen.BasicPipeScreen;
 import net.okkara.logicraft.client.screen.ExtractorPipeScreen;
@@ -73,6 +75,8 @@ public final class LogiCraftClientSetup {
         event.register(ModMenus.POWER_CONVERTER.get(), PowerConverterScreen::new);
         event.register(ModMenus.REDSTONE_LINK.get(), RedstoneLinkScreen::new);
         event.register(ModMenus.REDSTONE_MODULE.get(), RedstoneModuleScreen::new);
+        event.register(ModMenus.LOGIC_CARD.get(), LogicCardScreen::new);
+        event.register(ModMenus.MASK_CARD.get(), MaskCardScreen::new);
         event.register(ModMenus.PIPE_FABRICATOR.get(), PipeFabricatorScreen::new);
         event.register(ModMenus.MODULE_FABRICATOR.get(), ModuleFabricatorScreen::new);
         event.register(ModMenus.AUTOCRAFTER.get(), AutocrafterScreen::new);

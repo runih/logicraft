@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.world.item.Item;
 import net.okkara.logicraft.block.pipe.PipeTier;
+import net.okkara.logicraft.item.MaskCardItem;
+import net.okkara.logicraft.item.RedstoneUpgradeItem;
 import net.okkara.logicraft.item.TieredPipeItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -100,6 +102,15 @@ public final class ModItems {
 
     public static final DeferredHolder<Item, Item> POWER_MODULE = ITEMS.register("power_module",
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.POWER));
+
+    public static final DeferredHolder<Item, Item> REDSTONE_UPGRADE = ITEMS.register("redstone_upgrade",
+            () -> new RedstoneUpgradeItem(new Item.Properties().stacksTo(16)));
+
+    public static final DeferredHolder<Item, Item> REDSTONE_LOGIC_CARD = ITEMS.register("redstone_logic_card",
+            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.LOGIC));
+
+    public static final DeferredHolder<Item, Item> MASK_CARD = ITEMS.register("mask_card",
+            () -> new MaskCardItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredHolder<Item, Item> REDSTONE_MODULE = ITEMS.register("redstone_module",
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.REDSTONE));

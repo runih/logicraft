@@ -126,6 +126,11 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
                     module.getHoverName()), source::write);
             return;
         }
+        if (((PipeModuleItem) module.getItem()).type() == ModuleType.LOGIC) {
+            player.openMenu(new SimpleMenuProvider((containerId, inventory, ignored) -> new LogicCardMenu(containerId, inventory, source),
+                    module.getHoverName()), source::write);
+            return;
+        }
         player.openMenu(new SimpleMenuProvider((containerId, inventory, ignored) -> new ModuleConfigMenu(containerId, inventory, source),
                 module.getHoverName()), source::write);
     }

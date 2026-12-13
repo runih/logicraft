@@ -9,6 +9,8 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logicraft.blockentity.crafting.AutocrafterBlockEntity;
+import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.menu.AutocrafterMenu;
 import net.okkara.logicraft.network.ResetAutocrafterPacket;
 import net.okkara.logicraft.network.ToggleAutocrafterCollectPacket;
@@ -36,7 +38,17 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
     private static final int COLLECT_BUTTON_Y = RESET_BUTTON_Y + BUTTON_HEIGHT + BUTTON_GAP;
     private static final int STATUS_Y = 80;
 
+    private static final String[] STATE_KEYS = {"crafting", "missing", "output_full", "ready"};
+    private static final int[] STATE_COLORS = {0xFF55FF55, 0xFFFF5555, 0xFFFFAA00, 0xFF55AAFF};
+    private static final int SIDE_PANEL_WIDTH = 132;
+    private static final int SIDE_PANEL_GAP = 3;
+    private static final int ROW_TOP = 20;
+    private static final int ROW_HEIGHT = 22;
+    private static final int STEP_BUTTON = 12;
+
     private Button lockButton;
+    private final Button[] minusButtons = new Button[AutocrafterBlockEntity.STATE_COUNT];
+    private final Button[] plusButtons = new Button[AutocrafterBlockEntity.STATE_COUNT];
     private Button collectButton;
 
     public AutocrafterScreen(AutocrafterMenu menu, Inventory playerInventory, Component title) {
@@ -63,6 +75,22 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
                 .bounds(leftPos + 8, topPos + COLLECT_BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT)
                 .tooltip(Tooltip.create(Component.translatable("gui.logicraft.autocrafter.output_mode.tooltip")))
                 .build());
+
+        int panelLeft = leftPos + imageWidth + SIDE_PANEL_GAP;
+        for (int state = 0; state < AutocrafterBlockEntity.STATE_COUNT; state++) {
+            int id = state * AutocrafterMenu.BUTTON_LEVEL_STEP;
+            int rowY = topPos + ROW_TOP + state * ROW_HEIGHT;
+            minusButtons[state] = addRenderableWidget(Button.builder(Component.literal("-"), btn -> clickLevel(id))
+                    .bounds(panelLeft + SIDE_PANEL_WIDTH - 46, rowY + 6, STEP_BUTTON, STEP_BUTTON).build());
+            plusButtons[state] = addRenderableWidget(Button.builder(Component.literal("+"), btn -> clickLevel(id + 1))
+                    .bounds(panelLeft + SIDE_PANEL_WIDTH - 18, rowY + 6, STEP_BUTTON, STEP_BUTTON).build());
+        }
+    }
+
+    private void clickLevel(int id) {
+        if (minecraft != null && minecraft.gameMode != null) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
+        }
     }
 
     private Component lockButtonLabel() {
@@ -96,6 +124,9 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
         graphics.fill(leftPos + imageWidth - 1, topPos, leftPos + imageWidth, topPos + imageHeight, PANEL_BORDER);
 
         for (Slot slot : menu.slots) {
+            if (!slot.isActive()) {
+                continue;
+            }
             graphics.fill(leftPos + slot.x - 1, topPos + slot.y - 1, leftPos + slot.x + 17, topPos + slot.y + 17, 0xFF8B8B8B);
             graphics.fill(leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, 0xFF373737);
         }
@@ -105,9 +136,70 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         lockButton.setMessage(lockButtonLabel());
         collectButton.setMessage(collectButtonLabel());
+        boolean upgraded = menu.autocrafter().hasRedstoneUpgrade();
+        for (int state = 0; state < AutocrafterBlockEntity.STATE_COUNT; state++) {
+            minusButtons[state].visible = upgraded;
+            plusButtons[state].visible = upgraded;
+            minusButtons[state].active = menu.autocrafter().signalLevel(state) > 0;
+            plusButtons[state].active = menu.autocrafter().signalLevel(state) < AutocrafterBlockEntity.MAX_LEVEL;
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
         renderGhosts(graphics, mouseX, mouseY);
         renderStatus(graphics);
+        if (upgraded) {
+            renderRedstonePanel(graphics, mouseX, mouseY);
+        }
+        renderSlotHints(graphics, mouseX, mouseY);
+    }
+
+    private void renderSlotHints(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (hoveredSlot == null || hoveredSlot.hasItem()) {
+            return;
+        }
+        if (hoveredSlot.index == AutocrafterMenu.UPGRADE_SLOT_INDEX) {
+            graphics.renderTooltip(font, Component.translatable("gui.logicraft.autocrafter.redstone.upgrade_slot"), mouseX, mouseY);
+        } else if (hoveredSlot.index == AutocrafterMenu.KEY_SLOT_INDEX && hoveredSlot.isActive()) {
+            graphics.renderTooltip(font, Component.translatable("gui.logicraft.autocrafter.redstone.key_slot"), mouseX, mouseY);
+        }
+    }
+
+    /** One row per state: a lamp that shows whether it is true right now, its name, and the level it adds. */
+    private void renderRedstonePanel(GuiGraphics graphics, int mouseX, int mouseY) {
+        AutocrafterBlockEntity crafter = menu.autocrafter();
+        int left = leftPos + imageWidth + SIDE_PANEL_GAP;
+        int top = topPos;
+        int height = ROW_TOP + AutocrafterBlockEntity.STATE_COUNT * ROW_HEIGHT + 26;
+        graphics.fill(left, top, left + SIDE_PANEL_WIDTH, top + height, PANEL_BG);
+        graphics.fill(left, top, left + SIDE_PANEL_WIDTH, top + 1, PANEL_BORDER);
+        graphics.fill(left, top + height - 1, left + SIDE_PANEL_WIDTH, top + height, PANEL_BORDER);
+        graphics.fill(left, top, left + 1, top + height, PANEL_BORDER);
+        graphics.fill(left + SIDE_PANEL_WIDTH - 1, top, left + SIDE_PANEL_WIDTH, top + height, PANEL_BORDER);
+        graphics.drawString(font, Component.translatable("gui.logicraft.autocrafter.redstone.title"), left + 6, top + 6, 0xFFFF5555, false);
+
+        Component tooltip = null;
+        for (int state = 0; state < AutocrafterBlockEntity.STATE_COUNT; state++) {
+            int rowY = top + ROW_TOP + state * ROW_HEIGHT;
+            boolean on = crafter.isStateActive(state);
+            int lampX = left + 6;
+            graphics.fill(lampX, rowY + 8, lampX + 7, rowY + 15, 0xFF000000);
+            graphics.fill(lampX + 1, rowY + 9, lampX + 6, rowY + 14, on ? STATE_COLORS[state] : 0xFF3A2020);
+            Component name = Component.translatable("gui.logicraft.autocrafter.redstone.state." + STATE_KEYS[state]);
+            graphics.drawString(font, name, left + 17, rowY + 2, on ? 0xFFFFFF : 0xA0A0A0, false);
+            String level = Integer.toString(crafter.signalLevel(state));
+            graphics.drawString(font, level, left + SIDE_PANEL_WIDTH - 26 - font.width(level) / 2, rowY + 9, 0xFFFF7777, false);
+            if (mouseX >= left && mouseX < left + SIDE_PANEL_WIDTH - 48 && mouseY >= rowY && mouseY < rowY + ROW_HEIGHT) {
+                tooltip = Component.translatable("gui.logicraft.autocrafter.redstone.state." + STATE_KEYS[state] + ".tooltip");
+            }
+        }
+        int footer = top + ROW_TOP + AutocrafterBlockEntity.STATE_COUNT * ROW_HEIGHT + 2;
+        graphics.drawString(font, Component.translatable("gui.logicraft.autocrafter.redstone.output", crafter.redstoneOutput()), left + 6, footer, 0xFFFFFF, false);
+        ItemStack key = crafter.keySlot().getStackInSlot(0);
+        if (!key.isEmpty() && SignalLink.get(key) != null) {
+            graphics.drawString(font, Component.translatable("gui.logicraft.autocrafter.redstone.channel", SignalLink.shortId(SignalLink.get(key))), left + 6, footer + 11, 0xA0A0A0, false);
+        }
+        if (tooltip != null) {
+            graphics.renderTooltip(font, tooltip, mouseX, mouseY);
+        }
     }
 
     private void renderStatus(GuiGraphics graphics) {

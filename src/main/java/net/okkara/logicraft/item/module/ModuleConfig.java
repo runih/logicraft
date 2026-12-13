@@ -56,7 +56,7 @@ public final class ModuleConfig {
     /** Whether a module of this type has a configuration screen. */
     public static boolean isConfigurable(ModuleType type) {
         return switch (type) {
-            case REQUEST, EXTRACTOR, BASIC, REQUEST_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE -> true;
+            case REQUEST, EXTRACTOR, BASIC, REQUEST_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE, LOGIC -> true;
             case SUPPLY -> false;
         };
     }

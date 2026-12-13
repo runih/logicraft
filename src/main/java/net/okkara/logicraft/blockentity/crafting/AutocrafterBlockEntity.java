@@ -38,6 +38,10 @@ import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.PipeTransferLogic;
+import net.okkara.logicraft.blockentity.redstone.SignalBroadcaster;
+import net.okkara.logicraft.item.RedstoneUpgradeItem;
+import net.okkara.logicraft.item.SignalKeyItem;
+import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
 import net.okkara.logicraft.logistics.LogisticsNetworkManager;
 import net.okkara.logicraft.menu.AutocrafterMenu;
@@ -177,6 +181,192 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     public AutocrafterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.AUTOCRAFTER.get(), pos, state);
+    }
+
+    // ---- Redstone Upgrade: reports what the crafter is doing as a redstone level ----
+
+    public static final int STATE_CRAFTING = 0;
+    public static final int STATE_MISSING = 1;
+    public static final int STATE_OUTPUT_FULL = 2;
+    public static final int STATE_READY = 3;
+    public static final int STATE_COUNT = 4;
+    public static final int MAX_LEVEL = 15;
+    private static final int STATE_CHECK_INTERVAL_TICKS = 4;
+
+    /** The level each state contributes while it is true; the defaults are 1, 2, 4 and 8 so one signal can be read back bit by bit. */
+    private final int[] signalLevels = {1, 2, 4, 8};
+    /** Bit per state that was true at the last check. */
+    private int activeStates;
+    private int outputSignal;
+    private int stateCheckCooldown;
+    private boolean broadcasting;
+    /** The channel a blank Signal Key in the key slot is stamped with. */
+    private UUID signalId = UUID.randomUUID();
+
+    private final ItemStackHandler upgradeSlot = new ItemStackHandler(1) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return stack.getItem() instanceof RedstoneUpgradeItem;
+        }
+
+        @Override
+        protected int getStackLimit(int slot, ItemStack stack) {
+            return 1;
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            syncToClients();
+        }
+    };
+
+    private final ItemStackHandler keySlot = new ItemStackHandler(1) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            if (!(stack.getItem() instanceof SignalKeyItem)) {
+                return false;
+            }
+            UUID channel = SignalLink.get(stack);
+            return channel == null || channel.equals(signalId);
+        }
+
+        @Override
+        protected int getStackLimit(int slot, ItemStack stack) {
+            return 1;
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            stampKey();
+            syncToClients();
+        }
+    };
+
+    private final SignalBroadcaster broadcaster = new SignalBroadcaster(this, () -> signalId, this::stampKey);
+
+    public ItemStackHandler upgradeSlot() {
+        return upgradeSlot;
+    }
+
+    public ItemStackHandler keySlot() {
+        return keySlot;
+    }
+
+    public boolean hasRedstoneUpgrade() {
+        return upgradeSlot.getStackInSlot(0).getItem() instanceof RedstoneUpgradeItem;
+    }
+
+    public int signalLevel(int state) {
+        return signalLevels[state];
+    }
+
+    public boolean isStateActive(int state) {
+        return (activeStates & (1 << state)) != 0;
+    }
+
+    /** The level this crafter powers its neighbours with — 0 without the upgrade. */
+    public int redstoneOutput() {
+        return hasRedstoneUpgrade() ? outputSignal : 0;
+    }
+
+    public UUID signalId() {
+        return signalId;
+    }
+
+    /** Raises or lowers the level {@code state} contributes, within 0-15. */
+    public boolean adjustSignalLevel(int state, int delta) {
+        if (state < 0 || state >= STATE_COUNT) {
+            return false;
+        }
+        signalLevels[state] = Math.max(0, Math.min(MAX_LEVEL, signalLevels[state] + delta));
+        syncToClients();
+        return true;
+    }
+
+    /** The bitwise OR of the levels of every active state, so with levels like 1/2/4/8 the single signal tells which states are true. */
+    public static int combineLevels(int activeMask, int[] levels) {
+        int combined = 0;
+        for (int state = 0; state < levels.length; state++) {
+            if ((activeMask & (1 << state)) != 0) {
+                combined |= levels[state];
+            }
+        }
+        return combined & MAX_LEVEL;
+    }
+
+    private void stampKey() {
+        ItemStack stack = keySlot.getStackInSlot(0);
+        if (!stack.isEmpty()) {
+            SignalLink.stamp(stack, signalId);
+        }
+    }
+
+    private boolean isCrafting() {
+        return pendingAutoCraftDueTick >= 0 || (pendingCollector != null && !awaitingItems);
+    }
+
+    private int computeActiveStates() {
+        boolean crafting = isCrafting();
+        boolean missing = locked && !missingIngredients().isEmpty();
+        boolean full = !outputBuffer.getStackInSlot(0).isEmpty();
+        boolean ready = locked && !crafting && !missing && !full && !matchCurrentGrid().isEmpty();
+        return (crafting ? 1 << STATE_CRAFTING : 0) | (missing ? 1 << STATE_MISSING : 0)
+                | (full ? 1 << STATE_OUTPUT_FULL : 0) | (ready ? 1 << STATE_READY : 0);
+    }
+
+    /** Server tick: refreshes the state bits, powers the neighbours and sends the level down the key's channel. */
+    public void tickRedstone() {
+        if (!(level instanceof ServerLevel)) {
+            return;
+        }
+        if (!hasRedstoneUpgrade()) {
+            if (broadcasting || outputSignal != 0 || activeStates != 0) {
+                stopRedstone();
+            }
+            return;
+        }
+        if (--stateCheckCooldown <= 0) {
+            stateCheckCooldown = STATE_CHECK_INTERVAL_TICKS;
+            int states = computeActiveStates();
+            if (states != activeStates) {
+                activeStates = states;
+                syncToClients();
+            }
+        }
+        int signal = combineLevels(activeStates, signalLevels);
+        if (signal != outputSignal) {
+            outputSignal = signal;
+            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+            syncToClients();
+        }
+        if (keySlot.getStackInSlot(0).isEmpty()) {
+            if (broadcasting) {
+                broadcaster.release();
+                broadcasting = false;
+            }
+            return;
+        }
+        broadcasting = true;
+        broadcaster.setColor(SignalKeyItem.colorOf(keySlot.getStackInSlot(0)));
+        broadcaster.update(signal);
+    }
+
+    /** Goes quiet: the upgrade was removed or the block is being broken. */
+    public void stopRedstone() {
+        broadcaster.release();
+        broadcasting = false;
+        activeStates = 0;
+        if (outputSignal != 0 && level != null) {
+            outputSignal = 0;
+            level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+        }
+        outputSignal = 0;
+        syncToClients();
+    }
+
+    /** Everything the Redstone Upgrade holds, for dropping when the block is broken. */
+    public List<ItemStack> upgradeContents() {
+        return List.of(upgradeSlot.getStackInSlot(0), keySlot.getStackInSlot(0));
     }
 
     public NonNullList<ItemStack> grid() {
@@ -905,6 +1095,12 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         tag.putLong("LastCraftGameTime", lastCraftGameTime);
         tag.putBoolean("Locked", locked);
         tag.putInt("OutputMode", outputMode.ordinal());
+        tag.put("UpgradeSlot", upgradeSlot.serializeNBT(registries));
+        tag.put("KeySlot", keySlot.serializeNBT(registries));
+        tag.putIntArray("SignalLevels", signalLevels);
+        tag.putInt("ActiveStates", activeStates);
+        tag.putInt("OutputSignal", outputSignal);
+        tag.putUUID("SignalId", signalId);
     }
 
     @Override
@@ -933,6 +1129,23 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
             outputMode = AutocrafterOutputMode.byOrdinal(tag.getInt("OutputMode"));
         } else {
             outputMode = tag.getBoolean("CollectOnRightClick") ? AutocrafterOutputMode.COLLECT : AutocrafterOutputMode.NETWORK;
+        }
+        upgradeSlot.setStackInSlot(0, ItemStack.EMPTY);
+        keySlot.setStackInSlot(0, ItemStack.EMPTY);
+        if (tag.contains("UpgradeSlot")) {
+            upgradeSlot.deserializeNBT(registries, tag.getCompound("UpgradeSlot"));
+        }
+        if (tag.contains("KeySlot")) {
+            keySlot.deserializeNBT(registries, tag.getCompound("KeySlot"));
+        }
+        int[] savedLevels = tag.getIntArray("SignalLevels");
+        for (int i = 0; i < STATE_COUNT && i < savedLevels.length; i++) {
+            signalLevels[i] = Math.max(0, Math.min(MAX_LEVEL, savedLevels[i]));
+        }
+        activeStates = tag.getInt("ActiveStates");
+        outputSignal = tag.getInt("OutputSignal");
+        if (tag.hasUUID("SignalId")) {
+            signalId = tag.getUUID("SignalId");
         }
     }
 

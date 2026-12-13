@@ -26,6 +26,7 @@ import net.okkara.logicraft.item.module.ModuleConfig;
 import net.okkara.logicraft.item.module.ModuleType;
 import net.okkara.logicraft.item.module.PipeModuleItem;
 import net.okkara.logicraft.item.module.PowerLink;
+import net.okkara.logicraft.item.module.LogicCardConfig;
 import net.okkara.logicraft.item.module.RedstoneModuleConfig;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
 import net.okkara.logicraft.logistics.LogisticsNetworkManager;
@@ -68,6 +69,8 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     private static final int SIGNAL_TIMEOUT_TICKS = 25;
     /** Per module slot: the Redstone module's settings and live state; rebuilt when the module or its settings change. */
     private final RedstoneRuntime[] redstone;
+    /** Per module slot: the Redstone Logic Card's settings and live state. */
+    private final LogicRuntime[] logic;
     private boolean redstoneDirty = true;
     private final FurnaceNetworkCraftable.Orders furnaceOrders = new FurnaceNetworkCraftable.Orders();
 
@@ -75,6 +78,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         super(ModBlockEntities.MODULAR_PIPE.get(), pos, state);
         int slots = ((ModularPipeBlock) state.getBlock()).moduleSlotCount();
         this.redstone = new RedstoneRuntime[slots];
+        this.logic = new LogicRuntime[slots];
         this.moduleSlots = new ItemStackHandler(slots) {
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
@@ -215,6 +219,12 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             if (redstone[i] != null) {
                 redstone[i].broadcaster.release();
                 redstone[i] = null;
+            }
+        }
+        for (int i = 0; i < logic.length; i++) {
+            if (logic[i] != null) {
+                logic[i].releaseAll();
+                logic[i] = null;
             }
         }
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
@@ -568,7 +578,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         }
                     }
                 }
-                case SUPPLY, BASIC, POWER, REDSTONE -> {
+                case SUPPLY, BASIC, POWER, REDSTONE, LOGIC -> {
                     // Passive: handled by the endpoint-role flags, the paired Power Converter (Power), or every tick in tickRedstoneModules.
                 }
             }
@@ -637,11 +647,122 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
     }
 
+    /** The live state of one Redstone Logic Card: its settings, the levels last heard on its row keys, which rows and outputs are on, and one sender per output key. */
+    private final class LogicRuntime {
+        final LogicCardConfig.Snapshot config;
+        final int[] levels = new int[LogicCardConfig.ROWS];
+        final long[] lastReceived = new long[LogicCardConfig.ROWS];
+        final SignalBroadcaster[] broadcasters = new SignalBroadcaster[LogicCardConfig.OUTPUTS];
+        boolean[] rowsOn = new boolean[LogicCardConfig.ROWS];
+        boolean combinedOn;
+
+        LogicRuntime(LogicCardConfig.Snapshot config) {
+            this.config = config;
+            Arrays.fill(lastReceived, Long.MIN_VALUE / 2);
+        }
+
+        int levelOf(int row, long now) {
+            return now - lastReceived[row] > SIGNAL_TIMEOUT_TICKS ? 0 : levels[row];
+        }
+
+        void releaseAll() {
+            for (int j = 0; j < broadcasters.length; j++) {
+                if (broadcasters[j] != null) {
+                    broadcasters[j].release();
+                    broadcasters[j] = null;
+                }
+            }
+        }
+    }
+
+    /** Whether row {@code row} of the Logic Card in {@code slot} is on, for the GUI. */
+    public boolean logicRowOn(int slot, int row) {
+        return slot >= 0 && slot < logic.length && logic[slot] != null && logic[slot].rowsOn[row];
+    }
+
+    /** Whether the Logic Card's combined output is on, for the GUI. */
+    public boolean logicCombinedOn(int slot) {
+        return slot >= 0 && slot < logic.length && logic[slot] != null && logic[slot].combinedOn;
+    }
+
+    /** The level last heard on one row key of the Logic Card in {@code slot} (0 when silent), for the GUI. */
+    public int logicInputLevel(int slot, int row) {
+        if (slot < 0 || slot >= logic.length || logic[slot] == null || level == null) {
+            return 0;
+        }
+        return logic[slot].levelOf(row, level.getGameTime());
+    }
+
+    private void rebuildLogicCards() {
+        for (int i = 0; i < logic.length; i++) {
+            ItemStack module = moduleSlots.getStackInSlot(i);
+            LogicRuntime old = logic[i];
+            if (moduleTypeAt(i) != ModuleType.LOGIC || level == null) {
+                if (old != null) {
+                    old.releaseAll();
+                    logic[i] = null;
+                }
+                continue;
+            }
+            LogicCardConfig.ensureChannels(module);
+            LogicRuntime fresh = new LogicRuntime(LogicCardConfig.read(module, level.registryAccess()));
+            for (int j = 0; j < LogicCardConfig.OUTPUTS; j++) {
+                UUID channel = fresh.config.outputs()[j];
+                SignalBroadcaster kept = old == null ? null : old.broadcasters[j];
+                UUID keptChannel = old == null ? null : old.config.outputs()[j];
+                if (channel != null && kept != null && channel.equals(keptChannel)) {
+                    fresh.broadcasters[j] = kept;
+                } else {
+                    if (kept != null) {
+                        kept.release();
+                    }
+                    if (channel != null) {
+                        fresh.broadcasters[j] = new SignalBroadcaster(this, () -> channel, () -> { }, true);
+                    }
+                }
+            }
+            if (old != null) {
+                System.arraycopy(old.levels, 0, fresh.levels, 0, fresh.levels.length);
+                System.arraycopy(old.lastReceived, 0, fresh.lastReceived, 0, fresh.lastReceived.length);
+            }
+            logic[i] = fresh;
+        }
+    }
+
+    private void tickLogicCards(long now) {
+        for (LogicRuntime runtime : logic) {
+            if (runtime == null) {
+                continue;
+            }
+            LogicCardConfig.Snapshot config = runtime.config;
+            boolean[] keyed = new boolean[LogicCardConfig.ROWS];
+            int[] levels = new int[LogicCardConfig.ROWS];
+            for (int i = 0; i < keyed.length; i++) {
+                keyed[i] = config.inputs()[i] != null;
+                levels[i] = runtime.levelOf(i, now);
+            }
+            runtime.rowsOn = LogicCardConfig.rowsOn(config.mode(), keyed, config.masks(), levels);
+            boolean split = config.mode() == LogicCardConfig.MODE_SPLIT;
+            runtime.combinedOn = !split && LogicCardConfig.combine(config.gate(), config.invertOutput(), keyed, runtime.rowsOn);
+            for (int j = 0; j < LogicCardConfig.OUTPUTS; j++) {
+                SignalBroadcaster broadcaster = runtime.broadcasters[j];
+                if (broadcaster == null) {
+                    continue;
+                }
+                boolean on = j == LogicCardConfig.ROWS ? runtime.combinedOn : split && runtime.rowsOn[j];
+                broadcaster.setColor(config.colors()[j]);
+                broadcaster.update(on ? config.outputLevel() : 0);
+            }
+        }
+    }
+
     private void tickRedstoneModules(long now) {
         if (redstoneDirty) {
             rebuildRedstoneModules();
+            rebuildLogicCards();
             setChanged();
         }
+        tickLogicCards(now);
         for (RedstoneRuntime runtime : redstone) {
             if (runtime == null) {
                 continue;
@@ -666,12 +787,28 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 return true;
             }
         }
+        for (LogicRuntime runtime : logic) {
+            if (runtime != null && Arrays.asList(runtime.config.inputs()).contains(channel)) {
+                return true;
+            }
+        }
         return false;
     }
 
     @Override
     public void receive(UUID channel, int signal, long now) {
         for (RedstoneRuntime runtime : redstone) {
+            if (runtime == null) {
+                continue;
+            }
+            for (int i = 0; i < runtime.config.inputs().length; i++) {
+                if (channel.equals(runtime.config.inputs()[i])) {
+                    runtime.levels[i] = signal;
+                    runtime.lastReceived[i] = now;
+                }
+            }
+        }
+        for (LogicRuntime runtime : logic) {
             if (runtime == null) {
                 continue;
             }

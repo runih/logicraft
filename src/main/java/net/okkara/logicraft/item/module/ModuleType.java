@@ -38,5 +38,10 @@ public enum ModuleType {
      * Combines up to four redstone channels (Signal Keys) with an AND / OR / XOR gate and sends the result on a channel
      * of its own — see {@link RedstoneModuleConfig}. Runs on the Modular Pipe itself, with no attached block needed.
      */
-    REDSTONE
+    REDSTONE,
+    /**
+     * Checks redstone levels against {@link net.okkara.logicraft.item.MaskCardItem}s: combines rows with a gate, or splits one
+     * channel into several by level — see {@link LogicCardConfig}.
+     */
+    LOGIC
 }

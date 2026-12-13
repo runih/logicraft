@@ -1,0 +1,22 @@
+{
+  "type": "logicraft:module_fabricating",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:redstone"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:comparator"
+      },
+      "count": 2
+    }
+  ],
+  "result": {
+    "id": "logicraft:redstone_logic_card",
+    "count": 1
+  },
+  "rf_cost": 80
+}
