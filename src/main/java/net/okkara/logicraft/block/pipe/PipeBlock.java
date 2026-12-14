@@ -134,6 +134,21 @@ public abstract class PipeBlock extends Block implements EntityBlock {
     private static final VoxelShape ARM_EAST = Block.box(10, 6, 6, 16, 10, 10);
     private static final VoxelShape ARM_UP = Block.box(6, 10, 6, 10, 16, 10);
     private static final VoxelShape ARM_DOWN = Block.box(6, 0, 6, 10, 6, 10);
+    /** Core plus arms for every combination of connected sides, indexed by a six-bit side mask. */
+    private static final VoxelShape[] BASE_SHAPES = buildBaseShapes();
+
+    private static VoxelShape[] buildBaseShapes() {
+        VoxelShape[] arms = {ARM_NORTH, ARM_SOUTH, ARM_EAST, ARM_WEST, ARM_UP, ARM_DOWN};
+        VoxelShape[] shapes = new VoxelShape[64];
+        for (int mask = 0; mask < shapes.length; mask++) {
+            VoxelShape shape = CORE_SHAPE;
+            for (int i = 0; i < arms.length; i++) {
+                if ((mask & (1 << i)) != 0) shape = Shapes.or(shape, arms[i]);
+            }
+            shapes[mask] = shape.optimize();
+        }
+        return shapes;
+    }
 
     protected PipeBlock(BlockBehaviour.Properties properties) {
         super(properties);
@@ -408,13 +423,10 @@ public abstract class PipeBlock extends Block implements EntityBlock {
 
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        VoxelShape shape = CORE_SHAPE;
-        if (state.getValue(NORTH)) shape = Shapes.or(shape, ARM_NORTH);
-        if (state.getValue(SOUTH)) shape = Shapes.or(shape, ARM_SOUTH);
-        if (state.getValue(EAST)) shape = Shapes.or(shape, ARM_EAST);
-        if (state.getValue(WEST)) shape = Shapes.or(shape, ARM_WEST);
-        if (state.getValue(UP)) shape = Shapes.or(shape, ARM_UP);
-        if (state.getValue(DOWN)) shape = Shapes.or(shape, ARM_DOWN);
+        int mask = (state.getValue(NORTH) ? 1 : 0) | (state.getValue(SOUTH) ? 2 : 0)
+                | (state.getValue(EAST) ? 4 : 0) | (state.getValue(WEST) ? 8 : 0)
+                | (state.getValue(UP) ? 16 : 0) | (state.getValue(DOWN) ? 32 : 0);
+        VoxelShape shape = BASE_SHAPES[mask];
         if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
             for (Direction dir : Direction.values()) {
                 if (pipe.isPlugged(dir)) {
