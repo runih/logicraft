@@ -13,6 +13,7 @@ public final class LogiCraftConfig {
     public static final ModConfigSpec.IntValue TRANSFER_COST_RF;
     public static final ModConfigSpec.DoubleValue RF_PER_RPM;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> INSET_BLOCKS;
+    public static final ModConfigSpec.BooleanValue TRACE_AUTOCRAFTING;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -40,6 +41,15 @@ public final class LogiCraftConfig {
         RF_PER_RPM = builder
                 .comment("RF generated per RPM of rotational speed driving a Create Dynamo.")
                 .defineInRange("rfPerRpm", 2.0, 0.0, 1000.0);
+        builder.pop();
+
+        builder.push("debug");
+        TRACE_AUTOCRAFTING = builder
+                .comment(
+                        "Log every step of the auto-crafting process (build plans, ingredient orders, crafts,",
+                        "what each craft consumed and produced) to the game log, each line tagged [AutoCraft].",
+                        "Meant for testing; turn it off once everything behaves.")
+                .define("traceAutocrafting", true);
         builder.pop();
 
         SPEC = builder.build();

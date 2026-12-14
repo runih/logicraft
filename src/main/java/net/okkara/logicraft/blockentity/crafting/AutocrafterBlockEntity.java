@@ -42,6 +42,7 @@ import net.okkara.logicraft.blockentity.redstone.SignalBroadcaster;
 import net.okkara.logicraft.item.RedstoneUpgradeItem;
 import net.okkara.logicraft.item.SignalKeyItem;
 import net.okkara.logicraft.item.SignalLink;
+import net.okkara.logicraft.logistics.CraftTrace;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
 import net.okkara.logicraft.logistics.LogisticsNetworkManager;
 import net.okkara.logicraft.menu.AutocrafterMenu;
@@ -164,6 +165,10 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     /** Items made through the network since loading — what build orders count down against. */
     private long producedTotal;
+
+    /** Tracing only, never saved: crafts finished and ingredients consumed since this block loaded. */
+    private long craftsDone;
+    private final Map<Item, Long> consumedTotal = new LinkedHashMap<>();
 
     /** Length of the creation animation a manual collect waits out — keep in step with {@code AutocrafterRenderer}'s scan sweep. */
     private static final int COLLECT_ANIMATION_TICKS = 16;
@@ -833,9 +838,15 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
         ItemStack result = matchCurrentGrid();
         if (result.isEmpty()) {
+            CraftTrace.logOnChange(worldPosition, "nomatch:" + CraftTrace.describe(stagedIngredients()),
+                    "autocrafter {} asked to craft but the grid is incomplete or matches no recipe (grid holds {}, still missing {})",
+                    worldPosition, CraftTrace.describe(stagedIngredients()), CraftTrace.describe(missingIngredients()));
             return;
         }
         if (!outputBuffer.insertItem(0, result, true).isEmpty() && !hasNetworkRoomFor(serverLevel, result)) {
+            CraftTrace.logOnChange(worldPosition, "noroom:" + CraftTrace.describe(result),
+                    "autocrafter {} holds off crafting {}: output buffer is full ({}) and nothing in the network will take the result",
+                    worldPosition, CraftTrace.describe(result), CraftTrace.describe(outputBuffer.getStackInSlot(0)));
             return;
         }
         startAutoCraftAnimation(serverLevel);
@@ -845,6 +856,9 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private void startAutoCraftAnimation(ServerLevel serverLevel) {
         pendingAutoCraftDueTick = serverLevel.getGameTime() + COLLECT_ANIMATION_TICKS;
         lastCraftGameTime = serverLevel.getGameTime();
+        CraftTrace.resetState(worldPosition);
+        CraftTrace.log("autocrafter {} starts a craft ({} mode), finishes at tick {}; plannedOutput={}, grid {}",
+                worldPosition, outputMode, pendingAutoCraftDueTick, plannedOutput(serverLevel.getGameTime()), CraftTrace.describe(stagedIngredients()));
         syncToClients();
     }
 
@@ -859,18 +873,20 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         pendingAutoCraftDueTick = -1;
         ItemStack result = matchCurrentGrid();
         if (result.isEmpty()) {
+            CraftTrace.log("autocrafter {} abandoned its craft: the grid no longer matches a recipe (grid holds {})", worldPosition, CraftTrace.describe(stagedIngredients()));
             return;
         }
         if (outputMode == AutocrafterOutputMode.DROP) {
-            consumeGrid();
+            traceCraft("drop", consumeGrid(), result);
             dropBelow(serverLevel, result);
             syncToClients();
             return;
         }
         if (!outputBuffer.insertItem(0, result, true).isEmpty() && !hasNetworkRoomFor(serverLevel, result)) {
+            CraftTrace.log("autocrafter {} abandoned its craft of {}: output buffer full and no room in the network any more", worldPosition, CraftTrace.describe(result));
             return;
         }
-        consumeGrid();
+        traceCraft("network", consumeGrid(), result);
         producedTotal += result.getCount();
         ejectResult(serverLevel, result);
         syncToClients();
@@ -1041,6 +1057,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     }
 
     private void cancelCollect(ServerLevel serverLevel, @Nullable Component message) {
+        CraftTrace.log("autocrafter {}: manual collect cancelled ({})", worldPosition, message == null ? "grid unlocked" : message.getString());
         UUID collector = pendingCollector;
         pendingCollector = null;
         awaitingItems = false;
@@ -1063,7 +1080,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (result.isEmpty()) {
             return;
         }
-        consumeGrid();
+        traceCraft("manual collect", consumeGrid(), result);
         syncToClients();
         hand(serverLevel, serverLevel.getServer().getPlayerList().getPlayer(collector), result, 1.1);
     }
@@ -1134,16 +1151,38 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         return result;
     }
 
-    private void consumeGrid() {
+    /** Removes one of each consumed ingredient and returns what was taken, for tracing and the lifetime totals. */
+    private Map<Item, Integer> consumeGrid() {
+        Map<Item, Integer> consumed = new LinkedHashMap<>();
         for (int i = 0; i < GRID_SIZE; i++) {
             ItemStack stack = grid.get(i);
             if (!stack.isEmpty() && !isCatalyst(i)) {
+                consumed.merge(stack.getItem(), 1, Integer::sum);
+                consumedTotal.merge(stack.getItem(), 1L, Long::sum);
                 stack.shrink(1);
                 if (stack.isEmpty()) {
                     grid.set(i, ItemStack.EMPTY);
                 }
             }
         }
+        craftsDone++;
+        return consumed;
+    }
+
+    /** One line per finished craft: what went in, what came out, and the lifetime totals so over-consumption stands out. */
+    private void traceCraft(String via, Map<Item, Integer> consumed, ItemStack result) {
+        if (!CraftTrace.enabled()) {
+            return;
+        }
+        Map<Item, Integer> expected = recipeIngredients();
+        if (!expected.isEmpty() && !expected.equals(consumed)) {
+            CraftTrace.warn("autocrafter {}: consumed {} but its pattern calls for {}", worldPosition, CraftTrace.describe(consumed), CraftTrace.describe(expected));
+        }
+        Map<Item, Integer> totals = new LinkedHashMap<>();
+        consumedTotal.forEach((item, count) -> totals.put(item, (int) Math.min(Integer.MAX_VALUE, count)));
+        CraftTrace.log("autocrafter {} crafted {} ({}): consumed {}; left in grid {}; craft #{} since load, lifetime consumed {}",
+                worldPosition, CraftTrace.describe(result), via, CraftTrace.describe(consumed), CraftTrace.describe(stagedIngredients()),
+                craftsDone, CraftTrace.describe(totals));
     }
 
     /**
@@ -1158,17 +1197,22 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
      * needs — and never has — a hopper-below or world-drop fallback.
      */
     private void ejectResult(ServerLevel serverLevel, ItemStack result) {
+        int total = result.getCount();
         result = outputBuffer.insertItem(0, result, false);
         if (result.isEmpty()) {
+            CraftTrace.log("autocrafter {}: {}x result parked in the output buffer (now {})", worldPosition, total, CraftTrace.describe(outputBuffer.getStackInSlot(0)));
             return;
         }
         for (Direction face : linkedPipeSides()) {
             BlockPos neighborPos = worldPosition.relative(face);
             LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(neighborPos);
             if (network != null && PipeTransferLogic.tryDeliverCrafted(neighborPos, network, result).isEmpty()) {
+                CraftTrace.log("autocrafter {}: output buffer full, delivered {} through the pipe at {}", worldPosition, CraftTrace.describe(result), neighborPos);
                 return;
             }
         }
+        CraftTrace.warn("autocrafter {}: {} was crafted and its ingredients consumed, but it could be neither buffered nor delivered — the result is lost",
+                worldPosition, CraftTrace.describe(result));
     }
 
     /** Pushes the grid to every client tracking this block, not just a viewer with the screen open. */

@@ -10,6 +10,7 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.config.LogiCraftConfig;
+import net.okkara.logicraft.logistics.CraftTrace;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
 
 import javax.annotation.Nullable;
@@ -68,7 +69,7 @@ public final class PipeTransferLogic {
         if (deficit <= 0 || !perSlot && !partial && availableInNetwork(template, requesterPipePos, network) < deficit) {
             return false;
         }
-        return pullDeficit(template, deficit, requesterInventory, requesterPipePos, network);
+        return pullDeficit(template, deficit, requesterInventory, requesterPipePos, network) > 0;
     }
 
     /**
@@ -82,13 +83,22 @@ public final class PipeTransferLogic {
         if (template.isEmpty() || amount <= 0 || requesterInventory == null) {
             return false;
         }
+        return pullAmount(template, amount, requesterInventory, requesterPipePos, network) > 0;
+    }
+
+    /** Same as {@link #tryPullAmount}, but says how many items were actually committed to transit. */
+    private static int pullAmount(ItemStack template, int amount, IItemHandler requesterInventory,
+                                  BlockPos requesterPipePos, LogisticsNetwork network) {
+        if (template.isEmpty() || amount <= 0 || requesterInventory == null) {
+            return 0;
+        }
         return pullDeficit(template, amount, requesterInventory, requesterPipePos, network);
     }
 
-    private static boolean pullDeficit(ItemStack template, int deficit, IItemHandler requesterInventory,
-                                       BlockPos requesterPipePos, LogisticsNetwork network) {
+    private static int pullDeficit(ItemStack template, int deficit, IItemHandler requesterInventory,
+                                   BlockPos requesterPipePos, LogisticsNetwork network) {
         if (!network.hasPowerAt(requesterPipePos) || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
-            return false;
+            return 0;
         }
         // Takes the whole shortfall in one go, drawing on further slots and supply pipes when a
         // single stack doesn't cover it, so a multi-item need isn't trickled in a stack at a time.
@@ -102,7 +112,7 @@ public final class PipeTransferLogic {
                 }
             }
         }
-        return remaining < deficit;
+        return deficit - remaining;
     }
 
     /**
@@ -613,7 +623,9 @@ public final class PipeTransferLogic {
         }
         int externalDemand = totalOutstandingDemand(product, network, false);
         if (externalDemand > 0) {
-            CraftingPlanner.plan(network, product.getItem(), externalDemand).apply(pipePos, now);
+            CraftingPlanner.Plan plan = CraftingPlanner.plan(network, product.getItem(), externalDemand);
+            plan.apply(pipePos, now);
+            tracePlan(pipePos, product, externalDemand, plan);
         }
         if (externalDemand <= 0 && mayCancelOrders) {
             // Nobody outside wants it any more: drop every standing order this pipe placed, here
@@ -630,15 +642,26 @@ public final class PipeTransferLogic {
         int stock = countNetworkStock(product, network);
         int demand = totalOutstandingDemand(product, network, true);
         int toBuild = Math.max(demand - stock, craftable.plannedOutput(now));
+        CraftTrace.logOnChange(pipePos, product.getItem() + ":" + externalDemand + ":" + demand + ":" + stock + ":" + craftable.plannedOutput(now),
+                "crafter pipe {} ({}): outside demand {}, total demand {}, network stock {}, planned output {} -> {} to build",
+                pipePos, CraftTrace.describe(product), externalDemand, demand, stock, craftable.plannedOutput(now), Math.max(0, toBuild));
         PipeBlockEntity self = network.blockEntityAt(pipePos) instanceof PipeBlockEntity pipe ? pipe : null;
         if (toBuild <= 0) {
             if (self != null) {
                 self.clearIngredientOrders();
             }
             int idle = self == null ? 0 : self.noteCraftIdle(craftable.plannedOutput(now) <= 0);
-            if (craftable.plannedOutput(now) <= 0 && idle >= RETURN_AFTER_IDLE_PASSES) {
+            if (CraftTrace.enabled()) {
+                Map<Item, Integer> held = snapshotStaged(craftable, self);
+                if (!held.isEmpty()) {
+                    CraftTrace.logOnChange(pipePos + "/idle", CraftTrace.describe(held),
+                            "crafter pipe {} is idle (pass {}/{}) but still holds unused ingredients: {}",
+                            pipePos, idle, RETURN_AFTER_IDLE_PASSES, CraftTrace.describe(held));
+                }
+            }            if (craftable.plannedOutput(now) <= 0 && idle >= RETURN_AFTER_IDLE_PASSES) {
                 // Nothing has wanted it for a while: whatever ingredients are still staged go back
                 // into the network like an Extractor's, but only where something will take them.
+                Map<Item, Integer> before = snapshotStaged(craftable, self);
                 int returned = pushUpTo(craftable.returnableIngredients(), pipePos, network, 64);
                 if (craftable.usesPipeBuffer() && self != null) {
                     returned += pushUpTo(self.craftBuffer(), pipePos, network, 64);
@@ -646,6 +669,7 @@ public final class PipeTransferLogic {
                 if (returned > 0) {
                     LogiCraftMod.LOGGER.info("LogiCraft: crafter at {} ({}) idle, returned {} leftover ingredient(s) to the network",
                             pipePos, product.getHoverName().getString(), returned);
+                    traceReturned(pipePos, before, snapshotStaged(craftable, self));
                 }
             }
             return false;
@@ -659,7 +683,11 @@ public final class PipeTransferLogic {
         }
         boolean craftedAnything = false;
         int guard = 64;
+        int startStock = stock;
+        int startToBuild = toBuild;
+        int passes = 0;
         while (toBuild > 0 && guard-- > 0) {
+            passes++;
             boolean fed = feedGridFromBuffer(pipePos, craftable, network);
             boolean pulled = pullPendingIngredients(pipePos, craftable, network);
             pulled |= prefetchIngredients(pipePos, craftable, network, toBuild);
@@ -676,7 +704,63 @@ public final class PipeTransferLogic {
                 break;
             }
         }
+        if (craftedAnything || passes > 0 && guard <= 0) {
+            CraftTrace.log("crafter pipe {} ({}): {} pass(es), network stock {} -> {}, still to build {} (was {}){}",
+                    pipePos, CraftTrace.describe(product), passes, startStock, stock, Math.max(0, toBuild), startToBuild,
+                    guard <= 0 ? " — hit the 64-pass guard" : "");
+        }
         return craftedAnything;
+    }
+
+    private static void tracePlan(BlockPos pipePos, ItemStack product, int demand, CraftingPlanner.Plan plan) {
+        if (!CraftTrace.enabled()) {
+            return;
+        }
+        StringBuilder steps = new StringBuilder();
+        for (CraftingPlanner.Entry entry : plan.entries().values()) {
+            if (steps.length() > 0) {
+                steps.append("; ");
+            }
+            steps.append(entry.pos()).append(" builds ").append(entry.units()).append("x ").append(CraftTrace.name(entry.craftable().displayedResult().getItem()));
+        }
+        CraftTrace.logOnChange(pipePos + "/plan", steps + "|" + plan.missing(),
+                "build plan from crafter pipe {} for {}x {}: [{}], raw items the network lacks: {}",
+                pipePos, demand, CraftTrace.name(product.getItem()), steps, CraftTrace.describe(plan.missing()));
+        if (!plan.missing().isEmpty()) {
+            CraftTrace.logOnChange(pipePos + "/missing", plan.missing().toString(),
+                    "WARNING plan from crafter pipe {} cannot be completed, the network lacks: {}", pipePos, CraftTrace.describe(plan.missing()));
+        }
+    }
+
+    /** Everything a crafter currently holds that a recipe could use: its own grid plus the pipe's ingredient buffer. */
+    private static Map<Item, Integer> snapshotStaged(NetworkCraftable craftable, @Nullable PipeBlockEntity pipe) {
+        Map<Item, Integer> held = new java.util.LinkedHashMap<>(craftable.stagedIngredients());
+        if (craftable.usesPipeBuffer() && pipe != null) {
+            IItemHandler buffer = pipe.craftBuffer();
+            for (int slot = 0; slot < buffer.getSlots(); slot++) {
+                ItemStack stack = buffer.getStackInSlot(slot);
+                if (!stack.isEmpty()) {
+                    held.merge(stack.getItem(), stack.getCount(), Integer::sum);
+                }
+            }
+        }
+        return held;
+    }
+
+    private static void traceReturned(BlockPos pipePos, Map<Item, Integer> before, Map<Item, Integer> after) {
+        if (!CraftTrace.enabled()) {
+            return;
+        }
+        Map<Item, Integer> sentBack = new java.util.LinkedHashMap<>();
+        before.forEach((item, count) -> {
+            int gone = count - after.getOrDefault(item, 0);
+            if (gone > 0) {
+                sentBack.put(item, gone);
+                CraftTrace.recordReturned(pipePos, item, gone);
+            }
+        });
+        CraftTrace.log("crafter pipe {} sent unused ingredients back to the network: {}. Ledger: {}",
+                pipePos, CraftTrace.describe(sentBack), CraftTrace.ledger(pipePos));
     }
 
     /**
@@ -698,7 +782,11 @@ public final class PipeTransferLogic {
             if (deficit <= 0 || destination == null || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
                 continue;
             }
-            moveMatching(output, destination, product, deficit, pipePos, requestPos, network);
+            int sent = moveMatching(output, destination, product, deficit, pipePos, requestPos, network);
+            if (sent > 0) {
+                CraftTrace.log("crafter pipe {}: delivered {}x {} straight to request pipe {} (it was short by {})",
+                        pipePos, sent, CraftTrace.name(product.getItem()), requestPos, deficit);
+            }
             if (countMatching(output, product) <= 0) {
                 return;
             }
@@ -717,6 +805,12 @@ public final class PipeTransferLogic {
         CraftingPlanner.Plan plan = CraftingPlanner.planCrafts(network, pipePos, craftable, 1);
         plan.apply(pipePos, network.gameTime());
         Map<Item, Integer> pending = craftable.pendingIngredientNeed();
+        if (CraftTrace.enabled()) {
+            ItemStack product = craftable.displayedResult();
+            tracePlan(pipePos, product, 1, plan);
+            CraftTrace.logOnChange(pipePos + "/stocked", pending.toString(),
+                    "crafter pipe {} keeps its grid stocked for {}: still missing {}", pipePos, CraftTrace.describe(product), CraftTrace.describe(pending));
+        }
         if (pending.isEmpty()) {
             if (network.blockEntityAt(pipePos) instanceof PipeBlockEntity pipe) {
                 pipe.clearIngredientOrders();
@@ -731,6 +825,7 @@ public final class PipeTransferLogic {
             return;
         }
         if (!plan.missing().isEmpty()) {
+            CraftTrace.log("crafter pipe {}: manual request failed, network lacks {}", pipePos, CraftTrace.describe(plan.missing()));
             MutableComponent list = Component.empty();
             for (Map.Entry<Item, Integer> entry : plan.missing().entrySet()) {
                 if (!list.getSiblings().isEmpty()) {
@@ -740,6 +835,7 @@ public final class PipeTransferLogic {
             }
             craftable.failManualRequest(Component.translatable("message.logicraft.autocrafter.missing", list));
         } else if (!plan.hasUpstream(pipePos)) {
+            CraftTrace.log("crafter pipe {}: manual request failed, nothing upstream can supply {}", pipePos, CraftTrace.describe(pending));
             craftable.failManualRequest(Component.translatable("message.logicraft.autocrafter.unavailable"));
         }
     }
@@ -764,7 +860,9 @@ public final class PipeTransferLogic {
             ItemStack probe = buffer.extractItem(slot, 9, true);
             int accepted = probe.getCount() - ItemHandlerHelper.insertItemStacked(grid, probe, true).getCount();
             if (accepted > 0) {
-                ItemHandlerHelper.insertItemStacked(grid, buffer.extractItem(slot, accepted, false), false);
+                ItemStack moving = buffer.extractItem(slot, accepted, false);
+                ItemHandlerHelper.insertItemStacked(grid, moving, false);
+                CraftTrace.log("crafter pipe {}: moved {}x {} from the pipe buffer into the crafter grid", pipePos, moving.getCount(), CraftTrace.name(moving.getItem()));
                 moved = true;
             }
         }
@@ -834,14 +932,37 @@ public final class PipeTransferLogic {
         int order = pipe.ingredientOrder(item);
         order = order <= 0 ? missing : Math.min(order, missing);
         pipe.setIngredientOrder(item, order);
-        boolean pulled = tryPullAmount(template, order - inFlight, sink, pipePos, network);
-        if (!pulled) {
+        // Items arriving at a sink with no room are turned around and sent back, so never launch more than will fit.
+        int room = Math.max(0, sinkCapacity(sink, template) - inFlight);
+        int wanted = Math.min(order - inFlight, room);
+        if (wanted <= 0 && order - inFlight > 0) {
+            CraftTrace.logOnChange(pipePos + "/room/" + CraftTrace.name(item), order + ":" + inFlight + ":" + room,
+                    "crafter pipe {}: holding back {}x {} — buffer has no room (standing order {}, {} in flight, {} now in sink)",
+                    pipePos, order - inFlight, CraftTrace.name(item), order, inFlight, countMatching(sink, template));
+            return false;
+        }
+        int sent = pullAmount(template, wanted, sink, pipePos, network);
+        if (sent > 0) {
+            CraftTrace.recordOrdered(pipePos, item, sent);
+            CraftTrace.log("crafter pipe {}: ordered {}x {} from the network (still missing {}, standing order {}, {} already in flight, {} now in sink). Ledger: {}",
+                    pipePos, sent, CraftTrace.name(item), missing, order, inFlight, countMatching(sink, template), CraftTrace.ledger(pipePos));
+            if (sent + inFlight > order) {
+                CraftTrace.warn("crafter pipe {}: sent {}x {} plus {} in flight exceeds its standing order of {}",
+                        pipePos, sent, CraftTrace.name(item), inFlight, order);
+            }
+        } else {
             explainStalledOrder(template, order - inFlight, sink, pipePos, network);
         }
-        return pulled;
+        return sent > 0;
     }
 
     private static final Map<Long, Long> STALL_LOGGED = new java.util.HashMap<>();
+
+    /** How many more of {@code template} {@code sink} could take right now, ignoring anything still in flight toward it. */
+    private static int sinkCapacity(IItemHandler sink, ItemStack template) {
+        int probe = 1 << 20;
+        return probe - ItemHandlerHelper.insertItemStacked(sink, template.copyWithCount(probe), true).getCount();
+    }
 
     /** Logs, at most every 10 seconds per pipe and item, why an ingredient order that should have been sent moved nothing. */
     private static void explainStalledOrder(ItemStack template, int amount, IItemHandler sink, BlockPos pipePos, LogisticsNetwork network) {
