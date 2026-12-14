@@ -23,8 +23,6 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
-import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.blockentity.crafting.AutocrafterBlockEntity;
 import org.joml.Matrix4f;
 
@@ -99,8 +97,8 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
     private static final float BEAM_RADIUS = 0.006F;
     private static final float PACKET_RADIUS = 0.014F;
     private static final float PACKET_HALF_LENGTH = 0.03F;
-    private static final int PACKETS_PER_BEAM = 3;
-    private static final float[] BEAM_COLOR = {0.45F, 0.95F, 0.9F};
+    private static final int PACKETS_PER_BEAM = 2;
+    private static final float[] BEAM_COLOR = {0.5F, 0.62F, 0.78F};
 
     private final ItemRenderer itemRenderer;
     private final BlockRenderDispatcher blockRenderDispatcher;
@@ -203,7 +201,6 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
         autocrafter.refreshClientLinks(level.getGameTime());
         Direction[] ports = new Direction[6];
         float[] dock = new float[6];
-        TextureAtlasSprite[] sprites = new TextureAtlasSprite[6];
         int count = 0;
         for (Direction dir : Direction.values()) {
             float age = time - autocrafter.clientLinkChangedAt(dir);
@@ -213,20 +210,18 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
             }
             ports[count] = dir;
             dock[count] = linked ? Math.min(1F, age / DOCK_TICKS) : 1F - Math.min(1F, age / UNDOCK_TICKS);
-            BlockState neighbour = level.getBlockState(autocrafter.getBlockPos().relative(dir));
-            sprites[count] = linked && neighbour.getBlock() instanceof PipeBlock
-                    ? blockRenderDispatcher.getBlockModelShaper().getParticleIcon(neighbour)
-                    : Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(GENERIC_PIPE_TEXTURE);
             count++;
         }
         if (count == 0) {
             return;
         }
 
+        // Always the dark pipe frame: a pipe's own particle icon can be its coloured plate.
+        TextureAtlasSprite sprite = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(GENERIC_PIPE_TEXTURE);
         Matrix4f pose = poseStack.last().pose();
         VertexConsumer textured = bufferSource.getBuffer(Sheets.cutoutBlockSheet());
         for (int i = 0; i < count; i++) {
-            renderCollar(textured, pose, sprites[i], ports[i], dock[i], packedLight);
+            renderCollar(textured, pose, sprite, ports[i], dock[i], packedLight);
         }
         VertexConsumer solid = bufferSource.getBuffer(RenderType.debugQuads());
         for (int i = 0; i < count; i++) {
@@ -300,8 +295,8 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
 
     /** A small lamp in the middle of the port that breathes while idle. */
     private static void renderCoreLamp(VertexConsumer consumer, Matrix4f pose, Direction dir, float dock, float time) {
-        float breathe = 0.65F + 0.35F * (float) Math.sin(time * 0.12F);
-        float size = 0.045F * Math.min(1F, dock);
+        float breathe = 0.3F + 0.12F * (float) Math.sin(time * 0.12F);
+        float size = 0.03F * Math.min(1F, dock);
         float[][] b = portBounds(dir, -size, size, -size, size, 0.012F, 0.03F);
         PowerConduitRenderer.box(consumer, pose, b[0][0], b[0][1], b[0][2], b[1][0], b[1][1], b[1][2],
                 BEAM_COLOR[0] * breathe, BEAM_COLOR[1] * breathe, BEAM_COLOR[2] * breathe, 1F);
@@ -319,16 +314,16 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
             return;
         }
         float start = 0.03F;
-        float breathe = 0.5F + 0.2F * (float) Math.sin(time * 0.12F);
-        float boost = crafting ? 1.6F : 1F;
-        float beamAlpha = Math.min(1F, (breathe + (crafting ? 0.3F : 0F)) * Math.min(1F, dock));
+        float breathe = 0.28F + 0.1F * (float) Math.sin(time * 0.12F);
+        float boost = crafting ? 1.3F : 1F;
+        float beamAlpha = Math.min(1F, (breathe + (crafting ? 0.2F : 0F)) * Math.min(1F, dock));
         float[][] b = portBounds(dir, -BEAM_RADIUS, BEAM_RADIUS, -BEAM_RADIUS, BEAM_RADIUS, start, length);
         PowerConduitRenderer.box(consumer, pose, b[0][0], b[0][1], b[0][2], b[1][0], b[1][1], b[1][2],
-                BEAM_COLOR[0], BEAM_COLOR[1], BEAM_COLOR[2], beamAlpha * 0.6F);
+                BEAM_COLOR[0], BEAM_COLOR[1], BEAM_COLOR[2], beamAlpha * 0.45F);
         float halo = BEAM_RADIUS * 2.5F;
         float[][] h = portBounds(dir, -halo, halo, -halo, halo, start, length);
         PowerConduitRenderer.box(consumer, pose, h[0][0], h[0][1], h[0][2], h[1][0], h[1][1], h[1][2],
-                BEAM_COLOR[0], BEAM_COLOR[1], BEAM_COLOR[2], beamAlpha * 0.18F);
+                BEAM_COLOR[0], BEAM_COLOR[1], BEAM_COLOR[2], beamAlpha * 0.08F);
         if (!linked || dock < 1F) {
             return;
         }
@@ -337,16 +332,16 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
         // A burst right after docking: the packets run in twice as fast and the beam is at full power.
         if (sinceChange < DOCK_TICKS + 10F) {
             speed *= 2F;
-            boost = Math.max(boost, 1.4F);
+            boost = Math.max(boost, 1.2F);
         }
         for (int k = 0; k < PACKETS_PER_BEAM; k++) {
             float f = (time * speed + (float) k / PACKETS_PER_BEAM) % 1F;
             float travel = crafting ? 1F - f : f;
             float d = start + PACKET_HALF_LENGTH + travel * (length - start - 2 * PACKET_HALF_LENGTH);
-            float alpha = (float) Math.sin(Math.PI * f) * 0.95F * Math.min(1F, boost);
+            float alpha = (float) Math.sin(Math.PI * f) * 0.5F * Math.min(1F, boost);
             float[][] p = portBounds(dir, -PACKET_RADIUS, PACKET_RADIUS, -PACKET_RADIUS, PACKET_RADIUS,
                     d - PACKET_HALF_LENGTH, d + PACKET_HALF_LENGTH);
-            PowerConduitRenderer.box(consumer, pose, p[0][0], p[0][1], p[0][2], p[1][0], p[1][1], p[1][2], 0.85F, 1F, 1F, alpha);
+            PowerConduitRenderer.box(consumer, pose, p[0][0], p[0][1], p[0][2], p[1][0], p[1][1], p[1][2], 0.75F, 0.85F, 1F, alpha);
         }
     }
 
@@ -355,7 +350,7 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
         float eased = 1F - (1F - progress) * (1F - progress);
         float half = 0.10F + 0.17F * eased;
         float thickness = 0.018F * (1F - 0.5F * progress);
-        float alpha = 0.85F * (1F - progress);
+        float alpha = 0.4F * (1F - progress);
         float depth = -0.004F;
         float[][][] parts = {
                 portBounds(dir, -half, half, half - thickness, half, depth, depth + 0.01F),
@@ -365,7 +360,7 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
         };
         for (float[][] b : parts) {
             PowerConduitRenderer.box(consumer, pose, b[0][0], b[0][1], b[0][2], b[1][0], b[1][1], b[1][2],
-                    0.6F, 1F, 0.95F, alpha);
+                    0.6F, 0.72F, 0.9F, alpha);
         }
     }
 
