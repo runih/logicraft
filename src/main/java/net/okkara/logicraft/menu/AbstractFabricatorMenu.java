@@ -10,6 +10,7 @@ import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.okkara.logicraft.blockentity.fabricator.AbstractFabricatorBlockEntity;
@@ -18,6 +19,7 @@ import net.okkara.logicraft.recipe.AbstractFabricatorRecipe;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Shared menu shape for both Fabricators: a fixed 3-slot grid (positions supplied by the
@@ -35,11 +37,12 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
     public static final int CRAFT_BUTTON_ID = 0;
 
     private static final int INV_LEFT = 8;
-    private static final int INV_TOP = 142;
+    private static final int INV_TOP = 176;
 
     protected final AbstractFabricatorBlockEntity fabricator;
     private final List<RecipeHolder<R>> availableRecipes;
     private int cachedBufferedEnergy;
+    private int cachedOrderedUnits;
 
     protected AbstractFabricatorMenu(MenuType<?> type, int containerId, Inventory playerInventory, AbstractFabricatorBlockEntity fabricator,
                                       List<RecipeHolder<R>> availableRecipes, int[] gridX, int[] gridY, int resultX, int resultY) {
@@ -67,20 +70,25 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
         addDataSlots(new ContainerData() {
             @Override
             public int get(int index) {
-                if (fabricator.getLevel() instanceof ServerLevel) {
-                    cachedBufferedEnergy = fabricator.networkBufferedEnergy();
+                if (fabricator.getLevel() instanceof ServerLevel serverLevel) {
+                    cachedBufferedEnergy = fabricator.bufferedEnergy();
+                    cachedOrderedUnits = fabricator.plannedOutput(serverLevel.getGameTime());
                 }
-                return cachedBufferedEnergy;
+                return index == 0 ? cachedBufferedEnergy : cachedOrderedUnits;
             }
 
             @Override
             public void set(int index, int value) {
-                cachedBufferedEnergy = value;
+                if (index == 0) {
+                    cachedBufferedEnergy = value;
+                } else {
+                    cachedOrderedUnits = value;
+                }
             }
 
             @Override
             public int getCount() {
-                return 1;
+                return 2;
             }
         });
     }
@@ -122,6 +130,12 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
         return fabricator.craftStatus(selectedRecipe(), cachedBufferedEnergy);
     }
 
+    /** What the selected recipe still lacks in the grid, as item to count; empty when nothing is selected. Computed from the synced grid. */
+    public Map<Item, Integer> missingIngredients() {
+        R recipe = selectedRecipe();
+        return recipe == null ? Map.of() : fabricator.missingIngredients(recipe);
+    }
+
     /** 0.0 to 1.0 while the machine is assembling, -1 when idle. */
     public float craftProgress(float partialTick) {
         return fabricator.craftProgress(partialTick);
@@ -137,9 +151,14 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
         return false;
     }
 
-    /** The network's currently buffered RF, for the screen's "ready to work" gauge — synced from the server like any other {@link ContainerData}. */
+    /** The RF the machine holds, for the screen's "ready to work" gauge — synced from the server like any other {@link ContainerData}. */
     public int bufferedEnergy() {
         return cachedBufferedEnergy;
+    }
+
+    /** How many more of the selected item the network's open build orders still want from this machine — 0 when nobody has asked. */
+    public int orderedUnits() {
+        return cachedOrderedUnits;
     }
 
     @Override

@@ -24,9 +24,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.energy.EnergyStorage;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.okkara.logicraft.block.pipe.PipeBlock;
+import net.okkara.logicraft.blockentity.CraftActivity;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.blockentity.pipe.PipeTransferLogic;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
@@ -47,9 +50,9 @@ import java.util.Map;
  * fixed 3-slot grid (laid out horizontally or vertically — purely a {@code Menu}/{@code Screen}
  * layout detail, not a data concern here) plus whichever recipe the player picked from this
  * block's own build-list, persisted across closing the screen so reopening keeps the selection.
- * Neither Fabricator holds RF itself — like every other network-attached block in this mod, it
- * draws power through whichever pipe happens to be touching it, which only works once that pipe is
- * itself part of a network reaching a Power Controller (see {@link PipeBlock#supportsControllerAttachment}).
+ * Each Fabricator holds its own small RF buffer, filled from outside like any other machine — the
+ * Power Controller only powers the pipe network's transfers and never feeds a Fabricator; a Power
+ * Converter's Power module on an adjacent Modular pipe (or any other RF source) does.
  * A craft starts from the screen's Create button, a redstone pulse (see {@link
  * #onNeighborRedstoneChanged}) or a Crafting Pipe, all through {@link #startCraft}. It spends the
  * ingredients and RF right away, plays the build animation, and only then drops the result into
@@ -62,6 +65,11 @@ import java.util.Map;
 public abstract class AbstractFabricatorBlockEntity extends BlockEntity implements MenuProvider, NetworkCraftable {
 
     public static final int GRID_SIZE = 3;
+    /** Room for dozens of the dearest recipe; the machine only needs a craft's worth at a time. */
+    public static final int ENERGY_CAPACITY = 5_000;
+    private static final int ENERGY_MAX_RECEIVE = 1_000;
+
+    private final FabricatorEnergy energy = new FabricatorEnergy();
 
     private final NonNullList<ItemStack> grid = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
     private final NonNullList<ItemStack> output = NonNullList.withSize(1, ItemStack.EMPTY);
@@ -235,7 +243,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
      * the count still missing — the same greedy per-slot matching the screen's ghost icons use, with
      * a partly filled slot counted as part of the way there.
      */
-    Map<Item, Integer> missingIngredients(AbstractFabricatorRecipe recipe) {
+    public Map<Item, Integer> missingIngredients(AbstractFabricatorRecipe recipe) {
         Map<Item, Integer> need = new LinkedHashMap<>();
         boolean[] used = new boolean[grid.size()];
         for (FabricatorIngredient requirement : recipe.fabricatorIngredients()) {
@@ -445,7 +453,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
 
     /**
      * Crafts once if everything lines up: a recipe is selected, the grid currently matches it, the
-     * network can afford its {@code rf_cost}, and the output slot has room for the result. Silently
+     * machine holds its {@code rf_cost}, and the output slot has room for the result. Silently
      * does nothing otherwise — the screen's buffer gauge and ghost icons are what tell the player
      * why, there's no separate failure feedback here.
      */
@@ -503,7 +511,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
      */
     public FabricatorCraftStatus craftStatus(@Nullable AbstractFabricatorRecipe recipe, int availableEnergy) {
         if (isCrafting()) {
-            return FabricatorCraftStatus.BUSY;
+            return isFinishedButUndeliverable() ? FabricatorCraftStatus.OUTPUT_BLOCKED : FabricatorCraftStatus.BUSY;
         }
         if (recipe == null || level == null) {
             return FabricatorCraftStatus.NO_RECIPE;
@@ -521,6 +529,25 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
         return FabricatorCraftStatus.READY;
     }
 
+    /** The animation has played out, but the result can't be moved to the output slot yet — the machine is stuck until it's emptied. */
+    private boolean isFinishedButUndeliverable() {
+        return !craftingResult.isEmpty() && craftProgress(0F) >= 1F && !outputHasRoomFor(craftingResult);
+    }
+
+    /** What this machine is doing about {@code recipe}, for the network's request view; server side only. */
+    CraftActivity activityFor(AbstractFabricatorRecipe recipe, boolean selected) {
+        if (!selected) {
+            return CraftActivity.IDLE;
+        }
+        return switch (craftStatus(recipe, bufferedEnergy())) {
+            case BUSY -> CraftActivity.WORKING;
+            case MISSING_INGREDIENTS -> CraftActivity.WAITING_INGREDIENTS;
+            case NOT_ENOUGH_ENERGY -> CraftActivity.WAITING_POWER;
+            case OUTPUT_BLOCKED -> CraftActivity.OUTPUT_BLOCKED;
+            case READY, NO_RECIPE -> CraftActivity.IDLE;
+        };
+    }
+
     /**
      * Spends the ingredients and RF and starts the build. The result is held inside the machine
      * until the animation has played, then moved to the output slot (see {@link #finishCraft}).
@@ -531,7 +558,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
             return false;
         }
         AbstractFabricatorRecipe recipe = resolveSelectedRecipe();
-        if (recipe == null || craftStatus(recipe, networkBufferedEnergy()) != FabricatorCraftStatus.READY
+        if (recipe == null || craftStatus(recipe, bufferedEnergy()) != FabricatorCraftStatus.READY
                 || !canAffordCraft(recipe.rfCost())) {
             return false;
         }
@@ -693,22 +720,53 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
         return null;
     }
 
-    /** Whether the network has enough buffered RF right now to afford a craft costing {@code rfCost} — a peek, not a spend. */
+    /** Whether the machine holds enough RF right now to afford a craft costing {@code rfCost} — a peek, not a spend. */
     public boolean canAffordCraft(int rfCost) {
-        LogisticsNetwork network = attachedNetwork();
-        return network != null && network.totalBufferedEnergy() >= rfCost;
+        return energy.getEnergyStored() >= rfCost;
     }
 
     /** Actually spends the RF; only call once a craft is really happening. */
     public boolean consumeCraftEnergy(int rfCost) {
-        LogisticsNetwork network = attachedNetwork();
-        return network != null && network.tryConsumeEnergy(rfCost);
+        return energy.spend(rfCost);
     }
 
-    /** For the screen's buffer gauge — how much RF the attached network has on hand right now, or 0 if unreachable. */
-    public int networkBufferedEnergy() {
-        LogisticsNetwork network = attachedNetwork();
-        return network == null ? 0 : network.totalBufferedEnergy();
+    /** For the screen's gauge — how much RF the machine holds right now. */
+    public int bufferedEnergy() {
+        return energy.getEnergyStored();
+    }
+
+    /** The receive-only RF buffer other blocks (a Power Converter's pipes, cables) fill the machine through. */
+    public IEnergyStorage energyStorage() {
+        return energy;
+    }
+
+    /** Receive-only from outside; the machine spends from it itself. */
+    private final class FabricatorEnergy extends EnergyStorage {
+        FabricatorEnergy() {
+            super(ENERGY_CAPACITY, ENERGY_MAX_RECEIVE, 0);
+        }
+
+        @Override
+        public int receiveEnergy(int toReceive, boolean simulate) {
+            int received = super.receiveEnergy(toReceive, simulate);
+            if (received > 0 && !simulate) {
+                setChanged();
+            }
+            return received;
+        }
+
+        boolean spend(int amount) {
+            if (amount > energy) {
+                return false;
+            }
+            energy -= amount;
+            setChanged();
+            return true;
+        }
+
+        void load(int stored) {
+            energy = Math.max(0, Math.min(capacity, stored));
+        }
     }
 
     @Override
@@ -729,6 +787,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
         CompoundTag outputTag = new CompoundTag();
         ContainerHelper.saveAllItems(outputTag, output, registries);
         tag.put("Output", outputTag);
+        tag.putInt("Energy", energy.getEnergyStored());
         if (selectedRecipeId != null) {
             tag.putString("SelectedRecipe", selectedRecipeId.toString());
         }
@@ -749,6 +808,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
         if (tag.contains("Output")) {
             ContainerHelper.loadAllItems(tag.getCompound("Output"), output, registries);
         }
+        energy.load(tag.getInt("Energy"));
         selectedRecipeId = tag.contains("SelectedRecipe") ? ResourceLocation.tryParse(tag.getString("SelectedRecipe")) : null;
         craftingResult = tag.contains("CraftResult") ? ItemStack.parse(registries, tag.getCompound("CraftResult")).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
         craftStartTick = NO_CRAFT;

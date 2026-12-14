@@ -91,6 +91,12 @@ final class TerminalPanel {
         }
     }
 
+    /** A bar that does not move: the craft is stuck on something, so the stripes that mean "working on it" stop. */
+    static void stalledBar(GuiGraphics graphics, int x, int y, int width, int color) {
+        track(graphics, x, y, width);
+        graphics.fill(x + 1, y + 1, x + width - 1, y + BAR_HEIGHT - 1, color);
+    }
+
     /** A 9x9 workbench badge, drawn over an item's bottom-right corner to mark something being crafted. */
     static void craftingBadge(GuiGraphics graphics, int x, int y) {
         graphics.fill(x, y, x + 9, y + 9, 0xFF000000);

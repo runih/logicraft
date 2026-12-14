@@ -35,6 +35,7 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.block.crafting.AutocrafterBlock;
 import net.okkara.logicraft.block.pipe.PipeBlock;
+import net.okkara.logicraft.blockentity.CraftActivity;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.PipeTransferLogic;
@@ -686,6 +687,14 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
             }
         }
         return need;
+    }
+
+    @Override
+    public CraftActivity craftActivity() {
+        if (isCrafting()) {
+            return CraftActivity.WORKING;
+        }
+        return locked && !missingIngredients().isEmpty() ? CraftActivity.WAITING_INGREDIENTS : CraftActivity.IDLE;
     }
 
     @Override

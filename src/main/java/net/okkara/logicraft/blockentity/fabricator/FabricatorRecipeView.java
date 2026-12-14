@@ -5,6 +5,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
+import net.okkara.logicraft.blockentity.CraftActivity;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.recipe.AbstractFabricatorRecipe;
 import net.okkara.logicraft.recipe.FabricatorIngredient;
@@ -118,6 +119,11 @@ final class FabricatorRecipeView implements NetworkCraftable {
     @Override
     public void setPlannedOutput(BlockPos source, int units, long expiresAtGameTime) {
         fabricator.setPlannedOutput(resultItem(), source, units, expiresAtGameTime);
+    }
+
+    @Override
+    public CraftActivity craftActivity() {
+        return fabricator.activityFor(recipe, isSelected());
     }
 
     @Override

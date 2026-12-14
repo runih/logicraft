@@ -10,6 +10,7 @@ import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.minecraft.world.level.block.Block;
 import net.okkara.logicraft.block.pipe.PipeBlock;
+import net.okkara.logicraft.blockentity.CraftActivity;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
@@ -313,15 +314,9 @@ public final class LogisticsNetwork {
     /**
      * One merged entry per distinct item+tag across every Supply endpoint's attached inventory —
      * what a Withdraw pipe's screen searches and lists. Counts can exceed 64; this is a display
-     * total, never a real stack meant to go through normal stacking rules.
-     *
-     * <p>Also includes, at whatever its real stock happens to be (zero, if there's none on hand at
-     * all), whatever every crafting-capable pipe in the network (a Crafting Pipe or a Modular
-     * Pipe's Crafting module, via {@link PipeBlockEntity#networkCraftable()}) is currently set up
-     * to produce — so an Improved Crafting Grid's own network-browse panel lists an Autocrafter's
-     * recipe as requestable even while nothing's actually been built yet. Requesting it (see {@code
-     * WithdrawRequestPacket}) is what actually sets a pull/craft/deliver chain in motion; this list
-     * only has to say the network *can* make it.
+     * total, never a real stack meant to go through normal stacking rules. Only items actually in
+     * stock are listed: what the network can make but has none of shows up in {@link #knownRecipes()}
+     * instead (a zero-count stack can't be used for it, since it reports itself as air).
      */
     public List<ItemStack> aggregatedInventory() {
         List<ItemStack> merged = new ArrayList<>();
@@ -349,18 +344,6 @@ public final class LogisticsNetwork {
                 }
             }
         }
-        for (BlockPos pos : connections.keySet()) {
-            if (!(level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE)) {
-                continue;
-            }
-            for (NetworkCraftable craftable : pipeBE.networkCraftables()) {
-                ItemStack produced = craftable.displayedResult();
-                if (produced.isEmpty() || merged.stream().anyMatch(existing -> ItemStack.isSameItemSameComponents(existing, produced))) {
-                    continue;
-                }
-                merged.add(produced.copyWithCount(0));
-            }
-        }
         return merged;
     }
 
@@ -382,11 +365,24 @@ public final class LogisticsNetwork {
                 if (result.isEmpty()) {
                     continue;
                 }
-                List<ItemStack> ingredients = craftable.displayedIngredients();
-                boolean duplicate = recipes.stream().anyMatch(existing -> ItemStack.isSameItemSameComponents(existing.result(), result)
-                        && sameIngredients(existing.ingredients(), ingredients));
-                if (!duplicate) {
-                    recipes.add(new NetworkRecipe(ingredients, result));
+                Map<net.minecraft.world.item.Item, Integer> perCraft = craftable.recipeIngredients();
+                List<ItemStack> ingredients = new ArrayList<>();
+                for (ItemStack shown : craftable.displayedIngredients()) {
+                    ingredients.add(shown.copyWithCount(Math.max(1, perCraft.getOrDefault(shown.getItem(), 1))));
+                }
+                CraftActivity activity = craftable.craftActivity();
+                int duplicateAt = -1;
+                for (int i = 0; i < recipes.size(); i++) {
+                    NetworkRecipe existing = recipes.get(i);
+                    if (ItemStack.isSameItemSameComponents(existing.result(), result) && sameIngredients(existing.ingredients(), ingredients)) {
+                        duplicateAt = i;
+                        break;
+                    }
+                }
+                if (duplicateAt < 0) {
+                    recipes.add(new NetworkRecipe(ingredients, result, activity));
+                } else if (activity.ordinal() > recipes.get(duplicateAt).activity().ordinal()) {
+                    recipes.set(duplicateAt, new NetworkRecipe(ingredients, result, activity));
                 }
             }
         }

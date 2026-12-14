@@ -16,6 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logicraft.blockentity.CraftActivity;
 import net.okkara.logicraft.config.LogiCraftClientConfig;
 import net.okkara.logicraft.logistics.NetworkRecipe;
 import net.okkara.logicraft.logistics.PendingRequestInfo;
@@ -53,7 +54,14 @@ final class NetworkTerminalPanel {
     }
 
     private record RequestRow(ItemStack stack, int count, @Nullable Float progress, boolean crafting, Component status,
-                              long cancelTarget) {
+                              long cancelTarget, int statusColor, @Nullable CraftActivity activity, @Nullable Component hint) {
+    }
+
+    /** One ingredient line in the recipe window: what the crafts need, what the network holds, and whether it can make more itself. */
+    private record Need(ItemStack stack, int need, int have, boolean craftable) {
+        boolean missing() {
+            return have < need;
+        }
     }
 
     private static final ResourceLocation BUTTON_SPRITE = ResourceLocation.withDefaultNamespace("widget/button");
@@ -98,6 +106,15 @@ final class NetworkTerminalPanel {
     private static final int SELECTED_TINT = 0x8080FF80;
     private static final int HOVER_TINT = 0x80FFFFFF;
     private static final int CRAFTING_BAR = 0xFF3A7BD5;
+    private static final int WAITING_BAR = 0xFFC8962A;
+    private static final int STALLED_BAR = 0xFFB02020;
+    private static final int DETAIL_HEADER = 38;
+    private static final int DETAIL_ROW = 18;
+    private static final int DETAIL_FOOTER = 26;
+    private static final int DETAIL_NOTE = 11;
+    private static final int OK_TEXT = 0xFF2E7D32;
+    private static final int MISSING_TEXT = 0xFFB02020;
+    private static final int CRAFTABLE_TEXT = 0xFFB8741A;
 
     private final Font font;
     private final WithdrawCapableMenu menu;
@@ -128,6 +145,10 @@ final class NetworkTerminalPanel {
     private ItemStack confirmStack;
     private int confirmAmount;
     private int confirmTypes;
+    /** The crafting request whose recipe window is open over the panel; null while closed. */
+    @Nullable
+    private ItemStack detailStack;
+    private int detailWanted;
     private final List<AbstractWidget> gridWidgets = new ArrayList<>();
     private final List<AbstractWidget> requestWidgets = new ArrayList<>();
 
@@ -335,12 +356,6 @@ final class NetworkTerminalPanel {
                     next.add(new Entry(recipe.result().copyWithCount(1), recipe.ingredients()));
                 }
             }
-            // Items listed purely because a Crafting Pipe produces them can have no recipe row.
-            for (ItemStack stack : inventory) {
-                if (stack.getCount() == 0 && matches(stack) && !containsStack(next, stack)) {
-                    next.add(new Entry(stack.copyWithCount(1), null));
-                }
-            }
         }
         Comparator<Entry> byName = Comparator.comparing(e -> e.stack().getHoverName().getString(), String::compareToIgnoreCase);
         next.sort(switch (sort) {
@@ -379,13 +394,33 @@ final class NetworkTerminalPanel {
             } else {
                 status = Component.translatable("gui.logicraft.withdraw_pipe.status_hops", transit.hopsDone(), transit.totalHops());
             }
-            result.add(new RequestRow(transit.item(), transit.item().getCount(), transit.progress(), false, status, transit.id()));
+            result.add(new RequestRow(transit.item(), transit.item().getCount(), transit.progress(), false, status, transit.id(),
+                    GREY_TEXT, null, null));
         }
         for (PendingRequestInfo pending : menu.requestPending()) {
             Component status = Component.translatable(pending.crafting()
                     ? "gui.logicraft.withdraw_pipe.status_crafting" : "gui.logicraft.withdraw_pipe.status_waiting");
+            int color = GREY_TEXT;
+            CraftActivity activity = null;
+            Component hint = null;
+            NetworkRecipe recipe = pending.crafting() ? recipeFor(pending.wanted()) : null;
+            if (recipe != null) {
+                activity = recipe.activity();
+                String key = switch (activity) {
+                    case WAITING_INGREDIENTS -> "waiting_ingredients";
+                    case WAITING_POWER -> "waiting_power";
+                    case OUTPUT_BLOCKED -> "output_blocked";
+                    case IDLE -> "queued";
+                    default -> null;
+                };
+                if (key != null) {
+                    status = Component.translatable("gui.logicraft.withdraw_pipe.craft_" + key);
+                    hint = Component.translatable("gui.logicraft.withdraw_pipe.craft_" + key + "_hint");
+                    color = activity == CraftActivity.OUTPUT_BLOCKED ? MISSING_TEXT : activity.isStalled() ? CRAFTABLE_TEXT : GREY_TEXT;
+                }
+            }
             result.add(new RequestRow(pending.wanted(), pending.outstanding(), null, pending.crafting(), status,
-                    WithdrawCancelPacket.PENDING_WANT));
+                    WithdrawCancelPacket.PENDING_WANT, color, activity, hint));
         }
         // Crafting first, then deliveries, so what is still being made stays at the top.
         result.sort(Comparator.comparing((RequestRow row) -> !row.crafting() && row.progress() != null));
@@ -451,6 +486,7 @@ final class NetworkTerminalPanel {
         List<RequestRow> rowsData = requestRows();
         requestScroll = Math.min(requestScroll, maxRequestScroll(rowsData.size()));
         long time = Util.getMillis();
+        Component hoveredHint = null;
         for (int i = 0; i < requestCapacity(); i++) {
             int index = requestScroll + i;
             if (index >= rowsData.size()) {
@@ -458,6 +494,9 @@ final class NetworkTerminalPanel {
             }
             RequestRow row = rowsData.get(index);
             int y = top + GRID_Y + i * REQUEST_ROW_HEIGHT;
+            if (row.crafting() && isOverRow(mouseX, mouseY, y)) {
+                graphics.fill(left + 6, y - 2, left + CANCEL_X - 1, y + REQUEST_ROW_HEIGHT - 2, 0x30FFFFFF);
+            }
             TerminalPanel.slot(graphics, left + 7, y - 1);
             graphics.renderItem(row.stack(), left + 8, y);
             if (row.crafting()) {
@@ -467,13 +506,19 @@ final class NetworkTerminalPanel {
                     left + 28, y, LABEL_COLOR, false);
             if (row.progress() != null) {
                 TerminalPanel.progressBar(graphics, left + 28, y + 11, REQUEST_BAR_WIDTH, row.progress());
+            } else if (row.activity() != null && row.activity().isStalled()) {
+                TerminalPanel.stalledBar(graphics, left + 28, y + 11, REQUEST_BAR_WIDTH,
+                        row.activity() == CraftActivity.OUTPUT_BLOCKED ? STALLED_BAR : WAITING_BAR);
             } else if (row.crafting()) {
                 TerminalPanel.pendingBar(graphics, left + 28, y + 11, REQUEST_BAR_WIDTH, time, CRAFTING_BAR);
             } else {
                 TerminalPanel.pendingBar(graphics, left + 28, y + 11, REQUEST_BAR_WIDTH, time, TerminalPanel.BAR_PENDING);
             }
             graphics.drawString(font, fit(row.status().getString(), CANCEL_X - REQUEST_STATUS_X - 2),
-                    left + REQUEST_STATUS_X, y + 10, GREY_TEXT, false);
+                    left + REQUEST_STATUS_X, y + 10, row.statusColor(), false);
+            if (row.hint() != null && isOverRow(mouseX, mouseY, y)) {
+                hoveredHint = row.hint();
+            }
 
             int cancelX = left + CANCEL_X;
             int cancelY = y + 1;
@@ -481,10 +526,18 @@ final class NetworkTerminalPanel {
             graphics.blitSprite(hovered ? BUTTON_HIGHLIGHTED_SPRITE : BUTTON_SPRITE, cancelX, cancelY, CANCEL_SIZE, CANCEL_SIZE);
             graphics.drawCenteredString(font, "x", cancelX + CANCEL_SIZE / 2, cancelY + 3, 0xFFFFFFFF);
         }
+        if (hoveredHint != null && detailStack == null && confirmStack == null) {
+            graphics.renderTooltip(font, hoveredHint, mouseX, mouseY);
+        }
     }
 
     private static boolean isOverCancel(double mouseX, double mouseY, int x, int y) {
         return mouseX >= x && mouseX < x + CANCEL_SIZE && mouseY >= y && mouseY < y + CANCEL_SIZE;
+    }
+
+    /** The clickable part of a request row: everything but the cancel button. */
+    private boolean isOverRow(double mouseX, double mouseY, int rowY) {
+        return mouseX >= left + 6 && mouseX < left + CANCEL_X - 1 && mouseY >= rowY - 2 && mouseY < rowY + REQUEST_ROW_HEIGHT - 2;
     }
 
     private String fit(String text, int maxWidth) {
@@ -537,12 +590,20 @@ final class NetworkTerminalPanel {
             renderConfirmDialog(graphics, mouseX, mouseY);
             return true;
         }
+        if (detailStack != null) {
+            renderDetailDialog(graphics, mouseX, mouseY);
+            return true;
+        }
         if (tab == Tab.REQUESTS) {
             List<RequestRow> rowsData = requestRows();
             for (int i = 0; i < requestCapacity() && requestScroll + i < rowsData.size(); i++) {
                 int y = top + GRID_Y + i * REQUEST_ROW_HEIGHT;
                 if (isOverCancel(mouseX, mouseY, left + CANCEL_X, y + 1)) {
                     graphics.renderTooltip(font, Component.translatable("gui.logicraft.withdraw_pipe.requests_cancel"), mouseX, mouseY);
+                    return true;
+                }
+                if (rowsData.get(requestScroll + i).crafting() && isOverRow(mouseX, mouseY, y)) {
+                    graphics.renderTooltip(font, Component.translatable("gui.logicraft.withdraw_pipe.requests_recipe"), mouseX, mouseY);
                     return true;
                 }
             }
@@ -607,6 +668,12 @@ final class NetworkTerminalPanel {
             }
             return true;
         }
+        if (detailStack != null) {
+            if (button == 0 && isOverDetailClose(mouseX, mouseY)) {
+                closeDetail();
+            }
+            return true;
+        }
         if (button != 0) {
             return false;
         }
@@ -616,6 +683,13 @@ final class NetworkTerminalPanel {
                 int y = top + GRID_Y + i * REQUEST_ROW_HEIGHT;
                 if (isOverCancel(mouseX, mouseY, left + CANCEL_X, y + 1)) {
                     cancel(rowsData.get(requestScroll + i).cancelTarget());
+                    return true;
+                }
+                RequestRow row = rowsData.get(requestScroll + i);
+                if (row.crafting() && isOverRow(mouseX, mouseY, y)) {
+                    detailStack = row.stack().copyWithCount(1);
+                    detailWanted = row.count();
+                    setFocus.accept(null);
                     return true;
                 }
             }
@@ -648,7 +722,7 @@ final class NetworkTerminalPanel {
 
     /** True if the wheel moved the panel's list, i.e. the mouse was over the panel's own column. */
     boolean mouseScrolled(double mouseX, double mouseY, double scrollY) {
-        if (confirmStack != null) {
+        if (confirmStack != null || detailStack != null) {
             return true;
         }
         if (mouseX < left || mouseX >= left + WIDTH || mouseY < top || mouseY >= top + controlsBottom()) {
@@ -669,6 +743,12 @@ final class NetworkTerminalPanel {
                 confirmCraft();
             } else if (keyCode == 256) {
                 closeConfirm();
+            }
+            return true;
+        }
+        if (detailStack != null) {
+            if (keyCode == 256 || keyCode == 257 || keyCode == 335) {
+                closeDetail();
             }
             return true;
         }
@@ -721,6 +801,120 @@ final class NetworkTerminalPanel {
         if (tab != Tab.REQUESTS) {
             setFocus.accept(searchBox);
         }
+    }
+
+    private void closeDetail() {
+        detailStack = null;
+    }
+
+    @Nullable
+    private NetworkRecipe recipeFor(ItemStack result) {
+        for (NetworkRecipe recipe : menu.networkRecipes()) {
+            if (ItemStack.isSameItemSameComponents(recipe.result(), result)) {
+                return recipe;
+            }
+        }
+        return null;
+    }
+
+    /** What the crafts still to do need of each ingredient, against what the network holds right now. */
+    private List<Need> needs(@Nullable NetworkRecipe recipe) {
+        List<Need> result = new ArrayList<>();
+        if (recipe == null) {
+            return result;
+        }
+        int crafts = (detailWanted + Math.max(1, recipe.result().getCount()) - 1) / Math.max(1, recipe.result().getCount());
+        for (ItemStack ingredient : recipe.ingredients()) {
+            if (ingredient.isEmpty()) {
+                continue;
+            }
+            int have = 0;
+            for (ItemStack stock : menu.networkInventory()) {
+                if (ItemStack.isSameItemSameComponents(stock, ingredient)) {
+                    have = stock.getCount();
+                    break;
+                }
+            }
+            boolean craftable = menu.networkRecipes().stream().anyMatch(other -> ItemStack.isSameItemSameComponents(other.result(), ingredient));
+            result.add(new Need(ingredient, ingredient.getCount() * crafts, have, craftable));
+        }
+        return result;
+    }
+
+    private int detailHeight() {
+        List<Need> needs = needs(recipeFor(detailStack));
+        boolean note = needs.stream().anyMatch(need -> need.missing() && need.craftable());
+        return DETAIL_HEADER + Math.max(1, needs.size()) * DETAIL_ROW + (note ? DETAIL_NOTE : 0) + DETAIL_FOOTER;
+    }
+
+    private int detailTop(int height) {
+        int guiHeight = net.minecraft.client.Minecraft.getInstance().getWindow().getGuiScaledHeight();
+        return Math.max(4, (guiHeight - height) / 2);
+    }
+
+    private boolean isOverDetailClose(double mouseX, double mouseY) {
+        int height = detailHeight();
+        int x = dialogLeft() + (DIALOG_WIDTH - DIALOG_BUTTON_WIDTH) / 2;
+        int y = detailTop(height) + height - DETAIL_FOOTER + 6;
+        return mouseX >= x && mouseX < x + DIALOG_BUTTON_WIDTH && mouseY >= y && mouseY < y + DIALOG_BUTTON_HEIGHT;
+    }
+
+    private void renderDetailDialog(GuiGraphics graphics, int mouseX, int mouseY) {
+        NetworkRecipe recipe = recipeFor(detailStack);
+        List<Need> needs = needs(recipe);
+        boolean note = needs.stream().anyMatch(need -> need.missing() && need.craftable());
+        int height = detailHeight();
+        int x = dialogLeft();
+        int y = detailTop(height);
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 400);
+        graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), 0xA0000000);
+        VanillaPanel.panel(graphics, x, y, DIALOG_WIDTH, height);
+
+        graphics.renderItem(detailStack, x + 8, y + 8);
+        Component title = Component.translatable("gui.logicraft.withdraw_pipe.detail_title", detailWanted, detailStack.getHoverName());
+        graphics.drawString(font, fit(title.getString(), DIALOG_WIDTH - 36), x + 28, y + 8, LABEL_COLOR, false);
+        long missing = needs.stream().filter(Need::missing).count();
+        Component summary;
+        int summaryColor;
+        if (recipe == null) {
+            summary = Component.translatable("gui.logicraft.withdraw_pipe.detail_unknown");
+            summaryColor = GREY_TEXT;
+        } else if (missing == 0) {
+            summary = Component.translatable("gui.logicraft.withdraw_pipe.detail_all_there");
+            summaryColor = OK_TEXT;
+        } else {
+            summary = Component.translatable("gui.logicraft.withdraw_pipe.detail_missing", missing);
+            summaryColor = MISSING_TEXT;
+        }
+        graphics.drawString(font, fit(summary.getString(), DIALOG_WIDTH - 36), x + 28, y + 20, summaryColor, false);
+
+        int rowY = y + DETAIL_HEADER;
+        for (Need need : needs) {
+            graphics.renderItem(need.stack(), x + 8, rowY);
+            int color = !need.missing() ? OK_TEXT : need.craftable() ? CRAFTABLE_TEXT : MISSING_TEXT;
+            String amounts = WithdrawCapableMenu.compactCountLabel(need.have()) + "/" + WithdrawCapableMenu.compactCountLabel(need.need());
+            int amountsWidth = font.width(amounts);
+            graphics.drawString(font, fit(need.stack().getHoverName().getString(), DIALOG_WIDTH - 36 - amountsWidth - 4),
+                    x + 28, rowY + 4, LABEL_COLOR, false);
+            graphics.drawString(font, amounts, x + DIALOG_WIDTH - 8 - amountsWidth, rowY + 4, color, false);
+            rowY += DETAIL_ROW;
+        }
+        if (needs.isEmpty()) {
+            rowY += DETAIL_ROW;
+        }
+        if (note) {
+            graphics.drawString(font, fit(Component.translatable("gui.logicraft.withdraw_pipe.detail_craftable").getString(), DIALOG_WIDTH - 16),
+                    x + 8, rowY, CRAFTABLE_TEXT, false);
+        }
+
+        int buttonX = x + (DIALOG_WIDTH - DIALOG_BUTTON_WIDTH) / 2;
+        int buttonY = y + height - DETAIL_FOOTER + 6;
+        graphics.blitSprite(isOverDetailClose(mouseX, mouseY) ? BUTTON_HIGHLIGHTED_SPRITE : BUTTON_SPRITE,
+                buttonX, buttonY, DIALOG_BUTTON_WIDTH, DIALOG_BUTTON_HEIGHT);
+        graphics.drawCenteredString(font, Component.translatable("gui.logicraft.withdraw_pipe.detail_close"),
+                buttonX + DIALOG_BUTTON_WIDTH / 2, buttonY + (DIALOG_BUTTON_HEIGHT - 8) / 2, 0xFFFFFFFF);
+        graphics.pose().popPose();
     }
 
     private int dialogLeft() {

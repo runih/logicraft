@@ -11,6 +11,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.okkara.logicraft.LogiCraftMod;
+import net.okkara.logicraft.blockentity.CraftActivity;
 import net.okkara.logicraft.logistics.NetworkRecipe;
 import net.okkara.logicraft.menu.WithdrawCapableMenu;
 
@@ -46,9 +47,15 @@ public class NetworkRecipesPacket implements CustomPacketPayload {
             for (int j = 0; j < ingredientCount; j++) {
                 ingredients.add(readItem(buf));
             }
-            read.add(new NetworkRecipe(ingredients, readItem(buf)));
+            read.add(new NetworkRecipe(ingredients, readItem(buf), readActivity(buf)));
         }
         this.recipes = read;
+    }
+
+    private static CraftActivity readActivity(RegistryFriendlyByteBuf buf) {
+        CraftActivity[] values = CraftActivity.values();
+        int ordinal = buf.readVarInt();
+        return ordinal >= 0 && ordinal < values.length ? values[ordinal] : CraftActivity.UNKNOWN;
     }
 
     public void encode(RegistryFriendlyByteBuf buf) {
@@ -59,17 +66,20 @@ public class NetworkRecipesPacket implements CustomPacketPayload {
                 writeItem(buf, ingredient);
             }
             writeItem(buf, recipe.result());
+            buf.writeVarInt(recipe.activity().ordinal());
         }
     }
 
     private static void writeItem(RegistryFriendlyByteBuf buf, ItemStack stack) {
         buf.writeResourceLocation(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        buf.writeVarInt(Math.max(1, stack.getCount()));
     }
 
     private static ItemStack readItem(RegistryFriendlyByteBuf buf) {
         ResourceLocation id = buf.readResourceLocation();
+        int count = buf.readVarInt();
         Item item = BuiltInRegistries.ITEM.get(id);
-        return new ItemStack(item == null ? Items.AIR : item, 1);
+        return new ItemStack(item == null ? Items.AIR : item, Math.max(1, count));
     }
 
     @Override

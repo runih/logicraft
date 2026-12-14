@@ -10,7 +10,7 @@ import java.util.List;
 /**
  * Shared shape for a Pipe Fabricator / Module Fabricator recipe: up to 3 {@link
  * FabricatorIngredient} requirements (one per grid slot — see that class for why a slot holds a
- * quantity rather than exactly one item) and a flat RF cost charged from the network on craft (see
+ * quantity rather than exactly one item) and a flat RF cost charged from the machine's own RF buffer on craft (see
  * {@code AbstractFabricatorBlockEntity#consumeCraftEnergy}), letting a higher tier legitimately
  * cost more power than a cheap one instead of every craft costing the same.
  */

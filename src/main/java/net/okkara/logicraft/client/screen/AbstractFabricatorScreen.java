@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -20,6 +21,7 @@ import net.okkara.logicraft.recipe.FabricatorIngredient;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Shared chrome for both Fabricators: a scrollable build-list on the left (click an entry to pick
@@ -44,6 +46,18 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
     private static final int GAUGE_READY = 0xFF3A8B3A;
     private static final int GAUGE_NOT_READY = 0xFFB3401E;
     private static final int PROGRESS_FILL = 0xFFE0902A;
+    private static final int COLOR_OK = 0xFF55DD55;
+    private static final int COLOR_WAIT = 0xFFFFC040;
+    private static final int COLOR_STOP = 0xFFFF5555;
+    private static final int COLOR_IDLE = 0xFFA0A0A0;
+    private static final int COLOR_WORK = 0xFFE0902A;
+    private static final int MISSING_BACKGROUND = 0x80C03030;
+
+    private static final int INFO_Y = 138;
+    private static final int INFO_HEIGHT = 24;
+    private static final int INFO_TEXT_WIDTH = 118;
+    private static final int INFO_ICON_X = 134;
+    private static final int INFO_ICON_PITCH = 20;
 
     private static final int LIST_X = 8;
     private static final int LIST_Y = 20;
@@ -63,7 +77,7 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
     protected AbstractFabricatorScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = 200;
-        this.imageHeight = 226;
+        this.imageHeight = 260;
     }
 
     @Override
@@ -72,7 +86,7 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         this.inventoryLabelX = 8;
-        this.inventoryLabelY = 130;
+        this.inventoryLabelY = 164;
         craftButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.fabricator.create"),
                         button -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, AbstractFabricatorMenu.CRAFT_BUTTON_ID))
                 .bounds(leftPos + craftButtonX(), topPos + craftButtonY(), craftButtonWidth(), 20)
@@ -156,6 +170,86 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
         renderGhosts(graphics, mouseX, mouseY);
         renderStatus(graphics);
         renderCraftProgress(graphics, partialTick);
+        renderStateBox(graphics, mouseX, mouseY, partialTick);
+    }
+
+    /**
+     * The wide box under the machine that says, in words, what it is doing — working, waiting for
+     * something (and what), idle, or stopped — with the ingredients still missing drawn as red-backed
+     * icons beside it. A stopped machine is red, a waiting one yellow, so the two are never confused.
+     */
+    private void renderStateBox(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        int x = leftPos + 6;
+        int y = topPos + INFO_Y;
+        int right = leftPos + imageWidth - 6;
+        graphics.fill(x, y, right, y + INFO_HEIGHT, LIST_BG);
+        graphics.fill(x, y, right, y + 1, PANEL_BORDER);
+        graphics.fill(x, y + INFO_HEIGHT - 1, right, y + INFO_HEIGHT, PANEL_BORDER);
+        graphics.fill(x, y, x + 1, y + INFO_HEIGHT, PANEL_BORDER);
+        graphics.fill(right - 1, y, right, y + INFO_HEIGHT, PANEL_BORDER);
+
+        R recipe = menu.selectedRecipe();
+        FabricatorCraftStatus status = menu.craftStatus();
+        int ordered = menu.orderedUnits();
+        Component order = ordered > 0 ? Component.translatable("gui.logicraft.fabricator.state.order", ordered) : Component.empty();
+        Component headline;
+        Component detail = order;
+        int color;
+        switch (status) {
+            case NO_RECIPE -> {
+                headline = Component.translatable("gui.logicraft.fabricator.state.idle");
+                detail = Component.translatable("gui.logicraft.fabricator.status.no_recipe");
+                color = COLOR_IDLE;
+            }
+            case BUSY -> {
+                headline = Component.translatable("gui.logicraft.fabricator.state.busy", Math.round(Math.max(0F, menu.craftProgress(partialTick)) * 100));
+                color = COLOR_WORK;
+            }
+            case MISSING_INGREDIENTS -> {
+                boolean waiting = ordered > 0;
+                headline = Component.translatable(waiting ? "gui.logicraft.fabricator.state.waiting_ingredients" : "gui.logicraft.fabricator.state.idle_ingredients");
+                detail = waiting ? order : Component.translatable("gui.logicraft.fabricator.state.no_order");
+                color = waiting ? COLOR_WAIT : COLOR_IDLE;
+            }
+            case NOT_ENOUGH_ENERGY -> {
+                headline = Component.translatable("gui.logicraft.fabricator.state.waiting_power");
+                detail = Component.translatable("gui.logicraft.fabricator.state.power", menu.bufferedEnergy(), recipe == null ? 0 : recipe.rfCost());
+                color = COLOR_WAIT;
+            }
+            case OUTPUT_BLOCKED -> {
+                headline = Component.translatable("gui.logicraft.fabricator.state.output_blocked");
+                detail = Component.translatable("gui.logicraft.fabricator.status.output_blocked");
+                color = COLOR_STOP;
+            }
+            default -> {
+                headline = Component.translatable(ordered > 0 ? "gui.logicraft.fabricator.state.starting" : "gui.logicraft.fabricator.state.ready");
+                detail = ordered > 0 ? order : Component.translatable("gui.logicraft.fabricator.state.press_create");
+                color = COLOR_OK;
+            }
+        }
+        graphics.drawString(font, font.plainSubstrByWidth(headline.getString(), INFO_TEXT_WIDTH), x + 4, y + 4, color, false);
+        graphics.drawString(font, font.plainSubstrByWidth(detail.getString(), INFO_TEXT_WIDTH), x + 4, y + 14, COLOR_IDLE, false);
+
+        if (status != FabricatorCraftStatus.MISSING_INGREDIENTS) {
+            return;
+        }
+        int iconX = leftPos + INFO_ICON_X;
+        int iconY = y + (INFO_HEIGHT - 16) / 2;
+        List<Component> tooltip = null;
+        for (Map.Entry<Item, Integer> missing : menu.missingIngredients().entrySet()) {
+            ItemStack stack = new ItemStack(missing.getKey(), missing.getValue());
+            graphics.fill(iconX - 1, iconY - 1, iconX + 17, iconY + 17, MISSING_BACKGROUND);
+            graphics.renderItem(stack, iconX, iconY);
+            graphics.renderItemDecorations(font, stack, iconX, iconY, String.valueOf(missing.getValue()));
+            if (mouseX >= iconX && mouseX < iconX + 16 && mouseY >= iconY && mouseY < iconY + 16) {
+                tooltip = List.of(stack.getHoverName(), Component.translatable("gui.logicraft.fabricator.state.missing", missing.getValue())
+                        .withStyle(net.minecraft.ChatFormatting.RED));
+            }
+            iconX += INFO_ICON_PITCH;
+        }
+        if (tooltip != null) {
+            graphics.renderComponentTooltip(font, tooltip, mouseX, mouseY);
+        }
     }
 
     private void renderBuildList(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -271,7 +365,7 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
         renderBufferGauge(graphics, recipe.rfCost());
     }
 
-    /** A small bar showing how close the attached network's buffered RF is to affording the selected recipe — green once it's ready to work. */
+    /** A small bar showing how close the machine's stored RF is to affording the selected recipe — green once it's ready to work. */
     private void renderBufferGauge(GuiGraphics graphics, int rfCost) {
         int x = leftPos + STATUS_X;
         int y = topPos + GAUGE_Y;

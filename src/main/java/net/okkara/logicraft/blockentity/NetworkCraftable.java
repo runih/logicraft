@@ -161,6 +161,11 @@ public interface NetworkCraftable {
         return returnableIngredients();
     }
 
+    /** What this crafter is doing about its recipe right now; server side only. {@link CraftActivity#UNKNOWN} where it can't tell. */
+    default CraftActivity craftActivity() {
+        return CraftActivity.UNKNOWN;
+    }
+
     /** The most still left to make on any unexpired {@link #setPlannedOutput} order; 0 when nothing's asking. */
     default int plannedOutput(long gameTime) {
         return 0;
