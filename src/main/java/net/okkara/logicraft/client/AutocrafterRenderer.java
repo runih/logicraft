@@ -251,18 +251,18 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
     }
 
     /**
-     * The textured part: a wide flange flush with the glass, a narrower collar stepping down from
-     * it, and four short posts continuing the pipe's own corner posts (6..7 and 9..10 of 16) into
-     * the block — so the pipe's frame arm runs into the collar without a visible seam. While
-     * docking, the whole thing opens out like an iris and slides out from just inside the face.
+     * The textured part: a plate filling the opening of the pipe's own socket flange (which reaches
+     * 1/16 into this block), a narrower collar stepping down from it, and four posts continuing the
+     * pipe's corner posts (6..7 and 9..10 of 16) from the face inwards — so the pipe's frame arm runs
+     * into the block without a gap or a seam. While docking, the whole thing opens out like an iris and slides out from just inside the face.
      */
     private static void renderCollar(VertexConsumer consumer, Matrix4f pose, TextureAtlasSprite sprite, Direction dir,
                                       float dock, int light) {
         float eased = easeOutBack(dock);
         float scale = 0.55F + 0.45F * eased;
         float slide = (1F - Math.min(1F, eased)) * 0.1F;
-        ring(consumer, pose, sprite, dir, 4.5F * scale, 2.6F * scale, 0F + slide, 0.9F / 16F + slide, light);
-        ring(consumer, pose, sprite, dir, 3.2F * scale, 2F, 0.9F / 16F + slide, 1.8F / 16F + slide, light);
+        ring(consumer, pose, sprite, dir, 4F * scale, 2.6F * scale, 0F + slide, 0.9F / 16F + slide, light);
+        ring(consumer, pose, sprite, dir, 3.2F * scale, 2F * scale, 0.9F / 16F + slide, 1.8F / 16F + slide, light);
         float post0 = 1F / 16F * scale;
         float post1 = 2F / 16F * scale;
         for (int su = -1; su <= 1; su += 2) {
@@ -271,7 +271,7 @@ public class AutocrafterRenderer implements BlockEntityRenderer<AutocrafterBlock
                 float u1 = Math.max(su * post0, su * post1);
                 float v0 = Math.min(sv * post0, sv * post1);
                 float v1 = Math.max(sv * post0, sv * post1);
-                float[][] b = portBounds(dir, u0, u1, v0, v1, 1.8F / 16F + slide, 3.2F / 16F + slide);
+                float[][] b = portBounds(dir, u0, u1, v0, v1, slide, 3.2F / 16F + slide);
                 PowerConduitRenderer.texturedBox(consumer, pose, sprite, light, b[0][0], b[0][1], b[0][2], b[1][0], b[1][1], b[1][2]);
             }
         }
