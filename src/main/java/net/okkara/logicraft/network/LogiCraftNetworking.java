@@ -29,6 +29,7 @@ public final class LogiCraftNetworking {
         registrar.playToServer(SelectFabricatorRecipePacket.TYPE, SelectFabricatorRecipePacket.STREAM_CODEC, SelectFabricatorRecipePacket::handle);
         registrar.playToServer(ToggleAutocrafterLockPacket.TYPE, ToggleAutocrafterLockPacket.STREAM_CODEC, ToggleAutocrafterLockPacket::handle);
         registrar.playToServer(ToggleAutocrafterCollectPacket.TYPE, ToggleAutocrafterCollectPacket.STREAM_CODEC, ToggleAutocrafterCollectPacket::handle);
+        registrar.playToServer(RotateAutocrafterLayoutPacket.TYPE, RotateAutocrafterLayoutPacket.STREAM_CODEC, RotateAutocrafterLayoutPacket::handle);
         registrar.playToServer(ResetAutocrafterPacket.TYPE, ResetAutocrafterPacket.STREAM_CODEC, ResetAutocrafterPacket::handle);
         registrar.playToServer(ApplyJeiRecipePacket.TYPE, ApplyJeiRecipePacket.STREAM_CODEC, ApplyJeiRecipePacket::handle);
         registrar.playToClient(NetworkRecipesPacket.TYPE, NetworkRecipesPacket.STREAM_CODEC, NetworkRecipesPacket::handle);

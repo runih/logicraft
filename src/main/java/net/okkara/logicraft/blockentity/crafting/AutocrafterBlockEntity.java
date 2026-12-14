@@ -65,9 +65,9 @@ import java.util.UUID;
  * externally, either by a player's right-click ({@link #tryManualCollect}) or by a Crafting
  * Pipe/module deciding something in the network actually wants its output ({@link #autoCraftTick},
  * driven by {@code PipeTransferLogic#tryCraftOnDemand}). Its one designated {@link
- * AutocrafterBlock#FACING} face is the only side that exposes {@link #networkHandler()} as a
- * capability (see {@code ModCapabilities}), so only a pipe attached there can feed it raw
- * ingredients or reach its output; every other face is plain, opaque casing. A finished result
+ * Every face of this glass-walled block exposes {@link #networkHandler()} as a capability (see
+ * {@code ModCapabilities}), so a pipe attached on any side can feed it raw ingredients or reach
+ * its output. A finished result
  * lands in {@link #outputBuffer} — real, extractable network supply, so a Request/Withdraw pipe
  * elsewhere can pull it on its own, the same way it would from any ordinary chest — or, failing
  * that, directly at whatever in the network still wants it or the network's Basic pipe; it never
@@ -147,6 +147,14 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
     private AutocrafterOutputMode outputMode = AutocrafterOutputMode.NETWORK;
 
     private int dropCooldown;
+
+    /**
+     * How many quarter turns, counter-clockwise seen from above, the recipe layout drawn inside the
+     * block is turned from its default (top row towards north). Purely visual — the grid slots and
+     * the recipe are unaffected — so the layout can be made to read correctly from wherever you
+     * stand, however the block was placed. See {@code AutocrafterRenderer}.
+     */
+    private int layoutTurns;
 
     private record PlannedOutput(int units, long expiresAt, long producedAtOrder) {
     }
@@ -392,12 +400,107 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         return outputBuffer.getStackInSlot(0);
     }
 
+    /** @see #layoutTurns */
+    public int layoutTurns() {
+        return layoutTurns;
+    }
+
+    public void setLayoutTurns(int turns) {
+        int normalized = Math.floorMod(turns, 4);
+        if (normalized != layoutTurns) {
+            layoutTurns = normalized;
+            syncToClients();
+        }
+    }
+
+    public void rotateLayout() {
+        setLayoutTurns(layoutTurns + 1);
+    }
+
+    /**
+     * The sides a pipe currently reaches this block from: the neighbour is a pipe whose arm towards
+     * us is drawn. Readable on the client too, since it only looks at blockstates — the renderer
+     * uses it to dress each connection, and the delivery checks below use it to find the network.
+     */
+    public List<Direction> linkedPipeSides() {
+        if (level == null) {
+            return List.of();
+        }
+        List<Direction> sides = new ArrayList<>(2);
+        for (Direction dir : Direction.values()) {
+            BlockState neighbour = level.getBlockState(worldPosition.relative(dir));
+            if (neighbour.getBlock() instanceof PipeBlock && neighbour.getValue(PipeBlock.propertyFor(dir.getOpposite()))) {
+                sides.add(dir);
+            }
+        }
+        return sides;
+    }
+
+    // ---- Client-only render bookkeeping; never saved, never read by game logic ----
+
+    private boolean clientLinksKnown;
+    private int clientLinkMask;
+    private final long[] clientLinkChangedAt = new long[6];
+    private float shownTurns = Float.NaN;
+    private float shownTurnsTime;
+
+    /**
+     * Notes which sides gained or lost a pipe since the last call, so the renderer can play a
+     * connect or disconnect animation from the moment it changed. The first call after the block
+     * becomes visible only records the current state: pipes that were already attached when the
+     * chunk loaded appear fully docked instead of all animating at once.
+     */
+    public void refreshClientLinks(long gameTime) {
+        int mask = 0;
+        for (Direction dir : linkedPipeSides()) {
+            mask |= 1 << dir.get3DDataValue();
+        }
+        for (int i = 0; i < 6; i++) {
+            if (!clientLinksKnown) {
+                clientLinkChangedAt[i] = gameTime - 1000;
+            } else if (((mask ^ clientLinkMask) & (1 << i)) != 0) {
+                clientLinkChangedAt[i] = gameTime;
+            }
+        }
+        clientLinksKnown = true;
+        clientLinkMask = mask;
+    }
+
+    public boolean isClientLinked(Direction side) {
+        return (clientLinkMask & (1 << side.get3DDataValue())) != 0;
+    }
+
+    /** Game time at which {@code side} last gained or lost its pipe, as seen by {@link #refreshClientLinks}. */
+    public long clientLinkChangedAt(Direction side) {
+        return clientLinkChangedAt[side.get3DDataValue()];
+    }
+
+    /**
+     * {@link #layoutTurns} as the renderer should draw it right now: eases forward (counter-clockwise)
+     * towards the real value over a few ticks instead of snapping, so rotating from the GUI plays as a
+     * smooth turn. {@code time} is the client's game time plus partial tick.
+     */
+    public float animatedLayoutTurns(float time) {
+        if (Float.isNaN(shownTurns)) {
+            shownTurns = layoutTurns;
+        } else {
+            float remaining = Math.floorMod(Math.round((layoutTurns - shownTurns) * 1024F), 4096) / 1024F;
+            float dt = Math.max(0F, Math.min(time - shownTurnsTime, 4F));
+            shownTurns += remaining * (1F - (float) Math.exp(-dt * 0.45F));
+            if (remaining < 0.003F) {
+                shownTurns = layoutTurns;
+            }
+        }
+        shownTurnsTime = time;
+        return shownTurns;
+    }
+
     /** @see #lastCraftGameTime */
     public long lastCraftGameTime() {
         return lastCraftGameTime;
     }
 
-    /** The capability view registered in {@code ModCapabilities}, restricted there to this block's designated connector face. */
+    /** The capability view registered in {@code ModCapabilities}, exposed on every face. */
     public IItemHandler networkHandler() {
         return networkHandler;
     }
@@ -775,13 +878,14 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     /** @see #tryAutoCraft */
     private boolean hasNetworkRoomFor(ServerLevel serverLevel, ItemStack result) {
-        Direction face = getBlockState().getValue(AutocrafterBlock.FACING);
-        BlockPos neighborPos = worldPosition.relative(face);
-        if (!(serverLevel.getBlockState(neighborPos).getBlock() instanceof PipeBlock)) {
-            return false;
+        for (Direction face : linkedPipeSides()) {
+            BlockPos neighborPos = worldPosition.relative(face);
+            LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(neighborPos);
+            if (network != null && PipeTransferLogic.canDeliverCrafted(neighborPos, network, result)) {
+                return true;
+            }
         }
-        LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(neighborPos);
-        return network != null && PipeTransferLogic.canDeliverCrafted(neighborPos, network, result);
+        return false;
     }
 
     /**
@@ -831,10 +935,14 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
     }
 
-    /** Whether a Crafting pipe, or a Modular pipe with a Crafting module, sits on the connector face and is driving this block. */
+    /** Whether a Crafting pipe, or a Modular pipe with a Crafting module, sits on any side and is driving this block. */
     private boolean hasCraftingPipe(ServerLevel serverLevel) {
-        BlockPos pipePos = worldPosition.relative(getBlockState().getValue(AutocrafterBlock.FACING));
-        return serverLevel.getBlockEntity(pipePos) instanceof PipeBlockEntity pipe && pipe.networkCraftable() == this;
+        for (Direction dir : Direction.values()) {
+            if (serverLevel.getBlockEntity(worldPosition.relative(dir)) instanceof PipeBlockEntity pipe && pipe.networkCraftable() == this) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Starts the creation animation; the craft itself happens when it finishes ({@link #finishManualCollect}). */
@@ -1054,12 +1162,11 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         if (result.isEmpty()) {
             return;
         }
-        Direction face = getBlockState().getValue(AutocrafterBlock.FACING);
-        BlockPos neighborPos = worldPosition.relative(face);
-        if (serverLevel.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
+        for (Direction face : linkedPipeSides()) {
+            BlockPos neighborPos = worldPosition.relative(face);
             LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(neighborPos);
-            if (network != null) {
-                PipeTransferLogic.tryDeliverCrafted(neighborPos, network, result);
+            if (network != null && PipeTransferLogic.tryDeliverCrafted(neighborPos, network, result).isEmpty()) {
+                return;
             }
         }
     }
@@ -1094,6 +1201,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         tag.put("OutputBuffer", outputBuffer.serializeNBT(registries));
         tag.putLong("LastCraftGameTime", lastCraftGameTime);
         tag.putBoolean("Locked", locked);
+        tag.putInt("LayoutTurns", layoutTurns);
         tag.putInt("OutputMode", outputMode.ordinal());
         tag.put("UpgradeSlot", upgradeSlot.serializeNBT(registries));
         tag.put("KeySlot", keySlot.serializeNBT(registries));
@@ -1125,6 +1233,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         }
         lastCraftGameTime = tag.contains("LastCraftGameTime") ? tag.getLong("LastCraftGameTime") : -1;
         locked = tag.getBoolean("Locked");
+        layoutTurns = Math.floorMod(tag.getInt("LayoutTurns"), 4);
         if (tag.contains("OutputMode")) {
             outputMode = AutocrafterOutputMode.byOrdinal(tag.getInt("OutputMode"));
         } else {

@@ -5,9 +5,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -17,11 +17,6 @@ import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DirectionProperty;
-import net.minecraft.world.level.block.Mirror;
-import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.phys.BlockHitResult;
 import net.okkara.logicraft.blockentity.crafting.AutocrafterBlockEntity;
 import net.okkara.logicraft.blockentity.crafting.AutocrafterOutputMode;
@@ -31,43 +26,35 @@ import javax.annotation.Nullable;
 
 /**
  * A standalone, single-recipe auto-crafter — see {@link AutocrafterBlockEntity} for the actual
- * crafting/ejection logic. The bottom face is always the output — a finished craft falls out from
- * underneath the block when nothing catches it, regardless of orientation (see {@link
- * AutocrafterBlockEntity#ejectResult}) — so {@link #FACING} (the one face meant to carry a Crafting
- * Pipe or Crafting Module; that's where {@code ModCapabilities} exposes this block's item handler)
- * is restricted to the five directions that aren't {@code DOWN}. Every other face is plain, opaque
- * casing both visually (see the blockstate/model) and functionally — nothing can attach there —
- * while the four faces that are neither the input nor the bottom render as glass, showing the
- * crafting grid inside (see {@code AutocrafterRenderer}).
+ * crafting/ejection logic. The block is symmetrical: every face is glass, showing the crafting
+ * grid inside (see {@code AutocrafterRenderer}), and every face can carry a Crafting Pipe or
+ * Crafting Module — {@code ModCapabilities} exposes this block's item handler on all six sides —
+ * so there's no blockstate and no "right way up". Only the recipe layout drawn inside has an
+ * orientation, which is a turn count kept in the block entity and set from the GUI; a freshly
+ * placed block starts out turned to read the right way up for whoever placed it.
  */
 public class AutocrafterBlock extends Block implements EntityBlock {
 
-    public static final DirectionProperty FACING = BlockStateProperties.FACING;
-
     public AutocrafterBlock(BlockBehaviour.Properties properties) {
         super(properties);
-        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
     }
 
     @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING);
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (placer != null && level.getBlockEntity(pos) instanceof AutocrafterBlockEntity autocrafter) {
+            autocrafter.setLayoutTurns(turnsFacing(placer.getDirection()));
+        }
     }
 
-    @Override
-    public BlockState getStateForPlacement(BlockPlaceContext context) {
-        Direction facing = context.getNearestLookingDirection().getOpposite();
-        return defaultBlockState().setValue(FACING, facing == Direction.DOWN ? Direction.UP : facing);
-    }
-
-    @Override
-    public BlockState rotate(BlockState state, Rotation rotation) {
-        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
-    }
-
-    @Override
-    public BlockState mirror(BlockState state, Mirror mirror) {
-        return state.setValue(FACING, mirror.mirror(state.getValue(FACING)));
+    /** The turn count that puts the layout's top row furthest from someone looking along {@code viewDirection}. */
+    private static int turnsFacing(Direction viewDirection) {
+        return switch (viewDirection) {
+            case WEST -> 1;
+            case SOUTH -> 2;
+            case EAST -> 3;
+            default -> 0;
+        };
     }
 
     @Nullable

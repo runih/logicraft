@@ -237,6 +237,7 @@
   "gui.logicraft.autocrafter.lock": "Lock",
   "gui.logicraft.autocrafter.unlock": "Unlock",
   "gui.logicraft.autocrafter.reset": "Reset",
+  "gui.logicraft.autocrafter.rotate_layout.tooltip": "Rotate the recipe layout shown inside the block by a quarter turn, so it reads the right way up from wherever you look at it.",
   "gui.logicraft.autocrafter.status_locked": "Locked — crafting",
   "gui.logicraft.autocrafter.status_unlocked": "Unlocked — set up your recipe",
   "gui.logicraft.autocrafter.locked_error": "Unlock the Autocrafter first",

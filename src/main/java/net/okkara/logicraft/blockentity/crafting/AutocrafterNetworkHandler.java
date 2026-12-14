@@ -4,7 +4,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.IItemHandler;
 
 /**
- * The single capability a pipe attached to the Autocrafter's connector face actually sees: the 9
+ * The single capability a pipe attached to any side of the Autocrafter actually sees: the 9
  * grid slots ({@link AutocrafterItemHandler} — insert-only, feeding ingredients in) followed by one
  * more slot backed by {@link AutocrafterBlockEntity#outputBuffer()}. Unlike the grid, that slot is
  * genuinely extractable, so the crafted result is real network supply — something a Request or

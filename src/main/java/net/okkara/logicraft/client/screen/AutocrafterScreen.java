@@ -13,6 +13,7 @@ import net.okkara.logicraft.blockentity.crafting.AutocrafterBlockEntity;
 import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.menu.AutocrafterMenu;
 import net.okkara.logicraft.network.ResetAutocrafterPacket;
+import net.okkara.logicraft.network.RotateAutocrafterLayoutPacket;
 import net.okkara.logicraft.network.ToggleAutocrafterCollectPacket;
 import net.okkara.logicraft.network.ToggleAutocrafterLockPacket;
 
@@ -37,6 +38,10 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
     private static final int RESET_BUTTON_Y = LOCK_BUTTON_Y + BUTTON_HEIGHT + BUTTON_GAP;
     private static final int COLLECT_BUTTON_Y = RESET_BUTTON_Y + BUTTON_HEIGHT + BUTTON_GAP;
     private static final int STATUS_Y = 80;
+    private static final int ROTATE_BUTTON_SIZE = 16;
+    /** Under the two redstone slots, beside the grid. */
+    private static final int ROTATE_BUTTON_X = AutocrafterMenu.KEY_SLOT_X;
+    private static final int ROTATE_BUTTON_Y = AutocrafterMenu.KEY_SLOT_Y + 20;
 
     private static final String[] STATE_KEYS = {"crafting", "missing", "output_full", "ready"};
     private static final int[] STATE_COLORS = {0xFF55FF55, 0xFFFF5555, 0xFFFFAA00, 0xFF55AAFF};
@@ -76,6 +81,11 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
                 .tooltip(Tooltip.create(Component.translatable("gui.logicraft.autocrafter.output_mode.tooltip")))
                 .build());
 
+        addRenderableWidget(Button.builder(Component.literal("\u21BB"), btn -> rotateLayout())
+                .bounds(leftPos + ROTATE_BUTTON_X, topPos + ROTATE_BUTTON_Y, ROTATE_BUTTON_SIZE, ROTATE_BUTTON_SIZE)
+                .tooltip(Tooltip.create(Component.translatable("gui.logicraft.autocrafter.rotate_layout.tooltip")))
+                .build());
+
         int panelLeft = leftPos + imageWidth + SIDE_PANEL_GAP;
         for (int state = 0; state < AutocrafterBlockEntity.STATE_COUNT; state++) {
             int id = state * AutocrafterMenu.BUTTON_LEVEL_STEP;
@@ -109,6 +119,10 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
 
     private void resetGrid() {
         PacketDistributor.sendToServer(new ResetAutocrafterPacket(menu.autocrafter().getBlockPos()));
+    }
+
+    private void rotateLayout() {
+        PacketDistributor.sendToServer(new RotateAutocrafterLayoutPacket(menu.autocrafter().getBlockPos()));
     }
 
     private void toggleCollect() {

@@ -309,7 +309,7 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
         }
     }
 
-    private static void texturedBox(VertexConsumer c, Matrix4f pose, TextureAtlasSprite s, int light,
+    static void texturedBox(VertexConsumer c, Matrix4f pose, TextureAtlasSprite s, int light,
                                      float x0, float y0, float z0, float x1, float y1, float z1) {
         texturedQuad(c, pose, s, light, 0.5F, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
         texturedQuad(c, pose, s, light, 1F, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0);
