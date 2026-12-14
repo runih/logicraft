@@ -9,10 +9,13 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logicraft.blockentity.storage.VaultSort;
 import net.okkara.logicraft.menu.StorageVaultMenu;
 import net.okkara.logicraft.network.VaultSearchPacket;
+
+import javax.annotation.Nullable;
 
 /** Flat-fill window in the Controller's style: a 9x6 scrolling window onto the vault, plus the card slot and a fill gauge. */
 public class StorageVaultScreen extends AbstractContainerScreen<StorageVaultMenu> {
@@ -22,7 +25,7 @@ public class StorageVaultScreen extends AbstractContainerScreen<StorageVaultMenu
     protected static final int SLOT_BORDER = 0xFF8B8B8B;
     protected static final int SLOT_BG = 0xFF373737;
     protected static final int BAR_BG = 0xFF2A2A2A;
-    protected static final int[] TIER_COLORS = {0xFF5A5A5A, 0xFF96A5B4, 0xFFD6803C, 0xFFFFCD3C, 0xFF46E1FF, 0xFFBE6EFF};
+    protected static final int[] TIER_COLORS = {0xFF5A5A5A, 0xFF96A5B4, 0xFFD6803C, 0xFFFFCD3C, 0xFF46E1FF, 0xFFBE6EFF, 0xFFFF5FD2};
 
     protected static final int TRACK_X = 8 + StorageVaultMenu.COLUMNS * 18 + 4;
     protected static final int TRACK_WIDTH = 8;
@@ -189,9 +192,11 @@ public class StorageVaultScreen extends AbstractContainerScreen<StorageVaultMenu
             renderTooltip(graphics, mouseX, mouseY);
             return;
         }
-        Component header = capacity > 0
-                ? Component.translatable("gui.logicraft.storage_vault.card", romanTier(menu.tier()), capacity)
-                : Component.translatable("gui.logicraft.storage_vault.no_card");
+        Component header = capacity <= 0
+                ? Component.translatable("gui.logicraft.storage_vault.no_card")
+                : menu.creative()
+                        ? Component.translatable("gui.logicraft.storage_vault.card_creative", capacity)
+                        : Component.translatable("gui.logicraft.storage_vault.card", romanTier(menu.tier()), capacity);
         graphics.drawString(font, header, leftPos + BAR_X, topPos + 129, 0xFFE0E0E0, false);
         if (capacity > 0) {
             graphics.drawString(font, Component.translatable("gui.logicraft.storage_vault.used", menu.used(), capacity, menu.used() * 100 / capacity),
@@ -200,6 +205,13 @@ public class StorageVaultScreen extends AbstractContainerScreen<StorageVaultMenu
             graphics.drawString(font, Component.translatable("gui.logicraft.storage_vault.insert_hint"), leftPos + BAR_X, topPos + 138, 0xFF808080, false);
         }
         renderTooltip(graphics, mouseX, mouseY);
+    }
+
+    /** Slots of a Creative Card hold an endless supply, which the huge stored count would otherwise show as a long number. */
+    @Override
+    protected void renderSlotContents(GuiGraphics graphics, ItemStack stack, Slot slot, @Nullable String countString) {
+        boolean infinite = menu.creative() && slot.index < StorageVaultMenu.COLUMNS * StorageVaultMenu.VISIBLE_ROWS;
+        super.renderSlotContents(graphics, stack, slot, infinite ? "\u221E" : countString);
     }
 
     private static String romanTier(int tier) {

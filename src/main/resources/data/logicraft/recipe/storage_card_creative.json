@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "S": {
+      "item": "minecraft:nether_star"
+    },
+    "N": {
+      "item": "minecraft:netherite_block"
+    },
+    "M": {
+      "type": "logicraft:empty_storage_card",
+      "item": "logicraft:storage_card_mk5"
+    }
+  },
+  "pattern": [
+    "SNS",
+    "NMN",
+    "SNS"
+  ],
+  "result": {
+    "id": "logicraft:storage_card_creative",
+    "count": 1
+  }
+}

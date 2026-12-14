@@ -46,6 +46,9 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
     public static final int TOP_ITEM_COUNT = 12;
 
     private static final int MAX_SLOTS = StorageCardItem.capacityOfTier(StorageCardItem.MAX_TIER);
+    /** What an infinite slot holds while loaded; big enough never to run dry, small enough that sums over every slot cannot overflow. */
+    public static final int CREATIVE_COUNT = 1 << 20;
+
     private static final int REFRESH_COOLDOWN_TICKS = 20;
     private static final String CARD_KEY = "CardTier";
     private static final String USED_KEY = "Used";
@@ -97,6 +100,64 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
         return StorageCardItem.capacityOfTier(tier());
     }
 
+    /** Whether a Creative Card is installed: its slots hold an endless supply of one item each. */
+    public boolean creative() {
+        return StorageCardItem.isCreative(tier());
+    }
+
+    /**
+     * Creative card: takes {@code stack} into the vault. Stacks of an item already held anywhere are simply
+     * absorbed; otherwise, if {@code slot} is free, it becomes that slot's infinite item. Returns whether the stack was taken.
+     */
+    public boolean creativeAccept(int slot, ItemStack stack) {
+        if (!creative() || stack.isEmpty() || slot < 0 || slot >= capacity() || !handler.getStackInSlot(slot).isEmpty() && !sameKind(handler.getStackInSlot(slot), stack)) {
+            return false;
+        }
+        if (holds(stack)) {
+            return true;
+        }
+        handler.setRaw(slot, stack.copyWithCount(CREATIVE_COUNT));
+        contentsChanged();
+        return true;
+    }
+
+    /** Creative card: takes {@code stack} into its own slot, the first free one if it is new. Returns whether the stack was taken. */
+    public boolean creativeAccept(ItemStack stack) {
+        if (!creative() || stack.isEmpty()) {
+            return false;
+        }
+        if (holds(stack)) {
+            return true;
+        }
+        for (int i = 0; i < capacity(); i++) {
+            if (handler.getStackInSlot(i).isEmpty()) {
+                return creativeAccept(i, stack);
+            }
+        }
+        return false;
+    }
+
+    /** Creative card: empties {@code slot}, so its item stops being endless. */
+    public void creativeClear(int slot) {
+        if (creative() && slot >= 0 && slot < capacity() && !handler.getStackInSlot(slot).isEmpty()) {
+            handler.setRaw(slot, ItemStack.EMPTY);
+            contentsChanged();
+        }
+    }
+
+    private boolean holds(ItemStack stack) {
+        for (int i = 0; i < capacity(); i++) {
+            if (sameKind(handler.getStackInSlot(i), stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean sameKind(ItemStack held, ItemStack stack) {
+        return !held.isEmpty() && ItemStack.isSameItemSameComponents(held, stack);
+    }
+
     public int usedSlots() {
         if (usedDirty) {
             int used = 0;
@@ -139,9 +200,11 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
             return;
         }
         int capacity = capacity();
+        boolean creative = creative();
         for (StorageCardContents.Entry entry : card.getOrDefault(ModDataComponents.STORAGE_CONTENTS.get(), StorageCardContents.EMPTY).entries()) {
             if (entry.slot() >= 0 && entry.slot() < capacity) {
-                handler.setRaw(entry.slot(), entry.stack().copy());
+                // The card only stores the item (count 1); the count itself is never persisted.
+                handler.setRaw(entry.slot(), creative ? entry.stack().copyWithCount(CREATIVE_COUNT) : entry.stack().copy());
             }
         }
     }
@@ -153,10 +216,11 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
         }
         cardStale = false;
         List<StorageCardContents.Entry> entries = new ArrayList<>();
+        boolean creative = creative();
         for (int i = 0; i < MAX_SLOTS; i++) {
             ItemStack stack = handler.getStackInSlot(i);
             if (!stack.isEmpty()) {
-                entries.add(new StorageCardContents.Entry(i, stack.copy()));
+                entries.add(new StorageCardContents.Entry(i, creative ? stack.copyWithCount(1) : stack.copy()));
             }
         }
         if (entries.isEmpty()) {
@@ -177,14 +241,18 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
             return;
         }
         List<ItemStack> merged = new ArrayList<>();
+        boolean creative = creative();
         for (int i = 0; i < MAX_SLOTS; i++) {
             ItemStack stack = handler.getStackInSlot(i);
             if (stack.isEmpty()) {
                 continue;
             }
             int remaining = stack.getCount();
+            if (creative && merged.stream().anyMatch(target -> ItemStack.isSameItemSameComponents(target, stack))) {
+                continue;
+            }
             for (ItemStack target : merged) {
-                if (remaining > 0 && target.getCount() < target.getMaxStackSize() && ItemStack.isSameItemSameComponents(target, stack)) {
+                if (!creative && remaining > 0 && target.getCount() < target.getMaxStackSize() && ItemStack.isSameItemSameComponents(target, stack)) {
                     int moved = Math.min(remaining, target.getMaxStackSize() - target.getCount());
                     target.grow(moved);
                     remaining -= moved;
@@ -241,7 +309,7 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
                     : Math.max(1, Math.min(StorageVaultBlock.MAX_FILL - 1, Math.round(used * (float) StorageVaultBlock.MAX_FILL / capacity)));
         }
         BlockState state = getBlockState();
-        BlockState updated = state.setValue(StorageVaultBlock.CARD, tier()).setValue(StorageVaultBlock.FILL, fill);
+        BlockState updated = state.setValue(StorageVaultBlock.CARD, Math.min(tier(), StorageCardItem.MAX_TIER)).setValue(StorageVaultBlock.FILL, fill);
         if (updated != state) {
             level.setBlock(worldPosition, updated, Block.UPDATE_ALL);
         } else if (topChanged) {
@@ -390,7 +458,32 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
+            if (creative()) {
+                return slot >= 0 && slot < capacity() && sameKind(stacks.get(slot), stack);
+            }
             return slot < capacity();
+        }
+
+        /** On a Creative Card only a slot already holding the item takes it, and swallows it; pipes cannot create new infinite slots. */
+        @Override
+        public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+            if (!creative()) {
+                return super.insertItem(slot, stack, simulate);
+            }
+            return isItemValid(slot, stack) ? ItemStack.EMPTY : stack;
+        }
+
+        /** Infinite slots hand out copies and never shrink. */
+        @Override
+        public ItemStack extractItem(int slot, int amount, boolean simulate) {
+            if (!creative()) {
+                return super.extractItem(slot, amount, simulate);
+            }
+            if (amount <= 0 || slot < 0 || slot >= capacity() || stacks.get(slot).isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+            ItemStack held = stacks.get(slot);
+            return held.copyWithCount(Math.min(amount, held.getMaxStackSize()));
         }
 
         @Override

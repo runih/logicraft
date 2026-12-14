@@ -84,6 +84,7 @@ public final class ModCreativeTabs {
                         for (var card : ModItems.STORAGE_CARDS) {
                             output.accept(card.get());
                         }
+                        output.accept(ModItems.CREATIVE_STORAGE_CARD.get());
                         output.accept(ModItems.IMPROVED_CRAFTING_GRID.get());
                         output.accept(ModItems.MOBILE_CHEST.get());
                         output.accept(ModItems.MOBILE_CRAFTING_GRID.get());

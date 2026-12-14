@@ -8,6 +8,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.DataSlot;
@@ -54,6 +55,7 @@ public class StorageVaultMenu extends AbstractContainerMenu {
     @Nullable
     private StorageVaultBlockEntity vault;
     private final ContainerData data;
+    private final ViewContainer view;
     private final ContainerLevelAccess access;
     private int scrollRow;
     private String[] filterTokens = new String[0];
@@ -108,9 +110,10 @@ public class StorageVaultMenu extends AbstractContainerMenu {
             }
         });
 
-        ViewContainer view = new ViewContainer();
+        ViewContainer viewContainer = new ViewContainer();
+        this.view = viewContainer;
         for (int i = 0; i < VIEW_SLOTS; i++) {
-            addSlot(new ViewSlot(view, i, VIEW_X + (i % COLUMNS) * 18, VIEW_Y + (i / COLUMNS) * 18));
+            addSlot(new ViewSlot(viewContainer, i, VIEW_X + (i % COLUMNS) * 18, VIEW_Y + (i / COLUMNS) * 18));
         }
         addSlot(new CardSlot(new CardContainer(), CARD_X, CARD_Y));
         for (int row = 0; row < 3; row++) {
@@ -154,6 +157,71 @@ public class StorageVaultMenu extends AbstractContainerMenu {
         return StorageCardItem.capacityOfTier(tier());
     }
 
+    /** Whether a Creative Card is in the vault, which makes the slots work differently (see {@link #creativeClick}). */
+    public boolean creative() {
+        return StorageCardItem.isCreative(tier());
+    }
+
+    @Override
+    public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        boolean onView = slotId >= 0 && slotId < VIEW_SLOTS;
+        if (onView && creative() && (clickType == ClickType.PICKUP || clickType == ClickType.QUICK_MOVE
+                || clickType == ClickType.SWAP || clickType == ClickType.THROW)) {
+            // The server decides; the client just waits for the slots and cursor it sends back.
+            if (vault != null) {
+                creativeClick(slotId, button, clickType, player);
+            }
+            return;
+        }
+        super.clicked(slotId, button, clickType, player);
+    }
+
+    /**
+     * Clicks on the infinite slots of a Creative Card. The slot's stack is a stand-in for "endless", so it is never moved by the
+     * normal click code: taking gives a copy, dropping an item on an empty slot makes it infinite, and Shift + right click clears it.
+     */
+    private void creativeClick(int slotId, int button, ClickType clickType, Player player) {
+        int vaultSlot = view.vaultSlot(slotId);
+        if (vaultSlot < 0) {
+            return;
+        }
+        ItemStack held = vault.itemHandler().getStackInSlot(vaultSlot);
+        ItemStack carried = getCarried();
+        switch (clickType) {
+            case PICKUP -> {
+                if (carried.isEmpty()) {
+                    if (!held.isEmpty()) {
+                        int amount = button == 1 ? Math.max(1, held.getMaxStackSize() / 2) : held.getMaxStackSize();
+                        setCarried(held.copyWithCount(amount));
+                    }
+                } else if (held.isEmpty()) {
+                    if (vault.creativeAccept(vaultSlot, carried)) {
+                        if (button == 1 && carried.getCount() > 1) {
+                            carried.shrink(1);
+                        } else {
+                            setCarried(ItemStack.EMPTY);
+                        }
+                    }
+                } else if (ItemStack.isSameItemSameComponents(held, carried)) {
+                    carried.setCount(carried.getMaxStackSize());
+                }
+            }
+            case QUICK_MOVE -> {
+                if (button == 1) {
+                    vault.creativeClear(vaultSlot);
+                } else if (!held.isEmpty()) {
+                    moveItemStackTo(held.copyWithCount(held.getMaxStackSize()), PLAYER_START, slots.size(), true);
+                }
+            }
+            case THROW -> {
+                if (!held.isEmpty() && carried.isEmpty()) {
+                    player.drop(held.copyWithCount(button == 1 ? held.getMaxStackSize() : 1), true);
+                }
+            }
+            default -> {
+            }
+        }
+    }
     /** Slots currently shown: the whole vault, or only those matching the search. */
     public int visibleCount() {
         if (vault == null) {
@@ -250,6 +318,9 @@ public class StorageVaultMenu extends AbstractContainerMenu {
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
         if (index < PLAYER_START) {
+            if (creative()) {
+                return ItemStack.EMPTY;
+            }
             if (!moveItemStackTo(stack, PLAYER_START, slots.size(), true)) {
                 return ItemStack.EMPTY;
             }
@@ -259,6 +330,11 @@ public class StorageVaultMenu extends AbstractContainerMenu {
             }
             if (stack.getItem() instanceof StorageCardItem && !slots.get(CARD_SLOT).hasItem() && slots.get(CARD_SLOT).mayPlace(stack)) {
                 slots.get(CARD_SLOT).setByPlayer(stack.split(1));
+            } else if (vault.creative()) {
+                if (!vault.creativeAccept(stack)) {
+                    return ItemStack.EMPTY;
+                }
+                stack.setCount(0);
             } else {
                 // The handler may keep the instance it is given, so never hand it the live slot stack.
                 ItemStack remainder = stack.copy();
@@ -392,7 +468,7 @@ public class StorageVaultMenu extends AbstractContainerMenu {
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return isActive();
+            return isActive() && !creative();
         }
 
         @Override

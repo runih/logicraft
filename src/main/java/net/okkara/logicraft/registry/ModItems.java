@@ -7,6 +7,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.okkara.logicraft.block.pipe.PipeTier;
 import net.okkara.logicraft.item.MaskCardItem;
 import net.okkara.logicraft.item.RedstoneUpgradeItem;
@@ -168,6 +169,9 @@ public final class ModItems {
 
     /** Memory cards for the Storage Vault, Mk. I to Mk. V. */
     public static final List<DeferredHolder<Item, Item>> STORAGE_CARDS = registerStorageCards();
+
+    public static final DeferredHolder<Item, Item> CREATIVE_STORAGE_CARD = ITEMS.register("storage_card_creative",
+            () -> new StorageCardItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC), StorageCardItem.CREATIVE_TIER));
 
     public static final DeferredHolder<Item, Item> POWER_CONTROLLER = ITEMS.register("power_controller",
             () -> new BlockItem(ModBlocks.POWER_CONTROLLER.get(), new Item.Properties()));

@@ -57,6 +57,7 @@ public enum StorageVaultOverlay implements LayeredDraw.Layer {
     }
 
     private static Component line(StorageVaultBlockEntity.TopItem item) {
-        return Component.translatable("gui.logicraft.storage_vault.top_item", item.total(), item.stack().getHoverName());
+        Object amount = item.total() >= StorageVaultBlockEntity.CREATIVE_COUNT ? "\u221E" : item.total();
+        return Component.translatable("gui.logicraft.storage_vault.top_item", amount, item.stack().getHoverName());
     }
 }
