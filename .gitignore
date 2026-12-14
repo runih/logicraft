@@ -17,6 +17,9 @@ bin
 build
 .gradle
 
+# modpack output
+dist
+
 # other
 run
 runs
