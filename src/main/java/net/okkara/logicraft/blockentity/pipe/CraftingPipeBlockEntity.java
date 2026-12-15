@@ -50,7 +50,6 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
 
     public static final int PATTERN_SIZE = 9;
 
-    private int tickCooldown;
     private boolean furnaceMode;
 
     /**
@@ -201,15 +200,16 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
+        tickInfoSnapshot(serverLevel);
+        // Attachment changes arrive through neighbour updates, so this housekeeping only needs to
+        // run a couple of times a second; pipes are staggered by position to spread the work out.
+        if ((level.getGameTime() + worldPosition.hashCode()) % TICK_INTERVAL != 0) {
+            return;
+        }
         ensureNetworkMembership();
         recomputeInventoryAttachment();
         updateConnectionStatus();
         syncLitProperty(CraftingPipeBlock.POWERED, connectionStatus() == 2);
-        tickInfoSnapshot(serverLevel);
-        if (--tickCooldown > 0) {
-            return;
-        }
-        tickCooldown = TICK_INTERVAL;
 
         LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
         if (network == null) {
