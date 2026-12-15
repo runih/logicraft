@@ -1,0 +1,142 @@
+<p align="center"><img src="images/banner_power.png" alt="Power" width="720"></p>
+
+[← Back to README](../README.md) · [Beginner Tools](beginner-tools.md) · [Pipes & Modules](logistics-pipes-and-modules.md) · [Autocrafting](autocrafting.md) · [Storage Vault](storage-vault.md) · [Remote Storage](remote-storage.md) · **Power** · [Redstone](redstone-distribution.md)
+
+---
+
+# Power Distribution
+
+LogiCraft uses **RF** (Forge Energy) in two separate ways. Both are worth understanding, because they use different blocks:
+
+| | Powering the **network** | Powering **machines** |
+| --- | --- | --- |
+| **Purpose** | Lets pipes move items, run requests and craft | Delivers RF over pipes to any RF-using block |
+| **Key block** | **Power Controller** | **Power Converter** |
+| **Pipe side** | Any pipe next to an RF source | **Power module** in a Modular Pipe |
+
+---
+
+## 1. Powering the network
+
+Every item transfer costs RF. By default, **20 RF** is drawn from the network for each pull, push or withdrawal. Without power, pipes sit idle and a Withdraw pipe shows **"Out of power"**.
+
+![Powering a network](images/power_network.png)
+
+### Sources
+
+Any block that exposes RF works: a Mekanism generator, a battery, or the **Create Dynamo**.
+
+**Create Dynamo** (needs the Create mod) turns rotation into RF:
+
+- It generates **2 RF per RPM** by default (`rfPerRpm` in the config).
+- It has an 8,000 RF buffer.
+- A Create goggles overlay shows its generation and buffer.
+- It currently has no crafting recipe. Take it from the LogiCraft creative tab.
+
+### Power Controller
+
+The **Power Controller** is the recommended power hub for a network.
+
+![Power Controller recipe](images/recipe_power_controller.png)
+
+- It **actively pulls** RF from every block touching any of its 6 faces, so you don't need to push power into it.
+- It buffers **8,000 RF** and transfers up to **500 RF/t**.
+- Two bars on the block show **energy** and **free item storage** across the network.
+- Its screen shows energy and used storage, and lists **in-transit** and **pending requests**. You can cancel one request or use **Reset Everything**.
+
+### How far power reaches
+
+Power doesn't pass through pipes forever:
+
+- Any pipe touching an RF source counts as powered.
+- Power spreads through up to **8 plain Connection pipes** in a row (`maxConnectionPipeRun` in the config).
+- Any **non-Connection pipe** (Routing, Request, Modular and so on) that is itself in range **resets the count**, like a redstone repeater. A chain of Routing pipes can extend power as far as you like.
+
+If a far-away pipe is dark, add a Routing pipe along the run, or put another source nearer.
+
+---
+
+## 2. Powering machines: Power Converter
+
+A **Power Converter** takes RF from adjacent sources and sends it **through your pipes** to machines. Machines can be anywhere on the pipe run, with no cables needed.
+
+![Power distribution](images/power_distribution.png)
+
+![Power Converter recipe](images/recipe_power_converter.png)
+
+### How it works
+
+1. Put RF sources against the **Power Converter**.
+2. Make a **Power module** in the Module Fabricator and put it into the converter's slot. This **pairs** it with that converter. It is then stamped with the converter's link, and the tooltip reads *"Linked to converter …"*.
+3. Place the paired module in a **Modular Pipe**.
+4. Put that Modular Pipe **against a machine** that accepts RF. The pipe delivers power into it.
+5. Connect the converter to the Modular Pipe with **conductive pipes**.
+
+![Power Module recipe](images/recipe_power_module.png)
+
+A converter can feed **many** machines. It splits power between everything that is drawing, and it retries so RF isn't stranded if one machine is full. Lines of power animate along the pipes and only run to machines that are actually taking RF.
+
+### Which pipes conduct power
+
+| Pipe | Conducts power? |
+| --- | --- |
+| Connection Pipe | **Always** |
+| Modular Pipe | **Always** |
+| Routing Pipe and the pipes built on it (Request, Supply, Withdraw, Extractor, Crafting, …) | Only with a **Power Upgrade** in the Routing slot |
+
+A Routing pipe with a Power Upgrade passes on up to **2,000 / 4,000 / 8,000 / 16,000 RF/t** (Iron / Gold / Diamond / Emerald).
+
+### Converter stats
+
+| Stat | Value |
+| --- | --- |
+| Base rate | **500 RF/t** in and out |
+| Base buffer | **100,000 RF** |
+| Upgrade slots | **4** |
+| Buffer per upgrade | **+50 RF of buffer for each +1 RF/t** of rate |
+| Range | Up to 1,024 pipes are searched for paired modules |
+
+The converter's slot also takes a **dye**, which is used up to colour the converter. The power lines in your pipes take that colour.
+
+---
+
+## Power Upgrades
+
+Power Upgrades raise the rate of a **Power Converter** (4 slots) and of a **Power module** (4 slots). The same upgrades go in a **Routing pipe** to let it carry RF.
+
+![Power upgrades](images/power_upgrades.png)
+
+| Upgrade | + RF/t in a Converter or Power module | RF/t through a Routing pipe |
+| --- | --- | --- |
+| Iron | +750 | 2,000 |
+| Gold | +1,500 | 4,000 |
+| Diamond | +2,500 | 8,000 |
+| Emerald | +3,875 | 16,000 |
+
+The base is **500 RF/t**, so four Emerald upgrades reach **16,000 RF/t** (500 + 4 × 3,875).
+
+### Recipes
+
+![Iron Power Upgrade recipe](images/recipe_power_upgrade.png)
+![Gold Power Upgrade recipe](images/recipe_gold_power_upgrade.png)
+
+Iron is crafted by hand. The next tiers are made in the **Module Fabricator** by upgrading the previous one: Gold with 2 Gold Ingots, Diamond with 1 Diamond, Emerald with 1 Emerald.
+
+---
+
+## Config
+
+In `config/logicraft-common.toml`:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `transferCostRF` | 20 | RF drawn per item transfer |
+| `maxConnectionPipeRun` | 8 | Plain Connection pipes power can cross before a relay |
+| `rfPerRpm` | 2.0 | RF per RPM for the Create Dynamo |
+
+---
+
+## Related
+
+- [Pipes & Modules](logistics-pipes-and-modules.md): the Power module and Modular Pipes.
+- [Storage Vault](storage-vault.md)
