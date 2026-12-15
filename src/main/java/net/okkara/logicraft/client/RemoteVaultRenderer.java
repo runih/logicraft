@@ -34,6 +34,7 @@ public class RemoteVaultRenderer implements BlockEntityRenderer<RemoteVaultBlock
     @Override
     public void render(RemoteVaultBlockEntity vault, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource,
                        int packedLight, int packedOverlay) {
+        PipePortRenderer.render(vault, partialTick, poseStack, bufferSource, packedLight, false, PipePortRenderer.DEFAULT_COLOR);
         RemoteView view = vault.view();
         if (view == null) {
             return;

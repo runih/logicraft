@@ -444,42 +444,8 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     // ---- Client-only render bookkeeping; never saved, never read by game logic ----
 
-    private boolean clientLinksKnown;
-    private int clientLinkMask;
-    private final long[] clientLinkChangedAt = new long[6];
     private float shownTurns = Float.NaN;
     private float shownTurnsTime;
-
-    /**
-     * Notes which sides gained or lost a pipe since the last call, so the renderer can play a
-     * connect or disconnect animation from the moment it changed. The first call after the block
-     * becomes visible only records the current state: pipes that were already attached when the
-     * chunk loaded appear fully docked instead of all animating at once.
-     */
-    public void refreshClientLinks(long gameTime) {
-        int mask = 0;
-        for (Direction dir : linkedPipeSides()) {
-            mask |= 1 << dir.get3DDataValue();
-        }
-        for (int i = 0; i < 6; i++) {
-            if (!clientLinksKnown) {
-                clientLinkChangedAt[i] = gameTime - 1000;
-            } else if (((mask ^ clientLinkMask) & (1 << i)) != 0) {
-                clientLinkChangedAt[i] = gameTime;
-            }
-        }
-        clientLinksKnown = true;
-        clientLinkMask = mask;
-    }
-
-    public boolean isClientLinked(Direction side) {
-        return (clientLinkMask & (1 << side.get3DDataValue())) != 0;
-    }
-
-    /** Game time at which {@code side} last gained or lost its pipe, as seen by {@link #refreshClientLinks}. */
-    public long clientLinkChangedAt(Direction side) {
-        return clientLinkChangedAt[side.get3DDataValue()];
-    }
 
     /**
      * {@link #layoutTurns} as the renderer should draw it right now: eases forward (counter-clockwise)

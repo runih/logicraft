@@ -388,59 +388,6 @@
       "apply": {
         "model": "logicraft:block/power_controller_storage_24"
       }
-    },
-    {
-      "when": {
-        "north": "true"
-      },
-      "apply": {
-        "model": "logicraft:block/power_controller_port"
-      }
-    },
-    {
-      "when": {
-        "south": "true"
-      },
-      "apply": {
-        "model": "logicraft:block/power_controller_port",
-        "y": 180
-      }
-    },
-    {
-      "when": {
-        "east": "true"
-      },
-      "apply": {
-        "model": "logicraft:block/power_controller_port",
-        "y": 90
-      }
-    },
-    {
-      "when": {
-        "west": "true"
-      },
-      "apply": {
-        "model": "logicraft:block/power_controller_port",
-        "y": 270
-      }
-    },
-    {
-      "when": {
-        "up": "true"
-      },
-      "apply": {
-        "model": "logicraft:block/power_controller_port",
-        "x": 270
-      }
-    },
-    {
-      "when": {
-        "down": "true"
-      },
-      "apply": {
-        "model": "logicraft:block/power_controller_port",
-        "x": 90
-      }
     }
   ]
 }

@@ -46,6 +46,7 @@ public class RedstoneLinkRenderer implements BlockEntityRenderer<RedstoneLinkBlo
             return;
         }
         boolean active = link.getBlockState().getValue(RedstoneLinkBlock.POWER) > 0;
+        PipePortRenderer.render(link, partialTick, poseStack, bufferSource, packedLight, active, PipePortRenderer.DEFAULT_COLOR);
         float time = link.getLevel().getGameTime() + partialTick;
         float bob = (float) Math.sin(time / 12F) * 0.025F;
         poseStack.pushPose();

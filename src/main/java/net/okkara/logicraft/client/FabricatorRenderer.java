@@ -75,6 +75,7 @@ public class FabricatorRenderer<T extends AbstractFabricatorBlockEntity> impleme
         }
         float progress = fabricator.craftProgress(partialTick);
         float time = level.getGameTime() + partialTick;
+        PipePortRenderer.render(fabricator, partialTick, poseStack, bufferSource, packedLight, progress > 0F, accent);
 
         if (layout.laser()) {
             renderLaser(progress, time, poseStack, bufferSource);

@@ -36,6 +36,7 @@ public class StorageVaultRenderer implements BlockEntityRenderer<StorageVaultBlo
     @Override
     public void render(StorageVaultBlockEntity vault, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource,
                        int packedLight, int packedOverlay) {
+        PipePortRenderer.render(vault, partialTick, poseStack, bufferSource, packedLight, false, PipePortRenderer.DEFAULT_COLOR);
         List<StorageVaultBlockEntity.TopItem> items = vault.topItems();
         Level level = vault.getLevel();
         if (items.isEmpty() || vault.displayTier() == 0 || level == null) {

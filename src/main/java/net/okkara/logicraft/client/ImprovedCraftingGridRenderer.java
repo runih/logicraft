@@ -338,6 +338,7 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
         if (level == null) {
             return;
         }
+        PipePortRenderer.render(terminal, partialTick, poseStack, bufferSource, packedLight, false, PipePortRenderer.DEFAULT_COLOR);
 
         // The block's own packed light is sampled inside the block, so it's near-black unless linked; use the air above too.
         int above = LevelRenderer.getLightColor(level, terminal.getBlockPos().above());

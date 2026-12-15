@@ -37,6 +37,7 @@ public class PowerConverterRenderer implements BlockEntityRenderer<PowerConverte
         float g = (rgb >> 8 & 0xFF) / 255F;
         float b = (rgb & 0xFF) / 255F;
         boolean flowing = converter.getBlockState().getValue(PowerConverterBlock.ACTIVE);
+        PipePortRenderer.render(converter, partialTick, poseStack, bufferSource, packedLight, flowing, new float[]{r, g, b});
         float cubeDim = flowing ? 1F : PowerConduitRenderer.IDLE_BRIGHTNESS;
 
         VertexConsumer solid = bufferSource.getBuffer(RenderType.debugQuads());
