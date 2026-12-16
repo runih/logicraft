@@ -26,12 +26,24 @@ final class GridCellSlot extends Slot {
 
     @Override
     public ItemStack getItem() {
-        return terminal.effectiveGrid().get(cell);
+        ItemStack real = terminal.realGrid().get(cell);
+        // The real stack keeps its count so the screen can draw it; effectiveGrid() holds a single-item copy for recipe matching.
+        return real.isEmpty() ? terminal.effectiveGrid().get(cell) : real;
     }
 
+    /** True so the screen lets a drag run over the cell; the menu does the placing itself. */
     @Override
     public boolean mayPlace(ItemStack stack) {
-        return false;
+        return true;
+    }
+
+    /**
+     * Only a real item counts: the drag check refuses a cell that "has an item" of another kind,
+     * and the phantom pattern item must not block dropping a real one onto it.
+     */
+    @Override
+    public boolean hasItem() {
+        return !terminal.realGrid().get(cell).isEmpty();
     }
 
     @Override

@@ -417,7 +417,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         int index = slot.index;
         if (index >= ImprovedCraftingGridMenu.GRID_SLOT_START
                 && index < ImprovedCraftingGridMenu.GRID_SLOT_START + ImprovedCraftingGridMenu.GRID_SLOT_COUNT
-                && slot.hasItem()
+                && !slot.getItem().isEmpty()
                 && !menu.terminal().isRealCell(index - ImprovedCraftingGridMenu.GRID_SLOT_START)) {
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 300);
@@ -467,7 +467,18 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         }
         if (network == null || !network.renderTooltip(graphics, mouseX, mouseY)) {
             super.renderTooltip(graphics, mouseX, mouseY);
+            renderPatternTooltip(graphics, mouseX, mouseY);
         }
+    }
+
+    /** A cell showing only its pattern item has no real item, so the vanilla tooltip skips it. */
+    private void renderPatternTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        Slot hovered = hoveredSlot;
+        if (hovered == null || hovered.hasItem() || !menu.getCarried().isEmpty() || hovered.getItem().isEmpty()) {
+            return;
+        }
+        ItemStack stack = hovered.getItem();
+        graphics.renderTooltip(font, getTooltipFromContainerItem(stack), stack.getTooltipImage(), stack, mouseX, mouseY);
     }
 
     @Override
@@ -601,9 +612,11 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     /**
-     * For every distinct item in the crafting grid's pattern, requests {@code times-it-appears * craftCountBox}
-     * of it from the network — enough, together, to craft the grid's current recipe that
-     * many times over. Reuses the same {@link WithdrawRequestPacket}/server-side handling as the
+     * For every distinct item in the grid (pattern or real), requests enough from the network, into
+     * the buffer, to craft the grid's current recipe {@code craftCountBox} times over: one per cell
+     * per craft, less what real items already sit in the grid's cells. Cells holding a real item
+     * are first pinned as pattern (see {@link ImprovedCraftingGridMenu#BUTTON_PIN_REAL_ITEMS}) so
+     * the buffer's copies take over once those are used up. Reuses the same {@link WithdrawRequestPacket}/server-side handling as the
      * network browse panel's single-item withdraw; the server re-validates and clamps each one
      * independently, so a shortfall on one ingredient doesn't block the others.
      */
@@ -612,24 +625,35 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         if (pipePos == null || craftCount <= 0) {
             return;
         }
-        List<ItemStack> wanted = new ArrayList<>();
+        List<ItemStack> needed = new ArrayList<>();
+        boolean hasReal = false;
         for (int i = 0; i < ImprovedCraftingGridMenu.GRID_SLOT_COUNT; i++) {
             ItemStack stack = menu.slots.get(ImprovedCraftingGridMenu.GRID_SLOT_START + i).getItem();
-            if (stack.isEmpty() || menu.terminal().isRealCell(i)) {
+            if (stack.isEmpty()) {
                 continue;
             }
-            ItemStack existing = wanted.stream().filter(w -> ItemStack.isSameItemSameComponents(w, stack)).findFirst().orElse(null);
+            boolean real = menu.terminal().isRealCell(i);
+            hasReal |= real;
+            ItemStack existing = needed.stream().filter(w -> ItemStack.isSameItemSameComponents(w, stack)).findFirst().orElse(null);
+            int delta = craftCount - (real ? stack.getCount() : 0);
             if (existing != null) {
-                existing.grow(stack.getCount());
+                existing.grow(delta);
             } else {
-                wanted.add(stack.copy());
+                needed.add(stack.copyWithCount(1));
+                needed.get(needed.size() - 1).setCount(delta);
             }
         }
-        for (ItemStack stack : wanted) {
+        if (hasReal) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, ImprovedCraftingGridMenu.BUTTON_PIN_REAL_ITEMS);
+        }
+        for (ItemStack stack : needed) {
+            if (stack.getCount() <= 0) {
+                continue;
+            }
             var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
             var customData = stack.get(DataComponents.CUSTOM_DATA);
             PacketDistributor.sendToServer(
-                    new WithdrawRequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), stack.getCount() * craftCount));
+                    new WithdrawRequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), stack.getCount()));
         }
     }
 }

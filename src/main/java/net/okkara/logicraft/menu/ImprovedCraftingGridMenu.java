@@ -79,11 +79,17 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     public static final int BUTTON_CRAFT_TO_BUFFER = 1;
     /** Empties the grid: clears the pattern and moves real items to the buffer. */
     public static final int BUTTON_CLEAR_GRID = 3;
+    /** Makes every real item without a pattern its own cell's pattern, so the buffer keeps that cell supplied once the real stack runs out. */
+    public static final int BUTTON_PIN_REAL_ITEMS = 4;
     /** Recipe Memory buttons: save the grid, or load/delete the saved recipe numbered {@code id - BASE}. */
     public static final int BUTTON_MEMORY_SAVE = 2;
     public static final int BUTTON_MEMORY_LOAD_BASE = 100;
     public static final int BUTTON_MEMORY_DELETE_BASE = 200;
     private boolean craftToBuffer;
+    private final java.util.Set<Integer> dragCells = new java.util.LinkedHashSet<>();
+    private int dragType;
+    /** The grid as of the last result computation, so changes made outside a click (JEI, memory chip, pipe) are noticed. */
+    private final List<ItemStack> lastGrid = new java.util.ArrayList<>(java.util.Collections.nCopies(GRID_SLOT_COUNT, ItemStack.EMPTY));
     private List<ItemStack> networkInventory = List.of();
     private List<NetworkRecipe> networkRecipes = List.of();
     private List<TransitInfo> requestTransits = List.of();
@@ -230,6 +236,18 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             craftToBuffer = id == BUTTON_CRAFT_TO_BUFFER;
             return true;
         }
+        if (id == BUTTON_PIN_REAL_ITEMS) {
+            for (int cell = 0; cell < GRID_SLOT_COUNT; cell++) {
+                ItemStack real = terminal.realGrid().get(cell);
+                if (!real.isEmpty() && terminal.craftingGrid().get(cell).isEmpty()) {
+                    terminal.craftingGrid().set(cell, real.copyWithCount(1));
+                }
+            }
+            terminal.refreshEffective();
+            terminal.syncToClients();
+            onCraftingGridChanged();
+            return true;
+        }
         if (id == BUTTON_CLEAR_GRID) {
             terminal.returnRealItems(player);
             terminal.applyPattern(java.util.Collections.nCopies(GRID_SLOT_COUNT, ItemStack.EMPTY));
@@ -277,6 +295,9 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
      */
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (clickType == ClickType.QUICK_CRAFT && dragAcrossGrid(slotId, button, player)) {
+            return;
+        }
         if (slotId < GRID_SLOT_START || slotId >= GRID_SLOT_START + GRID_SLOT_COUNT) {
             super.clicked(slotId, button, clickType, player);
             return;
@@ -301,6 +322,65 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             case CLONE -> setPhantom(cell, getCarried());
             default -> { }
         }
+    }
+
+    /**
+     * Click-and-drag a stack over grid cells. The cells refuse items through {@code mayPlace}, so
+     * vanilla's drag ignores them; this tracks the cells itself and spreads the carried stack over
+     * them when the button is released. Returns false for anything that isn't part of a grid drag.
+     */
+    private boolean dragAcrossGrid(int slotId, int button, Player player) {
+        int header = getQuickcraftHeader(button);
+        if (header == 0) {
+            dragCells.clear();
+            dragType = getQuickcraftType(button);
+            return false;
+        }
+        boolean onGrid = slotId >= GRID_SLOT_START && slotId < GRID_SLOT_START + GRID_SLOT_COUNT;
+        if (header == 1) {
+            if (!onGrid) {
+                return false;
+            }
+            int cell = slotId - GRID_SLOT_START;
+            ItemStack carried = getCarried();
+            ItemStack real = terminal.realGrid().get(cell);
+            if (!carried.isEmpty() && (real.isEmpty() || ItemStack.isSameItemSameComponents(real, carried))
+                    && (dragType != 2 || player.hasInfiniteMaterials())) {
+                dragCells.add(cell);
+            }
+            return true;
+        }
+        if (dragCells.isEmpty()) {
+            return false;
+        }
+        ItemStack carried = getCarried();
+        int targets = dragCells.size();
+        int share = switch (dragType) {
+            case 0 -> carried.getCount() / targets;
+            case 1 -> 1;
+            default -> carried.getMaxStackSize();
+        };
+        for (int cell : dragCells) {
+            ItemStack real = terminal.realGrid().get(cell);
+            int room = carried.getMaxStackSize() - real.getCount();
+            int put = Math.min(Math.min(share, room), dragType == 2 ? Integer.MAX_VALUE : carried.getCount());
+            if (put <= 0) {
+                continue;
+            }
+            if (real.isEmpty()) {
+                terminal.realGrid().set(cell, carried.copyWithCount(put));
+            } else {
+                real.grow(put);
+            }
+            if (dragType != 2) {
+                carried.shrink(put);
+            }
+        }
+        dragCells.clear();
+        resetQuickCraft();
+        terminal.refreshEffective();
+        onCraftingGridChanged();
+        return true;
     }
 
     private void clickCell(int cell, ItemStack real, int button) {
@@ -367,7 +447,34 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             }
         }
         resultContainer.setItem(0, result);
+        rememberGrid();
         terminal.syncToClients();
+    }
+
+    private void rememberGrid() {
+        List<ItemStack> grid = terminal.effectiveGrid();
+        for (int i = 0; i < GRID_SLOT_COUNT; i++) {
+            lastGrid.set(i, grid.get(i).copy());
+        }
+    }
+
+    private boolean gridChangedSinceLastResult() {
+        List<ItemStack> grid = terminal.effectiveGrid();
+        for (int i = 0; i < GRID_SLOT_COUNT; i++) {
+            if (!ItemStack.matches(grid.get(i), lastGrid.get(i))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Recomputes the result first when the grid was changed behind the menu's back, so it never lags until the screen is reopened. */
+    @Override
+    public void broadcastChanges() {
+        if (player.level() instanceof ServerLevel && gridChangedSinceLastResult()) {
+            onCraftingGridChanged();
+        }
+        super.broadcastChanges();
     }
 
     @Override
