@@ -315,7 +315,17 @@ public class MobileCraftingGridMenu extends AbstractContainerMenu implements Dra
         if (isEmpty(pattern)) {
             return;
         }
+        // A cell that already holds the wanted item with the right count is left untouched so repeated clicks don't shuffle items.
         for (int i = 0; i < 9; i++) {
+            ItemStack wanted = pattern.get(i);
+            ItemStack current = craftSlots.getItem(i);
+            if (!wanted.isEmpty() && ItemStack.isSameItemSameComponents(current, wanted)) {
+                if (current.getCount() > 1) {
+                    ItemStack extra = current.split(current.getCount() - 1);
+                    player.getInventory().placeItemBackInInventory(extra);
+                }
+                continue;
+            }
             ItemStack stack = craftSlots.removeItemNoUpdate(i);
             if (!stack.isEmpty()) {
                 player.getInventory().placeItemBackInInventory(stack);
@@ -323,7 +333,7 @@ public class MobileCraftingGridMenu extends AbstractContainerMenu implements Dra
         }
         for (int i = 0; i < 9; i++) {
             ItemStack wanted = pattern.get(i);
-            if (!wanted.isEmpty()) {
+            if (!wanted.isEmpty() && craftSlots.getItem(i).isEmpty()) {
                 craftSlots.setItem(i, takeOne(player, wanted));
             }
         }
@@ -425,7 +435,12 @@ public class MobileCraftingGridMenu extends AbstractContainerMenu implements Dra
                         return ItemStack.EMPTY;
                     }
                 }
-            } else if (!moveItemStackTo(stack, INVENTORY_START, INVENTORY_END, false)) {
+            } else if (index < BUFFER_START && moveItemStackTo(stack, BUFFER_START, INVENTORY_START, false)) {
+                // grid cell emptied into the buffers; anything left over falls through to the inventory below
+                if (!stack.isEmpty() && !moveItemStackTo(stack, INVENTORY_START, INVENTORY_END, false)) {
+                    slot.setChanged();
+                }
+            } else if (!stack.isEmpty() && !moveItemStackTo(stack, INVENTORY_START, INVENTORY_END, false)) {
                 return ItemStack.EMPTY;
             }
 
