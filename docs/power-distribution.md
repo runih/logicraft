@@ -24,14 +24,14 @@ Every item transfer costs RF. By default, **20 RF** is drawn from the network fo
 
 ### Sources
 
-Any block that exposes RF works: a Mekanism generator, a battery, or the **Create Dynamo**.
+Any block that exposes RF works: a Mekanism generator, a battery, or the **LogiDynamo**.
 
-**Create Dynamo** (needs the Create mod) turns rotation into RF:
+**LogiDynamo** (needs the Create mod) turns rotation into RF:
 
 - It generates **2 RF per RPM** by default (`rfPerRpm` in the config).
 - It has an 8,000 RF buffer.
 - A Create goggles overlay shows its generation and buffer.
-- It currently has no crafting recipe. Take it from the LogiCraft creative tab.
+- Craft it with a Create **Shaft** in the centre, surrounded by iron ingots, copper ingots and redstone dust (`I C I` / `R S R` / `I C I`). The recipe only exists when Create is loaded.
 
 ### Power Controller
 
@@ -132,7 +132,7 @@ In `config/logicraft-common.toml`:
 | --- | --- | --- |
 | `transferCostRF` | 20 | RF drawn per item transfer |
 | `maxConnectionPipeRun` | 8 | Plain Connection pipes power can cross before a relay |
-| `rfPerRpm` | 2.0 | RF per RPM for the Create Dynamo |
+| `rfPerRpm` | 2.0 | RF per RPM for the LogiDynamo |
 
 ---
 

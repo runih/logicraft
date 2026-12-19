@@ -11,8 +11,8 @@ import net.okkara.logicraft.LogiCraftMod;
  * capability system is event-registration-based rather than the old per-block-entity {@code
  * getCapability}/{@code invalidateCaps} override pattern: a block entity just exposes a plain
  * accessor method, and the actual wiring to a capability type happens once, here, at mod startup.
- * The Create Dynamo's own energy capability is registered separately, from {@code
- * CreateDynamoContent}, since that class — and the event listener registering it — only ever
+ * The LogiDynamo's own energy capability is registered separately, from {@code
+ * LogiDynamoContent}, since that class — and the event listener registering it — only ever
  * loads when Create is actually present.
  */
 @EventBusSubscriber(modid = LogiCraftMod.MODID)

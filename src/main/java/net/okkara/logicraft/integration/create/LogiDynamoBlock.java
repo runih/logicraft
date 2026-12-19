@@ -15,13 +15,13 @@ import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
 
 /** Optional Create integration: a kinetic block that turns rotation into RF. */
-public class CreateDynamoBlock extends DirectionalKineticBlock implements IBE<CreateDynamoBlockEntity> {
+public class LogiDynamoBlock extends DirectionalKineticBlock implements IBE<LogiDynamoBlockEntity> {
 
     public static final BooleanProperty LIT = BlockStateProperties.LIT;
     public static final int MAX_CHARGE = 24;
     public static final IntegerProperty CHARGE = IntegerProperty.create("charge", 0, MAX_CHARGE);
 
-    public CreateDynamoBlock(BlockBehaviour.Properties properties) {
+    public LogiDynamoBlock(BlockBehaviour.Properties properties) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(LIT, false).setValue(CHARGE, 0));
     }
@@ -45,12 +45,12 @@ public class CreateDynamoBlock extends DirectionalKineticBlock implements IBE<Cr
     }
 
     @Override
-    public Class<CreateDynamoBlockEntity> getBlockEntityClass() {
-        return CreateDynamoBlockEntity.class;
+    public Class<LogiDynamoBlockEntity> getBlockEntityClass() {
+        return LogiDynamoBlockEntity.class;
     }
 
     @Override
-    public BlockEntityType<? extends CreateDynamoBlockEntity> getBlockEntityType() {
-        return CreateDynamoContent.CREATE_DYNAMO_BLOCK_ENTITY.get();
+    public BlockEntityType<? extends LogiDynamoBlockEntity> getBlockEntityType() {
+        return LogiDynamoContent.CREATE_DYNAMO_BLOCK_ENTITY.get();
     }
 }

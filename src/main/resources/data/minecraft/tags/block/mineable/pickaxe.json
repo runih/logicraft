@@ -38,7 +38,7 @@
     "logicraft:module_fabricator",
     "logicraft:autocrafter",
     {
-      "id": "logicraft:create_dynamo",
+      "id": "logicraft:logi_dynamo",
       "required": false
     },
     "logicraft:storage_vault",

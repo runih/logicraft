@@ -6,14 +6,13 @@
     "steel": "logicraft:block/power_controller_steel",
     "lid": "logicraft:block/power_controller_lid_side",
     "tube": "logicraft:block/power_controller_tube",
-    "top": "logicraft:block/create_dynamo_top_on",
-    "base": "logicraft:block/create_dynamo_base_on",
-    "plate_in": "logicraft:block/create_dynamo_plate_in",
-    "plate_out": "logicraft:block/create_dynamo_plate_out_on",
-    "coil": "logicraft:block/create_dynamo_coil_on",
-    "armature": "logicraft:block/create_dynamo_armature_on",
-    "particle": "logicraft:block/power_controller_steel",
-    "bar": "logicraft:block/power_controller_bar_power"
+    "top": "logicraft:block/logi_dynamo_top_on",
+    "base": "logicraft:block/logi_dynamo_base_on",
+    "plate_in": "logicraft:block/logi_dynamo_plate_in",
+    "plate_out": "logicraft:block/logi_dynamo_plate_out_on",
+    "coil": "logicraft:block/logi_dynamo_coil_on",
+    "armature": "logicraft:block/logi_dynamo_armature_on",
+    "particle": "logicraft:block/power_controller_steel"
   },
   "elements": [
     {
@@ -1473,78 +1472,6 @@
         },
         "down": {
           "texture": "#armature"
-        }
-      },
-      "neoforge_data": {
-        "block_light": 15,
-        "sky_light": 0
-      }
-    },
-    {
-      "from": [
-        2.5,
-        3,
-        2.5
-      ],
-      "to": [
-        5.5,
-        9.0,
-        5.5
-      ],
-      "faces": {
-        "north": {
-          "texture": "#bar",
-          "uv": [
-            0,
-            10.0,
-            3,
-            16
-          ]
-        },
-        "south": {
-          "texture": "#bar",
-          "uv": [
-            0,
-            10.0,
-            3,
-            16
-          ]
-        },
-        "east": {
-          "texture": "#bar",
-          "uv": [
-            0,
-            10.0,
-            3,
-            16
-          ]
-        },
-        "west": {
-          "texture": "#bar",
-          "uv": [
-            0,
-            10.0,
-            3,
-            16
-          ]
-        },
-        "up": {
-          "texture": "#bar",
-          "uv": [
-            0,
-            0,
-            3,
-            3
-          ]
-        },
-        "down": {
-          "texture": "#bar",
-          "uv": [
-            0,
-            0,
-            3,
-            3
-          ]
         }
       },
       "neoforge_data": {

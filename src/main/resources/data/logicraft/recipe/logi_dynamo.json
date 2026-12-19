@@ -1,0 +1,21 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:mod_loaded", "modid": "create" }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "key": {
+    "I": { "item": "minecraft:iron_ingot" },
+    "C": { "item": "minecraft:copper_ingot" },
+    "R": { "item": "minecraft:redstone" },
+    "S": { "item": "create:shaft" }
+  },
+  "pattern": [
+    "ICI",
+    "RSR",
+    "ICI"
+  ],
+  "result": {
+    "id": "logicraft:logi_dynamo",
+    "count": 1
+  }
+}

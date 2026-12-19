@@ -6,12 +6,12 @@
     "steel": "logicraft:block/power_controller_steel",
     "lid": "logicraft:block/power_controller_lid_side",
     "tube": "logicraft:block/power_controller_tube",
-    "top": "logicraft:block/create_dynamo_top_on",
-    "base": "logicraft:block/create_dynamo_base_on",
-    "plate_in": "logicraft:block/create_dynamo_plate_in",
-    "plate_out": "logicraft:block/create_dynamo_plate_out_on",
-    "coil": "logicraft:block/create_dynamo_coil_on",
-    "armature": "logicraft:block/create_dynamo_armature_on",
+    "top": "logicraft:block/logi_dynamo_top_off",
+    "base": "logicraft:block/logi_dynamo_base_off",
+    "plate_in": "logicraft:block/logi_dynamo_plate_in",
+    "plate_out": "logicraft:block/logi_dynamo_plate_out_off",
+    "coil": "logicraft:block/logi_dynamo_coil_off",
+    "armature": "logicraft:block/logi_dynamo_armature_off",
     "particle": "logicraft:block/power_controller_steel"
   },
   "elements": [
@@ -1221,10 +1221,6 @@
         "down": {
           "texture": "#coil"
         }
-      },
-      "neoforge_data": {
-        "block_light": 12,
-        "sky_light": 0
       }
     },
     {
@@ -1257,10 +1253,6 @@
         "down": {
           "texture": "#coil"
         }
-      },
-      "neoforge_data": {
-        "block_light": 12,
-        "sky_light": 0
       }
     },
     {
@@ -1293,10 +1285,6 @@
         "down": {
           "texture": "#coil"
         }
-      },
-      "neoforge_data": {
-        "block_light": 12,
-        "sky_light": 0
       }
     },
     {
@@ -1329,10 +1317,6 @@
         "down": {
           "texture": "#coil"
         }
-      },
-      "neoforge_data": {
-        "block_light": 12,
-        "sky_light": 0
       }
     },
     {
@@ -1365,10 +1349,6 @@
         "down": {
           "texture": "#armature"
         }
-      },
-      "neoforge_data": {
-        "block_light": 15,
-        "sky_light": 0
       }
     },
     {
@@ -1401,10 +1381,6 @@
         "down": {
           "texture": "#armature"
         }
-      },
-      "neoforge_data": {
-        "block_light": 15,
-        "sky_light": 0
       }
     },
     {
@@ -1437,10 +1413,6 @@
         "down": {
           "texture": "#armature"
         }
-      },
-      "neoforge_data": {
-        "block_light": 15,
-        "sky_light": 0
       }
     },
     {
@@ -1473,10 +1445,6 @@
         "down": {
           "texture": "#armature"
         }
-      },
-      "neoforge_data": {
-        "block_light": 15,
-        "sky_light": 0
       }
     }
   ]

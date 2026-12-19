@@ -39,7 +39,7 @@ public final class LogiCraftConfig {
 
         builder.push("create");
         RF_PER_RPM = builder
-                .comment("RF generated per RPM of rotational speed driving a Create Dynamo.")
+                .comment("RF generated per RPM of rotational speed driving a LogiDynamo.")
                 .defineInRange("rfPerRpm", 2.0, 0.0, 1000.0);
         builder.pop();
 

@@ -60,7 +60,7 @@ The heart of the mod is in `logistics/` (the network and routing) and `blockenti
 - **Inventory terminal**: Withdraw pipes give you a searchable view of the whole network, with Storage, Crafting and Requests tabs. You can sort by name, mod or amount, and request crafts on demand.
 - **Autocrafting**: Crafting pipes drive an **Improved Crafting Grid**, furnaces, smokers, blast furnaces or the **Autocrafter**. Recipe Memory cards save patterns.
 - **Storage**: The **Storage Vault** holds its items on upgradeable **Storage Cards (Mk. I–V)**. The **Remote Vault** with **Key Cards** and the **Remote Chest** give you access from anywhere.
-- **Power**: The network runs on RF. Use a **Create Dynamo** or **Power Converter** to supply it, and **Power Upgrades** to raise throughput. A **Power Controller** shows energy, storage and in-flight requests.
+- **Power**: The network runs on RF. Use a **LogiDynamo** or **Power Converter** to supply it, and **Power Upgrades** to raise throughput. A **Power Controller** shows energy, storage and in-flight requests.
 - **Redstone over pipes**: **Redstone Links**, **Signal Keys**, the **Redstone Pipe**, and **Redstone / Logic / Mask cards** carry and combine signals (AND, OR, XOR, NOT) across the network.
 - **Fabricators**: The **Pipe Fabricator** and **Module Fabricator** build pipes and modules from RF and ingredients.
 - **Portable tools**: The **Mobile Chest**, **Mobile Crafting Grid** and **Logistics Tablet** put the network in your pocket.
@@ -86,7 +86,7 @@ The images in `docs/images/` are generated from the mod's textures and recipes b
 
 | Mod | Status |
 | --- | --- |
-| [Create](https://github.com/Creators-of-Create/Create) | Optional integration (Create Dynamo) |
+| [Create](https://github.com/Creators-of-Create/Create) | Optional integration (LogiDynamo) |
 | [JEI](https://github.com/mezz/JustEnoughItems) | Optional integration (recipe transfer, network recipes) |
 | [Mekanism](https://github.com/mekanism/Mekanism) | Tested alongside it; not required |
 
@@ -121,7 +121,7 @@ Drop `logicraft-<version>.jar` into the `mods` folder of a NeoForge 1.21.1 insta
 
 1. Place a **Connection Pipe** next to a chest.
 2. Link more pipes and inventories to build the network.
-3. Add a **Power Converter** or **Create Dynamo** to supply RF.
+3. Add a **Power Converter** or **LogiDynamo** to supply RF.
 4. Use a **Withdraw Pipe** or the **Logistics Tablet** to request items.
 5. Browse the **LogiCraft** creative tab to see everything. The **Welcome Booklet** in-game covers the basics.
 

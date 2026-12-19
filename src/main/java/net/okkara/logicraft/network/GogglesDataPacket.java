@@ -23,7 +23,7 @@ import java.util.List;
 /**
  * Server -> client: a few lines of text describing whatever the goggle-wearer is looking at.
  * Generic by design (not pipe-specific) so new describable block types — a Power Controller, the
- * Create Dynamo, future blocks — just add a branch in {@link #gather}, no packet shape changes.
+ * LogiDynamo, future blocks — just add a branch in {@link #gather}, no packet shape changes.
  */
 public class GogglesDataPacket implements CustomPacketPayload {
 

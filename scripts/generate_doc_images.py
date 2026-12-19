@@ -115,7 +115,7 @@ VANILLA_BLOCKS = {
 MOD_BLOCK_FACES = {
     "storage_vault": "block/storage_vault_top_0", "remote_vault": "block/remote_vault_core",
     "power_controller": "block/power_controller_top", "power_converter": "block/power_converter_top",
-    "create_dynamo": "block/create_dynamo_top_on", "improved_crafting_grid": "block/improved_crafting_grid_top",
+    "logi_dynamo": "block/logi_dynamo_top_on", "improved_crafting_grid": "block/improved_crafting_grid_top",
     "redstone_link": "block/redstone_link_in", "pipe_fabricator": "block/pipe_fabricator_top",
     "module_fabricator": "block/module_fabricator_top", "chunk_rod": "item/chunk_rod",
     "connection_pipe": "item/pipe_icon_connection_pipe",
@@ -447,11 +447,11 @@ def main():
 
     # power
     flow("power_network", [
-        ("logicraft:create_dynamo", "Create Dynamo", "or any RF source"),
+        ("logicraft:logi_dynamo", "LogiDynamo", "or any RF source"),
         ("logicraft:power_controller", "Power Controller", "buffers 8,000 RF"),
         ("logicraft:routing_pipe", "Pipe network", "powers every transfer")], ["RF", "RF"], gap=76)
     flow("power_distribution", [
-        ("logicraft:create_dynamo", "RF source", "generator, battery..."),
+        ("logicraft:logi_dynamo", "RF source", "generator, battery..."),
         ("logicraft:power_converter", "Power Converter", "500 RF/t base"),
         ("logicraft:connection_pipe", "Conductive pipes", "carry the power"),
         ("logicraft:modular_pipe_mk1", "Modular Pipe", "with a Power module"),

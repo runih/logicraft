@@ -15,17 +15,17 @@ import net.minecraft.world.level.block.state.BlockState;
  * shaft block up by its vanilla registry id rather than through Create's own {@code AllBlocks}
  * (a Registrate-backed accessor) — Registrate isn't on this mod's classpath.
  */
-public class CreateDynamoRenderer extends KineticBlockEntityRenderer<CreateDynamoBlockEntity> {
+public class LogiDynamoRenderer extends KineticBlockEntityRenderer<LogiDynamoBlockEntity> {
 
     private static final ResourceLocation SHAFT_ID = ResourceLocation.fromNamespaceAndPath("create", "shaft");
 
-    public CreateDynamoRenderer(BlockEntityRendererProvider.Context context) {
+    public LogiDynamoRenderer(BlockEntityRendererProvider.Context context) {
         super(context);
     }
 
     @Override
-    protected BlockState getRenderedBlockState(CreateDynamoBlockEntity blockEntity) {
-        Direction.Axis axis = blockEntity.getBlockState().getValue(CreateDynamoBlock.FACING).getAxis();
+    protected BlockState getRenderedBlockState(LogiDynamoBlockEntity blockEntity) {
+        Direction.Axis axis = blockEntity.getBlockState().getValue(LogiDynamoBlock.FACING).getAxis();
         return BuiltInRegistries.BLOCK.get(SHAFT_ID).defaultBlockState().setValue(RotatedPillarKineticBlock.AXIS, axis);
     }
 }

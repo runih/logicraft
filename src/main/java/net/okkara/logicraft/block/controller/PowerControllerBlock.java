@@ -29,7 +29,7 @@ import javax.annotation.Nullable;
 /**
  * The RF intake/buffer point for a logistics network: accepts power from any Forge Energy source
  * on any side and holds a small buffer, with an in-world gauge showing roughly how full it is.
- * Works with any RF producer, not just the Create Dynamo — matches LogiCraft's general RF design.
+ * Works with any RF producer, not just the LogiDynamo — matches LogiCraft's general RF design.
  */
 public class PowerControllerBlock extends Block implements EntityBlock {
 

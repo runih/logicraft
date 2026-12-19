@@ -12,8 +12,8 @@ import net.okkara.logicraft.config.LogiCraftConfig;
 
 import javax.annotation.Nullable;
 
-/** Block entity of the Create Dynamo: converts the rotation speed it receives into RF in its buffer. */
-public class CreateDynamoBlockEntity extends KineticBlockEntity {
+/** Block entity of the LogiDynamo: converts the rotation speed it receives into RF in its buffer. */
+public class LogiDynamoBlockEntity extends KineticBlockEntity {
 
     private static final int ENERGY_CAPACITY = 8_000; // same buffer size as the Power Controller
     private static final int DEBUG_LOG_INTERVAL_TICKS = 20;
@@ -22,12 +22,12 @@ public class CreateDynamoBlockEntity extends KineticBlockEntity {
     private int debugLogCooldown;
     private int lastRfPerTick;
 
-    public CreateDynamoBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+    public LogiDynamoBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
     }
 
-    public CreateDynamoBlockEntity(BlockPos pos, BlockState state) {
-        this(CreateDynamoContent.CREATE_DYNAMO_BLOCK_ENTITY.get(), pos, state);
+    public LogiDynamoBlockEntity(BlockPos pos, BlockState state) {
+        this(LogiDynamoContent.CREATE_DYNAMO_BLOCK_ENTITY.get(), pos, state);
     }
 
     @Override
@@ -47,18 +47,18 @@ public class CreateDynamoBlockEntity extends KineticBlockEntity {
 
         pushEnergy();
 
-        int charge = Math.min(CreateDynamoBlock.MAX_CHARGE,
-                energyStorage.getEnergyStored() * CreateDynamoBlock.MAX_CHARGE / ENERGY_CAPACITY);
+        int charge = Math.min(LogiDynamoBlock.MAX_CHARGE,
+                energyStorage.getEnergyStored() * LogiDynamoBlock.MAX_CHARGE / ENERGY_CAPACITY);
         BlockState state = getBlockState();
-        if (state.getValue(CreateDynamoBlock.LIT) != producing || state.getValue(CreateDynamoBlock.CHARGE) != charge) {
+        if (state.getValue(LogiDynamoBlock.LIT) != producing || state.getValue(LogiDynamoBlock.CHARGE) != charge) {
             level.setBlockAndUpdate(worldPosition,
-                    state.setValue(CreateDynamoBlock.LIT, producing).setValue(CreateDynamoBlock.CHARGE, charge));
+                    state.setValue(LogiDynamoBlock.LIT, producing).setValue(LogiDynamoBlock.CHARGE, charge));
         }
 
         if (--debugLogCooldown <= 0) {
             debugLogCooldown = DEBUG_LOG_INTERVAL_TICKS;
             if (speed > 0) {
-                LogiCraftMod.LOGGER.debug("Create Dynamo at {}: {} RPM -> {} RF/t, buffer {}/{}",
+                LogiCraftMod.LOGGER.debug("LogiDynamo at {}: {} RPM -> {} RF/t, buffer {}/{}",
                         getBlockPos(), speed, rfPerTick, energyStorage.getEnergyStored(), ENERGY_CAPACITY);
             }
         }
@@ -66,7 +66,7 @@ public class CreateDynamoBlockEntity extends KineticBlockEntity {
 
     /**
      * The energy capability provider registered for this block entity type (see {@code
-     * CreateDynamoContent#registerCapabilities}) exposes this on every face, so a cable or machine
+     * LogiDynamoContent#registerCapabilities}) exposes this on every face, so a cable or machine
      * can find it wherever it touches the dynamo. Extract-only: nothing can push into it.
      */
     @Nullable
