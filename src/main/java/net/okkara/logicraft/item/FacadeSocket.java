@@ -8,16 +8,17 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.okkara.logicraft.registry.ModBlocks;
 
 import javax.annotation.Nullable;
 
 /**
  * How an open facade's socket is dressed: the {@link FacadeStyle} and the block whose texture the trim
- * is made of. A null trim means the default, an iron look.
+ * is made of. A null trim means the default: the pipe's own look, like the socket where a pipe meets a storage vault.
  */
 public record FacadeSocket(FacadeStyle style, @Nullable Block trim) {
 
-    public static final FacadeSocket DEFAULT = new FacadeSocket(FacadeStyle.PLAIN, null);
+    public static final FacadeSocket DEFAULT = new FacadeSocket(FacadeStyle.CONNECTOR, null);
 
     private static final String STYLE_KEY = "FacadeStyle";
     private static final String TRIM_KEY = "FacadeTrim";
@@ -49,11 +50,14 @@ public record FacadeSocket(FacadeStyle style, @Nullable Block trim) {
     }
 
     public Block trimOrDefault() {
-        return trim == null ? Blocks.IRON_BLOCK : trim;
+        return trim == null ? ModBlocks.BASIC_PIPE.get() : trim;
     }
 
     /** True for trim made from an ingot's block; wood trim stays matte. */
     public boolean isMetallic() {
+        if (trim == null) {
+            return false;
+        }
         var state = trimOrDefault().defaultBlockState();
         return !state.is(net.minecraft.tags.BlockTags.PLANKS) && !state.is(net.minecraft.tags.BlockTags.LOGS);
     }

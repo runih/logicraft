@@ -165,7 +165,7 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
     };
 
     private FacadeMode mode = FacadeMode.COVER;
-    private FacadeStyle style = FacadeStyle.PLAIN;
+    private FacadeStyle style = FacadeStyle.CONNECTOR;
     /** Game time the running craft started at, or {@link #NO_CRAFT}. */
     private long craftStartTick = NO_CRAFT;
     /** Ticks a craft had already been running when this block entity was loaded, until {@link #resolveLoadedCraft} converts it. */
