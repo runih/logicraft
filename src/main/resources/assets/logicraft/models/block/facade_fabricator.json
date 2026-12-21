@@ -1,0 +1,7 @@
+{
+  "parent": "logicraft:block/module_fabricator",
+  "textures": {
+    "lid": "logicraft:block/facade_fabricator_lid",
+    "top": "logicraft:block/facade_fabricator_top"
+  }
+}

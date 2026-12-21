@@ -16,6 +16,7 @@ import net.okkara.logicraft.menu.ExtractorPipeMenu;
 import net.okkara.logicraft.menu.ImprovedCraftingGridMenu;
 import net.okkara.logicraft.menu.ModularPipeMenu;
 import net.okkara.logicraft.menu.ModuleConfigMenu;
+import net.okkara.logicraft.menu.FacadeFabricatorMenu;
 import net.okkara.logicraft.menu.ModuleFabricatorMenu;
 import net.okkara.logicraft.menu.RedstoneLinkMenu;
 import net.okkara.logicraft.menu.LogicCardMenu;
@@ -99,6 +100,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<ModuleFabricatorMenu>> MODULE_FABRICATOR = MENU_TYPES.register("module_fabricator",
             () -> IMenuTypeExtension.create(ModuleFabricatorMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<FacadeFabricatorMenu>> FACADE_FABRICATOR = MENU_TYPES.register("facade_fabricator",
+            () -> IMenuTypeExtension.create(FacadeFabricatorMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<AutocrafterMenu>> AUTOCRAFTER = MENU_TYPES.register("autocrafter",
             () -> IMenuTypeExtension.create(AutocrafterMenu::new));

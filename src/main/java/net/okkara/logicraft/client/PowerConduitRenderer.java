@@ -13,8 +13,10 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.okkara.logicraft.block.pipe.PipeBlock;
+import net.okkara.logicraft.item.FacadeMode;
 import net.okkara.logicraft.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.item.module.ModuleType;
@@ -65,9 +67,12 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
             for (Direction dir : Direction.values()) {
                 BlockState facade = pipe.facade(dir);
                 if (facade != null) {
-                    renderFacade(facade, dir, poseStack, bufferSource, packedLight, packedOverlay);
+                    renderFacade(pipe, facade, dir, poseStack, bufferSource, packedLight, packedOverlay);
                 }
             }
+        }
+        if (pipe.isFullyCovered()) {
+            return;
         }
         if (pipe.plugMask() != 0) {
             VertexConsumer plugs = bufferSource.getBuffer(RenderType.debugQuads());
@@ -251,16 +256,19 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
     }
 
     /** The block's own model squashed into a 2/16 thick panel against {@code dir}'s side of the cell. */
-    private void renderFacade(BlockState facade, Direction dir, PoseStack poseStack, MultiBufferSource bufferSource,
+    private void renderFacade(PipeBlockEntity pipe, BlockState facade, Direction dir, PoseStack poseStack, MultiBufferSource bufferSource,
                               int packedLight, int packedOverlay) {
-        float thickness = FacadeItemRenderer.THICKNESS;
-        poseStack.pushPose();
-        poseStack.translate(0.5 + dir.getStepX() * (0.5 - thickness / 2), 0.5 + dir.getStepY() * (0.5 - thickness / 2),
-                0.5 + dir.getStepZ() * (0.5 - thickness / 2));
-        poseStack.scale(dir.getStepX() == 0 ? 1 : thickness, dir.getStepY() == 0 ? 1 : thickness, dir.getStepZ() == 0 ? 1 : thickness);
-        poseStack.translate(-0.5, -0.5, -0.5);
-        blockRenderer.renderSingleBlock(facade, poseStack, bufferSource, packedLight, packedOverlay);
-        poseStack.popPose();
+        FacadeMode mode = pipe.facadeMode(dir);
+        BlockState pipeState = pipe.getBlockState();
+        if (mode == FacadeMode.OPEN && pipeState.hasProperty(PipeBlock.propertyFor(dir)) && !pipeState.getValue(PipeBlock.propertyFor(dir))) {
+            mode = FacadeMode.COVER;
+        }
+        if (facade.is(Blocks.GRASS_BLOCK) && dir.getAxis().isHorizontal() && pipe.getLevel() != null
+                && pipe.getLevel().getBlockEntity(pipe.getBlockPos().above()) instanceof PipeBlockEntity above
+                && above.facade(dir) != null && above.facade(dir).is(Blocks.GRASS_BLOCK)) {
+            facade = Blocks.DIRT.defaultBlockState();
+        }
+        FacadePanelRenderer.renderOnSide(facade, mode, pipe.facadeSocket(dir), dir, side -> pipe.facade(side) != null, poseStack, bufferSource, packedLight, packedOverlay);
     }
 
     /** A Pipe Plug: a small black rubber square pressed against the pipe's side. */

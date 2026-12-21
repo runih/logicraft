@@ -49,7 +49,7 @@ public class RedstonePipeBlock extends BasicPipeBlock {
         if (super.canLinkTowards(level, pos, direction)) {
             return true;
         }
-        return !isPlugged(level, pos, direction)
+        return !blocksLink(level, pos, direction)
                 && level.getBlockEntity(pos) instanceof RedstonePipeBlockEntity pipe
                 && pipe.mode(direction) != RedstonePipeBlockEntity.OFF;
     }

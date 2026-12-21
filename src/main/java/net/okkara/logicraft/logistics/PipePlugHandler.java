@@ -8,6 +8,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -71,10 +72,13 @@ public final class PipePlugHandler {
     }
 
     /** Re-derives the links on both sides of the changed boundary and re-scans the logistics network. */
-    private static void relink(Level level, BlockPos pos, Direction side) {
+    static void relink(Level level, BlockPos pos, Direction side) {
         BlockPos neighbor = pos.relative(side);
         PipeBlock.refreshLinks(level, pos);
         PipeBlock.refreshLinks(level, neighbor);
+        level.updateNeighborsAt(pos, level.getBlockState(pos).getBlock());
+        // Anything mounted on a facade that is gone (torches, levers...) re-checks its support and drops off.
+        level.getBlockState(pos).updateNeighbourShapes(level, pos, Block.UPDATE_ALL);
         if (level instanceof ServerLevel serverLevel) {
             LogisticsNetworkManager manager = LogisticsNetworkManager.get(serverLevel);
             manager.onTopologyChanged(pos);
@@ -89,7 +93,7 @@ public final class PipePlugHandler {
      * Which of the pipe's six sides a click means: the arm or plug that was hit if the click landed
      * out along one, otherwise the core face that was hit.
      */
-    static Direction sideAimedAt(BlockPos pos, Vec3 hit, Direction hitFace) {
+    public static Direction sideAimedAt(BlockPos pos, Vec3 hit, Direction hitFace) {
         double dx = hit.x - pos.getX() - 0.5;
         double dy = hit.y - pos.getY() - 0.5;
         double dz = hit.z - pos.getZ() - 0.5;

@@ -20,6 +20,7 @@ import net.okkara.logicraft.block.storage.RemoteVaultBlock;
 import net.okkara.logicraft.block.storage.StorageVaultBlock;
 import net.okkara.logicraft.block.crafting.AutocrafterBlock;
 import net.okkara.logicraft.block.crafting.ImprovedCraftingGridBlock;
+import net.okkara.logicraft.block.fabricator.FacadeFabricatorBlock;
 import net.okkara.logicraft.block.fabricator.ModuleFabricatorBlock;
 import net.okkara.logicraft.block.fabricator.PipeFabricatorBlock;
 import net.okkara.logicraft.block.pipe.ConnectionPipeBlock;
@@ -219,6 +220,13 @@ public final class ModBlocks {
 
     public static final DeferredHolder<Block, Block> MODULE_FABRICATOR = BLOCKS.register("module_fabricator",
             () -> new ModuleFabricatorBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(3.0f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()));
+
+    public static final DeferredHolder<Block, Block> FACADE_FABRICATOR = BLOCKS.register("facade_fabricator",
+            () -> new FacadeFabricatorBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.METAL)
                     .strength(3.0f)
                     .sound(SoundType.METAL)

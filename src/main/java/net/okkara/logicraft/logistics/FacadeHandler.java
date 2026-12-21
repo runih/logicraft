@@ -18,6 +18,8 @@ import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.item.FacadeItem;
+import net.okkara.logicraft.item.FacadeMode;
+import net.okkara.logicraft.item.FacadeSocket;
 
 import javax.annotation.Nullable;
 
@@ -32,15 +34,12 @@ public final class FacadeHandler {
     /** A facade panel is 2/16 thick, so a hit this far out from the centre is on one. */
     private static final double PANEL_INNER = 0.5 - 2.0 / 16 - 0.001;
 
-    /** Facades are switched off for now: no recipe, not in the creative tab, and they can't be placed or removed. */
-    public static final boolean ENABLED = false;
-
     private FacadeHandler() {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (!ENABLED || event.getHand() != InteractionHand.MAIN_HAND) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) {
             return;
         }
         Level level = event.getLevel();
@@ -60,7 +59,8 @@ public final class FacadeHandler {
             }
             consume(event, level);
             if (!level.isClientSide) {
-                pipe.setFacade(side, block);
+                pipe.setFacade(side, block, FacadeItem.modeOf(held), FacadeItem.socketOf(held));
+                PipePlugHandler.relink(level, pos, side);
                 if (!player.isCreative()) {
                     held.shrink(1);
                 }
@@ -74,8 +74,9 @@ public final class FacadeHandler {
             }
             consume(event, level);
             if (!level.isClientSide) {
-                ItemStack facade = FacadeItem.of(pipe.facade(side).getBlock(), 1);
-                pipe.setFacade(side, null);
+                ItemStack facade = FacadeItem.of(pipe.facade(side).getBlock(), 1, pipe.facadeMode(side), pipe.facadeSocket(side));
+                pipe.setFacade(side, null, FacadeMode.COVER, FacadeSocket.DEFAULT);
+                PipePlugHandler.relink(level, pos, side);
                 if (!player.getInventory().add(facade)) {
                     player.drop(facade, false);
                 }

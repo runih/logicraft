@@ -36,6 +36,7 @@
     "logicraft:improved_crafting_grid",
     "logicraft:pipe_fabricator",
     "logicraft:module_fabricator",
+    "logicraft:facade_fabricator",
     "logicraft:autocrafter",
     {
       "id": "logicraft:logi_dynamo",

@@ -10,6 +10,7 @@ import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.util.RandomSource;
+import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.logistics.PipeItemEntity;
 import net.okkara.logicraft.logistics.PipeItemVisuals;
 
@@ -29,6 +30,16 @@ public final class PipeItemRenderer extends ItemEntityRenderer {
         super(context);
         this.itemRenderer = context.getItemRenderer();
         this.shadowRadius = 0.0F;
+    }
+
+    /** An item travelling inside a pipe that is fully covered by facades can't be seen, so it isn't drawn at all. */
+    @Override
+    public boolean shouldRender(ItemEntity entity, net.minecraft.client.renderer.culling.Frustum frustum, double camX, double camY, double camZ) {
+        if (entity instanceof PipeItemEntity && entity.level().getBlockEntity(entity.blockPosition()) instanceof PipeBlockEntity pipe
+                && pipe.isFullyCovered()) {
+            return false;
+        }
+        return super.shouldRender(entity, frustum, camX, camY, camZ);
     }
 
     @Override

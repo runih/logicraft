@@ -158,7 +158,7 @@ public final class SignalBroadcaster {
             }
             for (Direction dir : Direction.values()) {
                 BlockPos next = worldPosition.relative(dir);
-                if (conductorAt(next) instanceof PipeBlockEntity first && !first.isPlugged(dir.getOpposite())) {
+                if (conductorAt(next) instanceof PipeBlockEntity first && !first.blocksLink(dir.getOpposite())) {
                     newReach.put(next, dir.getOpposite());
                     queue.add(next);
                 }
@@ -196,7 +196,7 @@ public final class SignalBroadcaster {
             }
             for (Direction dir : Direction.values()) {
                 BlockPos neighborPos = pipePos.relative(dir);
-                if (pipe == null || neighborPos.equals(worldPosition) || pipe.isPlugged(dir)) {
+                if (pipe == null || neighborPos.equals(worldPosition) || pipe.blocksLink(dir)) {
                     continue;
                 }
                 if (level.getBlockEntity(neighborPos) instanceof SignalReceiver receiver && !(receiver instanceof PipeBlockEntity)

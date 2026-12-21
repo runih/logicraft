@@ -38,6 +38,10 @@ public final class ModCapabilities {
                 (be, side) -> be.energyStorage());
         event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.MODULE_FABRICATOR.get(),
                 (be, side) -> be.energyStorage());
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.FACADE_FABRICATOR.get(),
+                (be, side) -> be.itemHandler());
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.FACADE_FABRICATOR.get(),
+                (be, side) -> be.energyStorage());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.AUTOCRAFTER.get(),
                 (be, side) -> be.networkHandler());
         // Attachable pipes take items pushed in from outside (e.g. a Digital Miner's auto-eject).
