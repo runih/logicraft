@@ -2,6 +2,7 @@ package net.okkara.logicraft.client.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
@@ -16,9 +17,7 @@ import net.okkara.logicraft.blockentity.fabricator.FabricatorCraftStatus;
 import net.okkara.logicraft.menu.AbstractFabricatorMenu;
 import net.okkara.logicraft.network.SelectFabricatorRecipePacket;
 import net.okkara.logicraft.recipe.AbstractFabricatorRecipe;
-import net.okkara.logicraft.recipe.FabricatorIngredient;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -27,9 +26,9 @@ import java.util.Map;
  * Shared chrome for both Fabricators: a scrollable build-list on the left (click an entry to pick
  * what to build — see {@code SelectFabricatorRecipePacket}), the 3-slot grid plus output on the
  * right (positions come from the menu, since the Pipe Fabricator lays them out horizontally and
- * the Module Fabricator vertically), and a translucent "ghost" icon in every grid slot still
- * missing one of the selected recipe's ingredients, so a player never has to leave this screen to
- * look the recipe up in JEI.
+ * the Module Fabricator vertically), a Clear button that sends the grid's items back to the network,
+ * and a state box listing the ingredients still missing, so a player never has to leave this screen
+ * to look the recipe up in JEI.
  */
 public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecipe, M extends AbstractFabricatorMenu<R>>
         extends AbstractContainerScreen<M> {
@@ -39,8 +38,6 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
     private static final int LIST_BG = 0xFF2A2A2A;
     private static final int ROW_HOVER = 0xFF3A3A3A;
     private static final int ROW_SELECTED = 0xFF4A6A3A;
-    /** Dims the ghost icon just enough to read as a placeholder, not a real item — kept light so the item itself stays easy to identify. */
-    private static final int GHOST_OVERLAY = 0x40000000;
     private static final int GAUGE_BG = 0xFF2A2A2A;
     private static final int GAUGE_BORDER = 0xFF8B8B8B;
     private static final int GAUGE_READY = 0xFF3A8B3A;
@@ -55,28 +52,31 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
 
     private static final int INFO_Y = 138;
     private static final int INFO_HEIGHT = 24;
-    private static final int INFO_TEXT_WIDTH = 118;
-    private static final int INFO_ICON_X = 134;
+    private static final int INFO_TEXT_WIDTH = 170;
+    private static final int INFO_ICON_X = 190;
     private static final int INFO_ICON_PITCH = 20;
 
     private static final int LIST_X = 8;
-    private static final int LIST_Y = 20;
-    private static final int LIST_WIDTH = 86;
+    private static final int LIST_Y = 36;
+    private static final int LIST_WIDTH = 142;
     private static final int ROW_HEIGHT = 16;
     private static final int VISIBLE_ROWS = 6;
-    private static final int STATUS_X = 100;
+    private static final int STATUS_X = 100 + AbstractFabricatorMenu.RIGHT_SHIFT;
     private static final int STATUS_Y = 107;
     private static final int GAUGE_Y = STATUS_Y + 20;
     private static final int GAUGE_WIDTH = 92;
     private static final int GAUGE_HEIGHT = 8;
 
     private int scrollOffset;
+    private EditBox searchBox;
+    private List<RecipeHolder<R>> filteredRecipes = List.of();
+    private String appliedFilter;
     private Button craftButton;
     private FabricatorCraftStatus shownStatus;
 
     protected AbstractFabricatorScreen(M menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
-        this.imageWidth = 200;
+        this.imageWidth = AbstractFabricatorMenu.PANEL_WIDTH;
         this.imageHeight = 260;
     }
 
@@ -85,11 +85,21 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
         super.init();
         this.titleLabelX = 8;
         this.titleLabelY = 6;
-        this.inventoryLabelX = 8;
+        this.inventoryLabelX = (imageWidth - 162) / 2;
         this.inventoryLabelY = 164;
+        searchBox = addRenderableWidget(new EditBox(font, leftPos + LIST_X - 1, topPos + LIST_Y - 18, LIST_WIDTH + 2, 14,
+                Component.translatable("gui.logicraft.fabricator.search")));
+        searchBox.setHint(Component.translatable("gui.logicraft.fabricator.search").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+        searchBox.setMaxLength(32);
+        appliedFilter = null;
         craftButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.fabricator.create"),
                         button -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, AbstractFabricatorMenu.CRAFT_BUTTON_ID))
-                .bounds(leftPos + craftButtonX(), topPos + craftButtonY(), craftButtonWidth(), 20)
+                .bounds(leftPos + AbstractFabricatorMenu.RIGHT_SHIFT + craftButtonX(), topPos + craftButtonY(), craftButtonWidth(), 20)
+                .build());
+        addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.fabricator.clear"),
+                        button -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, AbstractFabricatorMenu.CLEAR_BUTTON_ID))
+                .bounds(leftPos + AbstractFabricatorMenu.RIGHT_SHIFT + craftButtonX(), topPos + craftButtonY() + 32, craftButtonWidth(), 16)
+                .tooltip(Tooltip.create(Component.translatable("gui.logicraft.fabricator.clear.tooltip")))
                 .build());
         shownStatus = null;
         updateCraftButton();
@@ -101,6 +111,29 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
     protected abstract int craftButtonY();
 
     protected abstract int craftButtonWidth();
+
+    /** The build-list narrowed to entries whose name contains the search text; recomputed only when the text changes. */
+    private List<RecipeHolder<R>> visibleRecipes() {
+        String filter = searchBox.getValue().trim().toLowerCase(Locale.ROOT);
+        if (!filter.equals(appliedFilter)) {
+            appliedFilter = filter;
+            filteredRecipes = menu.availableRecipes().stream()
+                    .filter(holder -> filter.isEmpty()
+                            || holder.value().rawResult().getHoverName().getString().toLowerCase(Locale.ROOT).contains(filter))
+                    .toList();
+            scrollOffset = 0;
+        }
+        return filteredRecipes;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (searchBox.isFocused() && keyCode != 256) {
+            searchBox.keyPressed(keyCode, scanCode, modifiers);
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
 
     @Override
     protected void containerTick() {
@@ -130,7 +163,7 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
         if (progress < 0F) {
             return;
         }
-        int x = leftPos + craftButtonX();
+        int x = leftPos + AbstractFabricatorMenu.RIGHT_SHIFT + craftButtonX();
         int y = topPos + craftButtonY() + 24;
         int width = craftButtonWidth();
         graphics.fill(x, y, x + width, y + 6, GAUGE_BG);
@@ -167,7 +200,6 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         renderBuildList(graphics, mouseX, mouseY);
-        renderGhosts(graphics, mouseX, mouseY);
         renderStatus(graphics);
         renderCraftProgress(graphics, partialTick);
         renderStateBox(graphics, mouseX, mouseY, partialTick);
@@ -253,7 +285,7 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
     }
 
     private void renderBuildList(GuiGraphics graphics, int mouseX, int mouseY) {
-        List<RecipeHolder<R>> recipes = menu.availableRecipes();
+        List<RecipeHolder<R>> recipes = visibleRecipes();
         int maxScroll = Math.max(0, recipes.size() - VISIBLE_ROWS);
         if (scrollOffset > maxScroll) {
             scrollOffset = maxScroll;
@@ -291,65 +323,6 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
         if (hovered != null) {
             graphics.renderTooltip(font, hovered.value().rawResult(), mouseX, mouseY);
         }
-    }
-
-    /**
-     * Greedily assigns each still-unmet {@link FabricatorIngredient} of the selected recipe to the
-     * next empty grid slot, in declaration order — simple, and exact for every recipe this mod
-     * ships, since none needs more distinct ingredients than the grid has slots.
-     */
-    private void renderGhosts(GuiGraphics graphics, int mouseX, int mouseY) {
-        R recipe = menu.selectedRecipe();
-        if (recipe == null) {
-            return;
-        }
-        List<Slot> gridSlots = menu.slots.subList(0, AbstractFabricatorMenu.GRID_SLOT_COUNT);
-        List<FabricatorIngredient> pending = new ArrayList<>(recipe.fabricatorIngredients());
-        for (Slot slot : gridSlots) {
-            ItemStack stack = slot.getItem();
-            if (stack.isEmpty()) {
-                continue;
-            }
-            for (int i = 0; i < pending.size(); i++) {
-                if (pending.get(i).matches(stack)) {
-                    pending.remove(i);
-                    break;
-                }
-            }
-        }
-        ItemStack hovered = null;
-        int pendingIndex = 0;
-        for (Slot slot : gridSlots) {
-            if (pendingIndex >= pending.size()) {
-                break;
-            }
-            if (!slot.hasItem()) {
-                int x = leftPos + slot.x;
-                int y = topPos + slot.y;
-                ItemStack display = renderGhostIcon(graphics, x, y, pending.get(pendingIndex++));
-                if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16) {
-                    hovered = display;
-                }
-            }
-        }
-        if (hovered != null) {
-            graphics.renderTooltip(font, hovered, mouseX, mouseY);
-        }
-    }
-
-    private ItemStack renderGhostIcon(GuiGraphics graphics, int x, int y, FabricatorIngredient requirement) {
-        ItemStack[] options = requirement.ingredient().getItems();
-        if (options.length == 0) {
-            return ItemStack.EMPTY;
-        }
-        ItemStack display = options[0].copy();
-        display.setCount(requirement.count());
-        graphics.renderItem(display, x, y);
-        graphics.fill(x, y, x + 16, y + 16, GHOST_OVERLAY);
-        if (requirement.count() > 1) {
-            graphics.renderItemDecorations(font, display, x, y, String.valueOf(requirement.count()));
-        }
-        return display;
     }
 
     private void renderStatus(GuiGraphics graphics) {
@@ -390,7 +363,7 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
         if (mouseX >= x && mouseX < x + LIST_WIDTH && mouseY >= y && mouseY < y + VISIBLE_ROWS * ROW_HEIGHT) {
             int row = (int) ((mouseY - y) / ROW_HEIGHT);
             int index = scrollOffset + row;
-            List<RecipeHolder<R>> recipes = menu.availableRecipes();
+            List<RecipeHolder<R>> recipes = visibleRecipes();
             if (index >= 0 && index < recipes.size()) {
                 ResourceLocation id = recipes.get(index).id();
                 PacketDistributor.sendToServer(new SelectFabricatorRecipePacket(menu.fabricatorPos(), id));
@@ -405,7 +378,7 @@ public abstract class AbstractFabricatorScreen<R extends AbstractFabricatorRecip
         int x = leftPos + LIST_X;
         int y = topPos + LIST_Y;
         if (mouseX >= x && mouseX < x + LIST_WIDTH && mouseY >= y && mouseY < y + VISIBLE_ROWS * ROW_HEIGHT) {
-            int maxScroll = Math.max(0, menu.availableRecipes().size() - VISIBLE_ROWS);
+            int maxScroll = Math.max(0, visibleRecipes().size() - VISIBLE_ROWS);
             scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset - (int) Math.signum(scrollY)));
             return true;
         }

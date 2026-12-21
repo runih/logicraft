@@ -16,6 +16,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
@@ -419,6 +420,26 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
             }
         }
         return false;
+    }
+
+    /** Cancels a build: the grid's contents go back into the network, and whatever it won't take goes to {@code player}. */
+    public void clearGrid(Player player) {
+        LogisticsNetwork network = attachedNetwork();
+        BlockPos pipePos = attachedPipePos();
+        if (network != null && pipePos != null) {
+            int sent;
+            do {
+                sent = PipeTransferLogic.pushUpTo(gridView, pipePos, network, 64);
+            } while (sent > 0);
+        }
+        for (int i = 0; i < grid.size(); i++) {
+            ItemStack stack = grid.get(i);
+            if (!stack.isEmpty()) {
+                grid.set(i, ItemStack.EMPTY);
+                player.getInventory().placeItemBackInInventory(stack);
+            }
+        }
+        syncToClients();
     }
 
     private static boolean usedBy(AbstractFabricatorRecipe recipe, ItemStack stack) {

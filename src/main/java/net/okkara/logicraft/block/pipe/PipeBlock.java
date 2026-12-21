@@ -193,6 +193,11 @@ public abstract class PipeBlock extends Block implements EntityBlock {
     /** Whether this pipe type may attach directly to a Power Controller — Supply pipes only. */
     public abstract boolean supportsControllerAttachment();
 
+    /** Whether the pipe at {@code pos} may be fed power by an adjacent Power Controller; a Modular Pipe decides by its modules, the rest by type. */
+    public boolean attachesControllerAt(BlockGetter level, BlockPos pos) {
+        return supportsControllerAttachment();
+    }
+
     /**
      * Whether this pipe type can be trusted at a junction to look up the real route instead of
      * picking blind, and relays power past itself the same way a Routing pipe does. True for every
@@ -343,7 +348,7 @@ public abstract class PipeBlock extends Block implements EntityBlock {
                 && realLevel.getCapability(Capabilities.ItemHandler.BLOCK, neighborPos, direction.getOpposite()) != null) {
             return true;
         }
-        return supportsControllerAttachment()
+        return attachesControllerAt(level, pos)
                 && realLevel.getCapability(Capabilities.EnergyStorage.BLOCK, neighborPos, direction.getOpposite()) != null;
     }
 

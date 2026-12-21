@@ -3,6 +3,7 @@ package net.okkara.logicraft.client.screen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.okkara.logicraft.menu.AbstractFabricatorMenu;
 import net.okkara.logicraft.menu.ModuleFabricatorMenu;
 import net.okkara.logicraft.recipe.ModuleFabricatorRecipe;
 
@@ -30,7 +31,7 @@ public class ModuleFabricatorScreen extends AbstractFabricatorScreen<ModuleFabri
 
     @Override
     protected void renderCraftAreaDecorations(GuiGraphics graphics) {
-        drawDownArrow(graphics, leftPos + 128, topPos + 74, 0xFFC0C0C0);
+        drawDownArrow(graphics, leftPos + AbstractFabricatorMenu.RIGHT_SHIFT + 128, topPos + 74, 0xFFC0C0C0);
     }
 
     private void drawDownArrow(GuiGraphics graphics, int centerX, int topY, int color) {

@@ -9,6 +9,7 @@ import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -21,6 +22,7 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.phys.BlockHitResult;
 import net.okkara.logicraft.blockentity.pipe.ModularPipeBlockEntity;
+import net.okkara.logicraft.item.module.ModuleType;
 import net.okkara.logicraft.item.module.PipeModuleItem;
 
 import javax.annotation.Nullable;
@@ -71,18 +73,20 @@ public class ModularPipeBlock extends RoutingPipeBlock {
         return true;
     }
 
-    /**
-     * No direct Power Controller attachment — adding the power-socket pair of properties
-     * multiplies a pipe's blockstate permutation count 14x (confirmed the hard way: baking four
-     * tiers' worth of models at Supply Pipe's property count on top of the existing blocks ran the
-     * client out of heap during the very first resource reload). A network still needs at least
-     * one Supply Pipe or other controller-capable block to bring power in; a Modular Pipe can carry
-     * a Supply module to act as a supply endpoint once power is already in the network, just not
-     * be the entry point for it.
-     */
+    /** Static attachment stays off — the power-socket block-state pair is too costly here; see {@link #attachesControllerAt}. */
     @Override
     public boolean supportsControllerAttachment() {
         return false;
+    }
+
+    /**
+     * A Modular Pipe takes power from an adjacent Power Controller only while it holds a Supply module,
+     * like a Supply Pipe. Which side the controller is on lives in the block entity, not the blockstate,
+     * since adding the power-socket properties multiplies the block's states and ran the client out of heap.
+     */
+    @Override
+    public boolean attachesControllerAt(BlockGetter level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof ModularPipeBlockEntity pipe && pipe.hasModule(ModuleType.SUPPLY);
     }
 
     @Override

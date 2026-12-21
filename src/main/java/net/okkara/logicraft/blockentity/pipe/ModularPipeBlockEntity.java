@@ -1,6 +1,7 @@
 package net.okkara.logicraft.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -16,9 +17,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.block.pipe.ModularPipeBlock;
+import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.blockentity.redstone.SignalBroadcaster;
 import net.okkara.logicraft.blockentity.redstone.SignalReceiver;
@@ -36,6 +39,7 @@ import net.okkara.logicraft.registry.ModBlockEntities;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -308,9 +312,119 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
      * face-restricted lookup, so a Request/Supply/Extractor module can still reach the furnace's
      * fuel slot from the side exactly as it always could.
      */
+    /** Every inventory this pipe touches while it has a Supply module, which — like a Supply pipe — reaches all of them, not just one. */
+    private final Set<Direction> supplySides = EnumSet.noneOf(Direction.class);
+
+    /** Which side a Power Controller feeds this pipe from; only meaningful while a Supply module is present, and rebuilt by every network scan. */
+    @Nullable
+    private Direction powerSide;
+    private boolean hadSupplyModule;
+
+    @Nullable
+    public Direction powerSide() {
+        return powerSide;
+    }
+
+    public void setPowerSide(ServerLevel serverLevel, @Nullable Direction side) {
+        if (side == powerSide) {
+            return;
+        }
+        Direction previous = powerSide;
+        powerSide = side;
+        refreshControllerCollar(previous);
+        refreshControllerCollar(side);
+    }
+
+    /** Lets the controller redraw its port collar towards (or away from) this pipe. */
+    private void refreshControllerCollar(@Nullable Direction side) {
+        if (side == null || level == null) {
+            return;
+        }
+        BlockPos controllerPos = worldPosition.relative(side);
+        BlockState controller = level.getBlockState(controllerPos);
+        BlockState updated = controller.updateShape(side.getOpposite(), getBlockState(), level, controllerPos, worldPosition);
+        if (updated != controller) {
+            level.setBlock(controllerPos, updated, Block.UPDATE_ALL);
+        }
+    }
+
+    /** Adding or removing a Supply module changes whether a Power Controller can feed this pipe, so links and the network are re-derived. */
+    private void onSupplyModuleChanged(boolean hasSupply) {
+        hadSupplyModule = hasSupply;
+        Direction previous = powerSide;
+        if (!hasSupply) {
+            powerSide = null;
+            refreshControllerCollar(previous);
+        }
+        PipeBlock.refreshLinks(level, worldPosition);
+        if (level instanceof ServerLevel serverLevel) {
+            LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
+        }
+    }
+
+    @Override
+    public void recomputeInventoryAttachment() {
+        if (level == null) {
+            return;
+        }
+        boolean hasSupply = hasModule(ModuleType.SUPPLY);
+        if (hasSupply != hadSupplyModule) {
+            onSupplyModuleChanged(hasSupply);
+        }
+        if (!hasSupply) {
+            if (!supplySides.isEmpty()) {
+                supplySides.clear();
+                inventorySide = null;
+                if (level instanceof ServerLevel serverLevel) {
+                    LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
+                }
+            }
+            super.recomputeInventoryAttachment();
+            return;
+        }
+        Set<Direction> found = EnumSet.noneOf(Direction.class);
+        for (Direction dir : Direction.values()) {
+            if (hasInventory(dir)) {
+                found.add(dir);
+            }
+        }
+        if (found.equals(supplySides)) {
+            return;
+        }
+        supplySides.clear();
+        supplySides.addAll(found);
+
+        Direction facade = found.isEmpty() ? null : found.iterator().next();
+        boolean extended = facade != null && PipeBlock.neighborIsInset(level, worldPosition.relative(facade), facade.getOpposite());
+        if (inventorySide != facade || extended != socketExtended) {
+            inventorySide = facade;
+            socketExtended = extended;
+            setChanged();
+            syncToClients();
+        }
+        if (level instanceof ServerLevel serverLevel) {
+            LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
+        }
+    }
+
+    @Override
+    public List<Direction> attachedInventorySides() {
+        return supplySides.isEmpty() ? super.attachedInventorySides() : List.copyOf(supplySides);
+    }
+
     @Nullable
     @Override
     public IItemHandler currentInventory() {
+        if (!supplySides.isEmpty() && level != null && !(hasModule(ModuleType.CRAFTING) && craftingFurnaceMode())) {
+            List<IItemHandler> handlers = new ArrayList<>();
+            for (Direction dir : supplySides) {
+                IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, worldPosition.relative(dir), dir.getOpposite());
+                if (handler != null) {
+                    handlers.add(handler);
+                }
+            }
+            return handlers.isEmpty() ? null : new CombinedItemHandler(handlers);
+        }
         if (hasModule(ModuleType.CRAFTING) && craftingFurnaceMode()) {
             NetworkCraftable cooking = networkCraftableFor(attachedCraftable());
             if (cooking != null) {

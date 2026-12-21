@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.blockentity.controller.PowerControllerBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logicraft.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logicraft.registry.ModEntityTypes;
 
 import javax.annotation.Nullable;
@@ -282,7 +283,8 @@ public final class LogisticsNetworkManager extends SavedData {
             // count either way — generators feed a Controller by sitting next to the Controller
             // itself (it actively pulls, see PowerControllerBlockEntity#tick), not by touching a
             // pipe directly.
-            if (state.getBlock() instanceof PipeBlock pipeBlock && pipeBlock.supportsControllerAttachment()) {
+            if (state.getBlock() instanceof PipeBlock pipeBlock && pipeBlock.attachesControllerAt(level, pipePos)) {
+                Direction controllerSide = null;
                 PipeBlock.Socket powerSocket = PipeBlock.Socket.NONE;
                 boolean powerSocketExtended = false;
                 for (Direction dir : Direction.values()) {
@@ -292,11 +294,17 @@ public final class LogisticsNetworkManager extends SavedData {
                     }
                     if (level.getBlockEntity(neighborPos) instanceof PowerControllerBlockEntity) {
                         network.addPowerSource(neighborPos, dir.getOpposite());
+                        controllerSide = dir;
                         powerSocket = PipeBlock.Socket.fromDirection(dir);
                         powerSocketExtended = PipeBlock.neighborIsInset(level, neighborPos, dir.getOpposite());
                     }
                 }
-                if (state.getValue(PipeBlock.POWER_SOCKET) != powerSocket
+                if (!state.hasProperty(PipeBlock.POWER_SOCKET)) {
+                    // A Modular Pipe keeps its power side on the block entity instead of in the blockstate.
+                    if (level.getBlockEntity(pipePos) instanceof ModularPipeBlockEntity modular) {
+                        modular.setPowerSide(level, controllerSide);
+                    }
+                } else if (state.getValue(PipeBlock.POWER_SOCKET) != powerSocket
                         || state.getValue(PipeBlock.POWER_SOCKET_EXTENDED) != powerSocketExtended) {
                     level.setBlockAndUpdate(pipePos, level.getBlockState(pipePos)
                             .setValue(PipeBlock.POWER_SOCKET, powerSocket)

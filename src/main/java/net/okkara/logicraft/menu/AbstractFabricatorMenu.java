@@ -1,6 +1,7 @@
 package net.okkara.logicraft.menu;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Inventory;
@@ -18,6 +19,8 @@ import net.okkara.logicraft.blockentity.fabricator.FabricatorCraftStatus;
 import net.okkara.logicraft.recipe.AbstractFabricatorRecipe;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -35,8 +38,13 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
     public static final int PLAYER_INVENTORY_SLOT_START = RESULT_SLOT_INDEX + 1;
     public static final int PLAYER_INVENTORY_SLOT_COUNT = 36;
     public static final int CRAFT_BUTTON_ID = 0;
+    public static final int CLEAR_BUTTON_ID = 1;
 
-    private static final int INV_LEFT = 8;
+    /** The panel is this much wider than the old 200px so the build-list can show full names; the grid, output and buttons shift right by it. */
+    public static final int RIGHT_SHIFT = 56;
+    public static final int PANEL_WIDTH = 200 + RIGHT_SHIFT;
+    private static final int INV_LEFT = (PANEL_WIDTH - 162) / 2;
+    private static final List<String> TIERS = List.of("iron", "gold", "diamond", "emerald");
     private static final int INV_TOP = 176;
 
     protected final AbstractFabricatorBlockEntity fabricator;
@@ -48,15 +56,15 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
                                       List<RecipeHolder<R>> availableRecipes, int[] gridX, int[] gridY, int resultX, int resultY) {
         super(type, containerId);
         this.fabricator = fabricator;
-        this.availableRecipes = availableRecipes;
+        this.availableRecipes = groupBySimilarity(availableRecipes);
 
         PersistentCraftingContainer gridContainer = new PersistentCraftingContainer(fabricator::syncToClients, GRID_SLOT_COUNT, 1, fabricator.grid());
         PersistentCraftingContainer outputContainer = new PersistentCraftingContainer(fabricator::syncToClients, 1, 1, fabricator.output());
 
         for (int i = 0; i < GRID_SLOT_COUNT; i++) {
-            addSlot(new Slot(gridContainer, i, gridX[i], gridY[i]));
+            addSlot(new Slot(gridContainer, i, gridX[i] + RIGHT_SHIFT, gridY[i]));
         }
-        addSlot(new FabricatorOutputSlot(outputContainer, 0, resultX, resultY));
+        addSlot(new FabricatorOutputSlot(outputContainer, 0, resultX + RIGHT_SHIFT, resultY));
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
@@ -91,6 +99,34 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
                 return 2;
             }
         });
+    }
+
+    /**
+     * Orders the build-list so variants of one item sit together: recipes are grouped by their result's
+     * id without the tier prefix (iron/gold/...) and "_mkN" suffix, then ordered by tier and Mk number.
+     */
+    private static <R extends AbstractFabricatorRecipe> List<RecipeHolder<R>> groupBySimilarity(List<RecipeHolder<R>> recipes) {
+        List<RecipeHolder<R>> sorted = new ArrayList<>(recipes);
+        sorted.sort(Comparator.<RecipeHolder<R>, String>comparing(holder -> groupKey(resultPath(holder)))
+                .thenComparingInt(holder -> tierIndex(resultPath(holder)))
+                .thenComparing(AbstractFabricatorMenu::resultPath));
+        return sorted;
+    }
+
+    private static String resultPath(RecipeHolder<? extends AbstractFabricatorRecipe> holder) {
+        return BuiltInRegistries.ITEM.getKey(holder.value().rawResult().getItem()).getPath();
+    }
+
+    private static String groupKey(String path) {
+        String key = path.replaceFirst("_mk\\d+$", "");
+        int underscore = key.indexOf('_');
+        return underscore > 0 && TIERS.contains(key.substring(0, underscore)) ? key.substring(underscore + 1) : key;
+    }
+
+    private static int tierIndex(String path) {
+        int underscore = path.indexOf('_');
+        int tier = underscore > 0 ? TIERS.indexOf(path.substring(0, underscore)) : -1;
+        return tier < 0 ? 0 : tier;
     }
 
     public List<RecipeHolder<R>> availableRecipes() {
@@ -146,6 +182,10 @@ public abstract class AbstractFabricatorMenu<R extends AbstractFabricatorRecipe>
     public boolean clickMenuButton(Player player, int id) {
         if (id == CRAFT_BUTTON_ID) {
             fabricator.startCraft();
+            return true;
+        }
+        if (id == CLEAR_BUTTON_ID) {
+            fabricator.clearGrid(player);
             return true;
         }
         return false;

@@ -15,8 +15,12 @@ import net.okkara.logicraft.logistics.LogisticsNetwork;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -590,12 +594,13 @@ public final class PipeTransferLogic {
             }
         }
         // Parts other wanted recipes need go first, so the machine builds them before taking on the recipe that waits for them.
-        List<NetworkCraftable> ordered = new ArrayList<>();
+        // Ordered by how long a chain of wanted parts each recipe sits on top of, so a Mk4 never starts before its Mk3, Mk2 and Mk1.
+        List<NetworkCraftable> ordered = new ArrayList<>(wanted);
+        Map<NetworkCraftable, Integer> depth = new HashMap<>();
         for (NetworkCraftable variant : wanted) {
-            Item product = variant.displayedResult().getItem();
-            boolean feedsAnother = wanted.stream().anyMatch(other -> other != variant && other.recipeIngredients().containsKey(product));
-            ordered.add(feedsAnother ? 0 : ordered.size(), variant);
+            depth.put(variant, dependencyDepth(variant, wanted, new HashSet<>()));
         }
+        ordered.sort(Comparator.comparingInt(depth::get));
         boolean craftedAnything = false;
         for (NetworkCraftable variant : ordered) {
             // Standing orders this pipe placed upstream belong to all its variants, so one with nothing
@@ -603,6 +608,21 @@ public final class PipeTransferLogic {
             craftedAnything |= craftOnDemand(pipePos, variant, network, !wantedFromOutside);
         }
         return craftedAnything;
+    }
+
+    /** How many wanted recipes deep {@code variant} sits: 0 when it needs none of the others' results, else one more than the deepest it needs. */
+    private static int dependencyDepth(NetworkCraftable variant, List<NetworkCraftable> wanted, Set<NetworkCraftable> visiting) {
+        if (!visiting.add(variant)) {
+            return 0;
+        }
+        int deepest = -1;
+        for (NetworkCraftable other : wanted) {
+            if (other != variant && variant.recipeIngredients().containsKey(other.displayedResult().getItem())) {
+                deepest = Math.max(deepest, dependencyDepth(other, wanted, visiting));
+            }
+        }
+        visiting.remove(variant);
+        return deepest + 1;
     }
 
     private static boolean craftOnDemand(BlockPos pipePos, NetworkCraftable craftable, LogisticsNetwork network, boolean mayCancelOrders) {

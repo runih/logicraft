@@ -2,6 +2,8 @@ package net.okkara.logicraft.block.controller;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.BlockGetter;
+import net.okkara.logicraft.blockentity.pipe.ModularPipeBlockEntity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
@@ -75,7 +77,7 @@ public class PowerControllerBlock extends Block implements EntityBlock {
         BlockState state = defaultBlockState();
         for (Direction dir : Direction.values()) {
             BlockState neighbor = context.getLevel().getBlockState(context.getClickedPos().relative(dir));
-            state = state.setValue(PipeBlock.propertyFor(dir), isPipePluggedIn(neighbor, dir));
+            state = state.setValue(PipeBlock.propertyFor(dir), isPipePluggedIn(context.getLevel(), context.getClickedPos().relative(dir), neighbor, dir));
         }
         return state;
     }
@@ -83,14 +85,19 @@ public class PowerControllerBlock extends Block implements EntityBlock {
     @Override
     protected BlockState updateShape(BlockState state, Direction direction, BlockState neighborState,
                                      LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        return state.setValue(PipeBlock.propertyFor(direction), isPipePluggedIn(neighborState, direction));
+        return state.setValue(PipeBlock.propertyFor(direction), isPipePluggedIn(level, neighborPos, neighborState, direction));
     }
 
-    private static boolean isPipePluggedIn(BlockState neighbor, Direction towardNeighbor) {
-        return neighbor.getBlock() instanceof PipeBlock pipe
-                && pipe.supportsControllerAttachment()
-                && neighbor.hasProperty(PipeBlock.POWER_SOCKET)
-                && neighbor.getValue(PipeBlock.POWER_SOCKET) == PipeBlock.Socket.fromDirection(towardNeighbor.getOpposite());
+    private static boolean isPipePluggedIn(BlockGetter level, BlockPos neighborPos, BlockState neighbor, Direction towardNeighbor) {
+        if (!(neighbor.getBlock() instanceof PipeBlock pipe)) {
+            return false;
+        }
+        if (neighbor.hasProperty(PipeBlock.POWER_SOCKET)) {
+            return pipe.supportsControllerAttachment()
+                    && neighbor.getValue(PipeBlock.POWER_SOCKET) == PipeBlock.Socket.fromDirection(towardNeighbor.getOpposite());
+        }
+        return level.getBlockEntity(neighborPos) instanceof ModularPipeBlockEntity modular
+                && modular.powerSide() == towardNeighbor.getOpposite();
     }
 
     @Nullable
