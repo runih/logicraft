@@ -24,7 +24,7 @@ public class FacadeItemRenderer extends BlockEntityWithoutLevelRenderer {
         BlockState block = FacadeItem.blockOf(stack);
         poseStack.pushPose();
         poseStack.translate(0, 0, 0.5 - FacadePanelRenderer.THICKNESS / 2);
-        FacadePanelRenderer.renderNorthPanel(block == null ? Blocks.STONE.defaultBlockState() : block, FacadeItem.modeOf(stack),
+        FacadePanelRenderer.renderNorthPanel(block == null ? Blocks.STONE.defaultBlockState() : block, FacadeItem.modeOf(stack), FacadeItem.socketOf(stack),
                 Direction.NORTH, poseStack, bufferSource, packedLight, packedOverlay);
         poseStack.popPose();
     }

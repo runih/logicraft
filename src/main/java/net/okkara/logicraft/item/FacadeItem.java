@@ -49,10 +49,15 @@ public class FacadeItem extends Item {
     }
 
     public static ItemStack of(Block block, int count, FacadeMode mode) {
+        return of(block, count, mode, FacadeSocket.DEFAULT);
+    }
+
+    public static ItemStack of(Block block, int count, FacadeMode mode, FacadeSocket socket) {
         ItemStack stack = new ItemStack(ModItems.FACADE.get(), count);
         CompoundTag tag = new CompoundTag();
         tag.putString(BLOCK_KEY, BuiltInRegistries.BLOCK.getKey(block).toString());
         tag.putString(MODE_KEY, mode.getSerializedName());
+        socket.save(tag);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         return stack;
     }
@@ -77,6 +82,11 @@ public class FacadeItem extends Item {
         return data == null ? FacadeMode.COVER : FacadeMode.byName(data.copyTag().getString(MODE_KEY));
     }
 
+    public static FacadeSocket socketOf(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data == null ? FacadeSocket.DEFAULT : FacadeSocket.load(data.copyTag());
+    }
+
     @Override
     public Component getName(ItemStack stack) {
         BlockState block = blockOf(stack);
@@ -87,7 +97,13 @@ public class FacadeItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, tooltip, flag);
-        tooltip.add(FacadeItem.modeOf(stack).displayName().copy().withStyle(ChatFormatting.AQUA));
+        FacadeMode mode = FacadeItem.modeOf(stack);
+        tooltip.add(mode.displayName().copy().withStyle(ChatFormatting.AQUA));
+        if (mode.hasHole()) {
+            FacadeSocket socket = FacadeItem.socketOf(stack);
+            tooltip.add(Component.translatable("item.logicraft.facade.socket", socket.style().displayName(), socket.trimOrDefault().getName())
+                    .withStyle(ChatFormatting.DARK_AQUA));
+        }
         tooltip.add(Component.translatable("item.logicraft.facade.tooltip").withStyle(ChatFormatting.GRAY));
     }
 }

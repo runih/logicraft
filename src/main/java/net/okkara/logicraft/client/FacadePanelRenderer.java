@@ -13,6 +13,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.okkara.logicraft.item.FacadeMode;
+import net.okkara.logicraft.item.FacadeSocket;
+import net.okkara.logicraft.item.FacadeStyle;
 import org.joml.Matrix4f;
 
 import java.util.List;
@@ -27,12 +29,16 @@ public final class FacadePanelRenderer {
     public static final float THICKNESS = 2F / 16F;
     private static final float HOLE_MIN = 6F / 16F;
     private static final float HOLE_MAX = 10F / 16F;
+    private static final float INSET = 0.002F;
+    private static final float FACE_OFFSET = 0.002F;
+    private static final float RING_WIDTH = 1F / 16F;
+    private static final float RING_GAP = 1F / 16F;
 
     private FacadePanelRenderer() {
     }
 
     /** The panel as it sits on a pipe's {@code dir} side. */
-    public static void renderOnSide(BlockState block, FacadeMode mode, Direction dir, PoseStack poseStack, MultiBufferSource bufferSource,
+    public static void renderOnSide(BlockState block, FacadeMode mode, FacadeSocket socket, Direction dir, PoseStack poseStack, MultiBufferSource bufferSource,
                                     int packedLight, int packedOverlay) {
         poseStack.pushPose();
         poseStack.translate(0.5, 0.5, 0.5);
@@ -46,15 +52,15 @@ public final class FacadePanelRenderer {
             }
         }
         poseStack.translate(-0.5, -0.5, -0.5);
-        renderNorthPanel(block, mode, dir, poseStack, bufferSource, packedLight, packedOverlay);
+        renderNorthPanel(block, mode, socket, dir, poseStack, bufferSource, packedLight, packedOverlay);
         poseStack.popPose();
     }
 
     /** The panel against the north face of the block space: x and y across 0..1, z from 0 to {@link #THICKNESS}. */
-    public static void renderNorthPanel(BlockState block, FacadeMode mode, Direction outward, PoseStack poseStack,
+    public static void renderNorthPanel(BlockState block, FacadeMode mode, FacadeSocket socket, Direction outward, PoseStack poseStack,
                                         MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         if (mode.hasHole()) {
-            renderFrame(block, outward, poseStack, bufferSource, packedLight, packedOverlay);
+            renderFrame(block, socket, outward, poseStack, bufferSource, packedLight, packedOverlay);
             return;
         }
         poseStack.pushPose();
@@ -63,7 +69,7 @@ public final class FacadePanelRenderer {
         poseStack.popPose();
     }
 
-    private static void renderFrame(BlockState block, Direction outward, PoseStack poseStack, MultiBufferSource bufferSource,
+    private static void renderFrame(BlockState block, FacadeSocket socket, Direction outward, PoseStack poseStack, MultiBufferSource bufferSource,
                                     int light, int overlay) {
         TextureAtlasSprite sprite = spriteFor(block, outward);
         VertexConsumer consumer = bufferSource.getBuffer(Sheets.cutoutBlockSheet());
@@ -72,6 +78,41 @@ public final class FacadePanelRenderer {
         strip(consumer, pose, sprite, 0, HOLE_MAX, 1, 1, light, overlay);
         strip(consumer, pose, sprite, 0, HOLE_MIN, HOLE_MIN, HOLE_MAX, light, overlay);
         strip(consumer, pose, sprite, HOLE_MAX, HOLE_MIN, 1, HOLE_MAX, light, overlay);
+        renderSocketTrim(consumer, pose, spriteFor(socket.trimOrDefault().defaultBlockState(), outward), socket.style(), light, overlay);
+    }
+
+    /** The socket's dressing: the hole's walls lined with trim, plus one or two flat trim rings on the panel's face. */
+    private static void renderSocketTrim(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite trim, FacadeStyle style,
+                                         int light, int overlay) {
+        float lo = HOLE_MIN + INSET;
+        float hi = HOLE_MAX - INSET;
+        float z0 = 0;
+        float z1 = THICKNESS;
+        quad(consumer, pose, trim, lo, lo, z0, lo, hi, z0, lo, hi, z1, lo, lo, z1, 1, 0, 0, 0, HOLE_MIN, THICKNESS, HOLE_MAX, true, light, overlay);
+        quad(consumer, pose, trim, hi, lo, z1, hi, hi, z1, hi, hi, z0, hi, lo, z0, -1, 0, 0, 0, HOLE_MIN, THICKNESS, HOLE_MAX, true, light, overlay);
+        quad(consumer, pose, trim, lo, lo, z0, lo, lo, z1, hi, lo, z1, hi, lo, z0, 0, 1, 0, HOLE_MIN, 0, HOLE_MAX, THICKNESS, true, light, overlay);
+        quad(consumer, pose, trim, lo, hi, z1, lo, hi, z0, hi, hi, z0, hi, hi, z1, 0, -1, 0, HOLE_MIN, 0, HOLE_MAX, THICKNESS, true, light, overlay);
+        for (int ring = 0; ring < style.rings(); ring++) {
+            float outerMin = HOLE_MIN - (ring + 1) * RING_WIDTH - ring * RING_GAP;
+            ringFace(consumer, pose, trim, outerMin, outerMin + RING_WIDTH, light, overlay);
+        }
+    }
+
+    /** A flat square ring on the panel's outer face, spanning {@code outerMin} to {@code 1 - outerMin} and cut out down to {@code innerMin} to {@code 1 - innerMin}. */
+    private static void ringFace(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite trim, float outerMin, float innerMin,
+                                 int light, int overlay) {
+        float outerMax = 1F - outerMin;
+        float innerMax = 1F - innerMin;
+        faceRect(consumer, pose, trim, outerMin, outerMin, outerMax, innerMin, light, overlay);
+        faceRect(consumer, pose, trim, outerMin, innerMax, outerMax, outerMax, light, overlay);
+        faceRect(consumer, pose, trim, outerMin, innerMin, innerMin, innerMax, light, overlay);
+        faceRect(consumer, pose, trim, innerMax, innerMin, outerMax, innerMax, light, overlay);
+    }
+
+    private static void faceRect(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite trim, float x0, float y0, float x1, float y1,
+                                 int light, int overlay) {
+        float z = -FACE_OFFSET;
+        quad(consumer, pose, trim, x1, y0, z, x0, y0, z, x0, y1, z, x1, y1, z, 0, 0, -1, x0, y0, x1, y1, false, light, overlay);
     }
 
     private static TextureAtlasSprite spriteFor(BlockState block, Direction face) {

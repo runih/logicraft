@@ -7,6 +7,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.okkara.logicraft.item.FacadeItem;
 import net.okkara.logicraft.item.FacadeMode;
+import net.okkara.logicraft.item.FacadeSocket;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
@@ -88,6 +89,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
     private int plugMask;
     /** The block each side's facade imitates (index = Direction data value), or null for no facade. */
     private final BlockState[] facades = new BlockState[6];
+    private final FacadeSocket[] facadeSockets = {FacadeSocket.DEFAULT, FacadeSocket.DEFAULT, FacadeSocket.DEFAULT, FacadeSocket.DEFAULT, FacadeSocket.DEFAULT, FacadeSocket.DEFAULT};
     private final FacadeMode[] facadeModes = {FacadeMode.COVER, FacadeMode.COVER, FacadeMode.COVER, FacadeMode.COVER, FacadeMode.COVER, FacadeMode.COVER};
 
     /** Hopper-sized stock of ingredients for a crafter this pipe feeds, so several crafts' worth can be requested up front. */
@@ -250,12 +252,17 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return facadeModes[dir.get3DDataValue()];
     }
 
+    public FacadeSocket facadeSocket(Direction dir) {
+        return facadeSockets[dir.get3DDataValue()];
+    }
+
     /** Only stores and syncs the facade — the caller re-links the pipe afterwards, since a sealing one closes the side (see {@code PipeBlock#refreshLinks}). */
-    public void setFacade(Direction dir, @Nullable BlockState state, FacadeMode mode) {
+    public void setFacade(Direction dir, @Nullable BlockState state, FacadeMode mode, FacadeSocket socket) {
         int i = dir.get3DDataValue();
-        if (facades[i] != state || facadeModes[i] != mode) {
+        if (facades[i] != state || facadeModes[i] != mode || !facadeSockets[i].equals(socket)) {
             facades[i] = state;
             facadeModes[i] = mode;
+            facadeSockets[i] = socket;
             setChanged();
             syncToClients();
         }
@@ -267,7 +274,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
             BlockState facade = facades[dir.get3DDataValue()];
             if (facade != null) {
                 Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
-                        FacadeItem.of(facade.getBlock(), 1, facadeModes[dir.get3DDataValue()]));
+                        FacadeItem.of(facade.getBlock(), 1, facadeModes[dir.get3DDataValue()], facadeSockets[dir.get3DDataValue()]));
             }
         }
     }
@@ -356,6 +363,15 @@ public abstract class PipeBlockEntity extends BlockEntity {
             }
         }
         tag.put("FacadeModes", modeTag);
+        CompoundTag socketTag = new CompoundTag();
+        for (Direction dir : Direction.values()) {
+            if (facades[dir.get3DDataValue()] != null) {
+                CompoundTag entry = new CompoundTag();
+                facadeSockets[dir.get3DDataValue()].save(entry);
+                socketTag.put(dir.getSerializedName(), entry);
+            }
+        }
+        tag.put("FacadeSockets", socketTag);
         if (inventorySide != null) {
             tag.putString("InventorySide", inventorySide.getSerializedName());
         }
@@ -380,6 +396,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
             }
             facades[dir.get3DDataValue()] = facade;
             facadeModes[dir.get3DDataValue()] = FacadeMode.byName(tag.getCompound("FacadeModes").getString(dir.getSerializedName()));
+            facadeSockets[dir.get3DDataValue()] = FacadeSocket.load(tag.getCompound("FacadeSockets").getCompound(dir.getSerializedName()));
         }
         inventorySide = tag.contains("InventorySide") ? Direction.byName(tag.getString("InventorySide")) : null;
         socketExtended = tag.getBoolean("SocketExtended");

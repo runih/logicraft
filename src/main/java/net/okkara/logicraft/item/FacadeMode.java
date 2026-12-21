@@ -7,10 +7,8 @@ import javax.annotation.Nullable;
 
 /** How a facade sits on a pipe side; chosen in the Facade Fabricator and stored on the facade item. */
 public enum FacadeMode implements StringRepresentable {
-    /** A plain panel over the side; the pipe stays connected. */
-    COVER("cover", false),
-    /** A panel that also closes the side, so nothing links across it, like a Pipe Plug. */
-    SEAL("seal", true),
+    /** A whole panel that closes the side, so nothing links across it, like a Pipe Plug. */
+    COVER("cover", true),
     /** A frame around a hole the pipe's arm shows through; the pipe stays connected. */
     OPEN("open", false);
 

@@ -22,6 +22,7 @@ import net.minecraft.core.Direction;
 import net.okkara.logicraft.blockentity.fabricator.FacadeFabricatorBlockEntity;
 import net.okkara.logicraft.client.FacadePanelRenderer;
 import net.okkara.logicraft.item.FacadeMode;
+import net.okkara.logicraft.item.FacadeSocket;
 import net.okkara.logicraft.menu.FacadeFabricatorMenu;
 import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.registry.ModBlocks;
@@ -47,17 +48,19 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
     private static final int BAR_WIDTH = 160;
     private static final int BAR_HEIGHT = 8;
     private static final int PROGRESS_Y = 94;
+    private static final int STYLE_Y = 104;
     private static final int PROGRESS_WIDTH = 96;
     private static final int MODE_Y = 20;
-    private static final int MODE_WIDTH = 52;
+    private static final int MODE_WIDTH = 79;
     private static final int MODE_GAP = 2;
     private static final int DESCRIPTION_Y = 43;
-    private static final int PREVIEW_X = 112;
+    private static final int PREVIEW_X = 122;
     private static final int PREVIEW_Y = 64;
-    private static final int PREVIEW_W = 56;
+    private static final int PREVIEW_W = 46;
     private static final int PREVIEW_H = 52;
 
     private Button createButton;
+    private Button styleButton;
     private float previewYaw = 25F;
     private float previewPitch = 22F;
     private float previewZoom = 1F;
@@ -85,9 +88,13 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
                     .tooltip(Tooltip.create(mode.description()))
                     .build());
         }
+        styleButton = addRenderableWidget(Button.builder(Component.empty(), button -> pressButton(FacadeFabricatorMenu.BUTTON_STYLE))
+                .bounds(leftPos + BAR_X, topPos + STYLE_Y, PROGRESS_WIDTH, 14)
+                .tooltip(Tooltip.create(Component.translatable("gui.logicraft.facade_fabricator.style.tooltip")))
+                .build());
         createButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.facade_fabricator.create"),
                         button -> pressButton(FacadeFabricatorMenu.BUTTON_CREATE))
-                .bounds(leftPos + 49, topPos + FacadeFabricatorMenu.SLOT_Y - 2, 42, 20)
+                .bounds(leftPos + 67, topPos + FacadeFabricatorMenu.SLOT_Y - 2, 33, 20)
                 .build());
     }
 
@@ -103,6 +110,8 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         boolean hasBlock = FacadeFabricatorBlockEntity.isFacadeSource(menu.getSlot(0).getItem());
         boolean hasPlug = !menu.getSlot(1).getItem().isEmpty();
         boolean powered = menu.energyStored() >= FacadeFabricatorBlockEntity.RF_COST;
+        styleButton.setMessage(Component.translatable("gui.logicraft.facade_fabricator.style", menu.style().displayName()));
+        styleButton.active = menu.mode().hasHole();
         createButton.active = hasBlock && hasPlug && powered && !menu.isCrafting();
         Component tip = menu.isCrafting() ? Component.translatable("gui.logicraft.facade_fabricator.busy")
                 : !hasBlock ? Component.translatable("gui.logicraft.facade_fabricator.no_block")
@@ -203,6 +212,7 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         ItemStack input = menu.getSlot(0).getItem();
         BlockState facade = input.getItem() instanceof BlockItem block && FacadeFabricatorBlockEntity.isFacadeSource(input)
                 ? block.getBlock().defaultBlockState() : Blocks.STONE.defaultBlockState();
+        FacadeSocket socket = new FacadeSocket(menu.style(), FacadeSocket.trimBlockFor(menu.getSlot(2).getItem()));
         BlockState pipe = ModBlocks.BASIC_PIPE.get().defaultBlockState();
 
         float yaw = previewYaw + (autoSpin ? Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false) * 0.5F : 0F);
@@ -210,7 +220,7 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         graphics.enableScissor(x0, y0, x0 + PREVIEW_W, y0 + PREVIEW_H);
         pose.pushPose();
         pose.translate(x0 + PREVIEW_W / 2F, y0 + PREVIEW_H / 2F, 150);
-        float scale = 15F * previewZoom;
+        float scale = 13F * previewZoom;
         pose.scale(scale, -scale, scale);
         pose.mulPose(Axis.XP.rotationDegrees(previewPitch));
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
@@ -231,10 +241,10 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         renderPipe(blocks, top, 0, 2, pose, buffers, light, overlay);
         renderPipe(blocks, branch, 1, 1, pose, buffers, light, overlay);
         // Open facades only have a hole where a pipe connects through; everywhere else they are closed.
-        FacadeMode closed = mode == FacadeMode.OPEN ? FacadeMode.COVER : mode;
+        FacadeMode closed = FacadeMode.COVER;
         for (int y = 0; y < 3; y++) {
-            facadeAt(facade, y == 1 ? mode : closed, Direction.EAST, 0, y, pose, buffers, light, overlay);
-            facadeAt(facade, closed, Direction.NORTH, 0, y, pose, buffers, light, overlay);
+            facadeAt(facade, y == 1 ? mode : closed, Direction.EAST, socket, 0, y, pose, buffers, light, overlay);
+            facadeAt(facade, closed, Direction.NORTH, socket, 0, y, pose, buffers, light, overlay);
         }
         graphics.flush();
         Lighting.setupForFlatItems();
@@ -250,11 +260,11 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         pose.popPose();
     }
 
-    private static void facadeAt(BlockState facade, FacadeMode mode, Direction side, int x, int y, PoseStack pose,
+    private static void facadeAt(BlockState facade, FacadeMode mode, Direction side, FacadeSocket socket, int x, int y, PoseStack pose,
                                  net.minecraft.client.renderer.MultiBufferSource buffers, int light, int overlay) {
         pose.pushPose();
         pose.translate(x, y, 0);
-        FacadePanelRenderer.renderOnSide(facade, mode, side, pose, buffers, light, overlay);
+        FacadePanelRenderer.renderOnSide(facade, mode, socket, side, pose, buffers, light, overlay);
         pose.popPose();
     }
 
@@ -275,6 +285,9 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         }
         if (hoveredSlot != null && hoveredSlot.index == 1 && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
             graphics.renderTooltip(font, Component.translatable("gui.logicraft.facade_fabricator.plug_hint"), mouseX, mouseY);
+        }
+        if (hoveredSlot != null && hoveredSlot.index == 2 && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
+            graphics.renderTooltip(font, Component.translatable("gui.logicraft.facade_fabricator.trim_hint"), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }
