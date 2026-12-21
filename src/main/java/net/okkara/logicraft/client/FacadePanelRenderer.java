@@ -135,8 +135,9 @@ public final class FacadePanelRenderer {
         for (Direction face : Direction.values()) {
             int axis = face.getAxis().ordinal();
             boolean positive = face.getAxisDirection() == Direction.AxisDirection.POSITIVE;
-            boolean show = face == outward
-                    || face != outward.getOpposite() && (positive ? hi[axis] > 1F - EDGE_EPSILON : lo[axis] < EDGE_EPSILON);
+            // The back face is drawn too, so the facade is not see-through from inside the block space.
+            boolean show = face == outward || face == outward.getOpposite()
+                    || (positive ? hi[axis] > 1F - EDGE_EPSILON : lo[axis] < EDGE_EPSILON);
             if (show) {
                 blockFace(consumer, pose, block, face, lo, hi, light, overlay);
             }
