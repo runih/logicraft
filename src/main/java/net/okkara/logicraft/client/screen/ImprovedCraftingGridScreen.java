@@ -58,6 +58,8 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     private static final int ARROW_COLOR = 0xFF8B8B8B;
     private static final int GHOST_COLOR = 0xFF5A5A5A;
     private static final int SHORTAGE_TINT = 0x80FF4040;
+    private static final int NETWORK_TINT = 0x80FFA020;
+    private static final int AVAILABLE_TINT = 0x8040C040;
 
     private static final int POPOUT_COLUMNS = 5;
     private static final int POPOUT_PADDING = 8;
@@ -76,7 +78,12 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     private List<ItemStack> savedResults = List.of();
     private EditBox craftCountBox;
     private int craftCount = 1;
+    /** Grid slots whose item is missing from the buffer and the player's inventory. */
     private Set<Integer> shortageSlotIndices = Set.of();
+    /** The subset of {@link #shortageSlotIndices} whose item the network has enough of, so Request can fetch it. */
+    private Set<Integer> networkSlotIndices = Set.of();
+    /** Grid slots whose item is already covered by the buffer or the player's inventory. */
+    private Set<Integer> availableSlotIndices = Set.of();
 
     public ImprovedCraftingGridScreen(ImprovedCraftingGridMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -361,7 +368,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         if (network != null) {
             network.update();
         }
-        shortageSlotIndices = computeShortageSlotIndices();
+        computeSlotAvailability();
         refreshSavedRecipes();
         updateSaveButton();
         super.render(graphics, mouseX, mouseY, partialTick);
@@ -375,10 +382,11 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
      * Groups the (phantom) grid's slots by item type to work out how many of each distinct item one
      * craft needs — one per slot that uses it, e.g. a pickaxe's 3 cobblestone slots + 2 stick slots
      * means 3 cobblestone and 2 sticks — then compares that against what the buffer holds. A slot
-     * whose item falls short is flagged so {@link #renderBg} can paint its cell red: press Request
-     * to fetch the missing ingredients from the network.
+     * whose item is covered by the buffer or the player's inventory is painted green; one that falls
+     * short but exists in the network is painted orange (press Request to fetch it); one that exists
+     * nowhere is painted red.
      */
-    private Set<Integer> computeShortageSlotIndices() {
+    private void computeSlotAvailability() {
         int gridStart = ImprovedCraftingGridMenu.GRID_SLOT_START;
         int gridEnd = gridStart + ImprovedCraftingGridMenu.GRID_SLOT_COUNT;
 
@@ -398,17 +406,42 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             }
         }
 
+        if (minecraft != null && minecraft.player != null) {
+            for (ItemStack stack : minecraft.player.getInventory().items) {
+                if (!stack.isEmpty()) {
+                    totalAvailable.merge(stack.getItem(), stack.getCount(), Integer::sum);
+                }
+            }
+        }
+        Map<Item, Integer> inNetwork = new HashMap<>();
+        for (ItemStack stack : menu.networkInventory()) {
+            if (!stack.isEmpty()) {
+                inNetwork.merge(stack.getItem(), stack.getCount(), Integer::sum);
+            }
+        }
+
         Set<Integer> shortage = new HashSet<>();
+        Set<Integer> network = new HashSet<>();
+        Set<Integer> available = new HashSet<>();
         for (int i = gridStart; i < gridEnd; i++) {
             ItemStack stack = menu.slots.get(i).getItem();
             if (stack.isEmpty() || menu.terminal().isRealCell(i - gridStart)) {
                 continue;
             }
-            if (totalAvailable.getOrDefault(stack.getItem(), 0) < slotsNeedingItem.getOrDefault(stack.getItem(), 0)) {
+            int needed = slotsNeedingItem.getOrDefault(stack.getItem(), 0);
+            int held = totalAvailable.getOrDefault(stack.getItem(), 0);
+            if (held >= needed) {
+                available.add(i);
+            } else {
                 shortage.add(i);
+                if (held + inNetwork.getOrDefault(stack.getItem(), 0) >= needed) {
+                    network.add(i);
+                }
             }
         }
-        return shortage;
+        shortageSlotIndices = shortage;
+        networkSlotIndices = network;
+        availableSlotIndices = available;
     }
 
     @Override
@@ -431,7 +464,9 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             Slot slot = menu.slots.get(index);
             if (isOverSlot(slot, mouseX, mouseY)) {
                 graphics.renderTooltip(font,
-                        Component.translatable("gui.logicraft.improved_crafting_grid.shortage", slot.getItem().getHoverName()),
+                        Component.translatable(networkSlotIndices.contains(index)
+                                ? "gui.logicraft.improved_crafting_grid.shortage"
+                                : "gui.logicraft.improved_crafting_grid.missing", slot.getItem().getHoverName()),
                         mouseX, mouseY);
                 return;
             }
@@ -497,8 +532,12 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             int x = leftPos + slot.x;
             int y = topPos + slot.y;
             TerminalPanel.slot(graphics, x - 1, y - 1);
-            if (shortageSlotIndices.contains(slot.index)) {
+            if (networkSlotIndices.contains(slot.index)) {
+                graphics.fill(x, y, x + 16, y + 16, NETWORK_TINT);
+            } else if (shortageSlotIndices.contains(slot.index)) {
                 graphics.fill(x, y, x + 16, y + 16, SHORTAGE_TINT);
+            } else if (availableSlotIndices.contains(slot.index)) {
+                graphics.fill(x, y, x + 16, y + 16, AVAILABLE_TINT);
             }
         }
 
