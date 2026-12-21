@@ -22,6 +22,7 @@ import net.okkara.logicraft.client.screen.CraftingPipeScreen;
 import net.okkara.logicraft.client.screen.ImprovedCraftingGridScreen;
 import net.okkara.logicraft.client.screen.ModularPipeScreen;
 import net.okkara.logicraft.client.screen.ModuleConfigScreen;
+import net.okkara.logicraft.client.screen.FacadeFabricatorScreen;
 import net.okkara.logicraft.client.screen.ModuleFabricatorScreen;
 import net.okkara.logicraft.client.screen.MobileChestScreen;
 import net.okkara.logicraft.client.screen.LogisticsTabletScreen;
@@ -83,6 +84,7 @@ public final class LogiCraftClientSetup {
         event.register(ModMenus.MASK_CARD.get(), MaskCardScreen::new);
         event.register(ModMenus.PIPE_FABRICATOR.get(), PipeFabricatorScreen::new);
         event.register(ModMenus.MODULE_FABRICATOR.get(), ModuleFabricatorScreen::new);
+        event.register(ModMenus.FACADE_FABRICATOR.get(), FacadeFabricatorScreen::new);
         event.register(ModMenus.AUTOCRAFTER.get(), AutocrafterScreen::new);
         event.register(ModMenus.MOBILE_CRAFTING_GRID.get(), MobileCraftingGridScreen::new);
         event.register(ModMenus.LOGISTICS_TABLET.get(), LogisticsTabletScreen::new);

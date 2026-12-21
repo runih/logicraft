@@ -1,0 +1,13 @@
+{
+  "type": "logicraft:pipe_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "logicraft:modular_pipe_mk1" }, "count": 1 },
+    { "ingredient": { "item": "minecraft:iron_ingot" }, "count": 2 },
+    { "ingredient": { "item": "minecraft:stonecutter" }, "count": 1 }
+  ],
+  "result": {
+    "id": "logicraft:facade_fabricator",
+    "count": 1
+  },
+  "rf_cost": 100
+}

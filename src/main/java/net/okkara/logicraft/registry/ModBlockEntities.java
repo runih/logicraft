@@ -12,6 +12,7 @@ import net.okkara.logicraft.blockentity.converter.PowerConverterBlockEntity;
 import net.okkara.logicraft.blockentity.redstone.RedstoneLinkBlockEntity;
 import net.okkara.logicraft.blockentity.crafting.AutocrafterBlockEntity;
 import net.okkara.logicraft.blockentity.crafting.ImprovedCraftingGridBlockEntity;
+import net.okkara.logicraft.blockentity.fabricator.FacadeFabricatorBlockEntity;
 import net.okkara.logicraft.blockentity.fabricator.ModuleFabricatorBlockEntity;
 import net.okkara.logicraft.blockentity.fabricator.PipeFabricatorBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.ConnectionPipeBlockEntity;
@@ -124,6 +125,10 @@ public final class ModBlockEntities {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ModuleFabricatorBlockEntity>> MODULE_FABRICATOR =
             BLOCK_ENTITY_TYPES.register("module_fabricator",
                     () -> BlockEntityType.Builder.of(ModuleFabricatorBlockEntity::new, ModBlocks.MODULE_FABRICATOR.get()).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FacadeFabricatorBlockEntity>> FACADE_FABRICATOR =
+            BLOCK_ENTITY_TYPES.register("facade_fabricator",
+                    () -> BlockEntityType.Builder.of(FacadeFabricatorBlockEntity::new, ModBlocks.FACADE_FABRICATOR.get()).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AutocrafterBlockEntity>> AUTOCRAFTER =
             BLOCK_ENTITY_TYPES.register("autocrafter",

@@ -26,6 +26,9 @@ import java.util.List;
  */
 public class FacadeItem extends Item {
 
+    /** How many facades the Facade Fabricator makes from one block. */
+    public static final int YIELD = 6;
+
     private static final String BLOCK_KEY = "FacadeBlock";
 
     public FacadeItem(Properties properties) {

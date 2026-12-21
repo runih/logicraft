@@ -6,7 +6,6 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.level.block.Blocks;
 import net.okkara.logicraft.item.FacadeItem;
 import net.okkara.logicraft.item.PairedSignalKeyItem;
-import net.okkara.logicraft.logistics.FacadeHandler;
 import java.util.List;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -66,10 +65,8 @@ public final class ModCreativeTabs {
                             output.accept(ModItems.POWER_UPGRADES.get(tier).get());
                         }
                         output.accept(ModItems.PIPE_PLUG.get());
-                        if (FacadeHandler.ENABLED) {
-                            for (var block : List.of(Blocks.STONE, Blocks.OAK_PLANKS, Blocks.BRICKS, Blocks.GLASS, Blocks.IRON_BLOCK, Blocks.WHITE_WOOL)) {
-                                output.accept(FacadeItem.of(block, 1));
-                            }
+                        for (var block : List.of(Blocks.STONE, Blocks.OAK_PLANKS, Blocks.BRICKS, Blocks.GLASS, Blocks.IRON_BLOCK, Blocks.WHITE_WOOL)) {
+                            output.accept(FacadeItem.of(block, 1));
                         }
                         output.accept(ModItems.POWER_CONVERTER.get());
                         output.accept(ModItems.POWER_CONTROLLER.get());
@@ -95,6 +92,7 @@ public final class ModCreativeTabs {
                         }
                         output.accept(ModItems.PIPE_FABRICATOR.get());
                         output.accept(ModItems.MODULE_FABRICATOR.get());
+                        output.accept(ModItems.FACADE_FABRICATOR.get());
                         output.accept(ModItems.AUTOCRAFTER.get());
                         output.accept(ModItems.DEBUG_GOGGLES.get());
                     })

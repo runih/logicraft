@@ -32,15 +32,12 @@ public final class FacadeHandler {
     /** A facade panel is 2/16 thick, so a hit this far out from the centre is on one. */
     private static final double PANEL_INNER = 0.5 - 2.0 / 16 - 0.001;
 
-    /** Facades are switched off for now: no recipe, not in the creative tab, and they can't be placed or removed. */
-    public static final boolean ENABLED = false;
-
     private FacadeHandler() {
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (!ENABLED || event.getHand() != InteractionHand.MAIN_HAND) {
+        if (event.getHand() != InteractionHand.MAIN_HAND) {
             return;
         }
         Level level = event.getLevel();

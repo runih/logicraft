@@ -185,6 +185,9 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> MODULE_FABRICATOR = ITEMS.register("module_fabricator",
             () -> new BlockItem(ModBlocks.MODULE_FABRICATOR.get(), new Item.Properties()));
 
+    public static final DeferredHolder<Item, Item> FACADE_FABRICATOR = ITEMS.register("facade_fabricator",
+            () -> new BlockItem(ModBlocks.FACADE_FABRICATOR.get(), new Item.Properties()));
+
     public static final DeferredHolder<Item, Item> AUTOCRAFTER = ITEMS.register("autocrafter",
             () -> new BlockItem(ModBlocks.AUTOCRAFTER.get(), new Item.Properties()));
 

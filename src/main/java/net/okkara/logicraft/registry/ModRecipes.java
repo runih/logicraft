@@ -8,7 +8,6 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.recipe.FabricatorRecipeSerializer;
-import net.okkara.logicraft.recipe.FacadeRecipe;
 import net.okkara.logicraft.recipe.ModuleFabricatorRecipe;
 import net.okkara.logicraft.recipe.PairedSignalKeyRecipe;
 import net.okkara.logicraft.recipe.PipeFabricatorRecipe;
@@ -42,9 +41,6 @@ public final class ModRecipes {
 
     public static final DeferredHolder<RecipeSerializer<?>, FabricatorRecipeSerializer<ModuleFabricatorRecipe>> MODULE_FABRICATING_SERIALIZER =
             SERIALIZERS.register("module_fabricating", () -> new FabricatorRecipeSerializer<>(ModuleFabricatorRecipe::new));
-
-    public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<FacadeRecipe>> FACADE_SERIALIZER =
-            SERIALIZERS.register("facade", () -> new SimpleCraftingRecipeSerializer<>(FacadeRecipe::new));
 
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<PairedSignalKeyRecipe>> PAIRED_SIGNAL_KEY_SERIALIZER =
             SERIALIZERS.register("paired_signal_key", () -> new SimpleCraftingRecipeSerializer<>(PairedSignalKeyRecipe::new));

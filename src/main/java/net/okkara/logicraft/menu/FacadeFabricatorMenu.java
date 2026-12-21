@@ -1,0 +1,119 @@
+package net.okkara.logicraft.menu;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ContainerData;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.SimpleContainerData;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.items.SlotItemHandler;
+import net.okkara.logicraft.blockentity.fabricator.FacadeFabricatorBlockEntity;
+import net.okkara.logicraft.registry.ModBlocks;
+import net.okkara.logicraft.registry.ModMenus;
+
+/** One block slot in, one facade slot out, with the build progress and RF gauge synced through {@link ContainerData}. */
+public class FacadeFabricatorMenu extends AbstractContainerMenu {
+
+    public static final int INPUT_X = 56;
+    public static final int OUTPUT_X = 116;
+    public static final int SLOT_Y = 36;
+
+    private static final int PROGRESS = 0;
+    private static final int ENERGY = 1;
+    private static final int DATA_COUNT = 2;
+    private static final int MACHINE_SLOTS = 2;
+
+    private final ContainerData data;
+    private final ContainerLevelAccess access;
+
+    public FacadeFabricatorMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
+        this(containerId, playerInventory, resolve(playerInventory, extraData.readBlockPos()), new SimpleContainerData(DATA_COUNT));
+    }
+
+    public FacadeFabricatorMenu(int containerId, Inventory playerInventory, FacadeFabricatorBlockEntity fabricator) {
+        this(containerId, playerInventory, fabricator, new ContainerData() {
+            @Override
+            public int get(int index) {
+                return index == PROGRESS ? fabricator.progress() : fabricator.energyStored();
+            }
+
+            @Override
+            public void set(int index, int value) {
+            }
+
+            @Override
+            public int getCount() {
+                return DATA_COUNT;
+            }
+        });
+    }
+
+    private FacadeFabricatorMenu(int containerId, Inventory playerInventory, FacadeFabricatorBlockEntity fabricator, ContainerData data) {
+        super(ModMenus.FACADE_FABRICATOR.get(), containerId);
+        this.data = data;
+        this.access = ContainerLevelAccess.create(fabricator.getLevel(), fabricator.getBlockPos());
+        addDataSlots(data);
+        addSlot(new SlotItemHandler(fabricator.inputSlot(), 0, INPUT_X, SLOT_Y));
+        addSlot(new SlotItemHandler(fabricator.outputSlot(), 0, OUTPUT_X, SLOT_Y) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return false;
+            }
+        });
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
+                addSlot(new Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            addSlot(new Slot(playerInventory, col, 8 + col * 18, 142));
+        }
+    }
+
+    private static FacadeFabricatorBlockEntity resolve(Inventory inventory, BlockPos pos) {
+        if (inventory.player.level().getBlockEntity(pos) instanceof FacadeFabricatorBlockEntity fabricator) {
+            return fabricator;
+        }
+        throw new IllegalStateException("No FacadeFabricatorBlockEntity at " + pos);
+    }
+
+    public int progress() {
+        return data.get(PROGRESS);
+    }
+
+    public int energyStored() {
+        return data.get(ENERGY);
+    }
+
+    @Override
+    public ItemStack quickMoveStack(Player player, int index) {
+        Slot slot = slots.get(index);
+        if (!slot.hasItem()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = slot.getItem();
+        ItemStack original = stack.copy();
+        if (index < MACHINE_SLOTS) {
+            if (!moveItemStackTo(stack, MACHINE_SLOTS, slots.size(), true)) {
+                return ItemStack.EMPTY;
+            }
+        } else if (!FacadeFabricatorBlockEntity.isFacadeSource(stack) || !moveItemStackTo(stack, 0, 1, false)) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
+        return original;
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return stillValid(access, player, ModBlocks.FACADE_FABRICATOR.get());
+    }
+}
