@@ -125,6 +125,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         if (network == null) {
             network = new NetworkTerminalPanel(font, menu, true, stack -> getTooltipFromItem(minecraft, stack), this::setFocused, this::rebuildWidgets);
         }
+        network.setCraftByHand(this::loadRecipeFor);
         network.init(leftPos, topPos, rows, widget -> addRenderableWidget(widget));
 
         int x = leftPos + craftOffsetX();

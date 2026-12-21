@@ -148,6 +148,9 @@ final class NetworkTerminalPanel {
     /** The crafting request whose recipe window is open over the panel; null while closed. */
     @Nullable
     private ItemStack detailStack;
+    /** Set by screens that can craft by hand; clicking a missing ingredient in the recipe window hands it to this. */
+    @Nullable
+    private java.util.function.Predicate<ItemStack> craftByHand;
     private int detailWanted;
     private final List<AbstractWidget> gridWidgets = new ArrayList<>();
     private final List<AbstractWidget> requestWidgets = new ArrayList<>();
@@ -671,6 +674,11 @@ final class NetworkTerminalPanel {
         if (detailStack != null) {
             if (button == 0 && isOverDetailClose(mouseX, mouseY)) {
                 closeDetail();
+            } else if (button == 0) {
+                ItemStack missingStack = missingNeedAt(mouseX, mouseY);
+                if (missingStack != null && craftByHand.test(missingStack)) {
+                    closeDetail();
+                }
             }
             return true;
         }
@@ -852,6 +860,27 @@ final class NetworkTerminalPanel {
         return Math.max(4, (guiHeight - height) / 2);
     }
 
+    void setCraftByHand(java.util.function.Predicate<ItemStack> craftByHand) {
+        this.craftByHand = craftByHand;
+    }
+
+    /** The missing ingredient line under the mouse in the recipe window, or null. */
+    @Nullable
+    private ItemStack missingNeedAt(double mouseX, double mouseY) {
+        if (craftByHand == null || detailStack == null) {
+            return null;
+        }
+        int x = dialogLeft();
+        int rowY = detailTop(detailHeight()) + DETAIL_HEADER;
+        for (Need need : needs(recipeFor(detailStack))) {
+            if (need.missing() && mouseX >= x + 4 && mouseX < x + DIALOG_WIDTH - 4 && mouseY >= rowY && mouseY < rowY + DETAIL_ROW) {
+                return need.stack();
+            }
+            rowY += DETAIL_ROW;
+        }
+        return null;
+    }
+
     private boolean isOverDetailClose(double mouseX, double mouseY) {
         int height = detailHeight();
         int x = dialogLeft() + (DIALOG_WIDTH - DIALOG_BUTTON_WIDTH) / 2;
@@ -891,6 +920,9 @@ final class NetworkTerminalPanel {
 
         int rowY = y + DETAIL_HEADER;
         for (Need need : needs) {
+            if (need.missing() && craftByHand != null && need.stack().equals(missingNeedAt(mouseX, mouseY))) {
+                graphics.fill(x + 4, rowY - 1, x + DIALOG_WIDTH - 4, rowY + DETAIL_ROW - 1, 0x40FFFFFF);
+            }
             graphics.renderItem(need.stack(), x + 8, rowY);
             int color = !need.missing() ? OK_TEXT : need.craftable() ? CRAFTABLE_TEXT : MISSING_TEXT;
             String amounts = WithdrawCapableMenu.compactCountLabel(need.have()) + "/" + WithdrawCapableMenu.compactCountLabel(need.need());
@@ -902,6 +934,10 @@ final class NetworkTerminalPanel {
         }
         if (needs.isEmpty()) {
             rowY += DETAIL_ROW;
+        }
+        if (craftByHand != null && missing > 0) {
+            graphics.drawString(font, fit(Component.translatable("gui.logicraft.withdraw_pipe.detail_click_to_craft").getString(), DIALOG_WIDTH - 16),
+                    x + 8, rowY + (note ? DETAIL_NOTE : 0) - 2, GREY_TEXT, false);
         }
         if (note) {
             graphics.drawString(font, fit(Component.translatable("gui.logicraft.withdraw_pipe.detail_craftable").getString(), DIALOG_WIDTH - 16),
