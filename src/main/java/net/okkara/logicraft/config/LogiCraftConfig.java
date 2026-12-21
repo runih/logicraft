@@ -14,6 +14,7 @@ public final class LogiCraftConfig {
     public static final ModConfigSpec.DoubleValue RF_PER_RPM;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> INSET_BLOCKS;
     public static final ModConfigSpec.BooleanValue TRACE_AUTOCRAFTING;
+    public static final ModConfigSpec.BooleanValue CHECK_FOR_UPDATES;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -50,6 +51,14 @@ public final class LogiCraftConfig {
                         "what each craft consumed and produced) to the game log, each line tagged [AutoCraft].",
                         "Meant for testing; turn it off once everything behaves.")
                 .define("traceAutocrafting", true);
+        builder.pop();
+
+        builder.push("updates");
+        CHECK_FOR_UPDATES = builder
+                .comment(
+                        "Check GitHub for a newer LogiCraft release when the server starts. A found update is",
+                        "written to the log and shown in chat to operators (and the single-player owner) on login.")
+                .define("checkForUpdates", true);
         builder.pop();
 
         SPEC = builder.build();
