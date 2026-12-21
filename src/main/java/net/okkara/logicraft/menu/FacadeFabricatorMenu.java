@@ -16,11 +16,12 @@ import net.okkara.logicraft.item.FacadeMode;
 import net.okkara.logicraft.registry.ModBlocks;
 import net.okkara.logicraft.registry.ModMenus;
 
-/** One block slot in, one facade slot out, with the build progress and RF gauge synced through {@link ContainerData}. */
+/** One block slot and one Pipe Plug slot in, one facade slot out, with the build progress and RF gauge synced through {@link ContainerData}. */
 public class FacadeFabricatorMenu extends AbstractContainerMenu {
 
-    public static final int INPUT_X = 13;
-    public static final int OUTPUT_X = 85;
+    public static final int INPUT_X = 8;
+    public static final int OUTPUT_X = 93;
+    public static final int PLUG_X = 28;
     public static final int SLOT_Y = 68;
     public static final int INVENTORY_Y = 142;
     public static final int BUTTON_CREATE = 0;
@@ -31,7 +32,7 @@ public class FacadeFabricatorMenu extends AbstractContainerMenu {
     private static final int ENERGY = 1;
     private static final int MODE = 2;
     private static final int DATA_COUNT = 3;
-    private static final int MACHINE_SLOTS = 2;
+    private static final int MACHINE_SLOTS = 3;
 
     private final ContainerData data;
     private final FacadeFabricatorBlockEntity fabricator;
@@ -70,6 +71,7 @@ public class FacadeFabricatorMenu extends AbstractContainerMenu {
         this.access = ContainerLevelAccess.create(fabricator.getLevel(), fabricator.getBlockPos());
         addDataSlots(data);
         addSlot(new SlotItemHandler(fabricator.inputSlot(), 0, INPUT_X, SLOT_Y));
+        addSlot(new SlotItemHandler(fabricator.plugSlot(), 0, PLUG_X, SLOT_Y));
         addSlot(new SlotItemHandler(fabricator.outputSlot(), 0, OUTPUT_X, SLOT_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
@@ -134,7 +136,11 @@ public class FacadeFabricatorMenu extends AbstractContainerMenu {
             if (!moveItemStackTo(stack, MACHINE_SLOTS, slots.size(), true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!FacadeFabricatorBlockEntity.isFacadeSource(stack) || !moveItemStackTo(stack, 0, 1, false)) {
+        } else if (FacadeFabricatorBlockEntity.isFacadeSource(stack)) {
+            if (!moveItemStackTo(stack, 0, 1, false)) {
+                return ItemStack.EMPTY;
+            }
+        } else if (!slots.get(1).mayPlace(stack) || !moveItemStackTo(stack, 1, 2, false)) {
             return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) {

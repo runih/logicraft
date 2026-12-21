@@ -87,7 +87,7 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         }
         createButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.facade_fabricator.create"),
                         button -> pressButton(FacadeFabricatorMenu.BUTTON_CREATE))
-                .bounds(leftPos + 33, topPos + FacadeFabricatorMenu.SLOT_Y - 2, 50, 20)
+                .bounds(leftPos + 49, topPos + FacadeFabricatorMenu.SLOT_Y - 2, 42, 20)
                 .build());
     }
 
@@ -101,10 +101,12 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
     protected void containerTick() {
         super.containerTick();
         boolean hasBlock = FacadeFabricatorBlockEntity.isFacadeSource(menu.getSlot(0).getItem());
+        boolean hasPlug = !menu.getSlot(1).getItem().isEmpty();
         boolean powered = menu.energyStored() >= FacadeFabricatorBlockEntity.RF_COST;
-        createButton.active = hasBlock && powered && !menu.isCrafting();
+        createButton.active = hasBlock && hasPlug && powered && !menu.isCrafting();
         Component tip = menu.isCrafting() ? Component.translatable("gui.logicraft.facade_fabricator.busy")
                 : !hasBlock ? Component.translatable("gui.logicraft.facade_fabricator.no_block")
+                : !hasPlug ? Component.translatable("gui.logicraft.facade_fabricator.no_plug")
                 : !powered ? Component.translatable("gui.logicraft.facade_fabricator.no_power", FacadeFabricatorBlockEntity.RF_COST)
                 : Component.translatable("gui.logicraft.facade_fabricator.create.tooltip", FacadeFabricatorBlockEntity.RF_COST);
         createButton.setTooltip(Tooltip.create(tip));
@@ -270,6 +272,9 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         }
         if (overPreview(mouseX, mouseY) && !draggingPreview) {
             graphics.renderTooltip(font, Component.translatable("gui.logicraft.facade_fabricator.preview_hint"), mouseX, mouseY);
+        }
+        if (hoveredSlot != null && hoveredSlot.index == 1 && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
+            graphics.renderTooltip(font, Component.translatable("gui.logicraft.facade_fabricator.plug_hint"), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }

@@ -32,11 +32,12 @@ import net.okkara.logicraft.item.FacadeItem;
 import net.okkara.logicraft.item.FacadeMode;
 import net.okkara.logicraft.menu.FacadeFabricatorMenu;
 import net.okkara.logicraft.registry.ModBlockEntities;
+import net.okkara.logicraft.registry.ModItems;
 
 import javax.annotation.Nullable;
 
 /**
- * Slices one solid block into {@link FacadeItem#YIELD} facades. The player picks how the facades attach
+ * Slices one solid block, plus one Pipe Plug, into {@link FacadeItem#YIELD} facades. The player picks how the facades attach
  * ({@link FacadeMode}) and presses Create: the block and the RF are spent right away, a saw cuts the block
  * up inside the glass for {@link #CRAFT_TICKS} ticks, and only then do the facades land in the output slot.
  * Both slots are reachable by pipes and hoppers; RF is filled from outside like the other Fabricators.
@@ -54,6 +55,18 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             return isFacadeSource(stack);
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            syncToClients();
+        }
+    };
+
+    private final ItemStackHandler plugs = new ItemStackHandler(1) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return stack.is(ModItems.PIPE_PLUG.get());
         }
 
         @Override
@@ -95,26 +108,26 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
         }
     }
 
-    /** The input slot for insertion and the output slot for extraction, as seen from pipes and hoppers. */
+    /** Block and plug slots for insertion, the output slot for extraction, as seen from pipes and hoppers. */
     private final IItemHandler automationView = new IItemHandler() {
         @Override
         public int getSlots() {
-            return 2;
+            return 3;
         }
 
         @Override
         public ItemStack getStackInSlot(int slot) {
-            return slot == 0 ? input.getStackInSlot(0) : output.getStackInSlot(0);
+            return slot == 0 ? input.getStackInSlot(0) : slot == 1 ? plugs.getStackInSlot(0) : output.getStackInSlot(0);
         }
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            return slot == 0 ? input.insertItem(0, stack, simulate) : stack;
+            return slot == 0 ? input.insertItem(0, stack, simulate) : slot == 1 ? plugs.insertItem(0, stack, simulate) : stack;
         }
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            return slot == 1 ? output.extractItem(0, amount, simulate) : ItemStack.EMPTY;
+            return slot == 2 ? output.extractItem(0, amount, simulate) : ItemStack.EMPTY;
         }
 
         @Override
@@ -124,7 +137,7 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return slot == 0 && isFacadeSource(stack);
+            return slot == 0 ? isFacadeSource(stack) : slot == 1 && plugs.isItemValid(0, stack);
         }
     };
 
@@ -148,6 +161,10 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
 
     public ItemStackHandler inputSlot() {
         return input;
+    }
+
+    public ItemStackHandler plugSlot() {
+        return plugs;
     }
 
     public ItemStackHandler outputSlot() {
@@ -237,6 +254,9 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
         if (!outputAccepts(facadesFor(source, mode))) {
             return Component.translatable("gui.logicraft.facade_fabricator.output_full");
         }
+        if (plugs.getStackInSlot(0).isEmpty()) {
+            return Component.translatable("gui.logicraft.facade_fabricator.no_plug");
+        }
         if (energy.getEnergyStored() < RF_COST) {
             return Component.translatable("gui.logicraft.facade_fabricator.no_power", RF_COST);
         }
@@ -250,6 +270,7 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
         }
         craftingBlock = input.extractItem(0, 1, false);
         craftingMode = mode;
+        plugs.extractItem(0, 1, false);
         energy.spend(RF_COST);
         craftStartTick = level.getGameTime();
         level.playSound(null, worldPosition, SoundEvents.UI_STONECUTTER_TAKE_RESULT, SoundSource.BLOCKS, 0.6F, 0.8F);
@@ -314,6 +335,7 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.put("Input", input.serializeNBT(registries));
+        tag.put("Plugs", plugs.serializeNBT(registries));
         tag.put("Output", output.serializeNBT(registries));
         tag.putInt("Energy", energy.getEnergyStored());
         tag.putString("Mode", mode.getSerializedName());
@@ -328,6 +350,7 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
         input.deserializeNBT(registries, tag.getCompound("Input"));
+        plugs.deserializeNBT(registries, tag.getCompound("Plugs"));
         output.deserializeNBT(registries, tag.getCompound("Output"));
         energy.load(tag.getInt("Energy"));
         mode = FacadeMode.byName(tag.getString("Mode"));
