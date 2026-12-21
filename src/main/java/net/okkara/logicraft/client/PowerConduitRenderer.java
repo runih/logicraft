@@ -253,7 +253,12 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
     /** The block's own model squashed into a 2/16 thick panel against {@code dir}'s side of the cell. */
     private void renderFacade(PipeBlockEntity pipe, BlockState facade, Direction dir, PoseStack poseStack, MultiBufferSource bufferSource,
                               int packedLight, int packedOverlay) {
-        FacadePanelRenderer.renderOnSide(facade, pipe.facadeMode(dir), dir, poseStack, bufferSource, packedLight, packedOverlay);
+        FacadeMode mode = pipe.facadeMode(dir);
+        BlockState pipeState = pipe.getBlockState();
+        if (mode == FacadeMode.OPEN && pipeState.hasProperty(PipeBlock.propertyFor(dir)) && !pipeState.getValue(PipeBlock.propertyFor(dir))) {
+            mode = FacadeMode.COVER;
+        }
+        FacadePanelRenderer.renderOnSide(facade, mode, dir, poseStack, bufferSource, packedLight, packedOverlay);
     }
 
     /** A Pipe Plug: a small black rubber square pressed against the pipe's side. */

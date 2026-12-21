@@ -180,12 +180,9 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         renderPipe(blocks, middle, 0, 1, pose, buffers, light, overlay);
         renderPipe(blocks, top, 0, 2, pose, buffers, light, overlay);
         renderPipe(blocks, branch, 1, 1, pose, buffers, light, overlay);
-        facadeAt(facade, mode, Direction.EAST, 1, 1, pose, buffers, light, overlay);
-        facadeAt(facade, mode, Direction.NORTH, 0, 1, pose, buffers, light, overlay);
-        facadeAt(facade, mode, Direction.SOUTH, 0, 1, pose, buffers, light, overlay);
-        facadeAt(facade, mode, Direction.WEST, 0, 1, pose, buffers, light, overlay);
-        facadeAt(facade, mode, Direction.NORTH, 1, 1, pose, buffers, light, overlay);
-        facadeAt(facade, mode, Direction.SOUTH, 1, 1, pose, buffers, light, overlay);
+        // Open facades only have a hole where a pipe connects through; the other side is closed.
+        facadeAt(facade, mode, Direction.EAST, 0, 1, pose, buffers, light, overlay);
+        facadeAt(facade, mode == FacadeMode.OPEN ? FacadeMode.COVER : mode, Direction.WEST, 0, 1, pose, buffers, light, overlay);
         graphics.flush();
         Lighting.setupForFlatItems();
         pose.popPose();
