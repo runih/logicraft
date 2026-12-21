@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -78,13 +79,21 @@ public final class FacadePanelRenderer {
         strip(consumer, pose, sprite, 0, HOLE_MAX, 1, 1, light, overlay);
         strip(consumer, pose, sprite, 0, HOLE_MIN, HOLE_MIN, HOLE_MAX, light, overlay);
         strip(consumer, pose, sprite, HOLE_MAX, HOLE_MIN, 1, HOLE_MAX, light, overlay);
-        renderSocketTrim(consumer, pose, spriteFor(socket.trimOrDefault().defaultBlockState(), outward), socket.style(), light, overlay);
+        renderSocketTrim(consumer, pose, spriteFor(socket.trimOrDefault().defaultBlockState(), outward), socket.style(),
+                socket.isMetallic() ? shine(light) : light, overlay);
     }
 
     /** The socket's dressing: the hole's walls lined with trim, plus one or two flat trim rings on the panel's face. */
     private static final float CONNECTOR_MIN = 5F / 16F;
     private static final float CONNECTOR_MAX = 11F / 16F;
     private static final float CONNECTOR_HEIGHT = 1F / 16F;
+
+    /** Metal trim catches the light: lifted towards full brightness so it reads as polished next to the matte panel. */
+    private static int shine(int light) {
+        int block = Math.max(LightTexture.block(light), 10);
+        int sky = Math.max(LightTexture.sky(light), 12);
+        return LightTexture.pack(block, sky);
+    }
 
     private static void renderSocketTrim(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite trim, FacadeStyle style,
                                          int light, int overlay) {

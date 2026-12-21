@@ -52,6 +52,12 @@ public record FacadeSocket(FacadeStyle style, @Nullable Block trim) {
         return trim == null ? Blocks.IRON_BLOCK : trim;
     }
 
+    /** True for trim made from an ingot's block; wood trim stays matte. */
+    public boolean isMetallic() {
+        var state = trimOrDefault().defaultBlockState();
+        return !state.is(net.minecraft.tags.BlockTags.PLANKS) && !state.is(net.minecraft.tags.BlockTags.LOGS);
+    }
+
     public void save(CompoundTag tag) {
         tag.putString(STYLE_KEY, style.getSerializedName());
         if (trim != null) {
