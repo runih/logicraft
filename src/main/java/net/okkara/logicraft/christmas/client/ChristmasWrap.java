@@ -56,8 +56,8 @@ public final class ChristmasWrap {
             return;
         }
         VertexConsumer consumer = bufferSource.getBuffer(alpha < 1F ? Sheets.translucentCullBlockSheet() : Sheets.cutoutBlockSheet());
-        TextureAtlasSprite concrete = sprite("block/white_concrete");
-        TextureAtlasSprite wool = sprite("block/white_wool");
+        TextureAtlasSprite concrete = ChristmasShapes.sprite("block/white_concrete");
+        TextureAtlasSprite wool = ChristmasShapes.sprite("block/white_wool");
         PoseStack.Pose pose = poseStack.last();
 
         for (Direction dir : Direction.values()) {
@@ -116,10 +116,6 @@ public final class ChristmasWrap {
         return state.getValue(property);
     }
 
-    private static TextureAtlasSprite sprite(String path) {
-        return Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(ResourceLocation.withDefaultNamespace(path));
-    }
-
     private static void bow(VertexConsumer consumer, PoseStack poseStack, TextureAtlasSprite wool, int light) {
         for (int side = 0; side < 2; side++) {
             poseStack.pushPose();
@@ -150,38 +146,11 @@ public final class ChristmasWrap {
 
     private static void box(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite sprite, float[] color,
                             float x0, float y0, float z0, float x1, float y1, float z1, int light) {
-        for (Direction dir : Direction.values()) {
-            face(consumer, pose, sprite, color, dir, x0, y0, z0, x1, y1, z1, light);
-        }
+        ChristmasShapes.box(consumer, pose, sprite, color, ChristmasTheme.clientOpacity() / 100F, x0, y0, z0, x1, y1, z1, light);
     }
 
-    /** One face of the box, with the box's own bounds so the same call draws a full cube face or a ribbon strip. */
     private static void face(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite sprite, float[] color, Direction dir,
                              float x0, float y0, float z0, float x1, float y1, float z1, int light) {
-        float shade = switch (dir) {
-            case UP -> 1F;
-            case DOWN -> 0.5F;
-            case NORTH, SOUTH -> 0.8F;
-            default -> 0.6F;
-        };
-        float r = color[0] * shade;
-        float g = color[1] * shade;
-        float b = color[2] * shade;
-        float[][] v = switch (dir) {
-            case UP -> new float[][] {{x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}, {x0, y1, z0}};
-            case DOWN -> new float[][] {{x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1}};
-            case NORTH -> new float[][] {{x1, y0, z0}, {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}};
-            case SOUTH -> new float[][] {{x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1}};
-            case EAST -> new float[][] {{x1, y0, z1}, {x1, y0, z0}, {x1, y1, z0}, {x1, y1, z1}};
-            case WEST -> new float[][] {{x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}};
-        };
-        Matrix4f matrix = pose.pose();
-        float[][] uv = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
-        for (int i = 0; i < 4; i++) {
-            consumer.addVertex(matrix, v[i][0], v[i][1], v[i][2]).setColor(r, g, b, ChristmasTheme.clientOpacity() / 100F)
-                    .setUv(sprite.getU(uv[i][0]), sprite.getV(uv[i][1]))
-                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
-                    .setNormal(pose, dir.getStepX(), dir.getStepY(), dir.getStepZ());
-        }
+        ChristmasShapes.face(consumer, pose, sprite, color, ChristmasTheme.clientOpacity() / 100F, dir, x0, y0, z0, x1, y1, z1, light);
     }
 }
