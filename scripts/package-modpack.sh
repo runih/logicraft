@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # Builds dist/logicraft-server-<version>.zip and dist/logicraft-client-<version>.zip.
+# Also syncs the README version badge to mod_version.
 # Run ./gradlew jar first so build/libs holds the current mod jar. The dependency jars are taken from the Gradle cache.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 VERSION=$(grep '^mod_version=' gradle.properties | cut -d= -f2)
 NEO=$(grep '^neo_version=' gradle.properties | cut -d= -f2)
+
+# Keep the README version badge in step with mod_version.
+sed -i.bak -E "s#badge/version-[^\"]*-blue\" alt=\"Version [^\"]*\"#badge/version-$VERSION-blue\" alt=\"Version $VERSION\"#" README.md && rm -f README.md.bak
+
 CACHE="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1"
 DIST=dist
 WORK=$DIST/work
