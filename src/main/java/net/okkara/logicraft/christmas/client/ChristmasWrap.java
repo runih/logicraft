@@ -51,7 +51,11 @@ public final class ChristmasWrap {
 
     public static void render(BlockState state, Level level, BlockPos pos, PoseStack poseStack, MultiBufferSource bufferSource) {
         Direction facing = state.getValue(StorageVaultBlock.FACING);
-        VertexConsumer consumer = bufferSource.getBuffer(Sheets.cutoutBlockSheet());
+        float alpha = ChristmasTheme.clientOpacity() / 100F;
+        if (alpha <= 0F) {
+            return;
+        }
+        VertexConsumer consumer = bufferSource.getBuffer(alpha < 1F ? Sheets.translucentCullBlockSheet() : Sheets.cutoutBlockSheet());
         TextureAtlasSprite concrete = sprite("block/white_concrete");
         TextureAtlasSprite wool = sprite("block/white_wool");
         PoseStack.Pose pose = poseStack.last();
@@ -174,7 +178,7 @@ public final class ChristmasWrap {
         Matrix4f matrix = pose.pose();
         float[][] uv = {{0, 1}, {1, 1}, {1, 0}, {0, 0}};
         for (int i = 0; i < 4; i++) {
-            consumer.addVertex(matrix, v[i][0], v[i][1], v[i][2]).setColor(r, g, b, 1F)
+            consumer.addVertex(matrix, v[i][0], v[i][1], v[i][2]).setColor(r, g, b, ChristmasTheme.clientOpacity() / 100F)
                     .setUv(sprite.getU(uv[i][0]), sprite.getV(uv[i][1]))
                     .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
                     .setNormal(pose, dir.getStepX(), dir.getStepY(), dir.getStepZ());

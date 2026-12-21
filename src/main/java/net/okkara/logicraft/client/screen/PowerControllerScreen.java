@@ -27,6 +27,15 @@ public class PowerControllerScreen extends AbstractContainerScreen<PowerControll
     private static final int STORAGE_FILL = 0xFF3A6AB3;
     private static final int STORAGE_FILL_FULL = 0xFFB3281E;
 
+    private static final int TAB_Y = 18;
+    private static final int TAB_GAP = 2;
+    /** Top of the area below the tab row, where each tab puts its content. */
+    public static final int CONTENT_Y = 38;
+
+    public enum Tab { STATUS, SETTINGS, LOG }
+
+    private Tab tab = Tab.STATUS;
+
     private static final int BAR_X = 8;
     private static final int BAR_WIDTH = 160;
     private static final int BAR_HEIGHT = 10;
@@ -34,7 +43,7 @@ public class PowerControllerScreen extends AbstractContainerScreen<PowerControll
     public PowerControllerScreen(PowerControllerMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 188;
+        this.imageHeight = 206;
     }
 
     @Override
@@ -43,11 +52,33 @@ public class PowerControllerScreen extends AbstractContainerScreen<PowerControll
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         this.inventoryLabelX = 8;
-        this.inventoryLabelY = 94;
+        this.inventoryLabelY = 112;
 
-        addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.power_controller.view_requests"), btn -> openRequests())
-                .bounds(leftPos + BAR_X, topPos + 80, BAR_WIDTH, 14)
-                .build());
+        int tabWidth = (BAR_WIDTH - 2 * TAB_GAP) / 3;
+        int tabX = leftPos + BAR_X;
+        for (Tab each : Tab.values()) {
+            addRenderableWidget(new TabButton(font, tabX, topPos + TAB_Y, tabWidth, Component.translatable("gui.logicraft.power_controller.tab." + each.name().toLowerCase()),
+                    () -> tab == each, () -> selectTab(each)));
+            tabX += tabWidth + TAB_GAP;
+        }
+
+        if (tab == Tab.LOG) {
+            addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.power_controller.view_requests"), btn -> openRequests())
+                    .bounds(leftPos + BAR_X, topPos + CONTENT_Y, BAR_WIDTH, 14)
+                    .build());
+        }
+    }
+
+    /** The tab currently shown; other mods' widgets, like the Christmas settings, use this to decide whether to add themselves. */
+    public Tab tab() {
+        return tab;
+    }
+
+    private void selectTab(Tab selected) {
+        if (selected != tab) {
+            tab = selected;
+            rebuildWidgets();
+        }
     }
 
     private void openRequests() {
@@ -75,10 +106,13 @@ public class PowerControllerScreen extends AbstractContainerScreen<PowerControll
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
+        if (tab != Tab.STATUS) {
+            return;
+        }
 
         int energyStored = menu.energyStored();
         int energyCapacity = Math.max(1, menu.energyCapacity());
-        renderGauge(graphics, mouseX, mouseY, topPos + 20,
+        renderGauge(graphics, mouseX, mouseY, topPos + CONTENT_Y,
                 Component.translatable("gui.logicraft.power_controller.energy"),
                 Component.translatable("gui.logicraft.power_controller.energy_value", energyStored, energyCapacity),
                 energyStored, energyCapacity, ENERGY_FILL);
@@ -86,7 +120,7 @@ public class PowerControllerScreen extends AbstractContainerScreen<PowerControll
         int totalStorage = Math.max(1, menu.totalStorage());
         int usedStorage = totalStorage - menu.freeStorage();
         boolean full = menu.totalStorage() > 0 && menu.freeStorage() <= 0;
-        renderGauge(graphics, mouseX, mouseY, topPos + 58,
+        renderGauge(graphics, mouseX, mouseY, topPos + CONTENT_Y + 38,
                 Component.translatable("gui.logicraft.power_controller.storage"),
                 Component.translatable("gui.logicraft.power_controller.storage_value", usedStorage, totalStorage),
                 usedStorage, totalStorage, full ? STORAGE_FILL_FULL : STORAGE_FILL);

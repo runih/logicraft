@@ -3,6 +3,7 @@ package net.okkara.logicraft.christmas.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
@@ -14,10 +15,11 @@ import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.christmas.ChristmasTheme;
+import net.okkara.logicraft.christmas.network.SetChristmasOpacityPacket;
 import net.okkara.logicraft.christmas.network.ToggleChristmasThemePacket;
 import net.okkara.logicraft.client.screen.PowerControllerScreen;
 
-/** Adds the "Christmas" toggle switch to the Power Controller screen from the outside, without the screen knowing about it. */
+/** Adds the "Christmas" toggle switch and opacity slider to the Settings tab of the Power Controller screen from the outside, without the screen knowing about it. */
 @EventBusSubscriber(modid = LogiCraftMod.MODID, value = Dist.CLIENT)
 public final class ChristmasControllerToggle {
 
@@ -35,15 +37,41 @@ public final class ChristmasControllerToggle {
 
     @SubscribeEvent
     public static void onInit(ScreenEvent.Init.Post event) {
-        if (!(event.getScreen() instanceof PowerControllerScreen screen)) {
+        if (!(event.getScreen() instanceof PowerControllerScreen screen) || screen.tab() != PowerControllerScreen.Tab.SETTINGS) {
             return;
         }
         Font font = Minecraft.getInstance().font;
         Component label = Component.translatable("gui.logicraft.power_controller.christmas");
         int labelWidth = font.width(label);
         int width = labelWidth + LABEL_GAP + SWITCH_WIDTH;
-        event.addListener(new ToggleSwitch(screen.getGuiLeft() + screen.getXSize() - 8 - width, screen.getGuiTop() + 4, width, labelWidth,
+        event.addListener(new ToggleSwitch(screen.getGuiLeft() + 8, screen.getGuiTop() + PowerControllerScreen.CONTENT_Y, width, labelWidth,
                 label, font));
+        event.addListener(new OpacitySlider(screen.getGuiLeft() + 8, screen.getGuiTop() + PowerControllerScreen.CONTENT_Y + 22, 160));
+    }
+
+    /** Sets how opaque the wrapping is; shown at once, and sent to the server when released. */
+    private static final class OpacitySlider extends AbstractSliderButton {
+
+        OpacitySlider(int x, int y, int width) {
+            super(x, y, width, 16, Component.empty(), ChristmasTheme.clientOpacity() / 100.0);
+            updateMessage();
+        }
+
+        @Override
+        protected void updateMessage() {
+            setMessage(Component.translatable("gui.logicraft.power_controller.christmas_opacity", Math.round(value * 100)));
+        }
+
+        @Override
+        protected void applyValue() {
+            ChristmasTheme.setClient(ChristmasTheme.clientEnabled(), (int) Math.round(value * 100));
+        }
+
+        @Override
+        public void onRelease(double mouseX, double mouseY) {
+            super.onRelease(mouseX, mouseY);
+            PacketDistributor.sendToServer(new SetChristmasOpacityPacket((int) Math.round(value * 100)));
+        }
     }
 
     /** The label plus a switch in the same style as the pipe screens: dark track with the knob on the left when off, green with the knob on the right when on. */

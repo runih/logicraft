@@ -3,6 +3,7 @@ package net.okkara.logicraft.christmas;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.Mth;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -15,8 +16,8 @@ import net.okkara.logicraft.christmas.network.ChristmasThemePacket;
 import java.time.LocalDate;
 
 /**
- * The Christmas theme (gift-wrapped Storage Vaults). The Power Controller switches it on or off for the whole world; it is on by
- * default. It only shows on the days vanilla turns chests into presents (24-26 December). The setting is saved with the world
+ * The Christmas theme (gift-wrapped Storage Vaults). The Power Controller's Settings tab switches it on or off for the whole world and sets how opaque the wrapping is; it is on,
+ * fully opaque, by default. It only shows on the days vanilla turns chests into presents (24-26 December). The setting is saved with the world
  * and sent to every player on login and whenever it changes.
  */
 @EventBusSubscriber(modid = LogiCraftMod.MODID)
@@ -28,8 +29,10 @@ public final class ChristmasTheme extends SavedData {
 
     /** What this client last heard from the server. */
     private static boolean clientEnabled = true;
+    private static int clientOpacity = 100;
 
     private boolean enabled = true;
+    private int opacity = 100;
 
     private static ChristmasTheme get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(new SavedData.Factory<>(ChristmasTheme::new, ChristmasTheme::load), DATA_NAME);
@@ -38,12 +41,14 @@ public final class ChristmasTheme extends SavedData {
     private static ChristmasTheme load(CompoundTag tag, HolderLookup.Provider registries) {
         ChristmasTheme theme = new ChristmasTheme();
         theme.enabled = !tag.contains("enabled") || tag.getBoolean("enabled");
+        theme.opacity = tag.contains("opacity") ? Mth.clamp(tag.getInt("opacity"), 0, 100) : 100;
         return theme;
     }
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putBoolean("enabled", enabled);
+        tag.putInt("opacity", opacity);
         return tag;
     }
 
@@ -65,21 +70,38 @@ public final class ChristmasTheme extends SavedData {
         return clientEnabled;
     }
 
-    public static void setClientEnabled(boolean enabled) {
+    /** How opaque the wrapping is, 0-100 percent. */
+    public static int clientOpacity() {
+        return clientOpacity;
+    }
+
+    public static void setClient(boolean enabled, int opacity) {
         clientEnabled = enabled;
+        clientOpacity = Mth.clamp(opacity, 0, 100);
     }
 
     public static void toggle(MinecraftServer server) {
         ChristmasTheme theme = get(server);
         theme.enabled = !theme.enabled;
         theme.setDirty();
-        PacketDistributor.sendToAllPlayers(new ChristmasThemePacket(theme.enabled));
+        theme.broadcast();
+    }
+
+    public static void setOpacity(MinecraftServer server, int opacity) {
+        ChristmasTheme theme = get(server);
+        theme.opacity = Mth.clamp(opacity, 0, 100);
+        theme.setDirty();
+        theme.broadcast();
+    }
+
+    private void broadcast() {
+        PacketDistributor.sendToAllPlayers(new ChristmasThemePacket(enabled, opacity));
     }
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player && player.getServer() != null) {
-            PacketDistributor.sendToPlayer(player, new ChristmasThemePacket(get(player.getServer()).enabled));
+            PacketDistributor.sendToPlayer(player, new ChristmasThemePacket(get(player.getServer()).enabled, get(player.getServer()).opacity));
         }
     }
 

@@ -17,5 +17,6 @@ public final class ChristmasNetworking {
         var registrar = event.registrar("1");
         registrar.playToClient(ChristmasThemePacket.TYPE, ChristmasThemePacket.STREAM_CODEC, ChristmasThemePacket::handle);
         registrar.playToServer(ToggleChristmasThemePacket.TYPE, ToggleChristmasThemePacket.STREAM_CODEC, ToggleChristmasThemePacket::handle);
+        registrar.playToServer(SetChristmasOpacityPacket.TYPE, SetChristmasOpacityPacket.STREAM_CODEC, SetChristmasOpacityPacket::handle);
     }
 }
