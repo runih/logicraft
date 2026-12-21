@@ -41,6 +41,7 @@ public final class FacadePanelRenderer {
     private FacadePanelRenderer() {
     }
 
+    private static final float EDGE_EPSILON = 0.001F;
     private static final float[] FULL_BOUNDS = {0F, 0F, 1F, 1F};
 
     /**
@@ -67,12 +68,7 @@ public final class FacadePanelRenderer {
                 meets(dir, yEnd.getOpposite(), hasFacade) ? THICKNESS : 0F,
                 meets(dir, xEnd, hasFacade) ? 1F - THICKNESS : 1F,
                 meets(dir, yEnd, hasFacade) ? 1F - THICKNESS : 1F};
-        poseStack.pushPose();
-        poseStack.translate(0.5, 0.5, 0.5);
-        poseStack.mulPose(rotation);
-        poseStack.translate(-0.5, -0.5, -0.5);
-        renderNorthPanel(block, mode, socket, dir, bounds, poseStack, bufferSource, packedLight, packedOverlay);
-        poseStack.popPose();
+        renderPanel(block, mode, socket, dir, rotation, bounds, poseStack, bufferSource, packedLight, packedOverlay);
     }
 
     private static boolean meets(Direction side, Direction neighbour, Predicate<Direction> hasFacade) {
@@ -90,40 +86,132 @@ public final class FacadePanelRenderer {
     /** The panel against the north face of the block space: x and y across 0..1, z from 0 to {@link #THICKNESS}. */
     public static void renderNorthPanel(BlockState block, FacadeMode mode, FacadeSocket socket, Direction outward, PoseStack poseStack,
                                         MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
-        renderNorthPanel(block, mode, socket, outward, FULL_BOUNDS, poseStack, bufferSource, packedLight, packedOverlay);
+        renderPanel(block, mode, socket, outward, new Quaternionf(), FULL_BOUNDS, poseStack, bufferSource, packedLight, packedOverlay);
     }
 
-    /** {@code bounds} is {minX, minY, maxX, maxY} of the part of the panel that is drawn. */
-    private static void renderNorthPanel(BlockState block, FacadeMode mode, FacadeSocket socket, Direction outward, float[] bounds,
-                                         PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
-        if (mode.hasHole()) {
-            renderFrame(block, socket, outward, bounds, poseStack, bufferSource, packedLight, packedOverlay);
+    /**
+     * Draws the panel as the slice of a normal block it stands for: every visible face shows the block's own texture for that
+     * world direction, cut to the part of the face the panel covers, so panels meeting at a corner (and a stack of them)
+     * read as one block. {@code bounds} is {minX, minY, maxX, maxY} of the part of the panel, in its own frame, that is drawn.
+     */
+    private static void renderPanel(BlockState block, FacadeMode mode, FacadeSocket socket, Direction outward, Quaternionf rotation, float[] bounds,
+                                    PoseStack poseStack, MultiBufferSource bufferSource, int light, int overlay) {
+        VertexConsumer consumer = bufferSource.getBuffer(Sheets.cutoutBlockSheet());
+        PoseStack.Pose pose = poseStack.last();
+        if (!mode.hasHole()) {
+            slab(consumer, pose, block, rotation, outward, bounds[0], bounds[1], bounds[2], bounds[3], light, overlay);
             return;
         }
+        slab(consumer, pose, block, rotation, outward, Math.max(0, bounds[0]), Math.max(0, bounds[1]), Math.min(1, bounds[2]), HOLE_MIN, light, overlay,
+                bounds);
+        slab(consumer, pose, block, rotation, outward, 0, HOLE_MAX, 1, 1, light, overlay, bounds);
+        slab(consumer, pose, block, rotation, outward, 0, HOLE_MIN, HOLE_MIN, HOLE_MAX, light, overlay, bounds);
+        slab(consumer, pose, block, rotation, outward, HOLE_MAX, HOLE_MIN, 1, HOLE_MAX, light, overlay, bounds);
         poseStack.pushPose();
-        poseStack.translate(bounds[0], bounds[1], 0);
-        poseStack.scale(bounds[2] - bounds[0], bounds[3] - bounds[1], THICKNESS);
-        // On the top and bottom the block's own top/bottom texture faces out, not its side.
-        if (outward.getAxis() == Direction.Axis.Y) {
-            poseStack.translate(0.5, 0.5, 0.5);
-            poseStack.mulPose(Axis.XP.rotationDegrees(outward == Direction.UP ? -90 : 90));
-            poseStack.translate(-0.5, -0.5, -0.5);
-        }
-        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(block, poseStack, bufferSource, packedLight, packedOverlay);
+        poseStack.translate(0.5, 0.5, 0.5);
+        poseStack.mulPose(rotation);
+        poseStack.translate(-0.5, -0.5, -0.5);
+        renderSocketTrim(consumer, poseStack.last(), spriteFor(socket.trimOrDefault().defaultBlockState(), outward), socket.style(),
+                socket.isMetallic() ? shine(light) : light, overlay);
         poseStack.popPose();
     }
 
-    private static void renderFrame(BlockState block, FacadeSocket socket, Direction outward, float[] bounds, PoseStack poseStack,
-                                    MultiBufferSource bufferSource, int light, int overlay) {
-        TextureAtlasSprite sprite = spriteFor(block, outward);
-        VertexConsumer consumer = bufferSource.getBuffer(Sheets.cutoutBlockSheet());
-        PoseStack.Pose pose = poseStack.last();
-        clippedStrip(consumer, pose, sprite, bounds, 0, 0, 1, HOLE_MIN, light, overlay);
-        clippedStrip(consumer, pose, sprite, bounds, 0, HOLE_MAX, 1, 1, light, overlay);
-        clippedStrip(consumer, pose, sprite, bounds, 0, HOLE_MIN, HOLE_MIN, HOLE_MAX, light, overlay);
-        clippedStrip(consumer, pose, sprite, bounds, HOLE_MAX, HOLE_MIN, 1, HOLE_MAX, light, overlay);
-        renderSocketTrim(consumer, pose, spriteFor(socket.trimOrDefault().defaultBlockState(), outward), socket.style(),
-                socket.isMetallic() ? shine(light) : light, overlay);
+    private static void slab(VertexConsumer consumer, PoseStack.Pose pose, BlockState block, Quaternionf rotation, Direction outward,
+                             float x0, float y0, float x1, float y1, int light, int overlay, float[] clip) {
+        slab(consumer, pose, block, rotation, outward, Math.max(x0, clip[0]), Math.max(y0, clip[1]), Math.min(x1, clip[2]), Math.min(y1, clip[3]),
+                light, overlay);
+    }
+
+    /** A box spanning x0..x1, y0..y1 across the panel's own frame and 0..THICKNESS deep, drawn in block space with the visible faces only. */
+    private static void slab(VertexConsumer consumer, PoseStack.Pose pose, BlockState block, Quaternionf rotation, Direction outward,
+                             float x0, float y0, float x1, float y1, int light, int overlay) {
+        if (x0 >= x1 || y0 >= y1) {
+            return;
+        }
+        Vector3f a = new Vector3f(x0 - 0.5F, y0 - 0.5F, -0.5F).rotate(rotation).add(0.5F, 0.5F, 0.5F);
+        Vector3f b = new Vector3f(x1 - 0.5F, y1 - 0.5F, THICKNESS - 0.5F).rotate(rotation).add(0.5F, 0.5F, 0.5F);
+        float[] lo = {Math.min(a.x, b.x), Math.min(a.y, b.y), Math.min(a.z, b.z)};
+        float[] hi = {Math.max(a.x, b.x), Math.max(a.y, b.y), Math.max(a.z, b.z)};
+        for (Direction face : Direction.values()) {
+            int axis = face.getAxis().ordinal();
+            boolean positive = face.getAxisDirection() == Direction.AxisDirection.POSITIVE;
+            boolean show = face == outward
+                    || face != outward.getOpposite() && (positive ? hi[axis] > 1F - EDGE_EPSILON : lo[axis] < EDGE_EPSILON);
+            if (show) {
+                blockFace(consumer, pose, block, face, lo, hi, light, overlay);
+            }
+        }
+    }
+
+    /** One face of the box {@code lo..hi}, textured with the block's texture for that direction, sliced the way a full block's face would be. */
+    private static void blockFace(VertexConsumer consumer, PoseStack.Pose pose, BlockState block, Direction face, float[] lo, float[] hi,
+                                  int light, int overlay) {
+        var model = Minecraft.getInstance().getBlockRenderer().getBlockModel(block);
+        List<BakedQuad> quads = model.getQuads(block, face, RandomSource.create(42), ModelData.EMPTY, null);
+        List<TextureAtlasSprite> sprites = new java.util.ArrayList<>();
+        List<Integer> colors = new java.util.ArrayList<>();
+        for (BakedQuad quad : quads) {
+            sprites.add(quad.getSprite());
+            colors.add(quad.isTinted() ? Minecraft.getInstance().getBlockColors().getColor(block, null, null, quad.getTintIndex()) : -1);
+        }
+        if (quads.isEmpty()) {
+            sprites.add(model.getParticleIcon(ModelData.EMPTY));
+            colors.add(-1);
+        }
+        float x0 = lo[0];
+        float y0 = lo[1];
+        float z0 = lo[2];
+        float x1 = hi[0];
+        float y1 = hi[1];
+        float z1 = hi[2];
+        float[][] corners = switch (face) {
+            case NORTH -> new float[][]{{x1, y0, z0}, {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}};
+            case SOUTH -> new float[][]{{x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1}};
+            case UP -> new float[][]{{x0, y1, z0}, {x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}};
+            case DOWN -> new float[][]{{x0, y0, z1}, {x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}};
+            case WEST -> new float[][]{{x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}, {x0, y0, z0}};
+            default -> new float[][]{{x1, y0, z0}, {x1, y1, z0}, {x1, y1, z1}, {x1, y0, z1}};
+        };
+        Matrix4f matrix = pose.pose();
+        for (int i = 0; i < sprites.size(); i++) {
+            TextureAtlasSprite sprite = sprites.get(i);
+            int color = colors.get(i);
+            float r = color == -1 ? 1F : (color >> 16 & 255) / 255F;
+            float g = color == -1 ? 1F : (color >> 8 & 255) / 255F;
+            float b = color == -1 ? 1F : (color & 255) / 255F;
+            for (float[] corner : corners) {
+                float u;
+                float v;
+                switch (face) {
+                    case NORTH -> {
+                        u = 1F - corner[0];
+                        v = 1F - corner[1];
+                    }
+                    case SOUTH -> {
+                        u = corner[0];
+                        v = 1F - corner[1];
+                    }
+                    case WEST -> {
+                        u = corner[2];
+                        v = 1F - corner[1];
+                    }
+                    case EAST -> {
+                        u = 1F - corner[2];
+                        v = 1F - corner[1];
+                    }
+                    case UP -> {
+                        u = corner[0];
+                        v = corner[2];
+                    }
+                    default -> {
+                        u = corner[0];
+                        v = 1F - corner[2];
+                    }
+                }
+                consumer.addVertex(matrix, corner[0], corner[1], corner[2]).setColor(r, g, b, 1F).setUv(sprite.getU(u), sprite.getV(v))
+                        .setOverlay(overlay).setLight(light).setNormal(pose, face.getStepX(), face.getStepY(), face.getStepZ());
+            }
+        }
     }
 
     /** The socket's dressing: the hole's walls lined with trim, plus one or two flat trim rings on the panel's face. */
@@ -185,17 +273,6 @@ public final class FacadePanelRenderer {
     }
 
     /** A box spanning x0..x1, y0..y1 across the panel and 0..THICKNESS deep, textured with the matching part of the sprite. */
-    private static void clippedStrip(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite sprite, float[] bounds,
-                                     float x0, float y0, float x1, float y1, int light, int overlay) {
-        float cx0 = Math.max(x0, bounds[0]);
-        float cy0 = Math.max(y0, bounds[1]);
-        float cx1 = Math.min(x1, bounds[2]);
-        float cy1 = Math.min(y1, bounds[3]);
-        if (cx0 < cx1 && cy0 < cy1) {
-            strip(consumer, pose, sprite, cx0, cy0, cx1, cy1, 0, THICKNESS, light, overlay);
-        }
-    }
-
     private static void strip(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite sprite,
                               float x0, float y0, float x1, float y1, int light, int overlay) {
         strip(consumer, pose, sprite, x0, y0, x1, y1, 0, THICKNESS, light, overlay);
