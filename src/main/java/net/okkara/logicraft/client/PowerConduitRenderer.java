@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.item.FacadeMode;
@@ -258,6 +259,11 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
         BlockState pipeState = pipe.getBlockState();
         if (mode == FacadeMode.OPEN && pipeState.hasProperty(PipeBlock.propertyFor(dir)) && !pipeState.getValue(PipeBlock.propertyFor(dir))) {
             mode = FacadeMode.COVER;
+        }
+        if (facade.is(Blocks.GRASS_BLOCK) && dir.getAxis().isHorizontal() && pipe.getLevel() != null
+                && pipe.getLevel().getBlockEntity(pipe.getBlockPos().above()) instanceof PipeBlockEntity above
+                && above.facade(dir) != null && above.facade(dir).is(Blocks.GRASS_BLOCK)) {
+            facade = Blocks.DIRT.defaultBlockState();
         }
         FacadePanelRenderer.renderOnSide(facade, mode, pipe.facadeSocket(dir), dir, poseStack, bufferSource, packedLight, packedOverlay);
     }

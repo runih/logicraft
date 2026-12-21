@@ -96,7 +96,7 @@
   "gui.logicraft.facade_fabricator.no_block": "Put a block in the input slot",
   "gui.logicraft.facade_fabricator.recraft.tooltip": "Remake this facade with the chosen mode and trim, one to one, no plug needed (%s RF)",
   "gui.logicraft.facade_fabricator.no_plug": "Put a Pipe Plug in the plug slot",
-  "gui.logicraft.facade_fabricator.plug_hint": "Pipe Plug: one is used up per craft",
+  "gui.logicraft.facade_fabricator.plug_hint": "Pipe Plug or an old facade: one is used up per craft",
   "gui.logicraft.facade_fabricator.no_power": "Needs %s RF",
   "gui.logicraft.facade_fabricator.output_full": "The output slot is full",
   "facade_mode.logicraft.cover": "Cover",

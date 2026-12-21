@@ -69,7 +69,7 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
     private final ItemStackHandler plugs = new ItemStackHandler(1) {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            return stack.is(ModItems.PIPE_PLUG.get());
+            return isPlugMaterial(stack);
         }
 
         @Override
@@ -183,6 +183,11 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
     /** A block item whose block is allowed as a facade, or an existing facade that can be remade. */
     public static boolean isFacadeSource(ItemStack stack) {
         return sourceState(stack) != null;
+    }
+
+    /** A Pipe Plug, or an existing facade (of any block) standing in for one. */
+    public static boolean isPlugMaterial(ItemStack stack) {
+        return stack.is(ModItems.PIPE_PLUG.get()) || isRecraft(stack);
     }
 
     /** True for an existing facade in the input slot: remaking it is one to one and needs no plug. */
