@@ -1,4 +1,4 @@
-package net.okkara.logicraft.client;
+package net.okkara.logicraft.christmas.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -18,6 +18,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.okkara.logicraft.block.storage.StorageVaultBlock;
+import net.okkara.logicraft.blockentity.storage.StorageVaultBlockEntity;
+import net.okkara.logicraft.christmas.ChristmasTheme;
 import org.joml.Matrix4f;
 
 /**
@@ -26,6 +28,16 @@ import org.joml.Matrix4f;
  * item display is switched off. Faces that touch another vault are left out so joined vaults form one big gift.
  */
 public final class ChristmasWrap {
+
+    /** Draws the wrapping if the theme is active. Returns true when it did, so the caller skips the vault's normal front display. */
+    public static boolean renderIfActive(StorageVaultBlockEntity vault, PoseStack poseStack, MultiBufferSource bufferSource) {
+        Level level = vault.getLevel();
+        if (level == null || !ChristmasTheme.active()) {
+            return false;
+        }
+        render(vault.getBlockState(), level, vault.getBlockPos(), poseStack, bufferSource);
+        return true;
+    }
 
     private static final float[] PAPER = {0.78F, 0.07F, 0.10F};
     private static final float[] RIBBON = {0.07F, 0.50F, 0.17F};

@@ -11,14 +11,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.okkara.logicraft.ChristmasTheme;
 import net.okkara.logicraft.block.storage.StorageVaultBlock;
+import net.okkara.logicraft.christmas.client.ChristmasWrap;
 import net.okkara.logicraft.blockentity.storage.StorageVaultBlockEntity;
 
 /**
  * Draws the vault's most plentiful items as a grid of tiny, fixed-size flat icons on the outer
  * surface of the front, filled row by row from the upper left. Items that don't fit are left out.
- * While the Christmas theme is active the vault is gift-wrapped instead and no icons are shown. Hidden when another vault is stacked in front, since the front is then not exposed.
+ * Hidden when another vault is stacked in front, since the front is then not exposed.
  */
 public class StorageVaultRenderer implements BlockEntityRenderer<StorageVaultBlockEntity> {
 
@@ -38,12 +38,8 @@ public class StorageVaultRenderer implements BlockEntityRenderer<StorageVaultBlo
     public void render(StorageVaultBlockEntity vault, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource,
                        int packedLight, int packedOverlay) {
         PipePortRenderer.render(vault, partialTick, poseStack, bufferSource, packedLight, false, PipePortRenderer.DEFAULT_COLOR);
-        if (ChristmasTheme.active() && vault.getLevel() != null) {
-            ChristmasWrap.render(vault.getBlockState(), vault.getLevel(), vault.getBlockPos(), poseStack, bufferSource);
+        if (ChristmasWrap.renderIfActive(vault, poseStack, bufferSource)) {
             return;
-        }
-        if (vault.getLevel() != null) {
-            ChristmasWrap.render(vault.getBlockState(), vault.getLevel(), vault.getBlockPos(), poseStack, bufferSource);
         }
         List<StorageVaultBlockEntity.TopItem> items = vault.topItems();
         Level level = vault.getLevel();

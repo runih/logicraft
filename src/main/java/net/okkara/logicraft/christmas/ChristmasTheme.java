@@ -1,4 +1,4 @@
-package net.okkara.logicraft;
+package net.okkara.logicraft.christmas;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -9,7 +9,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.okkara.logicraft.network.ChristmasThemePacket;
+import net.okkara.logicraft.LogiCraftMod;
+import net.okkara.logicraft.christmas.network.ChristmasThemePacket;
 
 import java.time.LocalDate;
 
