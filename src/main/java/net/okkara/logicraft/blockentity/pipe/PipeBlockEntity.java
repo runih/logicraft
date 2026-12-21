@@ -248,6 +248,16 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return false;
     }
 
+    /** True when every side carries a closed (cover) facade, so nothing of the pipe can be seen from outside. */
+    public boolean isFullyCovered() {
+        for (int i = 0; i < 6; i++) {
+            if (facades[i] == null || facadeModes[i].hasHole()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public FacadeMode facadeMode(Direction dir) {
         return facadeModes[dir.get3DDataValue()];
     }

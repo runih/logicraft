@@ -71,6 +71,9 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
                 }
             }
         }
+        if (pipe.isFullyCovered()) {
+            return;
+        }
         if (pipe.plugMask() != 0) {
             VertexConsumer plugs = bufferSource.getBuffer(RenderType.debugQuads());
             for (Direction dir : Direction.values()) {
