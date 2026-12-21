@@ -22,8 +22,8 @@ import org.joml.Matrix4f;
 
 /**
  * Christmas theme for the Storage Vault: the vault is wrapped like a present in red paper with green
- * ribbon, and gets a 3D bow on top when nothing sits above it. The front stays open so the item
- * display is still readable. Faces that touch another vault are left out so joined vaults form one big gift.
+ * ribbon, and gets a 3D bow on top when nothing sits above it. All six sides are covered, so the vault's
+ * item display is switched off. Faces that touch another vault are left out so joined vaults form one big gift.
  */
 public final class ChristmasWrap {
 
@@ -45,7 +45,7 @@ public final class ChristmasWrap {
         PoseStack.Pose pose = poseStack.last();
 
         for (Direction dir : Direction.values()) {
-            if (dir == facing || linked(state, dir)) {
+            if (linked(state, dir)) {
                 continue;
             }
             int light = LevelRenderer.getLightColor(level, pos.relative(dir));
@@ -55,12 +55,12 @@ public final class ChristmasWrap {
 
         boolean alongZ = facing.getAxis() == Direction.Axis.Z;
         for (Direction dir : Direction.values()) {
-            if (dir == facing || linked(state, dir)) {
+            if (linked(state, dir)) {
                 continue;
             }
             int light = LevelRenderer.getLightColor(level, pos.relative(dir));
             float o = RIBBON_OFFSET;
-            boolean bandAlongFacing = dir == Direction.UP || dir == Direction.DOWN || dir == facing.getOpposite();
+            boolean bandAlongFacing = dir == Direction.UP || dir == Direction.DOWN || dir.getAxis() == facing.getAxis();
             boolean bandAcross = dir == Direction.UP || dir == Direction.DOWN || dir.getAxis() != facing.getAxis();
             if (bandAlongFacing) {
                 if (alongZ) {
@@ -69,7 +69,7 @@ public final class ChristmasWrap {
                     face(consumer, pose, wool, RIBBON, dir, -o, -o, BAND_MIN, 1 + o, 1 + o, BAND_MAX, light);
                 }
             }
-            if (bandAcross && dir != facing.getOpposite()) {
+            if (bandAcross) {
                 if (alongZ) {
                     face(consumer, pose, wool, RIBBON, dir, -o, -o, BAND_MIN, 1 + o, 1 + o, BAND_MAX, light);
                 } else {
