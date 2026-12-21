@@ -15,6 +15,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.okkara.logicraft.block.pipe.PipeBlock;
+import net.okkara.logicraft.item.FacadeMode;
 import net.okkara.logicraft.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.item.module.ModuleType;
