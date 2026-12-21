@@ -374,7 +374,7 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
     }
 
     /** Every face, emitted with both windings so culling never hides it. */
-    static void box(VertexConsumer c, Matrix4f pose, float x0, float y0, float z0, float x1, float y1, float z1,
+    public static void box(VertexConsumer c, Matrix4f pose, float x0, float y0, float z0, float x1, float y1, float z1,
                              float r, float g, float b, float a) {
         quad(c, pose, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1, r, g, b, a);
         quad(c, pose, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, r, g, b, a);

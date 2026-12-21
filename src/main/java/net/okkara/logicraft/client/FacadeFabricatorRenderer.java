@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.okkara.logicraft.blockentity.fabricator.FacadeFabricatorAnimation;
+import net.okkara.logicraft.christmas.client.ChristmasElves;
 import net.okkara.logicraft.blockentity.fabricator.FacadeFabricatorBlockEntity;
 import org.joml.Matrix4f;
 
@@ -54,6 +55,7 @@ public class FacadeFabricatorRenderer implements BlockEntityRenderer<FacadeFabri
         float lift = raw < 0F ? 0F : FacadeFabricatorAnimation.bladeLift(progress);
         boolean cutting = raw >= 0F && FacadeFabricatorAnimation.isCutting(progress);
 
+        ChristmasElves.renderIfActive(poseStack, bufferSource, time, raw >= 0F);
         renderBlock(fabricator.displayBlock(), progress, poseStack, bufferSource, packedLight, packedOverlay);
         renderSaw(bladeX, lift, cutting ? time * 55F : time * 4F, poseStack, bufferSource);
     }
