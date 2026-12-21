@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -73,7 +74,7 @@ public class FacadeFabricatorRenderer implements BlockEntityRenderer<FacadeFabri
             poseStack.translate((x + width / 2F) * PX, (BLOCK_BOTTOM_Y + BLOCK_HEIGHT / 2F) * PX, (BLOCK_MIN_Z + BLOCK_DEPTH / 2F) * PX);
             poseStack.scale(width * PX * shrink, BLOCK_HEIGHT * PX * shrink, BLOCK_DEPTH * PX * shrink);
             poseStack.translate(-0.5, -0.5, -0.5);
-            blockRenderer.renderSingleBlock(block, poseStack, bufferSource, packedLight, packedOverlay);
+            blockRenderer.renderSingleBlock(block, poseStack, bufferSource, LightTexture.FULL_BRIGHT, packedOverlay);
             poseStack.popPose();
         }
     }

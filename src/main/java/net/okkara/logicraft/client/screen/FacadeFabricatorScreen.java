@@ -23,6 +23,7 @@ import net.okkara.logicraft.blockentity.fabricator.FacadeFabricatorBlockEntity;
 import net.okkara.logicraft.client.FacadePanelRenderer;
 import net.okkara.logicraft.item.FacadeMode;
 import net.okkara.logicraft.menu.FacadeFabricatorMenu;
+import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.registry.ModBlocks;
 
 import java.util.List;
@@ -141,7 +142,7 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         graphics.fill(x + 1, y + 1, x + 1 + Math.max(0, Math.min(width - 2, filled)), y + BAR_HEIGHT - 1, color);
     }
 
-    /** A slowly turning piece of pipe with a facade in the selected mode on its front, the way it looks in the world. */
+    /** A slowly turning pipe run with facades in the selected mode on its free sides, the way it looks in the world. */
     private void renderPreview(GuiGraphics graphics, FacadeMode mode) {
         int x0 = leftPos + PREVIEW_X;
         int y0 = topPos + PREVIEW_Y;
@@ -159,20 +160,52 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         graphics.enableScissor(x0, y0, x0 + PREVIEW_W, y0 + PREVIEW_H);
         pose.pushPose();
         pose.translate(x0 + PREVIEW_W / 2F, y0 + PREVIEW_H / 2F, 150);
-        float scale = 34F;
+        float scale = 15F;
         pose.scale(scale, -scale, scale);
-        pose.mulPose(Axis.XP.rotationDegrees(-155));
+        pose.mulPose(Axis.XP.rotationDegrees(22));
         pose.mulPose(Axis.YP.rotationDegrees(spin + 25));
-        pose.translate(-0.5F, -0.5F, -0.5F);
+        pose.translate(-1.0F, -1.5F, -0.5F);
         Lighting.setupFor3DItems();
         var buffers = graphics.bufferSource();
         int light = LightTexture.FULL_BRIGHT;
-        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(pipe, pose, buffers, light, OverlayTexture.NO_OVERLAY);
-        FacadePanelRenderer.renderOnSide(facade, mode, Direction.NORTH, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+        int overlay = OverlayTexture.NO_OVERLAY;
+        var blocks = Minecraft.getInstance().getBlockRenderer();
+
+        // Three pipes stacked, a fourth branching off the middle one; the branch's end and the middle's free sides carry facades.
+        BlockState bottom = pipe.setValue(PipeBlock.UP, true);
+        BlockState middle = pipe.setValue(PipeBlock.UP, true).setValue(PipeBlock.DOWN, true).setValue(PipeBlock.EAST, true);
+        BlockState top = pipe.setValue(PipeBlock.DOWN, true);
+        BlockState branch = pipe.setValue(PipeBlock.WEST, true);
+        renderPipe(blocks, bottom, 0, 0, pose, buffers, light, overlay);
+        renderPipe(blocks, middle, 0, 1, pose, buffers, light, overlay);
+        renderPipe(blocks, top, 0, 2, pose, buffers, light, overlay);
+        renderPipe(blocks, branch, 1, 1, pose, buffers, light, overlay);
+        facadeAt(facade, mode, Direction.EAST, 1, 1, pose, buffers, light, overlay);
+        facadeAt(facade, mode, Direction.NORTH, 0, 1, pose, buffers, light, overlay);
+        facadeAt(facade, mode, Direction.SOUTH, 0, 1, pose, buffers, light, overlay);
+        facadeAt(facade, mode, Direction.WEST, 0, 1, pose, buffers, light, overlay);
+        facadeAt(facade, mode, Direction.NORTH, 1, 1, pose, buffers, light, overlay);
+        facadeAt(facade, mode, Direction.SOUTH, 1, 1, pose, buffers, light, overlay);
         graphics.flush();
         Lighting.setupForFlatItems();
         pose.popPose();
         graphics.disableScissor();
+    }
+
+    private static void renderPipe(net.minecraft.client.renderer.block.BlockRenderDispatcher blocks, BlockState state, int x, int y,
+                                   PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, int light, int overlay) {
+        pose.pushPose();
+        pose.translate(x, y, 0);
+        blocks.renderSingleBlock(state, pose, buffers, light, overlay);
+        pose.popPose();
+    }
+
+    private static void facadeAt(BlockState facade, FacadeMode mode, Direction side, int x, int y, PoseStack pose,
+                                 net.minecraft.client.renderer.MultiBufferSource buffers, int light, int overlay) {
+        pose.pushPose();
+        pose.translate(x, y, 0);
+        FacadePanelRenderer.renderOnSide(facade, mode, side, pose, buffers, light, overlay);
+        pose.popPose();
     }
 
     @Override
