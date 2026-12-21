@@ -37,6 +37,9 @@ public class StorageVaultRenderer implements BlockEntityRenderer<StorageVaultBlo
     public void render(StorageVaultBlockEntity vault, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource,
                        int packedLight, int packedOverlay) {
         PipePortRenderer.render(vault, partialTick, poseStack, bufferSource, packedLight, false, PipePortRenderer.DEFAULT_COLOR);
+        if (vault.getLevel() != null) {
+            ChristmasWrap.render(vault.getBlockState(), vault.getLevel(), vault.getBlockPos(), poseStack, bufferSource);
+        }
         List<StorageVaultBlockEntity.TopItem> items = vault.topItems();
         Level level = vault.getLevel();
         if (items.isEmpty() || vault.displayTier() == 0 || level == null) {
