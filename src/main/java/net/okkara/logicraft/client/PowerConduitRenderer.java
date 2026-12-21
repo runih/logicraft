@@ -265,7 +265,7 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
                 && above.facade(dir) != null && above.facade(dir).is(Blocks.GRASS_BLOCK)) {
             facade = Blocks.DIRT.defaultBlockState();
         }
-        FacadePanelRenderer.renderOnSide(facade, mode, pipe.facadeSocket(dir), dir, poseStack, bufferSource, packedLight, packedOverlay);
+        FacadePanelRenderer.renderOnSide(facade, mode, pipe.facadeSocket(dir), dir, side -> pipe.facade(side) != null, poseStack, bufferSource, packedLight, packedOverlay);
     }
 
     /** A Pipe Plug: a small black rubber square pressed against the pipe's side. */

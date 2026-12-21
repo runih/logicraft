@@ -266,7 +266,7 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
                                  net.minecraft.client.renderer.MultiBufferSource buffers, int light, int overlay) {
         pose.pushPose();
         pose.translate(x, y, 0);
-        FacadePanelRenderer.renderOnSide(facade, mode, socket, side, pose, buffers, light, overlay);
+        FacadePanelRenderer.renderOnSide(facade, mode, socket, side, d -> d == Direction.EAST || d == Direction.NORTH, pose, buffers, light, overlay);
         pose.popPose();
     }
 

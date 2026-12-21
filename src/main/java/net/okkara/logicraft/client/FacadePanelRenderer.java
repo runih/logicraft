@@ -3,6 +3,9 @@ package net.okkara.logicraft.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -38,47 +41,87 @@ public final class FacadePanelRenderer {
     private FacadePanelRenderer() {
     }
 
-    /** The panel as it sits on a pipe's {@code dir} side. */
-    public static void renderOnSide(BlockState block, FacadeMode mode, FacadeSocket socket, Direction dir, PoseStack poseStack, MultiBufferSource bufferSource,
-                                    int packedLight, int packedOverlay) {
+    private static final float[] FULL_BOUNDS = {0F, 0F, 1F, 1F};
+
+    /**
+     * The panel as it sits on a pipe's {@code dir} side. Where another facade on the same block space meets this one at a
+     * corner, the panel on the side with the lower rank (up/down, then north/south, then east/west) is shortened by the
+     * thickness, so the two never overlap and flicker.
+     */
+    public static void renderOnSide(BlockState block, FacadeMode mode, FacadeSocket socket, Direction dir, Predicate<Direction> hasFacade,
+                                    PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        Quaternionf rotation = switch (dir) {
+            case SOUTH -> Axis.YP.rotationDegrees(180);
+            case EAST -> Axis.YP.rotationDegrees(-90);
+            case WEST -> Axis.YP.rotationDegrees(90);
+            case UP -> Axis.XP.rotationDegrees(90);
+            case DOWN -> Axis.XP.rotationDegrees(-90);
+            default -> new Quaternionf();
+        };
+        Vector3f localX = new Vector3f(1, 0, 0).rotate(rotation);
+        Vector3f localY = new Vector3f(0, 1, 0).rotate(rotation);
+        Direction xEnd = Direction.getNearest(localX.x, localX.y, localX.z);
+        Direction yEnd = Direction.getNearest(localY.x, localY.y, localY.z);
+        float[] bounds = {
+                meets(dir, xEnd.getOpposite(), hasFacade) ? THICKNESS : 0F,
+                meets(dir, yEnd.getOpposite(), hasFacade) ? THICKNESS : 0F,
+                meets(dir, xEnd, hasFacade) ? 1F - THICKNESS : 1F,
+                meets(dir, yEnd, hasFacade) ? 1F - THICKNESS : 1F};
         poseStack.pushPose();
         poseStack.translate(0.5, 0.5, 0.5);
-        switch (dir) {
-            case SOUTH -> poseStack.mulPose(Axis.YP.rotationDegrees(180));
-            case EAST -> poseStack.mulPose(Axis.YP.rotationDegrees(-90));
-            case WEST -> poseStack.mulPose(Axis.YP.rotationDegrees(90));
-            case UP -> poseStack.mulPose(Axis.XP.rotationDegrees(90));
-            case DOWN -> poseStack.mulPose(Axis.XP.rotationDegrees(-90));
-            default -> {
-            }
-        }
+        poseStack.mulPose(rotation);
         poseStack.translate(-0.5, -0.5, -0.5);
-        renderNorthPanel(block, mode, socket, dir, poseStack, bufferSource, packedLight, packedOverlay);
+        renderNorthPanel(block, mode, socket, dir, bounds, poseStack, bufferSource, packedLight, packedOverlay);
         poseStack.popPose();
+    }
+
+    private static boolean meets(Direction side, Direction neighbour, Predicate<Direction> hasFacade) {
+        return hasFacade.test(neighbour) && rank(neighbour) > rank(side);
+    }
+
+    private static int rank(Direction side) {
+        return switch (side.getAxis()) {
+            case X -> 2;
+            case Z -> 1;
+            case Y -> 0;
+        };
     }
 
     /** The panel against the north face of the block space: x and y across 0..1, z from 0 to {@link #THICKNESS}. */
     public static void renderNorthPanel(BlockState block, FacadeMode mode, FacadeSocket socket, Direction outward, PoseStack poseStack,
                                         MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        renderNorthPanel(block, mode, socket, outward, FULL_BOUNDS, poseStack, bufferSource, packedLight, packedOverlay);
+    }
+
+    /** {@code bounds} is {minX, minY, maxX, maxY} of the part of the panel that is drawn. */
+    private static void renderNorthPanel(BlockState block, FacadeMode mode, FacadeSocket socket, Direction outward, float[] bounds,
+                                         PoseStack poseStack, MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
         if (mode.hasHole()) {
-            renderFrame(block, socket, outward, poseStack, bufferSource, packedLight, packedOverlay);
+            renderFrame(block, socket, outward, bounds, poseStack, bufferSource, packedLight, packedOverlay);
             return;
         }
         poseStack.pushPose();
-        poseStack.scale(1, 1, THICKNESS);
+        poseStack.translate(bounds[0], bounds[1], 0);
+        poseStack.scale(bounds[2] - bounds[0], bounds[3] - bounds[1], THICKNESS);
+        // On the top and bottom the block's own top/bottom texture faces out, not its side.
+        if (outward.getAxis() == Direction.Axis.Y) {
+            poseStack.translate(0.5, 0.5, 0.5);
+            poseStack.mulPose(Axis.XP.rotationDegrees(outward == Direction.UP ? -90 : 90));
+            poseStack.translate(-0.5, -0.5, -0.5);
+        }
         Minecraft.getInstance().getBlockRenderer().renderSingleBlock(block, poseStack, bufferSource, packedLight, packedOverlay);
         poseStack.popPose();
     }
 
-    private static void renderFrame(BlockState block, FacadeSocket socket, Direction outward, PoseStack poseStack, MultiBufferSource bufferSource,
-                                    int light, int overlay) {
+    private static void renderFrame(BlockState block, FacadeSocket socket, Direction outward, float[] bounds, PoseStack poseStack,
+                                    MultiBufferSource bufferSource, int light, int overlay) {
         TextureAtlasSprite sprite = spriteFor(block, outward);
         VertexConsumer consumer = bufferSource.getBuffer(Sheets.cutoutBlockSheet());
         PoseStack.Pose pose = poseStack.last();
-        strip(consumer, pose, sprite, 0, 0, 1, HOLE_MIN, light, overlay);
-        strip(consumer, pose, sprite, 0, HOLE_MAX, 1, 1, light, overlay);
-        strip(consumer, pose, sprite, 0, HOLE_MIN, HOLE_MIN, HOLE_MAX, light, overlay);
-        strip(consumer, pose, sprite, HOLE_MAX, HOLE_MIN, 1, HOLE_MAX, light, overlay);
+        clippedStrip(consumer, pose, sprite, bounds, 0, 0, 1, HOLE_MIN, light, overlay);
+        clippedStrip(consumer, pose, sprite, bounds, 0, HOLE_MAX, 1, 1, light, overlay);
+        clippedStrip(consumer, pose, sprite, bounds, 0, HOLE_MIN, HOLE_MIN, HOLE_MAX, light, overlay);
+        clippedStrip(consumer, pose, sprite, bounds, HOLE_MAX, HOLE_MIN, 1, HOLE_MAX, light, overlay);
         renderSocketTrim(consumer, pose, spriteFor(socket.trimOrDefault().defaultBlockState(), outward), socket.style(),
                 socket.isMetallic() ? shine(light) : light, overlay);
     }
@@ -142,6 +185,17 @@ public final class FacadePanelRenderer {
     }
 
     /** A box spanning x0..x1, y0..y1 across the panel and 0..THICKNESS deep, textured with the matching part of the sprite. */
+    private static void clippedStrip(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite sprite, float[] bounds,
+                                     float x0, float y0, float x1, float y1, int light, int overlay) {
+        float cx0 = Math.max(x0, bounds[0]);
+        float cy0 = Math.max(y0, bounds[1]);
+        float cx1 = Math.min(x1, bounds[2]);
+        float cy1 = Math.min(y1, bounds[3]);
+        if (cx0 < cx1 && cy0 < cy1) {
+            strip(consumer, pose, sprite, cx0, cy0, cx1, cy1, 0, THICKNESS, light, overlay);
+        }
+    }
+
     private static void strip(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite sprite,
                               float x0, float y0, float x1, float y1, int light, int overlay) {
         strip(consumer, pose, sprite, x0, y0, x1, y1, 0, THICKNESS, light, overlay);
