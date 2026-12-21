@@ -7,6 +7,9 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logicraft.ChristmasTheme;
+import net.okkara.logicraft.network.ToggleChristmasThemePacket;
 import net.okkara.logicraft.menu.PowerControllerMenu;
 
 /**
@@ -31,10 +34,12 @@ public class PowerControllerScreen extends AbstractContainerScreen<PowerControll
     private static final int BAR_WIDTH = 160;
     private static final int BAR_HEIGHT = 10;
 
+    private Button christmasButton;
+
     public PowerControllerScreen(PowerControllerMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 188;
+        this.imageHeight = 206;
     }
 
     @Override
@@ -43,11 +48,19 @@ public class PowerControllerScreen extends AbstractContainerScreen<PowerControll
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         this.inventoryLabelX = 8;
-        this.inventoryLabelY = 94;
+        this.inventoryLabelY = 112;
 
         addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.power_controller.view_requests"), btn -> openRequests())
                 .bounds(leftPos + BAR_X, topPos + 80, BAR_WIDTH, 14)
                 .build());
+        christmasButton = addRenderableWidget(Button.builder(christmasLabel(), btn -> PacketDistributor.sendToServer(new ToggleChristmasThemePacket()))
+                .bounds(leftPos + BAR_X, topPos + 96, BAR_WIDTH, 14)
+                .build());
+    }
+
+    private static Component christmasLabel() {
+        return Component.translatable(ChristmasTheme.clientEnabled()
+                ? "gui.logicraft.power_controller.christmas_on" : "gui.logicraft.power_controller.christmas_off");
     }
 
     private void openRequests() {
@@ -74,6 +87,7 @@ public class PowerControllerScreen extends AbstractContainerScreen<PowerControll
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        christmasButton.setMessage(christmasLabel());
         super.render(graphics, mouseX, mouseY, partialTick);
 
         int energyStored = menu.energyStored();
