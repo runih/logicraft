@@ -1,9 +1,7 @@
 {
-  "parent": "minecraft:block/cube_bottom_top",
+  "parent": "logicraft:block/module_fabricator",
   "textures": {
-    "top": "logicraft:block/module_fabricator_top",
-    "bottom": "logicraft:block/power_controller_steel",
-    "side": "logicraft:block/module_fabricator_lid",
-    "particle": "logicraft:block/power_controller_steel"
+    "lid": "logicraft:block/facade_fabricator_lid",
+    "top": "logicraft:block/facade_fabricator_top"
   }
 }

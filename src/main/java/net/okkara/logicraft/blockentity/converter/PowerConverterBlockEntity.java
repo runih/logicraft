@@ -359,7 +359,7 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         Deque<BlockPos> queue = new ArrayDeque<>();
         for (Direction dir : Direction.values()) {
             BlockPos next = worldPosition.relative(dir);
-            if (conductorAt(next) instanceof PipeBlockEntity first && !first.isPlugged(dir.getOpposite())) {
+            if (conductorAt(next) instanceof PipeBlockEntity first && !first.blocksLink(dir.getOpposite())) {
                 newReach.put(next, dir.getOpposite());
                 queue.add(next);
             }
@@ -407,7 +407,7 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
             for (Direction dir : Direction.values()) {
                 BlockPos neighborPos = pipePos.relative(dir);
                 if (neighborPos.equals(worldPosition) || level.getBlockState(neighborPos).getBlock() instanceof PipeBlock
-                        || modular.isPlugged(dir)) {
+                        || modular.blocksLink(dir)) {
                     continue;
                 }
                 IEnergyStorage sink = level.getCapability(Capabilities.EnergyStorage.BLOCK, neighborPos, dir.getOpposite());

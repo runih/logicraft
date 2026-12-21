@@ -71,7 +71,7 @@ public final class PipePlugHandler {
     }
 
     /** Re-derives the links on both sides of the changed boundary and re-scans the logistics network. */
-    private static void relink(Level level, BlockPos pos, Direction side) {
+    static void relink(Level level, BlockPos pos, Direction side) {
         BlockPos neighbor = pos.relative(side);
         PipeBlock.refreshLinks(level, pos);
         PipeBlock.refreshLinks(level, neighbor);

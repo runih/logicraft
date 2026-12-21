@@ -1,14 +1,36 @@
 package net.okkara.logicraft.client.screen;
 
+import com.mojang.blaze3d.platform.Lighting;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.core.Direction;
 import net.okkara.logicraft.blockentity.fabricator.FacadeFabricatorBlockEntity;
+import net.okkara.logicraft.client.FacadePanelRenderer;
+import net.okkara.logicraft.item.FacadeMode;
 import net.okkara.logicraft.menu.FacadeFabricatorMenu;
+import net.okkara.logicraft.registry.ModBlocks;
 
-/** Flat-fill GUI in the style of the Power Converter's: block in, facades out, a progress arrow and an RF gauge. */
+import java.util.List;
+
+/**
+ * Pick how the facades attach (Cover / Seal / Open), see them on a pipe in the preview, and press Create.
+ * The preview shows the block in the input slot, or stone when it is empty.
+ */
 public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabricatorMenu> {
 
     private static final int PANEL_BG = 0xC0101010;
@@ -16,19 +38,30 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
     private static final int BAR_BG = 0xFF2A2A2A;
     private static final int BAR_BORDER = 0xFF8B8B8B;
     private static final int ENERGY_FILL = 0xFFD9822B;
-    private static final int PROGRESS_FILL = 0xFF4FA3E0;
+    private static final int PROGRESS_FILL = 0xFFE0902A;
+    private static final int SELECTED_BORDER = 0xFFE0902A;
 
     private static final int BAR_X = 8;
-    private static final int BAR_Y = 66;
+    private static final int ENERGY_Y = 120;
     private static final int BAR_WIDTH = 160;
     private static final int BAR_HEIGHT = 8;
-    private static final int ARROW_X = 78;
-    private static final int ARROW_WIDTH = 28;
+    private static final int PROGRESS_Y = 94;
+    private static final int PROGRESS_WIDTH = 96;
+    private static final int MODE_Y = 20;
+    private static final int MODE_WIDTH = 52;
+    private static final int MODE_GAP = 2;
+    private static final int DESCRIPTION_Y = 43;
+    private static final int PREVIEW_X = 112;
+    private static final int PREVIEW_Y = 64;
+    private static final int PREVIEW_W = 56;
+    private static final int PREVIEW_H = 52;
+
+    private Button createButton;
 
     public FacadeFabricatorScreen(FacadeFabricatorMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 166;
+        this.imageHeight = 224;
     }
 
     @Override
@@ -37,7 +70,37 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         this.inventoryLabelX = 8;
-        this.inventoryLabelY = 73;
+        this.inventoryLabelY = FacadeFabricatorMenu.INVENTORY_Y - 10;
+        for (FacadeMode mode : FacadeMode.values()) {
+            int x = leftPos + BAR_X + mode.ordinal() * (MODE_WIDTH + MODE_GAP);
+            addRenderableWidget(Button.builder(mode.displayName(), button -> pressButton(FacadeFabricatorMenu.BUTTON_MODE_BASE + mode.ordinal()))
+                    .bounds(x, topPos + MODE_Y, MODE_WIDTH, 18)
+                    .tooltip(Tooltip.create(mode.description()))
+                    .build());
+        }
+        createButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.facade_fabricator.create"),
+                        button -> pressButton(FacadeFabricatorMenu.BUTTON_CREATE))
+                .bounds(leftPos + 33, topPos + FacadeFabricatorMenu.SLOT_Y - 2, 50, 20)
+                .build());
+    }
+
+    private void pressButton(int id) {
+        if (minecraft != null && minecraft.gameMode != null) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
+        }
+    }
+
+    @Override
+    protected void containerTick() {
+        super.containerTick();
+        boolean hasBlock = FacadeFabricatorBlockEntity.isFacadeSource(menu.getSlot(0).getItem());
+        boolean powered = menu.energyStored() >= FacadeFabricatorBlockEntity.RF_COST;
+        createButton.active = hasBlock && powered && !menu.isCrafting();
+        Component tip = menu.isCrafting() ? Component.translatable("gui.logicraft.facade_fabricator.busy")
+                : !hasBlock ? Component.translatable("gui.logicraft.facade_fabricator.no_block")
+                : !powered ? Component.translatable("gui.logicraft.facade_fabricator.no_power", FacadeFabricatorBlockEntity.RF_COST)
+                : Component.translatable("gui.logicraft.facade_fabricator.create.tooltip", FacadeFabricatorBlockEntity.RF_COST);
+        createButton.setTooltip(Tooltip.create(tip));
     }
 
     @Override
@@ -53,25 +116,70 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
             graphics.fill(leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, 0xFF373737);
         }
 
-        int arrowY = topPos + FacadeFabricatorMenu.SLOT_Y + 6;
-        graphics.fill(leftPos + ARROW_X, arrowY, leftPos + ARROW_X + ARROW_WIDTH, arrowY + 4, BAR_BG);
-        int done = ARROW_WIDTH * menu.progress() / FacadeFabricatorBlockEntity.CRAFT_TICKS;
-        graphics.fill(leftPos + ARROW_X, arrowY, leftPos + ARROW_X + done, arrowY + 4, PROGRESS_FILL);
+        FacadeMode mode = menu.mode();
+        int selectedX = leftPos + BAR_X + mode.ordinal() * (MODE_WIDTH + MODE_GAP);
+        int selectedY = topPos + MODE_Y;
+        graphics.renderOutline(selectedX - 1, selectedY - 1, MODE_WIDTH + 2, 20, SELECTED_BORDER);
 
-        int stored = menu.energyStored();
-        int barLeft = leftPos + BAR_X;
-        int barTop = topPos + BAR_Y;
-        graphics.fill(barLeft, barTop, barLeft + BAR_WIDTH, barTop + BAR_HEIGHT, BAR_BORDER);
-        graphics.fill(barLeft + 1, barTop + 1, barLeft + BAR_WIDTH - 1, barTop + BAR_HEIGHT - 1, BAR_BG);
-        int fill = (int) ((long) (BAR_WIDTH - 2) * stored / FacadeFabricatorBlockEntity.ENERGY_CAPACITY);
-        graphics.fill(barLeft + 1, barTop + 1, barLeft + 1 + fill, barTop + BAR_HEIGHT - 1, ENERGY_FILL);
+        List<FormattedCharSequence> lines = font.split(mode.description(), imageWidth - 16);
+        for (int i = 0; i < Math.min(2, lines.size()); i++) {
+            graphics.drawString(font, lines.get(i), leftPos + BAR_X, topPos + DESCRIPTION_Y + i * 9, 0xFFB0B0B0, false);
+        }
+
+        int barTop = topPos + PROGRESS_Y;
+        drawBar(graphics, leftPos + BAR_X, barTop, PROGRESS_WIDTH,
+                PROGRESS_WIDTH * menu.progress() / FacadeFabricatorBlockEntity.CRAFT_TICKS, PROGRESS_FILL);
+        drawBar(graphics, leftPos + BAR_X, topPos + ENERGY_Y, BAR_WIDTH,
+                (int) ((long) BAR_WIDTH * menu.energyStored() / FacadeFabricatorBlockEntity.ENERGY_CAPACITY), ENERGY_FILL);
+
+        renderPreview(graphics, mode);
+    }
+
+    private void drawBar(GuiGraphics graphics, int x, int y, int width, int filled, int color) {
+        graphics.fill(x, y, x + width, y + BAR_HEIGHT, BAR_BORDER);
+        graphics.fill(x + 1, y + 1, x + width - 1, y + BAR_HEIGHT - 1, BAR_BG);
+        graphics.fill(x + 1, y + 1, x + 1 + Math.max(0, Math.min(width - 2, filled)), y + BAR_HEIGHT - 1, color);
+    }
+
+    /** A slowly turning piece of pipe with a facade in the selected mode on its front, the way it looks in the world. */
+    private void renderPreview(GuiGraphics graphics, FacadeMode mode) {
+        int x0 = leftPos + PREVIEW_X;
+        int y0 = topPos + PREVIEW_Y;
+        graphics.fill(x0 - 1, y0 - 1, x0 + PREVIEW_W + 1, y0 + PREVIEW_H + 1, BAR_BORDER);
+        graphics.fill(x0, y0, x0 + PREVIEW_W, y0 + PREVIEW_H, 0xFF1A1A1A);
+
+        ItemStack input = menu.getSlot(0).getItem();
+        BlockState facade = input.getItem() instanceof BlockItem block && FacadeFabricatorBlockEntity.isFacadeSource(input)
+                ? block.getBlock().defaultBlockState() : Blocks.STONE.defaultBlockState();
+        BlockState pipe = ModBlocks.BASIC_PIPE.get().defaultBlockState();
+
+        float spin = (Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() : 0) % 720 * 0.5F
+                + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false) * 0.5F;
+        PoseStack pose = graphics.pose();
+        graphics.enableScissor(x0, y0, x0 + PREVIEW_W, y0 + PREVIEW_H);
+        pose.pushPose();
+        pose.translate(x0 + PREVIEW_W / 2F, y0 + PREVIEW_H / 2F, 150);
+        float scale = 34F;
+        pose.scale(scale, -scale, scale);
+        pose.mulPose(Axis.XP.rotationDegrees(-155));
+        pose.mulPose(Axis.YP.rotationDegrees(spin + 25));
+        pose.translate(-0.5F, -0.5F, -0.5F);
+        Lighting.setupFor3DItems();
+        var buffers = graphics.bufferSource();
+        int light = LightTexture.FULL_BRIGHT;
+        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(pipe, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+        FacadePanelRenderer.renderOnSide(facade, mode, Direction.NORTH, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+        graphics.flush();
+        Lighting.setupForFlatItems();
+        pose.popPose();
+        graphics.disableScissor();
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         int barLeft = leftPos + BAR_X;
-        int barTop = topPos + BAR_Y;
+        int barTop = topPos + ENERGY_Y;
         if (mouseX >= barLeft && mouseX < barLeft + BAR_WIDTH && mouseY >= barTop && mouseY < barTop + BAR_HEIGHT) {
             graphics.renderTooltip(font, Component.translatable("gui.logicraft.facade_fabricator.energy",
                     menu.energyStored(), FacadeFabricatorBlockEntity.ENERGY_CAPACITY), mouseX, mouseY);

@@ -66,7 +66,9 @@ public final class ModCreativeTabs {
                         }
                         output.accept(ModItems.PIPE_PLUG.get());
                         for (var block : List.of(Blocks.STONE, Blocks.OAK_PLANKS, Blocks.BRICKS, Blocks.GLASS, Blocks.IRON_BLOCK, Blocks.WHITE_WOOL)) {
-                            output.accept(FacadeItem.of(block, 1));
+                            for (var mode : net.okkara.logicraft.item.FacadeMode.values()) {
+                                output.accept(FacadeItem.of(block, 1, mode));
+                            }
                         }
                         output.accept(ModItems.POWER_CONVERTER.get());
                         output.accept(ModItems.POWER_CONTROLLER.get());

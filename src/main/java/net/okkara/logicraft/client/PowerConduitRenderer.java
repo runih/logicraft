@@ -65,7 +65,7 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
             for (Direction dir : Direction.values()) {
                 BlockState facade = pipe.facade(dir);
                 if (facade != null) {
-                    renderFacade(facade, dir, poseStack, bufferSource, packedLight, packedOverlay);
+                    renderFacade(pipe, facade, dir, poseStack, bufferSource, packedLight, packedOverlay);
                 }
             }
         }
@@ -251,16 +251,9 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
     }
 
     /** The block's own model squashed into a 2/16 thick panel against {@code dir}'s side of the cell. */
-    private void renderFacade(BlockState facade, Direction dir, PoseStack poseStack, MultiBufferSource bufferSource,
+    private void renderFacade(PipeBlockEntity pipe, BlockState facade, Direction dir, PoseStack poseStack, MultiBufferSource bufferSource,
                               int packedLight, int packedOverlay) {
-        float thickness = FacadeItemRenderer.THICKNESS;
-        poseStack.pushPose();
-        poseStack.translate(0.5 + dir.getStepX() * (0.5 - thickness / 2), 0.5 + dir.getStepY() * (0.5 - thickness / 2),
-                0.5 + dir.getStepZ() * (0.5 - thickness / 2));
-        poseStack.scale(dir.getStepX() == 0 ? 1 : thickness, dir.getStepY() == 0 ? 1 : thickness, dir.getStepZ() == 0 ? 1 : thickness);
-        poseStack.translate(-0.5, -0.5, -0.5);
-        blockRenderer.renderSingleBlock(facade, poseStack, bufferSource, packedLight, packedOverlay);
-        poseStack.popPose();
+        FacadePanelRenderer.renderOnSide(facade, pipe.facadeMode(dir), dir, poseStack, bufferSource, packedLight, packedOverlay);
     }
 
     /** A Pipe Plug: a small black rubber square pressed against the pipe's side. */

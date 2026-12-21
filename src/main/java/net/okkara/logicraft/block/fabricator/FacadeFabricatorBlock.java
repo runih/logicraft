@@ -52,6 +52,7 @@ public class FacadeFabricatorBlock extends Block implements EntityBlock {
             if (level.getBlockEntity(pos) instanceof FacadeFabricatorBlockEntity fabricator) {
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), fabricator.inputSlot().getStackInSlot(0));
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), fabricator.outputSlot().getStackInSlot(0));
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), fabricator.craftingStack());
             }
             super.onRemove(state, level, pos, newState, isMoving);
         }

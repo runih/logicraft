@@ -326,12 +326,12 @@ public abstract class PipeBlock extends Block implements EntityBlock {
      * only): power has to enter the network through a Supply pipe, same as items do.
      */
     protected boolean canLinkTowards(BlockGetter level, BlockPos pos, Direction direction) {
-        if (isPlugged(level, pos, direction)) {
+        if (blocksLink(level, pos, direction)) {
             return false;
         }
         BlockPos neighborPos = pos.relative(direction);
         if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
-            return !isPlugged(level, neighborPos, direction.getOpposite());
+            return !blocksLink(level, neighborPos, direction.getOpposite());
         }
         if (linksToPowerConverter() && level.getBlockState(neighborPos).getBlock() instanceof PowerConverterBlock) {
             return true;
@@ -352,9 +352,9 @@ public abstract class PipeBlock extends Block implements EntityBlock {
                 && realLevel.getCapability(Capabilities.EnergyStorage.BLOCK, neighborPos, direction.getOpposite()) != null;
     }
 
-    /** Whether the pipe at {@code pos} (if any) has a Pipe Plug on {@code side}. */
-    public static boolean isPlugged(BlockGetter level, BlockPos pos, Direction side) {
-        return level.getBlockEntity(pos) instanceof PipeBlockEntity pipe && pipe.isPlugged(side);
+    /** Whether the pipe at {@code pos} (if any) has a Pipe Plug or a sealing facade on {@code side}. */
+    public static boolean blocksLink(BlockGetter level, BlockPos pos, Direction side) {
+        return level.getBlockEntity(pos) instanceof PipeBlockEntity pipe && pipe.blocksLink(side);
     }
 
     /**

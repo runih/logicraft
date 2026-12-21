@@ -1,0 +1,117 @@
+package net.okkara.logicraft.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.okkara.logicraft.item.FacadeMode;
+import org.joml.Matrix4f;
+
+import java.util.List;
+
+/**
+ * Draws a facade panel: a 2/16 thick slab of the block it imitates, either whole or — for {@link
+ * FacadeMode#OPEN} — as a frame around a hole where the pipe's arm shows through. Shared by the pipe
+ * renderer, the facade item and the Facade Fabricator's preview so all three look the same.
+ */
+public final class FacadePanelRenderer {
+
+    public static final float THICKNESS = 2F / 16F;
+    private static final float HOLE_MIN = 6F / 16F;
+    private static final float HOLE_MAX = 10F / 16F;
+
+    private FacadePanelRenderer() {
+    }
+
+    /** The panel as it sits on a pipe's {@code dir} side. */
+    public static void renderOnSide(BlockState block, FacadeMode mode, Direction dir, PoseStack poseStack, MultiBufferSource bufferSource,
+                                    int packedLight, int packedOverlay) {
+        poseStack.pushPose();
+        poseStack.translate(0.5, 0.5, 0.5);
+        switch (dir) {
+            case SOUTH -> poseStack.mulPose(Axis.YP.rotationDegrees(180));
+            case EAST -> poseStack.mulPose(Axis.YP.rotationDegrees(-90));
+            case WEST -> poseStack.mulPose(Axis.YP.rotationDegrees(90));
+            case UP -> poseStack.mulPose(Axis.XP.rotationDegrees(90));
+            case DOWN -> poseStack.mulPose(Axis.XP.rotationDegrees(-90));
+            default -> {
+            }
+        }
+        poseStack.translate(-0.5, -0.5, -0.5);
+        renderNorthPanel(block, mode, dir, poseStack, bufferSource, packedLight, packedOverlay);
+        poseStack.popPose();
+    }
+
+    /** The panel against the north face of the block space: x and y across 0..1, z from 0 to {@link #THICKNESS}. */
+    public static void renderNorthPanel(BlockState block, FacadeMode mode, Direction outward, PoseStack poseStack,
+                                        MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
+        if (mode.hasHole()) {
+            renderFrame(block, outward, poseStack, bufferSource, packedLight, packedOverlay);
+            return;
+        }
+        poseStack.pushPose();
+        poseStack.scale(1, 1, THICKNESS);
+        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(block, poseStack, bufferSource, packedLight, packedOverlay);
+        poseStack.popPose();
+    }
+
+    private static void renderFrame(BlockState block, Direction outward, PoseStack poseStack, MultiBufferSource bufferSource,
+                                    int light, int overlay) {
+        TextureAtlasSprite sprite = spriteFor(block, outward);
+        VertexConsumer consumer = bufferSource.getBuffer(Sheets.cutoutBlockSheet());
+        PoseStack.Pose pose = poseStack.last();
+        strip(consumer, pose, sprite, 0, 0, 1, HOLE_MIN, light, overlay);
+        strip(consumer, pose, sprite, 0, HOLE_MAX, 1, 1, light, overlay);
+        strip(consumer, pose, sprite, 0, HOLE_MIN, HOLE_MIN, HOLE_MAX, light, overlay);
+        strip(consumer, pose, sprite, HOLE_MAX, HOLE_MIN, 1, HOLE_MAX, light, overlay);
+    }
+
+    private static TextureAtlasSprite spriteFor(BlockState block, Direction face) {
+        var model = Minecraft.getInstance().getBlockRenderer().getBlockModel(block);
+        List<BakedQuad> quads = model.getQuads(block, face, RandomSource.create(42), ModelData.EMPTY, null);
+        return quads.isEmpty() ? model.getParticleIcon(ModelData.EMPTY) : quads.get(0).getSprite();
+    }
+
+    /** A box spanning x0..x1, y0..y1 across the panel and 0..THICKNESS deep, textured with the matching part of the sprite. */
+    private static void strip(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite sprite,
+                              float x0, float y0, float x1, float y1, int light, int overlay) {
+        float z0 = 0;
+        float z1 = THICKNESS;
+        // Front (north, z0) and back (south, z1), looking at the panel's outside from -z.
+        quad(consumer, pose, sprite, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 0, 0, -1, x0, y0, x1, y1, false, light, overlay);
+        quad(consumer, pose, sprite, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1, x0, y0, x1, y1, false, light, overlay);
+        // Top, bottom, west, east edges.
+        quad(consumer, pose, sprite, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, 0, 1, 0, x0, 0, x1, THICKNESS, true, light, overlay);
+        quad(consumer, pose, sprite, x0, y0, z1, x0, y0, z0, x1, y0, z0, x1, y0, z1, 0, -1, 0, x0, 0, x1, THICKNESS, true, light, overlay);
+        quad(consumer, pose, sprite, x0, y0, z1, x0, y1, z1, x0, y1, z0, x0, y0, z0, -1, 0, 0, 0, y0, THICKNESS, y1, true, light, overlay);
+        quad(consumer, pose, sprite, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, 1, 0, 0, 0, y0, THICKNESS, y1, true, light, overlay);
+    }
+
+    /** Four corners in order, UV from the sprite region {@code u0..u1 / v0..v1} given in 0..1 sprite fractions (v flipped for upright faces). */
+    private static void quad(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite sprite,
+                             float ax, float ay, float az, float bx, float by, float bz, float cx, float cy, float cz, float dx, float dy, float dz,
+                             float nx, float ny, float nz, float u0, float v0, float u1, float v1, boolean edge, int light, int overlay) {
+        float uA = sprite.getU(u0);
+        float uB = sprite.getU(u1);
+        float vTop = sprite.getV(edge ? v0 : 1 - v1);
+        float vBottom = sprite.getV(edge ? v1 : 1 - v0);
+        Matrix4f matrix = pose.pose();
+        vertex(consumer, pose, matrix, ax, ay, az, uB, vBottom, nx, ny, nz, light, overlay);
+        vertex(consumer, pose, matrix, bx, by, bz, uA, vBottom, nx, ny, nz, light, overlay);
+        vertex(consumer, pose, matrix, cx, cy, cz, uA, vTop, nx, ny, nz, light, overlay);
+        vertex(consumer, pose, matrix, dx, dy, dz, uB, vTop, nx, ny, nz, light, overlay);
+    }
+
+    private static void vertex(VertexConsumer consumer, PoseStack.Pose pose, Matrix4f matrix, float x, float y, float z, float u, float v,
+                               float nx, float ny, float nz, int light, int overlay) {
+        consumer.addVertex(matrix, x, y, z).setColor(1F, 1F, 1F, 1F).setUv(u, v).setOverlay(overlay).setLight(light).setNormal(pose, nx, ny, nz);
+    }
+}

@@ -30,6 +30,7 @@ public class FacadeItem extends Item {
     public static final int YIELD = 6;
 
     private static final String BLOCK_KEY = "FacadeBlock";
+    private static final String MODE_KEY = "FacadeMode";
 
     public FacadeItem(Properties properties) {
         super(properties);
@@ -44,9 +45,14 @@ public class FacadeItem extends Item {
     }
 
     public static ItemStack of(Block block, int count) {
+        return of(block, count, FacadeMode.COVER);
+    }
+
+    public static ItemStack of(Block block, int count, FacadeMode mode) {
         ItemStack stack = new ItemStack(ModItems.FACADE.get(), count);
         CompoundTag tag = new CompoundTag();
         tag.putString(BLOCK_KEY, BuiltInRegistries.BLOCK.getKey(block).toString());
+        tag.putString(MODE_KEY, mode.getSerializedName());
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
         return stack;
     }
@@ -65,6 +71,12 @@ public class FacadeItem extends Item {
         return BuiltInRegistries.BLOCK.getOptional(id).map(Block::defaultBlockState).filter(FacadeItem::isAllowed).orElse(null);
     }
 
+    /** How the facade attaches; stacks made before modes existed count as {@link FacadeMode#COVER}. */
+    public static FacadeMode modeOf(ItemStack stack) {
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data == null ? FacadeMode.COVER : FacadeMode.byName(data.copyTag().getString(MODE_KEY));
+    }
+
     @Override
     public Component getName(ItemStack stack) {
         BlockState block = blockOf(stack);
@@ -75,6 +87,7 @@ public class FacadeItem extends Item {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, tooltip, flag);
+        tooltip.add(FacadeItem.modeOf(stack).displayName().copy().withStyle(ChatFormatting.AQUA));
         tooltip.add(Component.translatable("item.logicraft.facade.tooltip").withStyle(ChatFormatting.GRAY));
     }
 }

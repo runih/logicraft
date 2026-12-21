@@ -12,22 +12,29 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.okkara.logicraft.blockentity.fabricator.FacadeFabricatorBlockEntity;
+import net.okkara.logicraft.item.FacadeMode;
 import net.okkara.logicraft.registry.ModBlocks;
 import net.okkara.logicraft.registry.ModMenus;
 
 /** One block slot in, one facade slot out, with the build progress and RF gauge synced through {@link ContainerData}. */
 public class FacadeFabricatorMenu extends AbstractContainerMenu {
 
-    public static final int INPUT_X = 56;
-    public static final int OUTPUT_X = 116;
-    public static final int SLOT_Y = 36;
+    public static final int INPUT_X = 13;
+    public static final int OUTPUT_X = 85;
+    public static final int SLOT_Y = 68;
+    public static final int INVENTORY_Y = 142;
+    public static final int BUTTON_CREATE = 0;
+    /** Button ids 1.. select the {@link FacadeMode} with ordinal {@code id - 1}. */
+    public static final int BUTTON_MODE_BASE = 1;
 
     private static final int PROGRESS = 0;
     private static final int ENERGY = 1;
-    private static final int DATA_COUNT = 2;
+    private static final int MODE = 2;
+    private static final int DATA_COUNT = 3;
     private static final int MACHINE_SLOTS = 2;
 
     private final ContainerData data;
+    private final FacadeFabricatorBlockEntity fabricator;
     private final ContainerLevelAccess access;
 
     public FacadeFabricatorMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
@@ -38,7 +45,11 @@ public class FacadeFabricatorMenu extends AbstractContainerMenu {
         this(containerId, playerInventory, fabricator, new ContainerData() {
             @Override
             public int get(int index) {
-                return index == PROGRESS ? fabricator.progress() : fabricator.energyStored();
+                return switch (index) {
+                    case PROGRESS -> fabricator.isCrafting() ? fabricator.craftElapsed() + 1 : 0;
+                    case ENERGY -> fabricator.energyStored();
+                    default -> fabricator.mode().ordinal();
+                };
             }
 
             @Override
@@ -55,6 +66,7 @@ public class FacadeFabricatorMenu extends AbstractContainerMenu {
     private FacadeFabricatorMenu(int containerId, Inventory playerInventory, FacadeFabricatorBlockEntity fabricator, ContainerData data) {
         super(ModMenus.FACADE_FABRICATOR.get(), containerId);
         this.data = data;
+        this.fabricator = fabricator;
         this.access = ContainerLevelAccess.create(fabricator.getLevel(), fabricator.getBlockPos());
         addDataSlots(data);
         addSlot(new SlotItemHandler(fabricator.inputSlot(), 0, INPUT_X, SLOT_Y));
@@ -66,11 +78,11 @@ public class FacadeFabricatorMenu extends AbstractContainerMenu {
         });
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+                addSlot(new Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, INVENTORY_Y + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new Slot(playerInventory, col, 8 + col * 18, 142));
+            addSlot(new Slot(playerInventory, col, 8 + col * 18, INVENTORY_Y + 58));
         }
     }
 
@@ -82,7 +94,28 @@ public class FacadeFabricatorMenu extends AbstractContainerMenu {
     }
 
     public int progress() {
-        return data.get(PROGRESS);
+        return Math.max(0, data.get(PROGRESS) - 1);
+    }
+
+    public boolean isCrafting() {
+        return data.get(PROGRESS) > 0;
+    }
+
+    public FacadeMode mode() {
+        return FacadeMode.values()[Math.max(0, Math.min(FacadeMode.values().length - 1, data.get(MODE)))];
+    }
+
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        if (id == BUTTON_CREATE) {
+            return fabricator.startCraft();
+        }
+        int ordinal = id - BUTTON_MODE_BASE;
+        if (ordinal >= 0 && ordinal < FacadeMode.values().length) {
+            fabricator.setMode(FacadeMode.values()[ordinal]);
+            return true;
+        }
+        return false;
     }
 
     public int energyStored() {

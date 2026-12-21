@@ -18,6 +18,7 @@ import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.item.FacadeItem;
+import net.okkara.logicraft.item.FacadeMode;
 
 import javax.annotation.Nullable;
 
@@ -57,7 +58,8 @@ public final class FacadeHandler {
             }
             consume(event, level);
             if (!level.isClientSide) {
-                pipe.setFacade(side, block);
+                pipe.setFacade(side, block, FacadeItem.modeOf(held));
+                PipePlugHandler.relink(level, pos, side);
                 if (!player.isCreative()) {
                     held.shrink(1);
                 }
@@ -71,8 +73,9 @@ public final class FacadeHandler {
             }
             consume(event, level);
             if (!level.isClientSide) {
-                ItemStack facade = FacadeItem.of(pipe.facade(side).getBlock(), 1);
-                pipe.setFacade(side, null);
+                ItemStack facade = FacadeItem.of(pipe.facade(side).getBlock(), 1, pipe.facadeMode(side));
+                pipe.setFacade(side, null, FacadeMode.COVER);
+                PipePlugHandler.relink(level, pos, side);
                 if (!player.getInventory().add(facade)) {
                     player.drop(facade, false);
                 }
