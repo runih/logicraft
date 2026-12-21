@@ -108,7 +108,8 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
     protected void containerTick() {
         super.containerTick();
         boolean hasBlock = FacadeFabricatorBlockEntity.isFacadeSource(menu.getSlot(0).getItem());
-        boolean hasPlug = !menu.getSlot(1).getItem().isEmpty();
+        boolean recraft = FacadeFabricatorBlockEntity.isRecraft(menu.getSlot(0).getItem());
+        boolean hasPlug = recraft || !menu.getSlot(1).getItem().isEmpty();
         boolean powered = menu.energyStored() >= FacadeFabricatorBlockEntity.RF_COST;
         styleButton.setMessage(Component.translatable("gui.logicraft.facade_fabricator.style", menu.style().displayName()));
         styleButton.active = menu.mode().hasHole();
@@ -117,6 +118,7 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
                 : !hasBlock ? Component.translatable("gui.logicraft.facade_fabricator.no_block")
                 : !hasPlug ? Component.translatable("gui.logicraft.facade_fabricator.no_plug")
                 : !powered ? Component.translatable("gui.logicraft.facade_fabricator.no_power", FacadeFabricatorBlockEntity.RF_COST)
+                : recraft ? Component.translatable("gui.logicraft.facade_fabricator.recraft.tooltip", FacadeFabricatorBlockEntity.RF_COST)
                 : Component.translatable("gui.logicraft.facade_fabricator.create.tooltip", FacadeFabricatorBlockEntity.RF_COST);
         createButton.setTooltip(Tooltip.create(tip));
         if (autoSpin) {
@@ -210,8 +212,8 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         graphics.fill(x0, y0, x0 + PREVIEW_W, y0 + PREVIEW_H, 0xFF1A1A1A);
 
         ItemStack input = menu.getSlot(0).getItem();
-        BlockState facade = input.getItem() instanceof BlockItem block && FacadeFabricatorBlockEntity.isFacadeSource(input)
-                ? block.getBlock().defaultBlockState() : Blocks.STONE.defaultBlockState();
+        BlockState source = FacadeFabricatorBlockEntity.sourceState(input);
+        BlockState facade = source != null ? source : Blocks.STONE.defaultBlockState();
         FacadeSocket socket = new FacadeSocket(menu.style(), FacadeSocket.trimBlockFor(menu.getSlot(2).getItem()));
         BlockState pipe = ModBlocks.BASIC_PIPE.get().defaultBlockState();
 

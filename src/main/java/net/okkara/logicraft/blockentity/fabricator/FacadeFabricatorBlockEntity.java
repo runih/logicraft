@@ -42,6 +42,7 @@ import javax.annotation.Nullable;
  * Slices one solid block, plus one Pipe Plug, into {@link FacadeItem#YIELD} facades. The player picks how the facades attach
  * ({@link FacadeMode}) and presses Create: the block and the RF are spent right away, a saw cuts the block
  * up inside the glass for {@link #CRAFT_TICKS} ticks, and only then do the facades land in the output slot.
+ * An existing facade in the input slot is remade one to one (new mode, style and trim) without a plug.
  * Both slots are reachable by pipes and hoppers; RF is filled from outside like the other Fabricators.
  */
 public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProvider {
@@ -179,9 +180,26 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
         super(ModBlockEntities.FACADE_FABRICATOR.get(), pos, state);
     }
 
-    /** A block item whose block is allowed as a facade. */
+    /** A block item whose block is allowed as a facade, or an existing facade that can be remade. */
     public static boolean isFacadeSource(ItemStack stack) {
-        return stack.getItem() instanceof BlockItem block && FacadeItem.isAllowed(block.getBlock().defaultBlockState());
+        return sourceState(stack) != null;
+    }
+
+    /** True for an existing facade in the input slot: remaking it is one to one and needs no plug. */
+    public static boolean isRecraft(ItemStack stack) {
+        return stack.getItem() instanceof FacadeItem && FacadeItem.blockOf(stack) != null;
+    }
+
+    /** The block the facades will imitate: the block item's own block, or the one an existing facade imitates. */
+    @Nullable
+    public static BlockState sourceState(ItemStack stack) {
+        if (stack.getItem() instanceof FacadeItem) {
+            return FacadeItem.blockOf(stack);
+        }
+        if (stack.getItem() instanceof BlockItem block && FacadeItem.isAllowed(block.getBlock().defaultBlockState())) {
+            return block.getBlock().defaultBlockState();
+        }
+        return null;
     }
 
     public ItemStackHandler inputSlot() {
@@ -262,7 +280,7 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
     @Nullable
     public BlockState displayBlock() {
         ItemStack source = craftingBlock.isEmpty() ? input.getStackInSlot(0) : craftingBlock;
-        return isFacadeSource(source) ? ((BlockItem) source.getItem()).getBlock().defaultBlockState() : null;
+        return sourceState(source);
     }
 
     public ItemStack craftingStack() {
@@ -274,7 +292,7 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
     }
 
     private ItemStack facadesFor(ItemStack source, FacadeMode facadeMode, FacadeSocket socket) {
-        return FacadeItem.of(((BlockItem) source.getItem()).getBlock(), FacadeItem.YIELD, facadeMode, socket);
+        return FacadeItem.of(sourceState(source).getBlock(), isRecraft(source) ? 1 : FacadeItem.YIELD, facadeMode, socket);
     }
 
     /** Whether the finished facades would still fit on top of what already sits in the output slot. */
@@ -297,7 +315,7 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
         if (!outputAccepts(facadesFor(source, mode, socket()))) {
             return Component.translatable("gui.logicraft.facade_fabricator.output_full");
         }
-        if (plugs.getStackInSlot(0).isEmpty()) {
+        if (!isRecraft(source) && plugs.getStackInSlot(0).isEmpty()) {
             return Component.translatable("gui.logicraft.facade_fabricator.no_plug");
         }
         if (energy.getEnergyStored() < RF_COST) {
@@ -311,10 +329,13 @@ public class FacadeFabricatorBlockEntity extends BlockEntity implements MenuProv
         if (level == null || level.isClientSide || cannotCraftReason() != null) {
             return false;
         }
+        boolean recraft = isRecraft(input.getStackInSlot(0));
         craftingBlock = input.extractItem(0, 1, false);
         craftingMode = mode;
         craftingSocket = mode.hasHole() ? socket() : FacadeSocket.DEFAULT;
-        plugs.extractItem(0, 1, false);
+        if (!recraft) {
+            plugs.extractItem(0, 1, false);
+        }
         if (mode.hasHole()) {
             trim.extractItem(0, 1, false);
         }
