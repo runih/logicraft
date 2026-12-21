@@ -13,6 +13,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.okkara.logicraft.blockentity.fabricator.AbstractFabricatorBlockEntity;
+import net.okkara.logicraft.christmas.client.ChristmasElves;
 import net.okkara.logicraft.blockentity.fabricator.FabricatorAnimation;
 import net.okkara.logicraft.recipe.AbstractFabricatorRecipe;
 import net.okkara.logicraft.recipe.FabricatorIngredient;
@@ -76,6 +77,7 @@ public class FabricatorRenderer<T extends AbstractFabricatorBlockEntity> impleme
         float progress = fabricator.craftProgress(partialTick);
         float time = level.getGameTime() + partialTick;
         PipePortRenderer.render(fabricator, partialTick, poseStack, bufferSource, packedLight, progress > 0F, accent);
+        ChristmasElves.renderIfActive(poseStack, bufferSource, time, progress >= 0F);
 
         if (layout.laser()) {
             renderLaser(progress, time, poseStack, bufferSource);

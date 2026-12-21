@@ -12,6 +12,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import net.okkara.logicraft.block.storage.StorageVaultBlock;
+import net.okkara.logicraft.christmas.client.ChristmasWrap;
 import net.okkara.logicraft.blockentity.storage.StorageVaultBlockEntity;
 
 /**
@@ -37,6 +38,9 @@ public class StorageVaultRenderer implements BlockEntityRenderer<StorageVaultBlo
     public void render(StorageVaultBlockEntity vault, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource,
                        int packedLight, int packedOverlay) {
         PipePortRenderer.render(vault, partialTick, poseStack, bufferSource, packedLight, false, PipePortRenderer.DEFAULT_COLOR);
+        if (ChristmasWrap.renderIfActive(vault, poseStack, bufferSource)) {
+            return;
+        }
         List<StorageVaultBlockEntity.TopItem> items = vault.topItems();
         Level level = vault.getLevel();
         if (items.isEmpty() || vault.displayTier() == 0 || level == null) {

@@ -15,6 +15,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.okkara.logicraft.blockentity.ChunkRodBlockEntity;
+import net.okkara.logicraft.christmas.client.ChristmasChunkRod;
+import net.okkara.logicraft.christmas.client.ChristmasSnowman;
 import net.okkara.logicraft.profiling.ChunkProfiler;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -92,6 +94,7 @@ public class ChunkRodRenderer implements BlockEntityRenderer<ChunkRodBlockEntity
         if (level == null) {
             return;
         }
+        ChristmasSnowman.renderIfActive(rod, poseStack, bufferSource, packedLight);
         float time = level.getGameTime() + partialTick;
         boolean bordersShown = rod.mode() != ChunkRodBlockEntity.MODE_OFF;
         if (bordersShown && Float.isNaN(rod.clientRevealStart())) {
@@ -294,6 +297,12 @@ public class ChunkRodRenderer implements BlockEntityRenderer<ChunkRodBlockEntity
     }
 
     private static void vertex(VertexConsumer vc, Matrix4f m, float x, float y, float z, int r, int g, int b, float a) {
+        if (ChristmasChunkRod.active()) {
+            int[] tinted = ChristmasChunkRod.tint(r, g, b, y);
+            r = tinted[0];
+            g = tinted[1];
+            b = tinted[2];
+        }
         vc.addVertex(m, x, y, z).setColor(r, g, b, Math.max(0, Math.min(255, Math.round(a * 255))));
     }
 
@@ -338,8 +347,8 @@ public class ChunkRodRenderer implements BlockEntityRenderer<ChunkRodBlockEntity
                         ? alphaByte << 24 | 215 << 16 | 255 << 8 | 235
                         : alphaByte << 24 | 60 << 16 | 235 << 8 | 150;
                 int glyphHash = mix(hash + row * 31 + (k == 0 ? (int) (time / 2) : timeBucket));
-                String glyph = GLYPHS[Math.floorMod(glyphHash, GLYPHS.length)];
-                drawGlyph(poseStack, bufferSource, glyph, x, y, z, facing, GLYPH_SCALE, color, false);
+                String glyph = ChristmasChunkRod.glyph(GLYPHS[Math.floorMod(glyphHash, GLYPHS.length)], glyphHash);
+                drawGlyph(poseStack, bufferSource, glyph, x, y, z, facing, GLYPH_SCALE, ChristmasChunkRod.active() ? ChristmasChunkRod.tintArgb(color, y) : color, false);
             }
         }
     }
