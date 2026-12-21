@@ -58,6 +58,12 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
     private static final int PREVIEW_H = 52;
 
     private Button createButton;
+    private float previewYaw = 25F;
+    private float previewPitch = 22F;
+    private float previewZoom = 1F;
+    private boolean draggingPreview;
+    /** Turns on its own until the player grabs the preview. */
+    private boolean autoSpin = true;
 
     public FacadeFabricatorScreen(FacadeFabricatorMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -102,6 +108,49 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
                 : !powered ? Component.translatable("gui.logicraft.facade_fabricator.no_power", FacadeFabricatorBlockEntity.RF_COST)
                 : Component.translatable("gui.logicraft.facade_fabricator.create.tooltip", FacadeFabricatorBlockEntity.RF_COST);
         createButton.setTooltip(Tooltip.create(tip));
+        if (autoSpin) {
+            previewYaw += 0.5F;
+        }
+    }
+
+    private boolean overPreview(double mouseX, double mouseY) {
+        return mouseX >= leftPos + PREVIEW_X && mouseX < leftPos + PREVIEW_X + PREVIEW_W
+                && mouseY >= topPos + PREVIEW_Y && mouseY < topPos + PREVIEW_Y + PREVIEW_H;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && overPreview(mouseX, mouseY)) {
+            draggingPreview = true;
+            autoSpin = false;
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (draggingPreview) {
+            previewYaw += (float) dragX * 1.5F;
+            previewPitch = Math.max(-80F, Math.min(80F, previewPitch + (float) dragY * 1.5F));
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        draggingPreview = false;
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (overPreview(mouseX, mouseY)) {
+            previewZoom = Math.max(0.6F, Math.min(5F, previewZoom * (scrollY > 0 ? 1.15F : 1F / 1.15F)));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
@@ -154,16 +203,15 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
                 ? block.getBlock().defaultBlockState() : Blocks.STONE.defaultBlockState();
         BlockState pipe = ModBlocks.BASIC_PIPE.get().defaultBlockState();
 
-        float spin = (Minecraft.getInstance().level != null ? Minecraft.getInstance().level.getGameTime() : 0) % 720 * 0.5F
-                + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false) * 0.5F;
+        float yaw = previewYaw + (autoSpin ? Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false) * 0.5F : 0F);
         PoseStack pose = graphics.pose();
         graphics.enableScissor(x0, y0, x0 + PREVIEW_W, y0 + PREVIEW_H);
         pose.pushPose();
         pose.translate(x0 + PREVIEW_W / 2F, y0 + PREVIEW_H / 2F, 150);
-        float scale = 15F;
+        float scale = 15F * previewZoom;
         pose.scale(scale, -scale, scale);
-        pose.mulPose(Axis.XP.rotationDegrees(22));
-        pose.mulPose(Axis.YP.rotationDegrees(spin + 25));
+        pose.mulPose(Axis.XP.rotationDegrees(previewPitch));
+        pose.mulPose(Axis.YP.rotationDegrees(yaw));
         pose.translate(-1.0F, -1.5F, -0.5F);
         Lighting.setupFor3DItems();
         var buffers = graphics.bufferSource();
@@ -219,6 +267,9 @@ public class FacadeFabricatorScreen extends AbstractContainerScreen<FacadeFabric
         }
         if (hoveredSlot != null && hoveredSlot.index == 0 && !hoveredSlot.hasItem() && menu.getCarried().isEmpty()) {
             graphics.renderTooltip(font, Component.translatable("gui.logicraft.facade_fabricator.input_hint"), mouseX, mouseY);
+        }
+        if (overPreview(mouseX, mouseY) && !draggingPreview) {
+            graphics.renderTooltip(font, Component.translatable("gui.logicraft.facade_fabricator.preview_hint"), mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
     }
