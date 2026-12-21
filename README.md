@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/Minecraft-1.21.1-62B47A?logo=minecraft&logoColor=white" alt="Minecraft 1.21.1">
   <img src="https://img.shields.io/badge/NeoForge-21.1.267-E68C37" alt="NeoForge 21.1.267">
   <img src="https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white" alt="Java 21">
-  <img src="https://img.shields.io/badge/version-0.1.4-blue" alt="Version 0.1.4">
+  <img src="https://img.shields.io/badge/version-0.2.0-blue" alt="Version 0.2.0">
   <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-lightgrey" alt="License">
 </p>
 
@@ -64,7 +64,8 @@ The heart of the mod is in `logistics/` (the network and routing) and `blockenti
 - **Redstone over pipes**: **Redstone Links**, **Signal Keys**, the **Redstone Pipe**, and **Redstone / Logic / Mask cards** carry and combine signals (AND, OR, XOR, NOT) across the network.
 - **Fabricators**: The **Pipe Fabricator** and **Module Fabricator** build pipes and modules from RF and ingredients.
 - **Portable tools**: The **Mobile Chest**, **Mobile Crafting Grid** and **Logistics Tablet** put the network in your pocket.
-- **Quality of life**: Facades, Pipe Plugs, Debug Goggles, a **Chunk Rod** chunk loader with border display, and an in-game Welcome Booklet.
+- **Facades**: The **Facade Fabricator** slices any solid block into facades for your pipes, with Cover and Open modes, socket styles and trim. Torches, levers and buttons can be mounted on them.
+- **Quality of life**: Pipe Plugs, Debug Goggles, a **Chunk Rod** chunk loader with border display, and an in-game Welcome Booklet.
 
 ## Documentation
 
