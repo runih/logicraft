@@ -87,6 +87,7 @@
   "facade_style.logicraft.plain": "Plain",
   "facade_style.logicraft.bordered": "Bordered",
   "facade_style.logicraft.stepped": "Stepped",
+  "facade_style.logicraft.connector": "Connector",
   "gui.logicraft.facade_fabricator.style": "Socket: %s",
   "gui.logicraft.facade_fabricator.style.tooltip": "How the socket looks (Open facades only)",
   "gui.logicraft.facade_fabricator.trim_hint": "Optional trim: a metal ingot or wood for the socket (Open facades only)",

@@ -12,7 +12,9 @@ public enum FacadeStyle implements StringRepresentable {
     /** One trim ring around the hole. */
     BORDERED("bordered", 1),
     /** Two trim rings stepping out from the hole. */
-    STEPPED("stepped", 2);
+    STEPPED("stepped", 2),
+    /** A raised square collar like the one a pipe wears where it connects to a storage vault. */
+    CONNECTOR("connector", 0);
 
     private final String name;
     private final int rings;

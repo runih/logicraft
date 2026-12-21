@@ -82,6 +82,10 @@ public final class FacadePanelRenderer {
     }
 
     /** The socket's dressing: the hole's walls lined with trim, plus one or two flat trim rings on the panel's face. */
+    private static final float CONNECTOR_MIN = 5F / 16F;
+    private static final float CONNECTOR_MAX = 11F / 16F;
+    private static final float CONNECTOR_HEIGHT = 1F / 16F;
+
     private static void renderSocketTrim(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite trim, FacadeStyle style,
                                          int light, int overlay) {
         float lo = HOLE_MIN + INSET;
@@ -92,6 +96,13 @@ public final class FacadePanelRenderer {
         quad(consumer, pose, trim, hi, lo, z1, hi, hi, z1, hi, hi, z0, hi, lo, z0, -1, 0, 0, 0, HOLE_MIN, THICKNESS, HOLE_MAX, true, light, overlay);
         quad(consumer, pose, trim, lo, lo, z0, lo, lo, z1, hi, lo, z1, hi, lo, z0, 0, 1, 0, HOLE_MIN, 0, HOLE_MAX, THICKNESS, true, light, overlay);
         quad(consumer, pose, trim, lo, hi, z1, lo, hi, z0, hi, hi, z0, hi, hi, z1, 0, -1, 0, HOLE_MIN, 0, HOLE_MAX, THICKNESS, true, light, overlay);
+        if (style == FacadeStyle.CONNECTOR) {
+            // The raised square collar a pipe has where it plugs into a storage vault, standing out from the panel's face.
+            strip(consumer, pose, trim, CONNECTOR_MIN, CONNECTOR_MIN, CONNECTOR_MAX, HOLE_MIN, -CONNECTOR_HEIGHT, 0, light, overlay);
+            strip(consumer, pose, trim, CONNECTOR_MIN, HOLE_MAX, CONNECTOR_MAX, CONNECTOR_MAX, -CONNECTOR_HEIGHT, 0, light, overlay);
+            strip(consumer, pose, trim, CONNECTOR_MIN, HOLE_MIN, HOLE_MIN, HOLE_MAX, -CONNECTOR_HEIGHT, 0, light, overlay);
+            strip(consumer, pose, trim, HOLE_MAX, HOLE_MIN, CONNECTOR_MAX, HOLE_MAX, -CONNECTOR_HEIGHT, 0, light, overlay);
+        }
         for (int ring = 0; ring < style.rings(); ring++) {
             float outerMin = HOLE_MIN - (ring + 1) * RING_WIDTH - ring * RING_GAP;
             ringFace(consumer, pose, trim, outerMin, outerMin + RING_WIDTH, light, overlay);
@@ -124,16 +135,20 @@ public final class FacadePanelRenderer {
     /** A box spanning x0..x1, y0..y1 across the panel and 0..THICKNESS deep, textured with the matching part of the sprite. */
     private static void strip(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite sprite,
                               float x0, float y0, float x1, float y1, int light, int overlay) {
-        float z0 = 0;
-        float z1 = THICKNESS;
+        strip(consumer, pose, sprite, x0, y0, x1, y1, 0, THICKNESS, light, overlay);
+    }
+
+    private static void strip(VertexConsumer consumer, PoseStack.Pose pose, TextureAtlasSprite sprite,
+                              float x0, float y0, float x1, float y1, float z0, float z1, int light, int overlay) {
+        float depth = z1 - z0;
         // Front (north, z0) and back (south, z1), looking at the panel's outside from -z.
         quad(consumer, pose, sprite, x1, y0, z0, x0, y0, z0, x0, y1, z0, x1, y1, z0, 0, 0, -1, x0, y0, x1, y1, false, light, overlay);
         quad(consumer, pose, sprite, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1, 0, 0, 1, x0, y0, x1, y1, false, light, overlay);
         // Top, bottom, west, east edges.
-        quad(consumer, pose, sprite, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, 0, 1, 0, x0, 0, x1, THICKNESS, true, light, overlay);
-        quad(consumer, pose, sprite, x0, y0, z1, x0, y0, z0, x1, y0, z0, x1, y0, z1, 0, -1, 0, x0, 0, x1, THICKNESS, true, light, overlay);
-        quad(consumer, pose, sprite, x0, y0, z1, x0, y1, z1, x0, y1, z0, x0, y0, z0, -1, 0, 0, 0, y0, THICKNESS, y1, true, light, overlay);
-        quad(consumer, pose, sprite, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, 1, 0, 0, 0, y0, THICKNESS, y1, true, light, overlay);
+        quad(consumer, pose, sprite, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0, 0, 1, 0, x0, 0, x1, depth, true, light, overlay);
+        quad(consumer, pose, sprite, x0, y0, z1, x0, y0, z0, x1, y0, z0, x1, y0, z1, 0, -1, 0, x0, 0, x1, depth, true, light, overlay);
+        quad(consumer, pose, sprite, x0, y0, z1, x0, y1, z1, x0, y1, z0, x0, y0, z0, -1, 0, 0, 0, y0, depth, y1, true, light, overlay);
+        quad(consumer, pose, sprite, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1, 1, 0, 0, 0, y0, depth, y1, true, light, overlay);
     }
 
     /** Four corners in order, UV from the sprite region {@code u0..u1 / v0..v1} given in 0..1 sprite fractions (v flipped for upright faces). */
