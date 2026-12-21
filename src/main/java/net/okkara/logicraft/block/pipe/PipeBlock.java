@@ -151,7 +151,7 @@ public abstract class PipeBlock extends Block implements EntityBlock {
     }
 
     protected PipeBlock(BlockBehaviour.Properties properties) {
-        super(properties);
+        super(properties.dynamicShape());
         registerDefaultState(defaultBlockState()
                 .setValue(NORTH, false).setValue(EAST, false).setValue(SOUTH, false)
                 .setValue(WEST, false).setValue(UP, false).setValue(DOWN, false));
@@ -424,6 +424,20 @@ public abstract class PipeBlock extends Block implements EntityBlock {
             case UP -> UP;
             case DOWN -> DOWN;
         };
+    }
+
+    /** A facade makes its whole side a solid face, so levers, buttons and the like can be mounted on it. */
+    @Override
+    protected VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos pos) {
+        VoxelShape shape = Shapes.empty();
+        if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipe) {
+            for (Direction dir : Direction.values()) {
+                if (pipe.facade(dir) != null) {
+                    shape = Shapes.or(shape, FACADE_SHAPES[dir.get3DDataValue()]);
+                }
+            }
+        }
+        return shape;
     }
 
     @Override

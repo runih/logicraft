@@ -75,6 +75,7 @@ public final class PipePlugHandler {
         BlockPos neighbor = pos.relative(side);
         PipeBlock.refreshLinks(level, pos);
         PipeBlock.refreshLinks(level, neighbor);
+        level.updateNeighborsAt(pos, level.getBlockState(pos).getBlock());
         if (level instanceof ServerLevel serverLevel) {
             LogisticsNetworkManager manager = LogisticsNetworkManager.get(serverLevel);
             manager.onTopologyChanged(pos);
