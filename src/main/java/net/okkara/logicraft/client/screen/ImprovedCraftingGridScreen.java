@@ -21,6 +21,7 @@ import net.okkara.logicraft.item.memory.RecipeMemory;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logicraft.config.LogiCraftClientConfig;
 import net.okkara.logicraft.menu.ImprovedCraftingGridMenu;
+import net.okkara.logicraft.network.ApplyJeiRecipePacket;
 import net.okkara.logicraft.network.WithdrawRequestPacket;
 
 import javax.annotation.Nullable;
@@ -610,7 +611,27 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
             return true;
         }
+        if (button == 0 && hoveredSlot != null && menu.getCarried().isEmpty() && !hasShiftDown()
+                && shortageSlotIndices.contains(hoveredSlot.index) && loadRecipeFor(hoveredSlot.getItem())) {
+            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+            return true;
+        }
         return (network != null && network.mouseClicked(mouseX, mouseY, button)) || super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /** Puts the first crafting recipe that makes {@code wanted} into the grid, so the missing ingredient can be crafted by hand. */
+    private boolean loadRecipeFor(ItemStack wanted) {
+        if (minecraft == null || minecraft.level == null) {
+            return false;
+        }
+        var access = minecraft.level.registryAccess();
+        for (var holder : minecraft.level.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            if (ItemStack.isSameItem(holder.value().getResultItem(access), wanted)) {
+                PacketDistributor.sendToServer(new ApplyJeiRecipePacket(menu.terminal().getBlockPos(), holder.id()));
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
