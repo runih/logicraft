@@ -59,7 +59,7 @@ The heart of the mod is in `logistics/` (the network and routing) and `blockenti
 - **Modular pipes (Mk. I–IV)**: Slot in modules and configure them with a right-click. Modules include Request, Supply, Extractor, Basic, Polymorph, Request Mod, Crafting, Power and Redstone.
 - **Inventory terminal**: Withdraw pipes give you a searchable view of the whole network, with Storage, Crafting and Requests tabs. You can sort by name, mod or amount, and request crafts on demand.
 - **Autocrafting**: Crafting pipes drive an **Improved Crafting Grid**, furnaces, smokers, blast furnaces or the **Autocrafter**. Recipe Memory cards save patterns.
-- **Storage**: The **Storage Vault** holds its items on upgradeable **Storage Cards (Mk. I–V)**. The **Remote Vault** with **Key Cards** and the **Remote Chest** give you access from anywhere.
+- **Storage**: The **Storage Vault** holds its items on upgradeable **Storage Cards (Mk. I–V)**. The **Remote Vault** with **Key Cards** and the **Logistics Tablet** give you access from anywhere.
 - **Power**: The network runs on RF. Use a **LogiDynamo** or **Power Converter** to supply it, and **Power Upgrades** to raise throughput. A **Power Controller** shows energy, storage and in-flight requests.
 - **Redstone over pipes**: **Redstone Links**, **Signal Keys**, the **Redstone Pipe**, and **Redstone / Logic / Mask cards** carry and combine signals (AND, OR, XOR, NOT) across the network.
 - **Fabricators**: The **Pipe Fabricator** and **Module Fabricator** build pipes and modules from RF and ingredients.
@@ -77,7 +77,7 @@ Guides with recipes and diagrams for each part of the mod:
 | [Pipes & Modules](docs/logistics-pipes-and-modules.md) | Pipe types, tiers, Modular Pipes, modules and autocrafting |
 | [Autocrafting](docs/autocrafting.md) | Improved Crafting Grid, Autocrafter, Crafting pipes and Recipe Memory |
 | [Storage Vault](docs/storage-vault.md) | Storage Vault and Storage Cards |
-| [Remote Storage](docs/remote-storage.md) | Remote Vault, Key Cards and the Remote Chest |
+| [Remote Storage](docs/remote-storage.md) | Remote Vault, Key Cards and the Logistics Tablet |
 | [Power Distribution](docs/power-distribution.md) | Power Controller, Power Converter, Power modules and upgrades |
 | [Redstone Distribution](docs/redstone-distribution.md) | Redstone Links, Signal Keys, Redstone Pipe and logic modules |
 

@@ -2,6 +2,7 @@ package net.okkara.logicraft.blockentity.crafting;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
@@ -30,6 +31,10 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.block.crafting.ImprovedCraftingGridBlock;
 import net.okkara.logicraft.blockentity.pipe.WithdrawPipeBlockEntity;
+import net.okkara.logicraft.item.LinkAccess;
+import net.okkara.logicraft.item.RemoteKeyCardItem;
+import net.okkara.logicraft.item.RemoteLink;
+import net.okkara.logicraft.item.RemoteLinkTarget;
 import net.okkara.logicraft.item.memory.RecipeMemoryItem;
 import net.okkara.logicraft.menu.ImprovedCraftingGridMenu;
 import net.okkara.logicraft.menu.PersistentCraftingContainer;
@@ -46,7 +51,7 @@ import java.util.Optional;
  * Block entity of the Improved Crafting Grid: a crafting table with a persistent buffer that
  * also acts as a network crafting source ({@link NetworkCraftable}).
  */
-public class ImprovedCraftingGridBlockEntity extends BlockEntity implements MenuProvider, NetworkCraftable {
+public class ImprovedCraftingGridBlockEntity extends BlockEntity implements MenuProvider, NetworkCraftable, RemoteLinkTarget {
 
     public static final int GRID_SIZE = 9;
     public static final int BUFFER_SIZE = 18;
@@ -79,6 +84,28 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         @Override
         protected void onContentsChanged(int slot) {
             syncToClients();
+        }
+    };
+    private final LinkAccess linkAccess = new LinkAccess();
+    /** Holds a Remote Key Card: a blank one is stamped with this grid's key on the way in. */
+    private final ItemStackHandler stampSlot = new ItemStackHandler(1) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            return stack.getItem() instanceof RemoteKeyCardItem;
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 1;
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            ItemStack key = getStackInSlot(0);
+            if (!key.isEmpty() && level != null && RemoteLink.get(key) == null) {
+                RemoteLink.stamp(key, linkAccess.id(), GlobalPos.of(level.dimension(), worldPosition));
+            }
+            setChanged();
         }
     };
     private List<ItemStack> pendingRemainders = List.of();
@@ -185,6 +212,25 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
 
     public ItemStackHandler memorySlot() {
         return memorySlot;
+    }
+
+    public ItemStackHandler stampSlot() {
+        return stampSlot;
+    }
+
+    @Override
+    public LinkAccess linkAccess() {
+        return linkAccess;
+    }
+
+    /** Swaps the key, so every card handed out so far stops working, and re-stamps the card waiting in the slot. */
+    public void regenerateKey() {
+        linkAccess.regenerate();
+        ItemStack key = stampSlot.getStackInSlot(0);
+        if (!key.isEmpty() && level != null) {
+            RemoteLink.stamp(key, linkAccess.id(), GlobalPos.of(level.dimension(), worldPosition));
+        }
+        setChanged();
     }
 
     /** Hands every real grid item to the buffer, or failing that to {@code player} / the world. */
@@ -448,7 +494,11 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
-        return saveWithoutMetadata(registries);
+        CompoundTag tag = saveWithoutMetadata(registries);
+        // Clients nearby don't need the key (nor a card stamped with it), and anyone who read it could forge a card.
+        LinkAccess.strip(tag);
+        tag.remove("StampKey");
+        return tag;
     }
 
     @Override
@@ -490,6 +540,8 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         tag.put("InsertSlot", insertSlot.serializeNBT(registries));
         tag.putLong("LinkGameTime", linkGameTime);
         tag.putLong("UnlinkGameTime", unlinkGameTime);
+        tag.put("StampKey", stampSlot.serializeNBT(registries));
+        linkAccess.save(tag);
     }
 
     @Override
@@ -512,6 +564,11 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         if (tag.contains("InsertSlot")) {
             insertSlot.deserializeNBT(registries, tag.getCompound("InsertSlot"));
         }
+        // Update tags to clients leave the card out (see getUpdateTag), so only a full save resets it.
+        if (tag.contains("StampKey")) {
+            stampSlot.deserializeNBT(registries, tag.getCompound("StampKey"));
+        }
+        linkAccess.load(tag);
         linkGameTime = tag.contains("LinkGameTime") ? tag.getLong("LinkGameTime") : -1;
         unlinkGameTime = tag.contains("UnlinkGameTime") ? tag.getLong("UnlinkGameTime") : -1;
         if (tag.contains("SlotTemplate")) {

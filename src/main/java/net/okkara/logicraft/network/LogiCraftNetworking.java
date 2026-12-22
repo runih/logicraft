@@ -42,6 +42,7 @@ public final class LogiCraftNetworking {
         registrar.playToServer(ResetAllRequestsPacket.TYPE, ResetAllRequestsPacket.STREAM_CODEC, ResetAllRequestsPacket::handle);
         registrar.playToServer(VaultSearchPacket.TYPE, VaultSearchPacket.STREAM_CODEC, VaultSearchPacket::handle);
         registrar.playToClient(RemoteViewPacket.TYPE, RemoteViewPacket.STREAM_CODEC, RemoteViewPacket::handle);
+        registrar.playToClient(RemoteGridPacket.TYPE, RemoteGridPacket.STREAM_CODEC, RemoteGridPacket::handle);
     }
 
     private LogiCraftNetworking() {

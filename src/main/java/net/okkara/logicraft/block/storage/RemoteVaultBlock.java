@@ -6,6 +6,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -45,7 +46,7 @@ public class RemoteVaultBlock extends StorageVaultBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof RemoteVaultBlockEntity vault && player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(vault, (RegistryFriendlyByteBuf buf) -> RemoteVaultMenu.writeBlockData(buf, pos));
+            serverPlayer.openMenu(vault, (RegistryFriendlyByteBuf buf) -> RemoteVaultMenu.writeBlockData(buf, pos, vault.linkAccess().ownerName()));
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
@@ -61,6 +62,15 @@ public class RemoteVaultBlock extends StorageVaultBlock {
         double z = pos.getZ() + 0.15 + random.nextDouble() * 0.7;
         level.addParticle(ParticleTypes.PORTAL, x, y, z,
                 (random.nextDouble() - 0.5) * 0.3, (random.nextDouble() - 0.5) * 0.3, (random.nextDouble() - 0.5) * 0.3);
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (!level.isClientSide && placer instanceof Player player && level.getBlockEntity(pos) instanceof RemoteVaultBlockEntity vault) {
+            vault.linkAccess().claim(player);
+            vault.setChanged();
+        }
     }
 
     @Override

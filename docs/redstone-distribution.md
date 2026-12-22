@@ -48,7 +48,7 @@ One block, two modes. Open it to switch between **Input** and **Output**.
 | Key | What it is |
 | --- | --- |
 | **Signal Key** | Blank until it goes into an Input Link, which stamps it. A stamped key shows *"Channel …"*. |
-| **Paired Signal Key** | Comes in **pairs** on one fresh channel. Put one in an Output Link and the other in a [Remote Chest](remote-storage.md). |
+| **Paired Signal Key** | Comes in **pairs** on one fresh channel. Put one in an Output Link and the other in a [Logistics Tablet](remote-storage.md). |
 
 Make a Paired Signal Key with **two blank Signal Keys with an Ender Pearl between them**, in a row or a column. You get 2 keys. The craft is special, since each craft needs its own new channel.
 
@@ -128,7 +128,7 @@ Put a Signal Key in the upgrade's key slot to **send the level through pipes** o
 
 ## Remote signals
 
-A [Remote Chest](remote-storage.md) holding a **Paired Signal Key** can send a signal on its channel from anywhere, even from another dimension. An Output Link holding the other key follows it. The Output's chunk is loaded for a short moment when the level changes. Put a **Chunk Rod** powered by redstone beside it to keep it loaded.
+A [Logistics Tablet](remote-storage.md) holding a **Paired Signal Key** can send a signal on its channel from anywhere, even from another dimension. An Output Link holding the other key follows it. The Output's chunk is loaded for a short moment when the level changes. Put a **Chunk Rod** powered by redstone beside it to keep it loaded.
 
 ![Chunk Rod recipe](images/recipe_chunk_rod.png)
 

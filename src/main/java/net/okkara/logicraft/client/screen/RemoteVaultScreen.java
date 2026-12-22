@@ -1,11 +1,14 @@
 package net.okkara.logicraft.client.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.okkara.logicraft.item.LinkAccess;
 import net.okkara.logicraft.item.RemoteChestItem;
 import net.okkara.logicraft.item.RemoteLink;
 import net.okkara.logicraft.item.SignalLink;
@@ -35,8 +38,15 @@ public class RemoteVaultScreen extends StorageVaultScreen {
     private static final int TOGGLE_WIDTH = 88;
     private static final int TOGGLE_HEIGHT = 14;
 
+    private static final int LINK_Y = 66;
+    private static final int REGEN_Y = 106;
+    private static final int REGEN_HEIGHT = 14;
+
     private final RemoteVaultMenu remote;
     private int hoveredCard = -1;
+    private Button regenerate;
+    /** The first click on Regenerate only arms it, so a slip doesn't lock out everyone holding a card. */
+    private boolean confirming;
 
     public RemoteVaultScreen(StorageVaultMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -45,7 +55,30 @@ public class RemoteVaultScreen extends StorageVaultScreen {
     }
 
     @Override
+    protected void init() {
+        super.init();
+        confirming = false;
+        if (remote.mode() == RemoteVaultMenu.Mode.BLOCK) {
+            regenerate = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.link.regenerate"), btn -> {
+                        if (confirming && minecraft != null && minecraft.gameMode != null) {
+                            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, RemoteVaultMenu.REGENERATE_BUTTON);
+                            confirming = false;
+                        } else {
+                            confirming = true;
+                        }
+                    })
+                    .bounds(leftPos + RemoteVaultMenu.KEY_X, topPos + REGEN_Y, TOGGLE_WIDTH, REGEN_HEIGHT)
+                    .tooltip(Tooltip.create(Component.translatable("gui.logicraft.link.regenerate_tooltip")))
+                    .build());
+        }
+    }
+
+    @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (regenerate != null) {
+            regenerate.active = remote.canManage();
+            regenerate.setMessage(Component.translatable(confirming ? "gui.logicraft.link.confirm" : "gui.logicraft.link.regenerate"));
+        }
         hoveredCard = cardAt(mouseX, mouseY);
         super.render(graphics, mouseX, mouseY, partialTick);
     }
@@ -243,12 +276,29 @@ public class RemoteVaultScreen extends StorageVaultScreen {
         } else {
             graphics.drawWordWrap(font, Component.translatable("gui.logicraft.remote_vault.stamp_hint"),
                     TEXT_X, RemoteVaultMenu.KEY_Y - 2, TEXT_WIDTH, DIM);
+            renderLinkText(graphics);
         }
 
         if (!remote.online()) {
             Component none = Component.translatable("gui.logicraft.remote_vault.no_signal");
             graphics.drawCenteredString(font, none, 8 + 81, 62, RED);
             graphics.drawWordWrap(font, Component.translatable("gui.logicraft.remote_vault.offline_detail"), 20, 78, 150, DIM);
+        }
+    }
+
+    private void renderLinkText(GuiGraphics graphics) {
+        graphics.drawString(font, Component.translatable("gui.logicraft.link.title"), RemoteVaultMenu.KEY_X, LINK_Y, CYAN, false);
+        String owner = remote.ownerName().isEmpty() ? Component.translatable("gui.logicraft.link.nobody").getString() : remote.ownerName();
+        graphics.drawString(font, font.plainSubstrByWidth(Component.translatable("gui.logicraft.link.owner", owner).getString(), 90),
+                RemoteVaultMenu.KEY_X, LINK_Y + 12, 0xFFB4DCD6, false);
+        graphics.drawString(font, Component.translatable("gui.logicraft.link.key", LinkAccess.format(remote.keyId())),
+                RemoteVaultMenu.KEY_X, LINK_Y + 24, 0xFFB4DCD6, false);
+        if (!remote.canManage()) {
+            graphics.drawWordWrap(font, Component.translatable("gui.logicraft.link.owner_only"),
+                    RemoteVaultMenu.KEY_X, REGEN_Y + 20, 90, RED);
+        } else if (confirming) {
+            graphics.drawWordWrap(font, Component.translatable("gui.logicraft.link.confirm_hint"),
+                    RemoteVaultMenu.KEY_X, REGEN_Y + 20, 90, RED);
         }
     }
 

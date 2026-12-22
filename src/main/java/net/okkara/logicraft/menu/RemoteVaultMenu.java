@@ -47,6 +47,8 @@ public class RemoteVaultMenu extends StorageVaultMenu {
     /** The Paired Signal Key slot under the cards, and the menu button that toggles the signal it sends. */
     public static final int SIGNAL_Y = 166;
     public static final int SIGNAL_BUTTON = 3000;
+    /** Menu button that swaps the key of the block the window is opened on, so every card linked so far stops working. */
+    public static final int REGENERATE_BUTTON = 4000;
 
     private static final int RESOLVE_INTERVAL = 20;
     private static final int VIEW_INTERVAL = 10;
@@ -63,22 +65,27 @@ public class RemoteVaultMenu extends StorageVaultMenu {
     @Nullable
     private UUID signalChannel;
     private boolean clientOnline;
+    /** Client side: what the server says about the block's link, which the client has no way to look up itself. */
+    private boolean clientManage;
+    private int clientKeyId;
+    private final String ownerName;
     private int ticks;
 
     /** Client side. */
     public RemoteVaultMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, Mode.values()[extraData.readByte()],
-                extraData.readBoolean() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND, null, extraData.readBlockPos());
+                extraData.readBoolean() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND, null, extraData.readBlockPos(), extraData.readUtf());
     }
 
     /** Server side, on a Remote Vault block. */
     public RemoteVaultMenu(int containerId, Inventory playerInventory, RemoteVaultBlockEntity vault) {
-        this(containerId, playerInventory, Mode.BLOCK, InteractionHand.MAIN_HAND, vault, vault.getBlockPos());
+        this(containerId, playerInventory, Mode.BLOCK, InteractionHand.MAIN_HAND, vault, vault.getBlockPos(), vault.linkAccess().ownerName());
     }
 
     private RemoteVaultMenu(int containerId, Inventory playerInventory, Mode mode, InteractionHand hand,
-                            @Nullable RemoteVaultBlockEntity vault, BlockPos pos) {
+                            @Nullable RemoteVaultBlockEntity vault, BlockPos pos, String ownerName) {
         super(ModMenus.REMOTE_VAULT.get(), containerId, playerInventory, vault, pos);
+        this.ownerName = ownerName;
         this.mode = mode;
         this.hand = hand;
         this.player = playerInventory.player;
@@ -137,12 +144,35 @@ public class RemoteVaultMenu extends StorageVaultMenu {
                 clientOnline = value != 0;
             }
         });
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return mode == Mode.BLOCK && remoteVault() != null && remoteVault().linkAccess().canManage(player) ? 1 : 0;
+            }
+
+            @Override
+            public void set(int value) {
+                clientManage = value != 0;
+            }
+        });
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return mode == Mode.BLOCK && remoteVault() != null ? remoteVault().linkAccess().shortId() : 0;
+            }
+
+            @Override
+            public void set(int value) {
+                clientKeyId = value & 0xFFFF;
+            }
+        });
     }
 
-    public static void writeBlockData(RegistryFriendlyByteBuf buf, BlockPos pos) {
+    public static void writeBlockData(RegistryFriendlyByteBuf buf, BlockPos pos, String ownerName) {
         buf.writeByte(Mode.BLOCK.ordinal());
         buf.writeBoolean(true);
         buf.writeBlockPos(pos);
+        buf.writeUtf(ownerName);
     }
 
     /** Opens the window for the Remote Chest in {@code hand}, on its active card's vault, or the first card that reaches one. */
@@ -161,12 +191,13 @@ public class RemoteVaultMenu extends StorageVaultMenu {
         }
         RemoteVaultBlockEntity bound = vault;
         player.openMenu(new SimpleMenuProvider(
-                        (id, inventory, who) -> new RemoteVaultMenu(id, inventory, Mode.CHEST, hand, bound, player.blockPosition()),
+                        (id, inventory, who) -> new RemoteVaultMenu(id, inventory, Mode.CHEST, hand, bound, player.blockPosition(), ""),
                         Component.translatable("block.logicraft.remote_vault")),
                 buf -> {
                     buf.writeByte(Mode.CHEST.ordinal());
                     buf.writeBoolean(hand == InteractionHand.MAIN_HAND);
                     buf.writeBlockPos(player.blockPosition());
+                    buf.writeUtf("");
                 });
         if (bound != null) {
             bound.pushView(player);
@@ -199,6 +230,20 @@ public class RemoteVaultMenu extends StorageVaultMenu {
         return activeKey;
     }
 
+    /** Block mode: who owns the block, and whether this player may stamp cards and regenerate the key. */
+    public String ownerName() {
+        return ownerName;
+    }
+
+    public boolean canManage() {
+        return mode == Mode.BLOCK && (player.level().isClientSide ? clientManage : remoteVault() != null && remoteVault().linkAccess().canManage(player));
+    }
+
+    /** A few hex digits that change whenever the key does. */
+    public int keyId() {
+        return clientKeyId;
+    }
+
     @Override
     protected boolean cardSlotAvailable() {
         return mode == Mode.BLOCK;
@@ -218,6 +263,15 @@ public class RemoteVaultMenu extends StorageVaultMenu {
     public boolean clickMenuButton(Player clicker, int id) {
         if (id == SIGNAL_BUTTON) {
             toggleSignal();
+            return true;
+        }
+        if (id == REGENERATE_BUTTON) {
+            RemoteVaultBlockEntity vault = remoteVault();
+            if (mode == Mode.BLOCK && !player.level().isClientSide && vault != null && vault.linkAccess().canManage(player)) {
+                vault.linkAccess().claim(player);
+                vault.regenerateKey();
+                cards.items.set(0, vault.stampKey());
+            }
             return true;
         }
         if (id < SELECT_BUTTON_BASE) {
@@ -301,6 +355,9 @@ public class RemoteVaultMenu extends StorageVaultMenu {
     @Override
     public ItemStack quickMoveStack(Player who, int index) {
         Slot slot = slots.get(index);
+        if (index >= firstKeySlot && slot.hasItem() && !slot.mayPickup(who)) {
+            return ItemStack.EMPTY;
+        }
         if (slot.hasItem() && (index >= firstKeySlot || isKeyItem(slot.getItem()) && index >= PLAYER_START)) {
             ItemStack stack = slot.getItem();
             ItemStack original = stack.copy();
@@ -356,6 +413,9 @@ public class RemoteVaultMenu extends StorageVaultMenu {
             }
             if (mode == Mode.BLOCK) {
                 if (remoteVault() != null) {
+                    if (!items.get(0).isEmpty()) {
+                        remoteVault().linkAccess().claim(player);
+                    }
                     remoteVault().setStampKey(items.get(0));
                 }
             } else {
@@ -454,9 +514,17 @@ public class RemoteVaultMenu extends StorageVaultMenu {
             if (!(stack.getItem() instanceof RemoteKeyCardItem)) {
                 return false;
             }
+            if (mode == Mode.CHEST) {
+                return true;
+            }
             RemoteVaultBlockEntity vault = remoteVault();
             RemoteLink.Link link = RemoteLink.get(stack);
-            return mode == Mode.CHEST || vault == null || link == null || link.id().equals(vault.vaultId());
+            return canManage() && (vault == null || link == null || link.id().equals(vault.linkAccess().id()));
+        }
+
+        @Override
+        public boolean mayPickup(Player who) {
+            return mode == Mode.CHEST || canManage();
         }
     }
 }

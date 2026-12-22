@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.okkara.logicraft.item.LinkAccess;
 import net.okkara.logicraft.item.memory.RecipeMemory;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logicraft.config.LogiCraftClientConfig;
@@ -73,6 +74,8 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     @Nullable
     private NetworkTerminalPanel network;
     private Button saveButton;
+    private Button regenerateButton;
+    private boolean confirmingRegenerate;
     /** The memory chip whose recipes {@link #savedPatterns} was decoded from; re-decoded when it changes. */
     private ItemStack decodedMemory = ItemStack.EMPTY;
     private List<List<ItemStack>> savedPatterns = List.of();
@@ -118,6 +121,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                         btn -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, ImprovedCraftingGridMenu.BUTTON_MEMORY_SAVE))
                 .bounds(popoutX() + POPOUT_PADDING, popoutY() + popoutHeight() - POPOUT_FOOTER, POPOUT_WIDTH - POPOUT_PADDING * 2, SAVE_HEIGHT).build());
         decodedMemory = ItemStack.EMPTY;
+        addRegenerateButton();
 
         if (!menu.hasWithdrawPipe()) {
             return;
@@ -195,6 +199,45 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                         .append(Component.translatable("gui.logicraft.improved_crafting_grid.click_to_switch").withStyle(ChatFormatting.GRAY))))
                 .build();
         addRenderableWidget(button);
+    }
+
+    /** Under the Remote Key Card slot: swaps the link key. The first click arms it, the second one confirms. */
+    private void addRegenerateButton() {
+        confirmingRegenerate = false;
+        regenerateButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.link.regenerate_short"), btn -> {
+                    if (confirmingRegenerate) {
+                        minecraft.gameMode.handleInventoryButtonClick(menu.containerId, ImprovedCraftingGridMenu.BUTTON_REGENERATE_KEY);
+                        confirmingRegenerate = false;
+                    } else {
+                        confirmingRegenerate = true;
+                    }
+                })
+                .bounds(leftPos + craftOffsetX() + ImprovedCraftingGridMenu.STAMP_X - 3, topPos + ImprovedCraftingGridMenu.STAMP_Y + 19, 22, 12)
+                .build());
+    }
+
+    private void updateRegenerateButton() {
+        regenerateButton.active = menu.canManage();
+        regenerateButton.setMessage(Component.translatable(confirmingRegenerate ? "gui.logicraft.link.confirm_short" : "gui.logicraft.link.regenerate_short"));
+        regenerateButton.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.link.regenerate")
+                .append("\n").append(Component.translatable(confirmingRegenerate ? "gui.logicraft.link.confirm_hint" : "gui.logicraft.link.regenerate_tooltip").withStyle(confirmingRegenerate ? ChatFormatting.RED : ChatFormatting.GRAY))));
+    }
+
+    private void renderStampSlotTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        Slot slot = menu.slots.get(ImprovedCraftingGridMenu.STAMP_SLOT_INDEX);
+        if (slot.hasItem() || !isOverSlot(slot, mouseX, mouseY)) {
+            return;
+        }
+        String owner = menu.ownerName().isEmpty() ? Component.translatable("gui.logicraft.link.nobody").getString() : menu.ownerName();
+        List<Component> lines = new ArrayList<>(List.of(
+                Component.translatable("gui.logicraft.link.title"),
+                Component.translatable("gui.logicraft.improved_crafting_grid.stamp_hint").withStyle(ChatFormatting.GRAY),
+                Component.translatable("gui.logicraft.link.owner", owner).withStyle(ChatFormatting.DARK_AQUA),
+                Component.translatable("gui.logicraft.link.key", LinkAccess.format(menu.keyId())).withStyle(ChatFormatting.DARK_AQUA)));
+        if (!menu.canManage()) {
+            lines.add(Component.translatable("gui.logicraft.link.owner_only").withStyle(ChatFormatting.RED));
+        }
+        graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
     }
 
     private void setCraftCount(int value) {
@@ -373,10 +416,12 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         computeSlotAvailability();
         refreshSavedRecipes();
         updateSaveButton();
+        updateRegenerateButton();
         super.render(graphics, mouseX, mouseY, partialTick);
         renderTooltip(graphics, mouseX, mouseY);
         renderInsertSlotTooltip(graphics, mouseX, mouseY);
         renderMemorySlotTooltip(graphics, mouseX, mouseY);
+        renderStampSlotTooltip(graphics, mouseX, mouseY);
         renderShortageTooltip(graphics, mouseX, mouseY);
     }
 

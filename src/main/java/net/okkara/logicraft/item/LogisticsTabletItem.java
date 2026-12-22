@@ -5,9 +5,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.SimpleMenuProvider;
+import net.okkara.logicraft.blockentity.crafting.ImprovedCraftingGridBlockEntity;
+import net.okkara.logicraft.menu.ImprovedCraftingGridMenu;
+import net.okkara.logicraft.menu.RemoteVaultMenu;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.context.UseOnContext;
@@ -25,7 +30,7 @@ import java.util.List;
  * into an inventory. Handled in {@link #onItemUseFirst} so the pipe's own screen (a Basic pipe's
  * filter, say) doesn't open instead.
  */
-public class LogisticsTabletItem extends Item {
+public class LogisticsTabletItem extends RemoteChestItem {
 
     public LogisticsTabletItem(Properties properties) {
         super(properties);
@@ -57,8 +62,28 @@ public class LogisticsTabletItem extends Item {
         return InteractionResult.CONSUME;
     }
 
+    /** Right-click opens whatever the active card links to (grid or vault); sneaking opens the card window instead. */
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (player instanceof ServerPlayer serverPlayer) {
+            ImprovedCraftingGridBlockEntity grid = player.isShiftKeyDown() ? null
+                    : RemoteLink.resolveGrid(serverPlayer.server, keys(stack).get(active(stack)));
+            if (grid != null) {
+                serverPlayer.openMenu(new SimpleMenuProvider(
+                                (id, inventory, who) -> new ImprovedCraftingGridMenu(id, inventory, grid, true),
+                                Component.translatable("block.logicraft.improved_crafting_grid")),
+                        buf -> ImprovedCraftingGridMenu.writeRemoteData(buf, grid));
+            } else {
+                RemoteVaultMenu.openFromChest(serverPlayer, hand);
+            }
+        }
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
+        super.appendHoverText(stack, context, tooltip, flag);
         tooltip.add(Component.translatable("item.logicraft.logistics_tablet.tooltip").withStyle(ChatFormatting.GRAY));
     }
 }

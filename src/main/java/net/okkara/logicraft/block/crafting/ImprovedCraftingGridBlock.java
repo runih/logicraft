@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -64,11 +65,22 @@ public class ImprovedCraftingGridBlock extends Block implements EntityBlock {
                 && player instanceof ServerPlayer serverPlayer) {
             BlockPos withdrawPipePos = terminal.findAttachedWithdrawPipe();
             serverPlayer.openMenu(terminal, buf -> {
+                buf.writeBoolean(false);
                 buf.writeBlockPos(pos);
                 buf.writeNullable(withdrawPipePos, (b, p) -> b.writeBlockPos(p));
+                buf.writeUtf(terminal.linkAccess().ownerName());
             });
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (!level.isClientSide && placer instanceof Player player && level.getBlockEntity(pos) instanceof ImprovedCraftingGridBlockEntity terminal) {
+            terminal.linkAccess().claim(player);
+            terminal.setChanged();
+        }
     }
 
     /**
@@ -87,6 +99,7 @@ public class ImprovedCraftingGridBlock extends Block implements EntityBlock {
                     Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), real);
                 }
                 Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), terminal.memorySlot().getStackInSlot(0));
+                Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), terminal.stampSlot().getStackInSlot(0));
             }
             super.onRemove(state, level, pos, newState, isMoving);
         }

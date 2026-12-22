@@ -3,13 +3,19 @@ package net.okkara.logicraft.menu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logicraft.item.RemoteChestItem;
+import net.okkara.logicraft.network.RemoteGridPacket;
+import net.okkara.logicraft.registry.ModBlocks;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -19,6 +25,8 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.okkara.logicraft.blockentity.crafting.ImprovedCraftingGridBlockEntity;
+import net.okkara.logicraft.item.RemoteKeyCardItem;
+import net.okkara.logicraft.item.RemoteLink;
 import net.okkara.logicraft.item.memory.RecipeMemory;
 import net.okkara.logicraft.item.memory.RecipeMemoryItem;
 import net.okkara.logicraft.logistics.NetworkRecipe;
@@ -65,6 +73,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     /** Upper right corner of the crafting section. */
     public static final int MEMORY_X = 152;
     public static final int MEMORY_Y = 6;
+    /** The Remote Key Card slot comes last of all, again to leave every index above untouched. */
+    public static final int STAMP_SLOT_INDEX = MEMORY_SLOT_INDEX + 1;
+    public static final int STAMP_X = 152;
+    public static final int STAMP_Y = 28;
 
     private final ImprovedCraftingGridBlockEntity terminal;
     private final PersistentCraftingContainer craftingContainer;
@@ -72,6 +84,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     private final Player player;
     private final Inventory playerInventory;
     private final int craftOffsetX;
+    private final String ownerName;
+    private final boolean remote;
+    private boolean clientManage;
+    private int clientKeyId;
     @Nullable
     private final BlockPos withdrawPipePos;
     /** Button ids for {@link #clickMenuButton}: where a shift-clicked craft goes. */
@@ -83,6 +99,8 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     public static final int BUTTON_PIN_REAL_ITEMS = 4;
     /** Recipe Memory buttons: save the grid, or load/delete the saved recipe numbered {@code id - BASE}. */
     public static final int BUTTON_MEMORY_SAVE = 2;
+    /** Swaps the block's link key, so every Remote Key Card linked to it stops working. */
+    public static final int BUTTON_REGENERATE_KEY = 5;
     public static final int BUTTON_MEMORY_LOAD_BASE = 100;
     public static final int BUTTON_MEMORY_DELETE_BASE = 200;
     private boolean craftToBuffer;
@@ -96,17 +114,50 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     private List<PendingRequestInfo> requestPending = List.of();
 
     public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
-        this(containerId, playerInventory, resolveTerminal(playerInventory, extraData.readBlockPos()),
-                extraData.readNullable(buf -> buf.readBlockPos()));
+        this(containerId, playerInventory, extraData.readBoolean(), extraData);
+    }
+
+    private ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, boolean remote, RegistryFriendlyByteBuf extraData) {
+        this(containerId, playerInventory, remote ? detachedTerminal(playerInventory, extraData) : resolveTerminal(playerInventory, extraData.readBlockPos()),
+                remote ? null : extraData.readNullable(buf -> buf.readBlockPos()), extraData.readUtf(), remote);
     }
 
     public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal) {
-        this(containerId, playerInventory, terminal, terminal.findAttachedWithdrawPipe());
+        this(containerId, playerInventory, terminal, terminal.findAttachedWithdrawPipe(), terminal.linkAccess().ownerName(), false);
     }
 
+    /** Opened from a Logistics Tablet: the grid may be far away (even unseen by the client), so the client works on a copy kept up to date by packets. */
+    public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal, boolean remote) {
+        this(containerId, playerInventory, terminal, remote ? null : terminal.findAttachedWithdrawPipe(), terminal.linkAccess().ownerName(), remote);
+    }
+
+    /** What the client needs to open a grid window that isn't tied to a block it can see. */
+    public static void writeRemoteData(RegistryFriendlyByteBuf buf, ImprovedCraftingGridBlockEntity terminal) {
+        buf.writeBoolean(true);
+        buf.writeBlockPos(terminal.getBlockPos());
+        buf.writeNbt(terminal.getUpdateTag(terminal.getLevel().registryAccess()));
+        buf.writeUtf(terminal.linkAccess().ownerName());
+    }
+
+    private static ImprovedCraftingGridBlockEntity detachedTerminal(Inventory inventory, RegistryFriendlyByteBuf buf) {
+        BlockPos pos = buf.readBlockPos();
+        ImprovedCraftingGridBlockEntity copy = new ImprovedCraftingGridBlockEntity(pos, ModBlocks.IMPROVED_CRAFTING_GRID.get().defaultBlockState());
+        copy.setLevel(inventory.player.level());
+        copy.handleUpdateTag(buf.readNbt(), inventory.player.level().registryAccess());
+        return copy;
+    }
+
+    public boolean isRemote() {
+        return remote;
+    }
+
+    private String lastRemoteSync = "";
+
     private ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal,
-                                  @Nullable BlockPos withdrawPipePos) {
+                                  @Nullable BlockPos withdrawPipePos, String ownerName, boolean remote) {
         super(ModMenus.IMPROVED_CRAFTING_GRID.get(), containerId);
+        this.remote = remote;
+        this.ownerName = ownerName;
         this.terminal = terminal;
         this.player = playerInventory.player;
         this.playerInventory = playerInventory;
@@ -136,6 +187,29 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
 
         addPlayerInventory(INVENTORY_Y);
         addSlot(new SlotItemHandler(terminal.memorySlot(), 0, craftOffsetX + MEMORY_X, MEMORY_Y));
+        addSlot(new StampSlot(terminal.stampSlot(), craftOffsetX + STAMP_X, STAMP_Y));
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return terminal.linkAccess().canManage(player) ? 1 : 0;
+            }
+
+            @Override
+            public void set(int value) {
+                clientManage = value != 0;
+            }
+        });
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return terminal.linkAccess().shortId();
+            }
+
+            @Override
+            public void set(int value) {
+                clientKeyId = value & 0xFFFF;
+            }
+        });
 
         terminal.refreshEffective();
         slotsChanged(craftingContainer);
@@ -173,6 +247,20 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             return terminal;
         }
         throw new IllegalStateException("No ImprovedCraftingGridBlockEntity at " + pos);
+    }
+
+    public String ownerName() {
+        return ownerName;
+    }
+
+    /** Whether this player may stamp and take Remote Key Cards and regenerate the key; the client knows from what the server syncs. */
+    public boolean canManage() {
+        return player.level().isClientSide ? clientManage : terminal.linkAccess().canManage(player);
+    }
+
+    /** A few hex digits that change whenever the key does. */
+    public int keyId() {
+        return player.level().isClientSide ? clientKeyId : terminal.linkAccess().shortId();
     }
 
     public boolean hasWithdrawPipe() {
@@ -234,6 +322,13 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     public boolean clickMenuButton(Player player, int id) {
         if (id == BUTTON_CRAFT_TO_INVENTORY || id == BUTTON_CRAFT_TO_BUFFER) {
             craftToBuffer = id == BUTTON_CRAFT_TO_BUFFER;
+            return true;
+        }
+        if (id == BUTTON_REGENERATE_KEY) {
+            if (!player.level().isClientSide && terminal.linkAccess().canManage(player)) {
+                terminal.linkAccess().claim(player);
+                terminal.regenerateKey();
+            }
             return true;
         }
         if (id == BUTTON_PIN_REAL_ITEMS) {
@@ -474,6 +569,14 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         if (player.level() instanceof ServerLevel && gridChangedSinceLastResult()) {
             onCraftingGridChanged();
         }
+        if (remote && player instanceof ServerPlayer serverPlayer) {
+            CompoundTag state = terminal.getUpdateTag(player.level().registryAccess());
+            String snapshot = state.toString();
+            if (!snapshot.equals(lastRemoteSync)) {
+                lastRemoteSync = snapshot;
+                PacketDistributor.sendToPlayer(serverPlayer, new RemoteGridPacket(state));
+            }
+        }
         super.broadcastChanges();
     }
 
@@ -495,6 +598,25 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
                 }
                 slot.set(memory.isEmpty() ? ItemStack.EMPTY : memory);
                 return memoryCopy;
+            }
+            if (index == STAMP_SLOT_INDEX) {
+                if (!slot.mayPickup(player)) {
+                    return ItemStack.EMPTY;
+                }
+                ItemStack key = slot.getItem();
+                ItemStack keyCopy = key.copy();
+                if (!moveItemStackTo(key, invStart, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                slot.set(key.isEmpty() ? ItemStack.EMPTY : key);
+                return keyCopy;
+            }
+            if (index >= invStart && index < invEnd && slot.getItem().getItem() instanceof RemoteKeyCardItem
+                    && slots.get(STAMP_SLOT_INDEX).mayPlace(slot.getItem()) && !slots.get(STAMP_SLOT_INDEX).hasItem()) {
+                slots.get(STAMP_SLOT_INDEX).set(slot.getItem().copyWithCount(1));
+                slot.getItem().shrink(1);
+                slot.setChanged();
+                return ItemStack.EMPTY;
             }
             if (index >= invStart && slot.getItem().getItem() instanceof RecipeMemoryItem
                     && !slots.get(MEMORY_SLOT_INDEX).hasItem()) {
@@ -565,8 +687,41 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         return crafted;
     }
 
+    /** Takes Remote Key Cards, blank or already linked here, but only from the block's owner. */
+    private final class StampSlot extends SlotItemHandler {
+
+        StampSlot(net.neoforged.neoforge.items.IItemHandler handler, int x, int y) {
+            super(handler, 0, x, y);
+        }
+
+        @Override
+        public boolean mayPlace(ItemStack stack) {
+            if (!(stack.getItem() instanceof RemoteKeyCardItem) || !canManage()) {
+                return false;
+            }
+            RemoteLink.Link link = RemoteLink.get(stack);
+            return link == null || player.level().isClientSide || link.id().equals(terminal.linkAccess().id());
+        }
+
+        @Override
+        public boolean mayPickup(Player who) {
+            return canManage();
+        }
+
+        @Override
+        public void setChanged() {
+            super.setChanged();
+            if (!player.level().isClientSide && hasItem()) {
+                terminal.linkAccess().claim(player);
+            }
+        }
+    }
+
     @Override
     public boolean stillValid(Player player) {
+        if (remote) {
+            return !terminal.isRemoved() && player.getInventory().contains(stack -> stack.getItem() instanceof RemoteChestItem);
+        }
         return stillValid(ContainerLevelAccess.create(terminal.getLevel(), terminal.getBlockPos()),
                 player, terminal.getBlockState().getBlock());
     }

@@ -12,14 +12,16 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.okkara.logicraft.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logicraft.blockentity.storage.RemoteVaultBlockEntity;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
 
 /**
- * The pairing between a Remote Vault and its Remote Key Cards: the vault owns a UUID, and a card stamped with that UUID (and the
- * vault's dimension and position, so the card knows where to look) opens it. Kept in the stack's custom data like {@link SignalLink}.
+ * The pairing between a linkable block (Remote Vault, Improved Crafting Grid) and its Remote Key Cards: the block owns a key (see {@link LinkAccess}), and a card stamped with that key (and the
+ * block's dimension and position, so the card knows where to look) opens it. Kept in the stack's custom data like {@link SignalLink}.
  */
 public final class RemoteLink {
 
@@ -51,9 +53,9 @@ public final class RemoteLink {
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.put(KEY, link));
     }
 
-    /** The vault {@code card} points at, or null when the card is blank, the place isn't loaded, or no such vault stands there any more. */
+    /** The block {@code card} points at, or null when the card is blank, the place isn't loaded, or the block there no longer has the card's key. */
     @Nullable
-    public static RemoteVaultBlockEntity resolve(MinecraftServer server, ItemStack card) {
+    public static BlockEntity resolveTarget(MinecraftServer server, ItemStack card) {
         Link link = get(card);
         if (link == null) {
             return null;
@@ -62,7 +64,20 @@ public final class RemoteLink {
         if (level == null || !level.isLoaded(link.pos().pos())) {
             return null;
         }
-        return level.getBlockEntity(link.pos().pos()) instanceof RemoteVaultBlockEntity vault && vault.vaultId().equals(link.id()) ? vault : null;
+        BlockEntity target = level.getBlockEntity(link.pos().pos());
+        return target instanceof RemoteLinkTarget linkTarget && linkTarget.linkAccess().id().equals(link.id()) ? target : null;
+    }
+
+    /** The vault {@code card} points at, or null when it doesn't point at a reachable vault. */
+    @Nullable
+    public static RemoteVaultBlockEntity resolve(MinecraftServer server, ItemStack card) {
+        return resolveTarget(server, card) instanceof RemoteVaultBlockEntity vault ? vault : null;
+    }
+
+    /** The Improved Crafting Grid {@code card} points at, or null when it doesn't point at a reachable one. */
+    @Nullable
+    public static ImprovedCraftingGridBlockEntity resolveGrid(MinecraftServer server, ItemStack card) {
+        return resolveTarget(server, card) instanceof ImprovedCraftingGridBlockEntity grid ? grid : null;
     }
 
     public static String describe(Link link) {

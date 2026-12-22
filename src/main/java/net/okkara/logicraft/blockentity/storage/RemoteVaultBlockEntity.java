@@ -14,26 +14,26 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logicraft.item.LinkAccess;
 import net.okkara.logicraft.item.RemoteLink;
+import net.okkara.logicraft.item.RemoteLinkTarget;
 import net.okkara.logicraft.menu.RemoteVaultMenu;
 import net.okkara.logicraft.network.RemoteViewPacket;
 import net.okkara.logicraft.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
-import java.util.UUID;
 
 /**
  * A Storage Vault that can be opened from anywhere with a Remote Chest holding a Remote Key Card stamped by it. It has an id of its own
  * (what the cards carry) and a key slot where blank Remote Key Cards get stamped. While someone is connected through a Remote Chest, a
  * snapshot of their surroundings (see {@link RemoteView}) is sent to everyone near the vault, which draws it inside the glass.
  */
-public class RemoteVaultBlockEntity extends StorageVaultBlockEntity {
+public class RemoteVaultBlockEntity extends StorageVaultBlockEntity implements RemoteLinkTarget {
 
-    private static final String ID_KEY = "VaultId";
     private static final String KEY_KEY = "StampKey";
     private static final int RESEND_TICKS = 100;
 
-    private UUID vaultId = UUID.randomUUID();
+    private final LinkAccess linkAccess = new LinkAccess();
     private ItemStack stampKey = ItemStack.EMPTY;
     private long lastSent;
     /** The surroundings on show: the last one sent (server) or received (client). */
@@ -44,8 +44,18 @@ public class RemoteVaultBlockEntity extends StorageVaultBlockEntity {
         super(ModBlockEntities.REMOTE_VAULT.get(), pos, state);
     }
 
-    public UUID vaultId() {
-        return vaultId;
+    @Override
+    public LinkAccess linkAccess() {
+        return linkAccess;
+    }
+
+    /** Swaps the key, so every card handed out so far stops working, and re-stamps the card waiting in the slot. */
+    public void regenerateKey() {
+        linkAccess.regenerate();
+        if (!stampKey.isEmpty() && level != null) {
+            RemoteLink.stamp(stampKey, linkAccess.id(), GlobalPos.of(level.dimension(), worldPosition));
+        }
+        setChanged();
     }
 
     public ItemStack stampKey() {
@@ -55,7 +65,7 @@ public class RemoteVaultBlockEntity extends StorageVaultBlockEntity {
     /** Keeps {@code key} in the stamp slot; a blank Remote Key Card is stamped with this vault on the way in. */
     public void setStampKey(ItemStack key) {
         if (!key.isEmpty() && level != null && RemoteLink.get(key) == null) {
-            RemoteLink.stamp(key, vaultId, GlobalPos.of(level.dimension(), worldPosition));
+            RemoteLink.stamp(key, linkAccess.id(), GlobalPos.of(level.dimension(), worldPosition));
         }
         stampKey = key;
         setChanged();
@@ -101,7 +111,7 @@ public class RemoteVaultBlockEntity extends StorageVaultBlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        tag.putUUID(ID_KEY, vaultId);
+        linkAccess.save(tag);
         if (!stampKey.isEmpty()) {
             tag.put(KEY_KEY, stampKey.save(registries));
         }
@@ -110,9 +120,7 @@ public class RemoteVaultBlockEntity extends StorageVaultBlockEntity {
     @Override
     protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.hasUUID(ID_KEY)) {
-            vaultId = tag.getUUID(ID_KEY);
-        }
+        linkAccess.load(tag);
         stampKey = tag.contains(KEY_KEY) ? ItemStack.parse(registries, tag.getCompound(KEY_KEY)).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
     }
 
