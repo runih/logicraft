@@ -78,8 +78,12 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     public static final int MEMORY_Y = 6;
     /** The Remote Key Card slot sits in the gap between the buffer and the inventory, on the right; it comes last of all, again to leave every index above untouched. */
     public static final int STAMP_SLOT_INDEX = MEMORY_SLOT_INDEX + 1;
-    public static final int STAMP_X = 152;
-    public static final int STAMP_Y = 132;
+    /** The link slot lives in the settings panel to the right of the window; this is its offset inside that panel. */
+    public static final int SETTINGS_SLOT_X = 8;
+    public static final int STAMP_Y = 20;
+    /** Gap between the window and a panel beside it; the settings panel and the recipe memory share it. */
+    public static final int SIDE_PANEL_GAP = 2;
+    private boolean settingsOpen;
 
     private final ImprovedCraftingGridBlockEntity terminal;
     private final PersistentCraftingContainer craftingContainer;
@@ -277,7 +281,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
                 return !remote && super.mayPlace(stack);
             }
         });
-        addSlot(new StampSlot(terminal.stampSlot(), craftOffsetX + STAMP_X, STAMP_Y));
+        addSlot(new StampSlot(terminal.stampSlot(), craftOffsetX + 176 + SIDE_PANEL_GAP + SETTINGS_SLOT_X, STAMP_Y));
         if (dock != null) {
             dock.addSlots(this::addSlot, slots.size(), dockShift(withdrawPipePos != null));
             dock.addDataSlots(this::addDataSlot);
@@ -341,6 +345,15 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             return terminal;
         }
         throw new IllegalStateException("No ImprovedCraftingGridBlockEntity at " + pos);
+    }
+
+    /** Client side: whether the settings panel beside the window is showing, which is the only time its link slot is. */
+    public void setSettingsOpen(boolean open) {
+        settingsOpen = open;
+    }
+
+    public boolean settingsOpen() {
+        return settingsOpen;
     }
 
     /** How wide the panel left of the crafting section is (0 when there is none). */
@@ -834,10 +847,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             return canManage();
         }
 
-        /** The tablet keeps linking to the block itself, and cards are only handed out where a Withdraw pipe is attached. */
+        /** The tablet keeps linking to the block itself, and cards are only handed out where a Withdraw pipe is attached, from the settings panel. */
         @Override
         public boolean isActive() {
-            return !remote && withdrawPipePos != null;
+            return !remote && withdrawPipePos != null && settingsOpen;
         }
 
         @Override

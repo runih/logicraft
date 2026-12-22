@@ -166,6 +166,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                 .bounds(popoutX() + POPOUT_PADDING, popoutY() + popoutHeight() - POPOUT_FOOTER, POPOUT_WIDTH - POPOUT_PADDING * 2, SAVE_HEIGHT).build());
         decodedMemory = ItemStack.EMPTY;
         addRegenerateButton();
+        addSettingsButton(dy);
 
         if (!menu.hasWithdrawPipe()) {
             return;
@@ -249,29 +250,38 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         addRenderableWidget(button);
     }
 
-    /** Under the Remote Key Card slot: swaps the link key. The first click arms it, the second one confirms. */
-    private static final String[] REGENERATE_ICON = {
+    private static final String[] GEAR_ICON = {
+            "....X....",
+            ".X.XXX.X.",
             "..XXXXX..",
-            ".X.....X.",
-            "X.....XXX",
-            "X......X.",
-            "X........",
-            "X.......X",
-            ".X.....X.",
+            ".XXX.XXX.",
+            "XXX...XXX",
+            ".XXX.XXX.",
             "..XXXXX..",
+            ".X.XXX.X.",
+            "....X....",
     };
+    private static final int SETTINGS_WIDTH = POPOUT_WIDTH;
+    private static final int SETTINGS_HEIGHT = 66;
+    private Button settingsButton;
 
-    private void addRegenerateButton() {
-        confirmingRegenerate = false;
-        regenerateButton = addRenderableWidget(new Button(leftPos + craftOffsetX() + ImprovedCraftingGridMenu.STAMP_X - 17, topPos + ImprovedCraftingGridMenu.STAMP_Y,
-                14, 16, Component.translatable("gui.logicraft.link.regenerate"), btn -> {
-                    if (confirmingRegenerate) {
-                        minecraft.gameMode.handleInventoryButtonClick(menu.containerId, ImprovedCraftingGridMenu.BUTTON_REGENERATE_KEY);
-                        confirmingRegenerate = false;
-                    } else {
-                        confirmingRegenerate = true;
-                    }
-                }, narration -> narration.get()) {
+    private boolean settingsVisible() {
+        return !tabletTheme() && menu.hasWithdrawPipe() && menu.settingsOpen();
+    }
+
+    private int settingsX() {
+        return leftPos + imageWidth + ImprovedCraftingGridMenu.SIDE_PANEL_GAP;
+    }
+
+    private boolean insideSettings(double mouseX, double mouseY) {
+        return settingsVisible() && mouseX >= settingsX() && mouseX < settingsX() + SETTINGS_WIDTH
+                && mouseY >= topPos && mouseY < topPos + SETTINGS_HEIGHT;
+    }
+
+    /** The gear under the buffer, on the right: opens the panel with the link slot and the key regeneration. */
+    private void addSettingsButton(int dy) {
+        settingsButton = addRenderableWidget(new Button(leftPos + craftOffsetX() + 152, topPos + 132 + dy, 16, 16,
+                Component.translatable("gui.logicraft.link.title"), btn -> menu.setSettingsOpen(!menu.settingsOpen()), narration -> narration.get()) {
             @Override
             public void renderString(GuiGraphics graphics, net.minecraft.client.gui.Font font, int color) {
             }
@@ -279,18 +289,31 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             @Override
             protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
                 super.renderWidget(graphics, mouseX, mouseY, partialTick);
-                int color = !active ? 0xFF707070 : confirmingRegenerate ? 0xFFE03030 : 0xFF202020;
-                int ox = getX() + 2;
-                int oy = getY() + 4;
-                for (int row = 0; row < REGENERATE_ICON.length; row++) {
-                    for (int col = 0; col < REGENERATE_ICON[row].length(); col++) {
-                        if (REGENERATE_ICON[row].charAt(col) == 'X') {
-                            graphics.fill(ox + col, oy + row, ox + col + 1, oy + row + 1, color);
+                int color = menu.settingsOpen() ? 0xFF2060C0 : 0xFF202020;
+                for (int row = 0; row < GEAR_ICON.length; row++) {
+                    for (int col = 0; col < GEAR_ICON[row].length(); col++) {
+                        if (GEAR_ICON[row].charAt(col) == 'X') {
+                            graphics.fill(getX() + 4 + col, getY() + 4 + row, getX() + 5 + col, getY() + 5 + row, color);
                         }
                     }
                 }
             }
         });
+        settingsButton.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.link.title")));
+    }
+
+    /** In the settings panel: swaps the link key. The first click arms it, the second one confirms. */
+    private void addRegenerateButton() {
+        confirmingRegenerate = false;
+        regenerateButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.link.regenerate"), btn -> {
+                    if (confirmingRegenerate) {
+                        minecraft.gameMode.handleInventoryButtonClick(menu.containerId, ImprovedCraftingGridMenu.BUTTON_REGENERATE_KEY);
+                        confirmingRegenerate = false;
+                    } else {
+                        confirmingRegenerate = true;
+                    }
+                })
+                .bounds(settingsX() + 8, topPos + 44, SETTINGS_WIDTH - 16, 16).build());
     }
 
     /** Stays up while the regenerate button is armed, so the cost of confirming isn't hidden behind a hover tooltip. */
@@ -316,15 +339,28 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         graphics.pose().popPose();
     }
 
+    private void renderSettingsPanel(GuiGraphics graphics) {
+        int x = settingsX();
+        TerminalPanel.panel(graphics, x, topPos, SETTINGS_WIDTH, SETTINGS_HEIGHT);
+        graphics.drawString(font, Component.translatable("gui.logicraft.link.title"), x + 8, topPos + 6, 0xFF404040, false);
+        int ty = topPos + ImprovedCraftingGridMenu.STAMP_Y - 2;
+        for (net.minecraft.util.FormattedCharSequence line : font.split(Component.translatable("gui.logicraft.improved_crafting_grid.stamp_hint"), SETTINGS_WIDTH - 40)) {
+            graphics.drawString(font, line, x + 30, ty, 0xFF606060, false);
+            ty += 9;
+        }
+    }
+
     private void updateRegenerateButton() {
-        regenerateButton.visible = !tabletTheme() && menu.hasWithdrawPipe();
+        settingsButton.visible = !tabletTheme() && menu.hasWithdrawPipe();
+        regenerateButton.visible = settingsVisible();
         regenerateButton.active = menu.canManage();
+        regenerateButton.setMessage(Component.translatable(confirmingRegenerate ? "gui.logicraft.link.confirm_short" : "gui.logicraft.link.regenerate"));
         regenerateButton.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.link.regenerate")
                 .append("\n").append(Component.translatable(confirmingRegenerate ? "gui.logicraft.link.confirm_hint" : "gui.logicraft.link.regenerate_tooltip").withStyle(confirmingRegenerate ? ChatFormatting.RED : ChatFormatting.GRAY))));
     }
 
     private void renderStampSlotTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (tabletTheme() || !menu.hasWithdrawPipe()) {
+        if (!settingsVisible()) {
             return;
         }
         Slot slot = menu.slots.get(ImprovedCraftingGridMenu.STAMP_SLOT_INDEX);
@@ -363,7 +399,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     private int popoutY() {
-        return topPos;
+        return topPos + (settingsVisible() ? SETTINGS_HEIGHT + ImprovedCraftingGridMenu.SIDE_PANEL_GAP : 0);
     }
 
     private int popoutRows() {
@@ -694,6 +730,10 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             graphics.fill(dividerX + 1, topPos + 6, dividerX + 2, topPos + imageHeight - 6, DIVIDER_LIGHT);
         }
 
+        if (settingsVisible()) {
+            renderSettingsPanel(graphics);
+        }
+
         for (Slot slot : menu.slots) {
             if (slot.index == 0 || !slot.isActive()) {
                 continue;
@@ -754,6 +794,10 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         if (network != null) {
             TabletTheme.inset(graphics, leftPos + 2, topPos + 2, 176 - 4, imageHeight - 4);
             network.renderBg(graphics, mouseX, mouseY);
+        }
+
+        if (settingsVisible()) {
+            renderSettingsPanel(graphics);
         }
 
         for (Slot slot : menu.slots) {
@@ -872,7 +916,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int guiLeft, int guiTop, int mouseButton) {
-        return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton) && !insidePopout(mouseX, mouseY);
+        return super.hasClickedOutside(mouseX, mouseY, guiLeft, guiTop, mouseButton) && !insidePopout(mouseX, mouseY) && !insideSettings(mouseX, mouseY);
     }
 
     @Override
