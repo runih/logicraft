@@ -15,8 +15,8 @@ import net.okkara.logicraft.registry.ModDataComponents;
 public final class TabletPower {
 
     public static final int CAPACITY = 100_000;
-    /** What each order of items from the network costs; browsing is free, so a full charge is a thousand orders. */
-    public static final int REQUEST_COST = 100;
+    /** What each item moved through the tablet costs, in either direction; browsing is free. A full charge moves 10,000 items. */
+    public static final int ITEM_COST = 10;
 
     private TabletPower() {
     }
@@ -58,18 +58,26 @@ public final class TabletPower {
         return ItemStack.EMPTY;
     }
 
-    /** Pays for one order when the window belongs to a tablet; false, with a message, when it is out of power. */
-    public static boolean payForRequest(ServerPlayer player) {
+    /** How many items the player's tablet can still move; unlimited when the window isn't a tablet's. Tells the player when it is none. */
+    public static int affordableItems(ServerPlayer player) {
         if (!(player.containerMenu instanceof TabletPoweredMenu menu) || !menu.drawsTabletPower()) {
-            return true;
+            return Integer.MAX_VALUE;
         }
-        ItemStack tablet = find(player);
-        if (!tablet.isEmpty() && stored(tablet) >= REQUEST_COST) {
-            draw(tablet, REQUEST_COST);
-            return true;
+        int items = stored(find(player)) / ITEM_COST;
+        if (items <= 0) {
+            player.displayClientMessage(Component.translatable("item.logicraft.logistics_tablet.no_power").withStyle(ChatFormatting.RED), true);
         }
-        player.displayClientMessage(Component.translatable("item.logicraft.logistics_tablet.no_power").withStyle(ChatFormatting.RED), true);
-        return false;
+        return items;
+    }
+
+    /** Charges the tablet for {@code count} items moved, if the window belongs to one. */
+    public static void payForItems(ServerPlayer player, int count) {
+        if (count > 0 && player.containerMenu instanceof TabletPoweredMenu menu && menu.drawsTabletPower()) {
+            ItemStack tablet = find(player);
+            if (!tablet.isEmpty()) {
+                draw(tablet, count * ITEM_COST);
+            }
+        }
     }
 
     /** Lets any charger that speaks RF fill the tablet, not just the Power Converter. */

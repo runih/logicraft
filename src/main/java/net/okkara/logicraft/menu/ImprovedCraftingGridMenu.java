@@ -260,7 +260,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         addSlot(new SlotItemHandler(terminal.insertSlot(), 0, craftOffsetX + INSERT_X, INSERT_Y) {
             @Override
             public boolean mayPlace(ItemStack stack) {
-                return super.mayPlace(stack) && (!remote || TabletPower.stored(TabletPower.find(player)) >= TabletPower.REQUEST_COST);
+                return super.mayPlace(stack) && (!remote || TabletPower.stored(TabletPower.find(player)) >= TabletPower.ITEM_COST);
             }
         });
 
@@ -676,9 +676,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         }
         if (remote && player instanceof ServerPlayer serverPlayer) {
             ItemStack inserted = terminal.insertSlot().getStackInSlot(0);
-            if (inserted.getCount() > insertedCount) {
-                TabletPower.payForRequest(serverPlayer);
-            }
+            TabletPower.payForItems(serverPlayer, inserted.getCount() - insertedCount);
             insertedCount = inserted.getCount();
             CompoundTag state = terminal.getUpdateTag(player.level().registryAccess());
             String snapshot = state.toString();

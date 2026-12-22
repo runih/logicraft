@@ -102,14 +102,18 @@ public class WithdrawRequestPacket implements CustomPacketPayload {
                 }
             }
             int toWithdraw = Math.min(requestedCount, available);
-            if (toWithdraw > 0 && !TabletPower.payForRequest(player)) {
-                return;
+            boolean powerLimited = false;
+            if (toWithdraw > 0) {
+                int affordable = TabletPower.affordableItems(player);
+                powerLimited = affordable < toWithdraw;
+                toWithdraw = Math.min(toWithdraw, affordable);
             }
             if (toWithdraw > 0) {
                 if (!network.hasPowerAt(pipePos)) {
                     player.displayClientMessage(Component.translatable("gui.logicraft.withdraw_pipe.out_of_power"), true);
                 } else {
                     int withdrawn = PipeTransferLogic.tryWithdraw(template, toWithdraw, pipePos, network);
+                    TabletPower.payForItems(player, withdrawn);
                     if (withdrawn == 0) {
                         player.displayClientMessage(Component.translatable("gui.logicraft.withdraw_pipe.out_of_power"), true);
                     }
@@ -121,7 +125,7 @@ public class WithdrawRequestPacket implements CustomPacketPayload {
                 // elsewhere in the network is set up to produce it, this is what gets its next
                 // finished craft routed specifically back here instead of wherever else the network
                 // would otherwise send it.
-                if (requestedCount > toWithdraw) {
+                if (requestedCount > toWithdraw && !powerLimited) {
                     pipeBE.setPendingWant(template.copyWithCount(requestedCount));
                 }
                 RemoteOrdering.sendInventorySnapshot(player, pipeBE);
