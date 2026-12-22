@@ -26,6 +26,6 @@ class FabricatorAnimationTest {
     @Test
     void costlierCraftsTakeLonger() {
         assertEquals(FabricatorAnimation.DURATION_TICKS, FabricatorAnimation.durationFor(100));
-        assertEquals(400, FabricatorAnimation.durationFor(2000));
+        assertEquals(12 * 1000, FabricatorAnimation.durationFor(2000), 20);
     }
 }

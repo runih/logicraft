@@ -10,11 +10,11 @@ public final class FabricatorAnimation {
     /** How long a craft takes from pressing Create until the result lands in the output slot. */
     public static final int DURATION_TICKS = 40;
 
-    /** Cheap recipes take {@link #DURATION_TICKS}; beyond that a craft takes one tick per this many RF, so more power means more time. */
-    public static final int RF_PER_TICK = 5;
+    /** Cheap recipes take {@link #DURATION_TICKS}; beyond that a craft takes cost squared over this many ticks, so more power takes disproportionately more time (2000 RF is about 10 minutes). */
+    public static final int RF_SQUARED_PER_TICK = 333;
 
     public static int durationFor(int rfCost) {
-        return Math.max(DURATION_TICKS, rfCost / RF_PER_TICK);
+        return (int) Math.max(DURATION_TICKS, (long) rfCost * rfCost / RF_SQUARED_PER_TICK);
     }
 
     /** The ingredients fly into the middle and merge into the pipe until this point. */
