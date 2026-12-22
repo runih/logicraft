@@ -17,11 +17,11 @@ import net.minecraft.world.item.ItemStack;
 import net.okkara.logicraft.block.storage.RemoteVaultBlock;
 import net.okkara.logicraft.blockentity.redstone.RemoteSignals;
 import net.okkara.logicraft.blockentity.storage.RemoteVaultBlockEntity;
+import net.okkara.logicraft.item.LogisticsTabletItem;
 import net.okkara.logicraft.item.PairedSignalKeyItem;
 import net.okkara.logicraft.item.RemoteChestItem;
 import net.okkara.logicraft.item.RemoteKeyCardItem;
 import net.okkara.logicraft.network.RenameCardPacket;
-import net.okkara.logicraft.item.RemoteKeyCardItem;
 import net.okkara.logicraft.item.RemoteLink;
 import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.registry.ModMenus;
@@ -37,7 +37,7 @@ import java.util.UUID;
  *   window shows, wherever it is. While it is out of reach (unloaded, or the card is blank) the window is offline but the cards can still be handled.</li>
  * </ul>
  */
-public class RemoteVaultMenu extends StorageVaultMenu {
+public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView {
 
     public enum Mode { BLOCK, CHEST }
 
@@ -211,20 +211,24 @@ public class RemoteVaultMenu extends StorageVaultMenu {
     }
 
     /** How many Remote Key Card slots there are (the chest's Paired Signal Key slot is not one). */
+    @Override
     public int cardCount() {
         return mode == Mode.BLOCK ? 1 : RemoteChestItem.KEYS;
     }
 
     /** The Paired Signal Key in a Remote Chest, or empty. */
+    @Override
     public ItemStack signalKey() {
         return mode == Mode.CHEST ? cards.getItem(RemoteChestItem.SIGNAL_SLOT) : ItemStack.EMPTY;
     }
 
+    @Override
     public boolean signalOn() {
         return signalOn;
     }
 
     /** Names the card in a slot (blank clears it). Only the block's owner may rename a card sitting in a vault. */
+    @Override
     public void renameCard(int index, String name) {
         if (index < 0 || index >= cardCount() || (mode == Mode.BLOCK && !canManage())) {
             return;
@@ -236,10 +240,12 @@ public class RemoteVaultMenu extends StorageVaultMenu {
         }
     }
 
+    @Override
     public ItemStack card(int index) {
         return cards.getItem(index);
     }
 
+    @Override
     public int activeCard() {
         return activeKey;
     }
@@ -298,7 +304,11 @@ public class RemoteVaultMenu extends StorageVaultMenu {
             if (chest.getItem() instanceof RemoteChestItem) {
                 RemoteChestItem.setActive(chest, index);
             }
-            refreshVault();
+            if (player instanceof ServerPlayer serverPlayer && RemoteLink.resolveGrid(serverPlayer.server, cards.getItem(index)) != null) {
+                LogisticsTabletItem.open(serverPlayer, hand);
+            } else {
+                refreshVault();
+            }
         }
         return true;
     }

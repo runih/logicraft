@@ -12,7 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.item.RemoteKeyCardItem;
-import net.okkara.logicraft.menu.RemoteVaultMenu;
+import net.okkara.logicraft.menu.TabletDockView;
 
 /** Client -> server: a new name for a Remote Key Card, either one in the open tablet window or one held in a hand. */
 public class RenameCardPacket implements CustomPacketPayload {
@@ -60,7 +60,7 @@ public class RenameCardPacket implements CustomPacketPayload {
                 return;
             }
             if (target >= 0) {
-                if (player.containerMenu instanceof RemoteVaultMenu menu) {
+                if (player.containerMenu instanceof TabletDockView menu) {
                     menu.renameCard(target, name);
                 }
                 return;

@@ -4,9 +4,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.okkara.logicraft.item.RemoteChestItem;
+import net.okkara.logicraft.item.LogisticsTabletItem;
+import net.okkara.logicraft.item.PairedSignalKeyItem;
 import net.okkara.logicraft.network.RemoteGridPacket;
 import net.okkara.logicraft.registry.ModBlocks;
 import net.minecraft.world.Container;
@@ -45,12 +47,10 @@ import java.util.Optional;
  * server-side, when the screen opens ({@link ImprovedCraftingGridBlockEntity#findAttachedWithdrawPipe}),
  * and handed to the client through the menu's extra data so both sides agree on the layout.
  */
-public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements WithdrawCapableMenu {
+public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements WithdrawCapableMenu, TabletDockView {
 
     /** Width of the network section that sits to the left of the crafting section when a Withdraw pipe is attached. */
     public static final int NETWORK_WIDTH = 176;
-    /** A tablet's window has a wider terminal panel on the left, where the uplink to the grid is shown. */
-    public static final int REMOTE_PANEL_WIDTH = 220;
     /** Height of the crafting section on its own; the window grows past it (see {@link #layoutPlayerInventory}) when the network section is taller. */
     public static final int CRAFTING_HEIGHT = 234;
     public static final int GRID_X = 36;
@@ -88,6 +88,8 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     private final int craftOffsetX;
     private final String ownerName;
     private final boolean remote;
+    @Nullable
+    private final TabletDock dock;
     private boolean clientManage;
     private int clientKeyId;
     @Nullable
@@ -121,24 +123,26 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
 
     private ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, boolean remote, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, remote ? detachedTerminal(playerInventory, extraData) : resolveTerminal(playerInventory, extraData.readBlockPos()),
-                remote ? null : extraData.readNullable(buf -> buf.readBlockPos()), extraData.readUtf(), remote);
+                remote ? null : extraData.readNullable(buf -> buf.readBlockPos()), extraData.readUtf(),
+                remote ? (extraData.readBoolean() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND) : null);
     }
 
     public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal) {
-        this(containerId, playerInventory, terminal, terminal.findAttachedWithdrawPipe(), terminal.linkAccess().ownerName(), false);
+        this(containerId, playerInventory, terminal, terminal.findAttachedWithdrawPipe(), terminal.linkAccess().ownerName(), null);
     }
 
     /** Opened from a Logistics Tablet: the grid may be far away (even unseen by the client), so the client works on a copy kept up to date by packets. */
-    public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal, boolean remote) {
-        this(containerId, playerInventory, terminal, remote ? null : terminal.findAttachedWithdrawPipe(), terminal.linkAccess().ownerName(), remote);
+    public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal, InteractionHand hand) {
+        this(containerId, playerInventory, terminal, null, terminal.linkAccess().ownerName(), hand);
     }
 
     /** What the client needs to open a grid window that isn't tied to a block it can see. */
-    public static void writeRemoteData(RegistryFriendlyByteBuf buf, ImprovedCraftingGridBlockEntity terminal) {
+    public static void writeRemoteData(RegistryFriendlyByteBuf buf, ImprovedCraftingGridBlockEntity terminal, InteractionHand hand) {
         buf.writeBoolean(true);
         buf.writeBlockPos(terminal.getBlockPos());
         buf.writeNbt(terminal.getUpdateTag(terminal.getLevel().registryAccess()));
         buf.writeUtf(terminal.linkAccess().ownerName());
+        buf.writeBoolean(hand == InteractionHand.MAIN_HAND);
     }
 
     private static ImprovedCraftingGridBlockEntity detachedTerminal(Inventory inventory, RegistryFriendlyByteBuf buf) {
@@ -153,12 +157,56 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         return remote;
     }
 
+    @Override
+    public int cardCount() {
+        return dock == null ? 0 : dock.cardCount();
+    }
+
+    @Override
+    public ItemStack card(int index) {
+        return dock == null ? ItemStack.EMPTY : dock.card(index);
+    }
+
+    @Override
+    public int activeCard() {
+        return dock == null ? 0 : dock.activeCard();
+    }
+
+    @Override
+    public ItemStack signalKey() {
+        return dock == null ? ItemStack.EMPTY : dock.signalKey();
+    }
+
+    @Override
+    public boolean signalOn() {
+        return dock != null && dock.signalOn();
+    }
+
+    @Override
+    public boolean online() {
+        return true;
+    }
+
+    @Override
+    public void renameCard(int index, String name) {
+        if (dock != null) {
+            dock.renameCard(index, name);
+        }
+    }
+
+    /** The Logistics Tablet's card dock, when the window was opened from a tablet. */
+    @Nullable
+    public TabletDock dock() {
+        return dock;
+    }
+
     private String lastRemoteSync = "";
 
     private ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal,
-                                  @Nullable BlockPos withdrawPipePos, String ownerName, boolean remote) {
+                                  @Nullable BlockPos withdrawPipePos, String ownerName, @Nullable InteractionHand remoteHand) {
         super(ModMenus.IMPROVED_CRAFTING_GRID.get(), containerId);
-        this.remote = remote;
+        this.remote = remoteHand != null;
+        this.dock = remoteHand == null ? null : new TabletDock(playerInventory.player, remoteHand);
         this.ownerName = ownerName;
         this.terminal = terminal;
         this.player = playerInventory.player;
@@ -166,7 +214,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         this.withdrawPipePos = withdrawPipePos;
         this.craftingContainer = new PersistentCraftingContainer(this::onCraftingGridChanged, 3, 3, terminal.effectiveGrid());
 
-        this.craftOffsetX = remote ? REMOTE_PANEL_WIDTH : withdrawPipePos != null ? NETWORK_WIDTH : 0;
+        this.craftOffsetX = withdrawPipePos != null ? NETWORK_WIDTH : 0;
         int gridLeft = craftOffsetX + GRID_X;
 
         addSlot(new BufferResultSlot(terminal, craftingContainer, resultContainer, gridLeft + 95, GRID_Y + 19, this::onCraftingGridChanged));
@@ -190,6 +238,9 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         addPlayerInventory(INVENTORY_Y);
         addSlot(new SlotItemHandler(terminal.memorySlot(), 0, craftOffsetX + MEMORY_X, MEMORY_Y));
         addSlot(new StampSlot(terminal.stampSlot(), craftOffsetX + STAMP_X, STAMP_Y));
+        if (dock != null) {
+            dock.addSlots(this::addSlot, slots.size());
+        }
         addDataSlot(new DataSlot() {
             @Override
             public int get() {
@@ -329,6 +380,12 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     public boolean clickMenuButton(Player player, int id) {
         if (id == BUTTON_CRAFT_TO_INVENTORY || id == BUTTON_CRAFT_TO_BUFFER) {
             craftToBuffer = id == BUTTON_CRAFT_TO_BUFFER;
+            return true;
+        }
+        if (dock != null && dock.isDockButton(id)) {
+            if (dock.clickButton(id) && player instanceof ServerPlayer serverPlayer) {
+                LogisticsTabletItem.open(serverPlayer, dock.hand());
+            }
             return true;
         }
         if (id == BUTTON_REGENERATE_KEY) {
@@ -606,6 +663,24 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
                 slot.set(memory.isEmpty() ? ItemStack.EMPTY : memory);
                 return memoryCopy;
             }
+            if (dock != null && dock.isDockSlot(index)) {
+                if (!slot.mayPickup(player)) {
+                    return ItemStack.EMPTY;
+                }
+                ItemStack moving = slot.getItem();
+                ItemStack movingCopy = moving.copy();
+                if (!moveItemStackTo(moving, invStart, invEnd, true)) {
+                    return ItemStack.EMPTY;
+                }
+                slot.set(moving.isEmpty() ? ItemStack.EMPTY : moving);
+                return movingCopy;
+            }
+            if (dock != null && index >= invStart && index < invEnd
+                    && (slot.getItem().getItem() instanceof RemoteKeyCardItem || slot.getItem().getItem() instanceof PairedSignalKeyItem)
+                    && moveItemStackTo(slot.getItem(), dock.firstSlot(), dock.firstSlot() + dock.cardSlotCount() + 1, false)) {
+                slot.setChanged();
+                return ItemStack.EMPTY;
+            }
             if (index == STAMP_SLOT_INDEX) {
                 if (!slot.mayPickup(player)) {
                     return ItemStack.EMPTY;
@@ -727,7 +802,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     @Override
     public boolean stillValid(Player player) {
         if (remote) {
-            return !terminal.isRemoved() && player.getInventory().contains(stack -> stack.getItem() instanceof RemoteChestItem);
+            return !terminal.isRemoved() && dock.stillHolding(player);
         }
         return stillValid(ContainerLevelAccess.create(terminal.getLevel(), terminal.getBlockPos()),
                 player, terminal.getBlockState().getBlock());

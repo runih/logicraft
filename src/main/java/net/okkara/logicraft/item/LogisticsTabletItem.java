@@ -62,23 +62,31 @@ public class LogisticsTabletItem extends RemoteChestItem {
         return InteractionResult.CONSUME;
     }
 
-    /** Right-click opens whatever the active card links to (grid or vault); sneaking opens the card window instead. */
+    /** Right-click opens the tablet: the card dock on the right, and on the left whatever the active card links to. */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player instanceof ServerPlayer serverPlayer) {
-            ImprovedCraftingGridBlockEntity grid = player.isShiftKeyDown() ? null
-                    : RemoteLink.resolveGrid(serverPlayer.server, keys(stack).get(active(stack)));
-            if (grid != null) {
-                serverPlayer.openMenu(new SimpleMenuProvider(
-                                (id, inventory, who) -> new ImprovedCraftingGridMenu(id, inventory, grid, true),
-                                Component.translatable("block.logicraft.improved_crafting_grid")),
-                        buf -> ImprovedCraftingGridMenu.writeRemoteData(buf, grid));
-            } else {
-                RemoteVaultMenu.openFromChest(serverPlayer, hand);
-            }
+            open(serverPlayer, hand);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
+    /** Opens the crafting grid window when the active card links to one, the vault window otherwise (which also covers "nothing linked"). */
+    public static void open(ServerPlayer player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (!(stack.getItem() instanceof RemoteChestItem)) {
+            return;
+        }
+        ImprovedCraftingGridBlockEntity grid = RemoteLink.resolveGrid(player.server, keys(stack).get(active(stack)));
+        if (grid != null) {
+            player.openMenu(new SimpleMenuProvider(
+                            (id, inventory, who) -> new ImprovedCraftingGridMenu(id, inventory, grid, hand),
+                            Component.translatable("block.logicraft.improved_crafting_grid")),
+                    buf -> ImprovedCraftingGridMenu.writeRemoteData(buf, grid, hand));
+        } else {
+            RemoteVaultMenu.openFromChest(player, hand);
+        }
     }
 
     @Override

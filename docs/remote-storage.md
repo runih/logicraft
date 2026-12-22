@@ -37,7 +37,7 @@ The Logistics Tablet is an upgrade of the Mobile Crafting Grid. See [Logistics P
 1. **Place a Remote Vault** and install a Storage Card in it, like any vault. It behaves like a normal [Storage Vault](storage-vault.md), so your pipes can fill it too.
 2. **Link a Key Card.** Put a **blank Remote Key Card** in the *Link* slot of the vault (or of an Improved Crafting Grid). It is stamped with that vault's ID and location, and the tooltip then reads *"Linked to x, y, z (dimension)"*.
 3. **Load the Logistics Tablet.** Open the Logistics Tablet and put the linked card in one of its 5 card slots.
-4. **Right-click the Logistics Tablet** anywhere to open the vault or crafting grid of the **active** card. **Sneak + right-click** opens the card window instead.
+4. **Right-click the Logistics Tablet** anywhere. The card dock is always on the right; the left side shows the vault or the crafting grid of the **active** card, with a short uplink animation while it connects. Selecting another card switches the left side.
 
 You can link several Remote Vaults. Put one card for each in the tablet and choose which is active.
 
