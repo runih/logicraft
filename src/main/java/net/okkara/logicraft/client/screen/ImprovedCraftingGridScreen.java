@@ -278,9 +278,9 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                 && mouseY >= topPos && mouseY < topPos + SETTINGS_HEIGHT;
     }
 
-    /** The gear beside the recipe memory slot: opens the panel with the link slot and the key regeneration. */
+    /** The gear left of the recipe memory slot: opens the panel with the link slot and the key regeneration. */
     private void addSettingsButton() {
-        settingsButton = addRenderableWidget(new Button(leftPos + craftOffsetX() + ImprovedCraftingGridMenu.MEMORY_X + 17, topPos + ImprovedCraftingGridMenu.MEMORY_Y + 2, 12, 12,
+        settingsButton = addRenderableWidget(new Button(leftPos + craftOffsetX() + ImprovedCraftingGridMenu.MEMORY_X - 20, topPos + ImprovedCraftingGridMenu.MEMORY_Y + 2, 12, 12,
                 Component.translatable("gui.logicraft.link.title"), btn -> menu.setSettingsOpen(!menu.settingsOpen()), narration -> narration.get()) {
             @Override
             public void renderString(GuiGraphics graphics, net.minecraft.client.gui.Font font, int color) {
