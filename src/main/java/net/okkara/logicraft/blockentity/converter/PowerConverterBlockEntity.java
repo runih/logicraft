@@ -97,6 +97,24 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         }
     };
     private final IEnergyStorage inputOnly = new InputOnlyView(energy);
+    /** Anything that takes RF as an item, such as a Logistics Tablet, charges from the buffer while it sits here. */
+    private final ItemStackHandler chargeSlot = new ItemStackHandler(1) {
+        @Override
+        public boolean isItemValid(int slot, ItemStack stack) {
+            IEnergyStorage storage = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+            return storage != null && storage.canReceive();
+        }
+
+        @Override
+        public int getSlotLimit(int slot) {
+            return 1;
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            setChanged();
+        }
+    };
     /**
      * The one slot: a Power module is stamped with this converter's link id and stays; a dye is
      * used up on the spot and sets the converter's colour (a dye only goes in while the slot is empty).
@@ -162,6 +180,10 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
 
     public ItemStackHandler moduleSlot() {
         return moduleSlot;
+    }
+
+    public ItemStackHandler chargeSlot() {
+        return chargeSlot;
     }
 
     public ItemStackHandler upgradeSlots() {
@@ -232,6 +254,7 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         }
         pullFromNeighbors();
         deliver();
+        charge();
 
         if (--refreshCooldown <= 0) {
             refreshCooldown = REFRESH_INTERVAL_TICKS;
@@ -245,6 +268,22 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
             }
             if (!flowing) {
                 lastDelivered = 0;
+            }
+        }
+    }
+
+    private void charge() {
+        ItemStack stack = chargeSlot.getStackInSlot(0);
+        int available = Math.min(maxRate(), energy.getEnergyStored());
+        if (stack.isEmpty() || available <= 0) {
+            return;
+        }
+        IEnergyStorage storage = stack.getCapability(Capabilities.EnergyStorage.ITEM);
+        if (storage != null) {
+            int accepted = storage.receiveEnergy(available, false);
+            if (accepted > 0) {
+                energy.drain(accepted);
+                setChanged();
             }
         }
     }
@@ -548,6 +587,7 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         tag.putInt("Energy", energy.getEnergyStored());
         tag.put("ModuleSlot", moduleSlot.serializeNBT(registries));
         tag.put("UpgradeSlots", upgradeSlots.serializeNBT(registries));
+        tag.put("ChargeSlot", chargeSlot.serializeNBT(registries));
         tag.putInt(COLOR_KEY, dyeColor);
     }
 
@@ -573,6 +613,9 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         }
         if (tag.contains("UpgradeSlots")) {
             upgradeSlots.deserializeNBT(registries, tag.getCompound("UpgradeSlots"));
+        }
+        if (tag.contains("ChargeSlot")) {
+            chargeSlot.deserializeNBT(registries, tag.getCompound("ChargeSlot"));
         }
         applyUpgrades();
         energy.set(tag.getInt("Energy"));

@@ -37,7 +37,7 @@ import java.util.UUID;
  *   window shows, wherever it is. While it is out of reach (unloaded, or the card is blank) the window is offline but the cards can still be handled.</li>
  * </ul>
  */
-public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView {
+public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView, TabletPoweredMenu {
 
     public enum Mode { BLOCK, CHEST }
 
@@ -352,6 +352,11 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
             }
         }
         super.broadcastChanges();
+    }
+
+    @Override
+    public boolean drawsTabletPower() {
+        return mode == Mode.CHEST && player.getItemInHand(hand).getItem() instanceof LogisticsTabletItem;
     }
 
     @Override

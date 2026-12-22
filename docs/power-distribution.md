@@ -76,6 +76,12 @@ A **Power Converter** takes RF from adjacent sources and sends it **through your
 
 A converter can feed **many** machines. It splits power between everything that is drawing, and it retries so RF isn't stranded if one machine is full. Lines of power animate along the pipes and only run to machines that are actually taking RF.
 
+### Charging a Logistics Tablet
+
+The Power Converter has a **charging slot** below the module slot. Put a **Logistics Tablet** there and it charges from the converter's buffer, at the converter's rate. Any other charger that speaks RF works as well. The tablet holds 100,000 RF.
+
+An open tablet window draws 80 RF per second, about twenty minutes on a full charge. A tablet with no charge will not open, and an open one closes when it runs out. A bar under the item shows the charge.
+
 ### Which pipes conduct power
 
 | Pipe | Conducts power? |

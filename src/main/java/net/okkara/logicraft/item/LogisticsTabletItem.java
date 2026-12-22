@@ -46,6 +46,9 @@ public class LogisticsTabletItem extends RemoteChestItem {
         if (!(context.getPlayer() instanceof ServerPlayer player)) {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
+        if (!TabletPower.hasPower(stack)) {
+            return refuse(player, "item.logicraft.logistics_tablet.no_power");
+        }
         if (!(level instanceof ServerLevel serverLevel) || LogisticsNetworkManager.get(serverLevel).networkAt(pos) == null) {
             return refuse(player, "item.logicraft.logistics_tablet.no_network");
         }
@@ -67,7 +70,11 @@ public class LogisticsTabletItem extends RemoteChestItem {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player instanceof ServerPlayer serverPlayer) {
-            open(serverPlayer, hand);
+            if (TabletPower.hasPower(stack)) {
+                open(serverPlayer, hand);
+            } else {
+                refuse(serverPlayer, "item.logicraft.logistics_tablet.no_power");
+            }
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
@@ -93,5 +100,22 @@ public class LogisticsTabletItem extends RemoteChestItem {
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, context, tooltip, flag);
         tooltip.add(Component.translatable("item.logicraft.logistics_tablet.tooltip").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("item.logicraft.logistics_tablet.charge", TabletPower.stored(stack), TabletPower.CAPACITY)
+                .withStyle(TabletPower.hasPower(stack) ? ChatFormatting.GREEN : ChatFormatting.RED));
+    }
+
+    @Override
+    public boolean isBarVisible(ItemStack stack) {
+        return true;
+    }
+
+    @Override
+    public int getBarWidth(ItemStack stack) {
+        return Math.round(13f * TabletPower.stored(stack) / TabletPower.CAPACITY);
+    }
+
+    @Override
+    public int getBarColor(ItemStack stack) {
+        return 0xFF50EBD2;
     }
 }

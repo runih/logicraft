@@ -74,6 +74,7 @@ public class PowerConverterBlock extends Block implements EntityBlock {
             for (int i = 0; i < converter.upgradeSlots().getSlots(); i++) {
                 Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, converter.upgradeSlots().getStackInSlot(i));
             }
+            Containers.dropItemStack(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, converter.chargeSlot().getStackInSlot(0));
             converter.releasePipes();
         }
         super.onRemove(state, level, pos, newState, isMoving);

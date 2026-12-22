@@ -36,13 +36,16 @@ public class PowerConverterMenu extends AbstractContainerMenu {
     private static final int CAPACITY_HIGH = 8;
     private static final int DATA_COUNT = 9;
 
-    private static final int CONVERTER_SLOTS = 1 + PowerConverterBlockEntity.UPGRADE_SLOTS;
+    private static final int CONVERTER_SLOTS = 1 + PowerConverterBlockEntity.UPGRADE_SLOTS + 1;
+    public static final int CHARGE_SLOT_INDEX = 1 + PowerConverterBlockEntity.UPGRADE_SLOTS;
 
     public static final int MODULE_SLOT_X = 8;
     public static final int MODULE_SLOT_Y = 50;
     public static final int UPGRADE_SLOT_X = 134;
     public static final int UPGRADE_SLOT_Y = 48;
     public static final int UPGRADE_SLOT_STEP = 18;
+    public static final int CHARGE_SLOT_X = 8;
+    public static final int CHARGE_SLOT_Y = 68;
 
     private final ContainerData data;
     private final ContainerLevelAccess access;
@@ -93,6 +96,7 @@ public class PowerConverterMenu extends AbstractContainerMenu {
             addSlot(new SlotItemHandler(converter.upgradeSlots(), i,
                     UPGRADE_SLOT_X + 1 + (i % 2) * UPGRADE_SLOT_STEP, UPGRADE_SLOT_Y + 1 + (i / 2) * UPGRADE_SLOT_STEP));
         }
+        addSlot(new SlotItemHandler(converter.chargeSlot(), 0, CHARGE_SLOT_X + 1, CHARGE_SLOT_Y + 1));
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(playerInventory, col + row * 9 + 9, 8 + col * 18, 104 + row * 18));

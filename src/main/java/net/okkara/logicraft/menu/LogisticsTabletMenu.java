@@ -25,7 +25,7 @@ import java.util.List;
  * entity to push the live snapshots the way a Withdraw pipe does, so the menu refreshes them itself
  * every {@link #SNAPSHOT_INTERVAL_TICKS} ticks while it is open.
  */
-public class LogisticsTabletMenu extends AbstractContainerMenu implements WithdrawCapableMenu {
+public class LogisticsTabletMenu extends AbstractContainerMenu implements WithdrawCapableMenu, TabletPoweredMenu {
 
     private static final int SNAPSHOT_INTERVAL_TICKS = 10;
 
@@ -76,6 +76,11 @@ public class LogisticsTabletMenu extends AbstractContainerMenu implements Withdr
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         return ItemStack.EMPTY;
+    }
+
+    @Override
+    public boolean drawsTabletPower() {
+        return true;
     }
 
     @Override

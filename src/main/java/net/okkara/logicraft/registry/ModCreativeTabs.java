@@ -1,5 +1,7 @@
 package net.okkara.logicraft.registry;
 
+import net.okkara.logicraft.item.TabletPower;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
@@ -87,6 +89,9 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.MOBILE_CHEST.get());
                         output.accept(ModItems.MOBILE_CRAFTING_GRID.get());
                         output.accept(ModItems.LOGISTICS_TABLET.get());
+                        ItemStack chargedTablet = new ItemStack(ModItems.LOGISTICS_TABLET.get());
+                        TabletPower.set(chargedTablet, TabletPower.CAPACITY);
+                        output.accept(chargedTablet);
                         output.accept(ModItems.WELCOME_BOOKLET.get());
                         for (var memory : ModItems.RECIPE_MEMORIES) {
                             output.accept(memory.get());

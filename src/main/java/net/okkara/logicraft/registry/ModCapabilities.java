@@ -5,6 +5,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.okkara.logicraft.LogiCraftMod;
+import net.okkara.logicraft.item.TabletPower;
 
 /**
  * Registers every capability provider this mod exposes on its own block entities. NeoForge's
@@ -20,6 +21,7 @@ public final class ModCapabilities {
 
     @SubscribeEvent
     public static void register(RegisterCapabilitiesEvent event) {
+        event.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> TabletPower.storage(stack), ModItems.LOGISTICS_TABLET.get());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.IMPROVED_CRAFTING_GRID.get(),
                 (be, side) -> be.buffer());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.STORAGE_VAULT.get(),

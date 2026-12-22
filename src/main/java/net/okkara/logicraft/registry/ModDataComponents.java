@@ -2,6 +2,8 @@ package net.okkara.logicraft.registry;
 
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.util.ExtraCodecs;
 import net.neoforged.neoforge.common.crafting.IngredientType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -25,6 +27,12 @@ public final class ModDataComponents {
             COMPONENTS.register("storage_contents", () -> DataComponentType.<StorageCardContents>builder()
                     .persistent(StorageCardContents.CODEC)
                     .networkSynchronized(StorageCardContents.STREAM_CODEC)
+                    .build());
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> TABLET_ENERGY =
+            COMPONENTS.register("tablet_energy", () -> DataComponentType.<Integer>builder()
+                    .persistent(ExtraCodecs.NON_NEGATIVE_INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT)
                     .build());
 
     public static final DeferredHolder<IngredientType<?>, IngredientType<EmptyStorageCardIngredient>> EMPTY_CARD_INGREDIENT =

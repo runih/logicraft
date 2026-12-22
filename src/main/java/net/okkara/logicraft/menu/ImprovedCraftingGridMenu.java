@@ -47,7 +47,7 @@ import java.util.Optional;
  * server-side, when the screen opens ({@link ImprovedCraftingGridBlockEntity#findAttachedWithdrawPipe}),
  * and handed to the client through the menu's extra data so both sides agree on the layout.
  */
-public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements WithdrawCapableMenu, TabletDockView {
+public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements WithdrawCapableMenu, TabletDockView, TabletPoweredMenu {
 
     /** Width of the network section that sits to the left of the crafting section when a Withdraw pipe is attached. */
     public static final int NETWORK_WIDTH = 176;
@@ -836,6 +836,11 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
                 terminal.linkAccess().claim(player);
             }
         }
+    }
+
+    @Override
+    public boolean drawsTabletPower() {
+        return remote;
     }
 
     @Override
