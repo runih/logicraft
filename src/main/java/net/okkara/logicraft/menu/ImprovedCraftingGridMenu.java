@@ -49,6 +49,8 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
 
     /** Width of the network section that sits to the left of the crafting section when a Withdraw pipe is attached. */
     public static final int NETWORK_WIDTH = 176;
+    /** A tablet's window has a wider terminal panel on the left, where the uplink to the grid is shown. */
+    public static final int REMOTE_PANEL_WIDTH = 220;
     /** Height of the crafting section on its own; the window grows past it (see {@link #layoutPlayerInventory}) when the network section is taller. */
     public static final int CRAFTING_HEIGHT = 234;
     public static final int GRID_X = 36;
@@ -164,7 +166,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         this.withdrawPipePos = withdrawPipePos;
         this.craftingContainer = new PersistentCraftingContainer(this::onCraftingGridChanged, 3, 3, terminal.effectiveGrid());
 
-        this.craftOffsetX = withdrawPipePos != null ? NETWORK_WIDTH : 0;
+        this.craftOffsetX = remote ? REMOTE_PANEL_WIDTH : withdrawPipePos != null ? NETWORK_WIDTH : 0;
         int gridLeft = craftOffsetX + GRID_X;
 
         addSlot(new BufferResultSlot(terminal, craftingContainer, resultContainer, gridLeft + 95, GRID_Y + 19, this::onCraftingGridChanged));
@@ -247,6 +249,11 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             return terminal;
         }
         throw new IllegalStateException("No ImprovedCraftingGridBlockEntity at " + pos);
+    }
+
+    /** How wide the panel left of the crafting section is (0 when there is none). */
+    public int leftWidth() {
+        return craftOffsetX;
     }
 
     public String ownerName() {

@@ -1,5 +1,6 @@
 package net.okkara.logicraft.client.screen;
 
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
@@ -74,6 +75,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     @Nullable
     private NetworkTerminalPanel network;
     private Button saveButton;
+    private final long openedAt = Util.getMillis();
     private Button regenerateButton;
     private boolean confirmingRegenerate;
     /** The memory chip whose recipes {@link #savedPatterns} was decoded from; re-decoded when it changes. */
@@ -91,12 +93,24 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     public ImprovedCraftingGridScreen(ImprovedCraftingGridMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
-        this.imageWidth = (menu.hasWithdrawPipe() ? ImprovedCraftingGridMenu.NETWORK_WIDTH : 0) + 176;
+        this.imageWidth = menu.leftWidth() + 176;
         this.imageHeight = ImprovedCraftingGridMenu.CRAFTING_HEIGHT;
     }
 
     private int craftOffsetX() {
-        return menu.hasWithdrawPipe() ? ImprovedCraftingGridMenu.NETWORK_WIDTH : 0;
+        return menu.leftWidth();
+    }
+
+    private boolean tabletTheme() {
+        return menu.isRemote();
+    }
+
+    private long uplinkElapsed() {
+        return Util.getMillis() - openedAt;
+    }
+
+    private boolean uplinkEstablished() {
+        return !tabletTheme() || uplinkElapsed() >= TabletTheme.connectDurationMs();
     }
 
     @Override
@@ -418,6 +432,16 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         updateSaveButton();
         updateRegenerateButton();
         super.render(graphics, mouseX, mouseY, partialTick);
+        if (!uplinkEstablished()) {
+            int x = leftPos + craftOffsetX();
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 300);
+            graphics.fill(x, topPos + 4, leftPos + imageWidth - 4, topPos + imageHeight - 4, 0xF004100A);
+            graphics.drawCenteredString(font, Component.translatable("gui.logicraft.tablet.awaiting_uplink"),
+                    x + 88, topPos + imageHeight / 2 - 4, TabletTheme.AMBER);
+            graphics.pose().popPose();
+            return;
+        }
         renderTooltip(graphics, mouseX, mouseY);
         renderInsertSlotTooltip(graphics, mouseX, mouseY);
         renderMemorySlotTooltip(graphics, mouseX, mouseY);
@@ -565,6 +589,10 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+        if (tabletTheme()) {
+            renderTabletBg(graphics);
+            return;
+        }
         TerminalPanel.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
         if (menu.hasWithdrawPipe()) {
             int dividerX = leftPos + craftOffsetX() - 2;
@@ -615,6 +643,65 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         }
     }
 
+    /** The tablet's own rendering of the grid, buffer and result, with the uplink terminal on the left. */
+    private void renderTabletBg(GuiGraphics graphics) {
+        TabletTheme.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
+        int panelWidth = craftOffsetX() - 10;
+        int panelHeight = imageHeight - 16;
+        if (uplinkEstablished()) {
+            String owner = menu.ownerName().isEmpty() ? Component.translatable("gui.logicraft.link.nobody").getString() : menu.ownerName();
+            TabletTheme.renderConnected(graphics, font, leftPos + 8, topPos + 8, panelWidth, panelHeight,
+                    Component.translatable("block.logicraft.improved_crafting_grid").getString().toUpperCase(java.util.Locale.ROOT),
+                    owner, LinkAccess.format(menu.keyId()), Util.getMillis());
+        } else {
+            TabletTheme.renderConnecting(graphics, font, leftPos + 8, topPos + 8, panelWidth, panelHeight,
+                    Component.translatable("block.logicraft.improved_crafting_grid").getString().toUpperCase(java.util.Locale.ROOT).replace(' ', '_'),
+                    uplinkElapsed());
+        }
+        TabletTheme.divider(graphics, leftPos + craftOffsetX() - 2, topPos + 6, imageHeight - 12);
+
+        for (Slot slot : menu.slots) {
+            if (slot.index == 0) {
+                continue;
+            }
+            int x = leftPos + slot.x;
+            int y = topPos + slot.y;
+            TabletTheme.slot(graphics, x - 1, y - 1);
+            if (networkSlotIndices.contains(slot.index)) {
+                graphics.fill(x, y, x + 16, y + 16, NETWORK_TINT);
+            } else if (shortageSlotIndices.contains(slot.index)) {
+                graphics.fill(x, y, x + 16, y + 16, SHORTAGE_TINT);
+            } else if (availableSlotIndices.contains(slot.index)) {
+                graphics.fill(x, y, x + 16, y + 16, AVAILABLE_TINT);
+            }
+        }
+
+        int gridLeft = leftPos + craftOffsetX() + ImprovedCraftingGridMenu.GRID_X;
+        int gridTop = topPos + ImprovedCraftingGridMenu.GRID_Y;
+        int arrowX = gridLeft + 60;
+        int arrowY = gridTop + 26;
+        graphics.fill(arrowX, arrowY, arrowX + 14, arrowY + 5, TabletTheme.GREEN_DIM);
+        for (int k = 0; k < 6; k++) {
+            graphics.fill(arrowX + 14 + k, arrowY - (5 - k), arrowX + 15 + k, arrowY + 5 + (5 - k), TabletTheme.GREEN_DIM);
+        }
+        int rx = gridLeft + 90;
+        int ry = gridTop + 14;
+        graphics.fill(rx, ry, rx + 26, ry + 26, TabletTheme.GREEN);
+        graphics.fill(rx + 1, ry + 1, rx + 25, ry + 25, TabletTheme.SCREEN);
+        graphics.fill(rx + 1, ry + 1, rx + 25, ry + 2, TabletTheme.GREEN_FAINT);
+
+        Slot insert = menu.slots.get(ImprovedCraftingGridMenu.INSERT_SLOT_INDEX);
+        if (!insert.hasItem()) {
+            drawInsertGhost(graphics, leftPos + insert.x - 1, topPos + insert.y - 1);
+        }
+        Slot memorySlot = menu.slots.get(ImprovedCraftingGridMenu.MEMORY_SLOT_INDEX);
+        if (!memorySlot.hasItem()) {
+            drawMemoryGhost(graphics, leftPos + memorySlot.x - 1, topPos + memorySlot.y - 1);
+        } else {
+            renderPopout(graphics, 0, 0);
+        }
+    }
+
     /** The "=>" between the grid and its result, and the result's larger cell. */
     private void renderCraftArea(GuiGraphics graphics) {
         int gridLeft = leftPos + craftOffsetX() + ImprovedCraftingGridMenu.GRID_X;
@@ -650,6 +737,9 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (!uplinkEstablished()) {
+            return true;
+        }
         int recipe = recipeCellAt(mouseX, mouseY);
         if (recipe >= 0 && (button == 0 || button == 1)) {
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId,

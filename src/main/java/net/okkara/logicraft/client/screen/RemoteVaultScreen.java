@@ -86,11 +86,26 @@ public class RemoteVaultScreen extends StorageVaultScreen {
         }
         hoveredCard = cardAt(mouseX, mouseY);
         super.render(graphics, mouseX, mouseY, partialTick);
+        if (remote.mode() == RemoteVaultMenu.Mode.CHEST && !remote.online() && noCards()) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 200);
+            TabletTheme.renderIdle(graphics, font, leftPos + 6, topPos + 6, RemoteVaultMenu.KEY_X - 14, imageHeight - 12, net.minecraft.Util.getMillis());
+            graphics.pose().popPose();
+        }
         if (renameBox != null) {
             graphics.pose().translate(0, 0, 400);
             renameBox.render(graphics, mouseX, mouseY, partialTick);
             graphics.pose().translate(0, 0, -400);
         }
+    }
+
+    private boolean noCards() {
+        for (int i = 0; i < remote.cardCount(); i++) {
+            if (!remote.card(i).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The card row under the mouse that could be picked (chest mode, linked, not the active one), or -1. */
