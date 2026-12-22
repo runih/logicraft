@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logicraft.item.TabletPower;
 import net.okkara.logicraft.item.LogisticsTabletItem;
 import net.okkara.logicraft.item.PairedSignalKeyItem;
 import net.okkara.logicraft.network.RemoteGridPacket;
@@ -84,6 +85,8 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     private final PersistentCraftingContainer craftingContainer;
     private final ResultContainer resultContainer = new ResultContainer();
     private final Player player;
+    /** What the insert slot held last tick: putting more in costs the tablet power, the pipe taking it away doesn't. */
+    private int insertedCount;
     private final Inventory playerInventory;
     private final int craftOffsetX;
     private final String ownerName;
@@ -254,7 +257,12 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         // Sits at the right end of the Times/Request row — the screen draws an "insert" icon in it
         // while it's empty, so it reads as "drop an item here to send it into network storage"
         // instead of looking like a second crafting output next to the result slot.
-        addSlot(new SlotItemHandler(terminal.insertSlot(), 0, craftOffsetX + INSERT_X, INSERT_Y));
+        addSlot(new SlotItemHandler(terminal.insertSlot(), 0, craftOffsetX + INSERT_X, INSERT_Y) {
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return super.mayPlace(stack) && (!remote || TabletPower.stored(TabletPower.find(player)) >= TabletPower.REQUEST_COST);
+            }
+        });
 
         addPlayerInventory(INVENTORY_Y);
         // The tablet has no Recipe Memory slot for now; they stay in the list so every index is the same.
@@ -667,6 +675,11 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             onCraftingGridChanged();
         }
         if (remote && player instanceof ServerPlayer serverPlayer) {
+            ItemStack inserted = terminal.insertSlot().getStackInSlot(0);
+            if (inserted.getCount() > insertedCount) {
+                TabletPower.payForRequest(serverPlayer);
+            }
+            insertedCount = inserted.getCount();
             CompoundTag state = terminal.getUpdateTag(player.level().registryAccess());
             String snapshot = state.toString();
             if (!snapshot.equals(lastRemoteSync)) {
