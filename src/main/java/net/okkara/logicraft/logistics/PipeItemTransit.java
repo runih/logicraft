@@ -21,7 +21,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * One item visibly travelling along a pipe network from a supply endpoint to a request endpoint.
+ * One item visibly travelling along a pipe network from a provider endpoint to a supply endpoint.
  * The stack already left the supply inventory for real when this was created ({@link
  * LogisticsNetwork#beginTransit}) — only the destination insert is deferred until the carrying
  * {@link ItemEntity} finishes the trip, so nothing is double-counted or lost in between.
@@ -68,7 +68,7 @@ final class PipeItemTransit {
     private Direction exitDirection;
 
     /**
-     * @param terminal true for a Withdraw pipe's order: arriving with nowhere to put the stack
+     * @param terminal true for a Request pipe's order: arriving with nowhere to put the stack
      *                 just drops it right there, which is the intended outcome, not a failure to
      *                 route around. False sends a rejected stack back towards the source instead.
      */

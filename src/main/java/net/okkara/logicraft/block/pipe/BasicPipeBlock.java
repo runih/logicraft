@@ -22,8 +22,8 @@ import javax.annotation.Nullable;
 
 /**
  * Attaches to one inventory and serves as the network's fallback destination: when an Extractor
- * pipe pushes an item that no Request pipe currently wants, it lands here instead of being stuck.
- * Passive otherwise — same shape as Supply/Request pipes, just a different role in the network.
+ * pipe pushes an item that no Supply pipe currently wants, it lands here instead of being stuck.
+ * Passive otherwise — same shape as Supply/Supply pipes, just a different role in the network.
  * The socket facade and per-arm link-diode are block-entity-driven, not blockstate properties —
  * see {@link net.okkara.logicraft.client.PowerConduitRenderer} — to avoid multiplying this block's
  * state count. {@link #POWERED} is the one cheap boolean kept in blockstate, purely because light

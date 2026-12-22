@@ -14,7 +14,7 @@ public final class LogiCraftClientConfig {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
         AUTO_TERMINAL_HEIGHT = builder
                 .comment(
-                        "Let the Withdraw pipe and Improved Crafting Grid windows grow to fill the game window's",
+                        "Let the Request pipe and Improved Crafting Grid windows grow to fill the game window's",
                         "height (more grid rows). When false they stay at their smallest size. Also toggled by",
                         "the button in the window's title row.")
                 .define("autoTerminalHeight", true);

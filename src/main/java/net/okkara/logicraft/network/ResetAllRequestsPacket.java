@@ -14,7 +14,7 @@ import net.okkara.logicraft.menu.PowerControllerMenu;
 
 /**
  * Client -> server: the requests view's "reset everything" button — cancels every in-flight
- * transit and clears every Withdraw pipe's standing want across every network this Power
+ * transit and clears every Request pipe's standing want across every network this Power
  * Controller touches.
  */
 public class ResetAllRequestsPacket implements CustomPacketPayload {

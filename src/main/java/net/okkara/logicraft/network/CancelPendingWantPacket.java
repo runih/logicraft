@@ -12,7 +12,7 @@ import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.blockentity.controller.PowerControllerBlockEntity;
 import net.okkara.logicraft.menu.PowerControllerMenu;
 
-/** Client -> server: clear one specific Withdraw pipe's standing want, from a Power Controller's requests view. */
+/** Client -> server: clear one specific Request pipe's standing want, from a Power Controller's requests view. */
 public class CancelPendingWantPacket implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<CancelPendingWantPacket> TYPE =
@@ -22,21 +22,21 @@ public class CancelPendingWantPacket implements CustomPacketPayload {
             StreamCodec.of((buf, packet) -> packet.encode(buf), CancelPendingWantPacket::new);
 
     private final BlockPos controllerPos;
-    private final BlockPos withdrawPipePos;
+    private final BlockPos requestPipePos;
 
-    public CancelPendingWantPacket(BlockPos controllerPos, BlockPos withdrawPipePos) {
+    public CancelPendingWantPacket(BlockPos controllerPos, BlockPos requestPipePos) {
         this.controllerPos = controllerPos;
-        this.withdrawPipePos = withdrawPipePos;
+        this.requestPipePos = requestPipePos;
     }
 
     public CancelPendingWantPacket(RegistryFriendlyByteBuf buf) {
         this.controllerPos = buf.readBlockPos();
-        this.withdrawPipePos = buf.readBlockPos();
+        this.requestPipePos = buf.readBlockPos();
     }
 
     public void encode(RegistryFriendlyByteBuf buf) {
         buf.writeBlockPos(controllerPos);
-        buf.writeBlockPos(withdrawPipePos);
+        buf.writeBlockPos(requestPipePos);
     }
 
     @Override
@@ -51,7 +51,7 @@ public class CancelPendingWantPacket implements CustomPacketPayload {
                 return;
             }
             if (serverLevel.getBlockEntity(controllerPos) instanceof PowerControllerBlockEntity controller) {
-                controller.cancelPendingWant(withdrawPipePos);
+                controller.cancelPendingWant(requestPipePos);
                 controller.pushRequestsSnapshot(player);
             }
         });

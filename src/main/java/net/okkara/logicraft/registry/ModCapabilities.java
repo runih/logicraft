@@ -47,8 +47,8 @@ public final class ModCapabilities {
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.AUTOCRAFTER.get(),
                 (be, side) -> be.networkHandler());
         // Attachable pipes take items pushed in from outside (e.g. a Digital Miner's auto-eject).
-        for (var type : java.util.List.of(ModBlockEntities.REQUEST_PIPE.get(), ModBlockEntities.SUPPLY_PIPE.get(),
-                ModBlockEntities.WITHDRAW_PIPE.get(), ModBlockEntities.EXTRACTOR_PIPE.get(),
+        for (var type : java.util.List.of(ModBlockEntities.SUPPLY_PIPE.get(), ModBlockEntities.PROVIDER_PIPE.get(),
+                ModBlockEntities.REQUEST_PIPE.get(), ModBlockEntities.EXTRACTOR_PIPE.get(),
                 ModBlockEntities.BASIC_PIPE.get(), ModBlockEntities.TERMINUS_PIPE.get(), ModBlockEntities.MODULAR_PIPE.get(),
                 ModBlockEntities.CRAFTING_PIPE.get())) {
             event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, type, (be, side) -> be.intakeHandler(side));

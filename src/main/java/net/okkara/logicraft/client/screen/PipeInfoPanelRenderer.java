@@ -8,7 +8,7 @@ import net.minecraft.network.chat.Component;
 /**
  * Draws the priority/pass-through-counter lines shared by every "smart" pipe's GUI — {@link
  * PipeInfoScreen} on its own for Routing/Supply/Extractor/Default, and inline alongside their own
- * functional content for {@link RequestPipeScreen}/{@link WithdrawPipeScreen}. The routing table
+ * functional content for {@link SupplyPipeScreen}/{@link RequestPipeScreen}. The routing table
  * itself lives in its own scrollable window ({@link RoutingTableScreen}), opened from a button
  * each of those screens adds next to these two lines. Kept as static helpers rather than a common
  * base screen class since the screens it's shared across extend {@code AbstractContainerScreen}

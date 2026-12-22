@@ -30,7 +30,7 @@ import java.util.Map;
  *
  * <p>Fuel is never ordered by this adapter — the furnace manages and consumes its own fuel slot on
  * its own vanilla ticker. The handler does expose the fuel slot as an insert-only slot, though, so
- * that another module on the same pipe (a Request module filtered to charcoal, say) can keep the
+ * that another module on the same pipe (a Supply module filtered to charcoal, say) can keep the
  * furnace lit: that module decides what to pull, this handler just doesn't reject it. The input
  * slot is fed from the configured ingredient and the result slot is exposed as real, extractable
  * network supply; {@link #autoCraftTick()} is a no-op since the cooking is the furnace's own business.

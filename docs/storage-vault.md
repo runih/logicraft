@@ -72,7 +72,7 @@ A Storage Vault is an inventory like any other. Put a pipe against it and it joi
 - A **Supply** pipe on a vault offers its contents to the network, and an **Extractor** pipe pushes them out.
 - A **Basic** pipe next to a vault gives items a home in it.
 - A **Basic Module** copies a vault's item types into its filter. Sneak + right-click the vault with the module. The vault needs a card, and the module's filter must be empty.
-- The **Withdraw Pipe** terminal shows everything stored across your vaults in one searchable list.
+- The **Request Pipe** terminal shows everything stored across your vaults in one searchable list.
 
 The [Power Controller](power-distribution.md) also shows how much free storage space your network has left.
 

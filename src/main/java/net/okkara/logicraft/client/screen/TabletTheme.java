@@ -107,7 +107,7 @@ final class TabletTheme {
         brackets(graphics, x, y, x + width, y + height, 8, CYAN);
     }
 
-    /** The inset pane behind the withdraw grid. */
+    /** The inset pane behind the request grid. */
     static void inset(GuiGraphics graphics, int x, int y, int width, int height) {
         graphics.fill(x, y, x + width, y + height, 0x4004161C);
         brackets(graphics, x, y, x + width, y + height, 6, 0x8050EBD2);

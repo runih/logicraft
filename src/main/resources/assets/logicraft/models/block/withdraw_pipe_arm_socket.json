@@ -1,6 +1,0 @@
-{
-  "parent": "logicraft:block/pipe_connector_shape",
-  "textures": {
-    "pipe": "logicraft:block/withdraw_pipe"
-  }
-}

@@ -35,7 +35,7 @@ import java.util.List;
  *
  * <p>Filter modules show nine phantom filter slots and one toggle; the Crafting module shows the
  * Crafting/Furnace mode selector with a 3x3 recipe or a single furnace ingredient; the Polymorph
- * module has only its toggle; the Request Mod module has an Active toggle, one phantom slot to pick a
+ * module has only its toggle; the Supply Mod module has an Active toggle, one phantom slot to pick a
  * mod from and the list of mods (Add and remove are menu buttons). Phantom slots
  * only ever hold markers, same as the pipes' own menus. Positions must match {@code
  * ModuleConfigScreen}.
@@ -49,7 +49,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public static final int BUTTON_PARTIAL = 4;
     public static final int BUTTON_PER_SLOT = 5;
     public static final int BUTTON_ADD_MOD = 6;
-    /** Request Mod: this id plus the list index removes that mod. */
+    /** Supply Mod: this id plus the list index removes that mod. */
     public static final int BUTTON_REMOVE_MOD = 100;
 
     public static final int FILTER_X = 8;
@@ -163,7 +163,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         this.craftingLayout = type == ModuleType.CRAFTING;
         this.toggleOnly = type == ModuleType.POLYMORPH;
         this.powerLayout = type == ModuleType.POWER;
-        this.modLayout = type == ModuleType.REQUEST_MOD;
+        this.modLayout = type == ModuleType.SUPPLY_MOD;
 
         var registries = player.level().registryAccess();
         Runnable onChange = this::moduleChanged;
@@ -193,7 +193,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             for (int i = 0; i < ModuleConfig.FILTER_SLOTS; i++) {
                 addSlot(new PhantomSlot(filters, i, FILTER_X + i * 18, FILTER_Y));
             }
-            invTop = type == ModuleType.REQUEST ? REQUEST_INV_TOP : FILTER_INV_TOP;
+            invTop = type == ModuleType.SUPPLY ? REQUEST_INV_TOP : FILTER_INV_TOP;
         }
         this.playerInvStart = slots.size();
         addPlayerInventory(playerInventory, invTop);
@@ -305,7 +305,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         return modLayout;
     }
 
-    /** The mod namespaces listed on the edited Request Mod module. */
+    /** The mod namespaces listed on the edited Supply Mod module. */
     public List<String> mods() {
         return ModuleConfig.mods(source.resolve(player));
     }
@@ -323,7 +323,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     }
 
     public int inventoryTop() {
-        return craftingLayout ? CRAFT_INV_TOP : powerLayout ? POWER_INV_TOP : modLayout ? MOD_INV_TOP : toggleOnly ? POLYMORPH_INV_TOP : type == ModuleType.REQUEST ? REQUEST_INV_TOP : FILTER_INV_TOP;
+        return craftingLayout ? CRAFT_INV_TOP : powerLayout ? POWER_INV_TOP : modLayout ? MOD_INV_TOP : toggleOnly ? POLYMORPH_INV_TOP : type == ModuleType.SUPPLY ? REQUEST_INV_TOP : FILTER_INV_TOP;
     }
 
     public boolean toggleState() {
@@ -357,7 +357,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
 
     /** What a filter slot is set to when marked with {@code held}: a Request filter keeps the held count (its target amount). */
     private ItemStack markerFor(ItemStack held) {
-        return type == ModuleType.REQUEST ? held.copy() : held.copyWithCount(1);
+        return type == ModuleType.SUPPLY ? held.copy() : held.copyWithCount(1);
     }
 
     @Override

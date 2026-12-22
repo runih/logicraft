@@ -43,7 +43,7 @@ public class LogisticsTabletScreen extends AbstractContainerScreen<LogisticsTabl
 
     /** "Tablet → Iron Basic Pipe": the pipe everything ordered here is sent to, by its block name if it's loaded on this side. */
     private Component destinationTitle() {
-        BlockPos pos = menu.withdrawPipePos();
+        BlockPos pos = menu.requestPipePos();
         Component target = minecraft != null && minecraft.level != null && minecraft.level.isLoaded(pos)
                 ? minecraft.level.getBlockState(pos).getBlock().getName()
                 : Component.literal(pos.toShortString());

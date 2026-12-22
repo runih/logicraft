@@ -8,7 +8,7 @@ import javax.annotation.Nullable;
 /**
  * Implemented by {@link PipeFabricatorMenu} and {@link ModuleFabricatorMenu} so {@code
  * SelectFabricatorRecipePacket} can validate and act on either one without knowing which concrete
- * type the sender's open menu actually is — same reasoning as {@link WithdrawCapableMenu}.
+ * type the sender's open menu actually is — same reasoning as {@link RequestCapableMenu}.
  */
 public interface FabricatorMenu {
 

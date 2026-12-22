@@ -8,9 +8,9 @@ import java.util.List;
 /**
  * Implemented by any menu that shows a pipe's routing table, priority, and pass-through counter —
  * either as its whole content ({@link PipeInfoMenu}, for pipe types with no other functional GUI)
- * or alongside other functional slots ({@code RequestPipeMenu}, {@code WithdrawPipeMenu}). Letting
+ * or alongside other functional slots ({@code SupplyPipeMenu}, {@code RequestPipeMenu}). Letting
  * {@code PipeInfoPacket}/{@code AdjustPriorityPacket} and the pipe's own periodic snapshot target
- * this interface, same as {@link WithdrawCapableMenu} already does for the network browse panel,
+ * this interface, same as {@link RequestCapableMenu} already does for the network browse panel,
  * is what makes that reuse possible without any of them needing to know about every concrete menu.
  */
 public interface PipeInfoCapableMenu {

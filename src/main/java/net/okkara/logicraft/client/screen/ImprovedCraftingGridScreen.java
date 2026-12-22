@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logicraft.config.LogiCraftClientConfig;
 import net.okkara.logicraft.menu.ImprovedCraftingGridMenu;
 import net.okkara.logicraft.network.ApplyJeiRecipePacket;
-import net.okkara.logicraft.network.WithdrawRequestPacket;
+import net.okkara.logicraft.network.RequestPacket;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -37,10 +37,10 @@ import java.util.Set;
 
 /**
  * One vanilla-styled window. On its own it is just the crafting section (grid, result, buffer,
- * inventory); when a Withdraw pipe is attached ({@link ImprovedCraftingGridMenu#hasWithdrawPipe})
+ * inventory); when a Request pipe is attached ({@link ImprovedCraftingGridMenu#hasRequestPipe})
  * the shared {@link NetworkTerminalPanel} — Storage / Crafting / Requests — is merged in on its
  * left, split off by a divider, and the window's height follows the game window the way the
- * Withdraw pipe's does. The network column is entirely hand-drawn rather than backed by menu
+ * Request pipe's does. The network column is entirely hand-drawn rather than backed by menu
  * slots, so only the player inventory has to move when the window grows
  * ({@link ImprovedCraftingGridMenu#layoutPlayerInventory}).
  */
@@ -107,7 +107,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     private boolean linkEstablished;
 
     private int stageShift() {
-        return ImprovedCraftingGridMenu.dockShift(menu.hasWithdrawPipe());
+        return ImprovedCraftingGridMenu.dockShift(menu.hasRequestPipe());
     }
 
     private net.minecraft.core.GlobalPos target() {
@@ -146,7 +146,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     protected void init() {
         int dy = 0;
         int rows = 0;
-        if (menu.hasWithdrawPipe()) {
+        if (menu.hasRequestPipe()) {
             rows = NetworkTerminalPanel.rowsFor(height, WINDOW_MARGIN, NETWORK_BASE_HEIGHT, MIN_NETWORK_ROWS);
             imageHeight = Math.max(NETWORK_BASE_HEIGHT + rows * CELL, tabletTheme() ? 240 : 0);
             dy = imageHeight - ImprovedCraftingGridMenu.CRAFTING_HEIGHT;
@@ -168,7 +168,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         addRegenerateButton();
         addSettingsButton();
 
-        if (!menu.hasWithdrawPipe()) {
+        if (!menu.hasRequestPipe()) {
             return;
         }
         if (network == null) {
@@ -266,7 +266,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     private Button settingsButton;
 
     private boolean settingsVisible() {
-        return !tabletTheme() && menu.hasWithdrawPipe() && menu.settingsOpen();
+        return !tabletTheme() && menu.hasRequestPipe() && menu.settingsOpen();
     }
 
     private int settingsX() {
@@ -351,7 +351,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     private void updateRegenerateButton() {
-        settingsButton.visible = !tabletTheme() && menu.hasWithdrawPipe();
+        settingsButton.visible = !tabletTheme() && menu.hasRequestPipe();
         regenerateButton.visible = settingsVisible();
         regenerateButton.active = menu.canManage();
         regenerateButton.setMessage(Component.translatable(confirmingRegenerate ? "gui.logicraft.link.confirm_short" : "gui.logicraft.link.regenerate"));
@@ -724,7 +724,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             return;
         }
         TerminalPanel.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
-        if (menu.hasWithdrawPipe()) {
+        if (menu.hasRequestPipe()) {
             int dividerX = leftPos + craftOffsetX() - 2;
             graphics.fill(dividerX, topPos + 6, dividerX + 1, topPos + imageHeight - 6, DIVIDER_DARK);
             graphics.fill(dividerX + 1, topPos + 6, dividerX + 2, topPos + imageHeight - 6, DIVIDER_LIGHT);
@@ -959,12 +959,12 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
      * the buffer, to craft the grid's current recipe {@code craftCountBox} times over: one per cell
      * per craft, less what real items already sit in the grid's cells. Cells holding a real item
      * are first pinned as pattern (see {@link ImprovedCraftingGridMenu#BUTTON_PIN_REAL_ITEMS}) so
-     * the buffer's copies take over once those are used up. Reuses the same {@link WithdrawRequestPacket}/server-side handling as the
-     * network browse panel's single-item withdraw; the server re-validates and clamps each one
+     * the buffer's copies take over once those are used up. Reuses the same {@link RequestPacket}/server-side handling as the
+     * network browse panel's single-item request; the server re-validates and clamps each one
      * independently, so a shortfall on one ingredient doesn't block the others.
      */
     private void doCraftBatch() {
-        BlockPos pipePos = menu.withdrawPipePos();
+        BlockPos pipePos = menu.requestPipePos();
         if (pipePos == null || craftCount <= 0) {
             return;
         }
@@ -996,7 +996,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
             var customData = stack.get(DataComponents.CUSTOM_DATA);
             PacketDistributor.sendToServer(
-                    new WithdrawRequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), stack.getCount()));
+                    new RequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), stack.getCount()));
         }
     }
 }

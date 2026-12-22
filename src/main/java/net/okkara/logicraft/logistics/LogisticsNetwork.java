@@ -34,7 +34,7 @@ import java.util.UUID;
 
 /**
  * One connected component of the pipe graph: every pipe in it, which directions each pipe links
- * on, the request/supply endpoints reachable within it, and every RF source any pipe in it
+ * on, the request/provider endpoints reachable within it, and every RF source any pipe in it
  * happens to be adjacent to. Rebuilt from world state by {@link LogisticsNetworkManager} whenever
  * the topology changes — this object itself is never persisted, matching how vanilla never
  * persists redstone-wire or fence connectivity either.
@@ -45,10 +45,10 @@ public final class LogisticsNetwork {
     private final ServerLevel level;
     private final LogisticsNetworkManager manager;
     private final Map<BlockPos, Set<Direction>> connections = new HashMap<>();
-    private final List<BlockPos> requestEndpoints = new ArrayList<>();
+    private final List<BlockPos> supplyEndpoints = new ArrayList<>();
     /** Pipes with a standing order (see {@link PipeBlockEntity#pendingWant()}); they count as request destinations while it lasts. */
     private final Set<BlockPos> orderTargets = new LinkedHashSet<>();
-    private final List<BlockPos> supplyEndpoints = new ArrayList<>();
+    private final List<BlockPos> providerEndpoints = new ArrayList<>();
     private final List<BlockPos> basicEndpoints = new ArrayList<>();
     // Source block position -> the side of that source block facing the adjacent pipe.
     // Any pipe type adjacent to an RF-producing block counts, not just a dedicated controller.
@@ -84,18 +84,18 @@ public final class LogisticsNetwork {
         return connections.getOrDefault(pos, Set.of());
     }
 
-    /** Highest {@link PipeBlockEntity#priority()} first, so a player can prefer one Request pipe over another when stock is scarce. */
-    public List<BlockPos> requestEndpoints() {
+    /** Highest {@link PipeBlockEntity#priority()} first, so a player can prefer one Supply pipe over another when stock is scarce. */
+    public List<BlockPos> supplyEndpoints() {
         return sortedByPriorityDescending(allRequestPositions());
     }
 
-    /** Highest {@link PipeBlockEntity#priority()} first, so a player can prefer one Supply pipe's inventory over another's. */
-    public List<BlockPos> supplyEndpoints() {
-        return sortedByPriorityDescending(supplyEndpoints);
+    /** Highest {@link PipeBlockEntity#priority()} first, so a player can prefer one Provider pipe's inventory over another's. */
+    public List<BlockPos> providerEndpoints() {
+        return sortedByPriorityDescending(providerEndpoints);
     }
 
     /**
-     * Basic pipes: the network's fallback destination for anything no Request pipe claims.
+     * Basic pipes: the network's fallback destination for anything no Supply pipe claims.
      * Highest {@link PipeBlockEntity#priority()} first, in case more than one is in the network.
      */
     public List<BlockPos> basicEndpoints() {
@@ -103,19 +103,19 @@ public final class LogisticsNetwork {
     }
 
     /**
-     * {@link #requestEndpoints()}, but ties in priority are broken by distance from {@code origin}
+     * {@link #supplyEndpoints()}, but ties in priority are broken by distance from {@code origin}
      * instead of arbitrary BFS-visit order — "always look for the closest routed [endpoint] if
      * there isn't a higher priority" elsewhere in the network.
      */
-    public List<BlockPos> requestEndpointsNear(BlockPos origin) {
+    public List<BlockPos> supplyEndpointsNear(BlockPos origin) {
         return sortedByPriorityThenDistance(allRequestPositions(), origin);
     }
 
     private List<BlockPos> allRequestPositions() {
         if (orderTargets.isEmpty()) {
-            return requestEndpoints;
+            return supplyEndpoints;
         }
-        List<BlockPos> all = new ArrayList<>(requestEndpoints);
+        List<BlockPos> all = new ArrayList<>(supplyEndpoints);
         for (BlockPos target : orderTargets) {
             if (!all.contains(target)) {
                 all.add(target);
@@ -138,12 +138,12 @@ public final class LogisticsNetwork {
         }
     }
 
-    /** @see #requestEndpointsNear */
-    public List<BlockPos> supplyEndpointsNear(BlockPos origin) {
-        return sortedByPriorityThenDistance(supplyEndpoints, origin);
+    /** @see #supplyEndpointsNear */
+    public List<BlockPos> providerEndpointsNear(BlockPos origin) {
+        return sortedByPriorityThenDistance(providerEndpoints, origin);
     }
 
-    /** @see #requestEndpointsNear */
+    /** @see #supplyEndpointsNear */
     public List<BlockPos> basicEndpointsNear(BlockPos origin) {
         return sortedByPriorityThenDistance(basicEndpoints, origin);
     }
@@ -245,7 +245,7 @@ public final class LogisticsNetwork {
         return table;
     }
 
-    /** Generic block-entity lookup, used by push-based logic that needs to inspect another pipe's own state (e.g. a Request pipe's filter). */
+    /** Generic block-entity lookup, used by push-based logic that needs to inspect another pipe's own state (e.g. a Supply pipe's filter). */
     @Nullable
     public BlockEntity blockEntityAt(BlockPos pos) {
         return level.getBlockEntity(pos);
@@ -257,7 +257,7 @@ public final class LogisticsNetwork {
 
     /**
      * The handler items for a pipe at the given position are inserted into/taken from, if any —
-     * delegates to the pipe's own {@link PipeBlockEntity#deliveryInventory()}, so a Supply pipe's
+     * delegates to the pipe's own {@link PipeBlockEntity#deliveryInventory()}, so a Provider pipe's
      * combined view across every side it's attached on works here automatically, same as
      * everywhere else that calls this.
      */
@@ -275,7 +275,7 @@ public final class LogisticsNetwork {
      * attached to — what the Power Controller's gauge shows. Deliberately excludes the Improved
      * Crafting Grid's buffer: it's a working inventory a recipe actively drains and refills, not
      * network storage, and counting it would make the gauge swing with crafting activity rather
-     * than reflect actual spare capacity. Each inventory is counted once even if a Supply pipe
+     * than reflect actual spare capacity. Each inventory is counted once even if a Provider pipe
      * reaches it on multiple sides at once, via {@link PipeBlockEntity#attachedInventorySides()}.
      * "Slots worth" rather than a literal slot count, since a partly-filled slot contributes its
      * remaining headroom (stack size minus what's there), not a flat 0 or 1.
@@ -312,16 +312,16 @@ public final class LogisticsNetwork {
     }
 
     /**
-     * One merged entry per distinct item+tag across every Supply endpoint's attached inventory —
-     * what a Withdraw pipe's screen searches and lists. Counts can exceed 64; this is a display
+     * One merged entry per distinct item+tag across every Provider endpoint's attached inventory —
+     * what a Request pipe's screen searches and lists. Counts can exceed 64; this is a display
      * total, never a real stack meant to go through normal stacking rules. Only items actually in
      * stock are listed: what the network can make but has none of shows up in {@link #knownRecipes()}
      * instead (a zero-count stack can't be used for it, since it reports itself as air).
      */
     public List<ItemStack> aggregatedInventory() {
         List<ItemStack> merged = new ArrayList<>();
-        for (BlockPos supplyPos : supplyEndpoints) {
-            IItemHandler inventory = inventoryAt(supplyPos);
+        for (BlockPos providerPos : providerEndpoints) {
+            IItemHandler inventory = inventoryAt(providerPos);
             if (inventory == null) {
                 continue;
             }
@@ -350,7 +350,7 @@ public final class LogisticsNetwork {
     /**
      * One entry per distinct recipe any crafting-capable pipe in the network (a Crafting Pipe or a
      * Modular Pipe's Crafting module, via {@link PipeBlockEntity#networkCraftable()}) is currently
-     * set up to produce — what a Withdraw/Improved Crafting Grid screen's recipes panel browses.
+     * set up to produce — what a Request/Improved Crafting Grid screen's recipes panel browses.
      * Deduplicated by result+ingredients, so two Autocrafters both set up to make the same thing
      * only show up once.
      */
@@ -513,7 +513,7 @@ public final class LogisticsNetwork {
     }
 
     /**
-     * BFS over the pipe graph only — a request/supply pipe's own inventory-facing direction is
+     * BFS over the pipe graph only — a request/provider pipe's own inventory-facing direction is
      * also flagged `true` in its link booleans, but the neighbor on that side is never itself a
      * key in {@code connections}, so it's naturally skipped rather than mistaken for a pipe hop.
      * Returns an empty list if there's no route (shouldn't happen for two endpoints drawn from
@@ -556,7 +556,7 @@ public final class LogisticsNetwork {
 
     /**
      * Hands a physical stack off to the manager to carry visibly along {@code path} towards {@code
-     * destinationPipePos}. If {@code terminal} is true (a Withdraw pipe's order), arriving with
+     * destinationPipePos}. If {@code terminal} is true (a Request pipe's order), arriving with
      * nowhere to put it just drops it right there — that's the intended outcome, not a failure.
      * Otherwise a destination that rejects the stack sends it back towards the source instead.
      */
@@ -585,7 +585,7 @@ public final class LogisticsNetwork {
     }
 
     /**
-     * Every Withdraw pipe in this network with a standing {@link
+     * Every Request pipe in this network with a standing {@link
      * net.okkara.logicraft.blockentity.pipe.PipeBlockEntity#pendingWant} that isn't fully
      * covered yet — the Power Controller's requests view. {@code crafting} flags a row whose item
      * some Crafting Pipe/module in this network is currently set up to produce, since that's what
@@ -624,16 +624,16 @@ public final class LogisticsNetwork {
         return false;
     }
 
-    /** Clears one Withdraw pipe's standing want — the Power Controller requests view's per-row cancel. */
-    public void cancelPendingWant(BlockPos withdrawPipePos) {
-        if (level.getBlockEntity(withdrawPipePos) instanceof PipeBlockEntity orderedPipe) {
+    /** Clears one Request pipe's standing want — the Power Controller requests view's per-row cancel. */
+    public void cancelPendingWant(BlockPos requestPipePos) {
+        if (level.getBlockEntity(requestPipePos) instanceof PipeBlockEntity orderedPipe) {
             orderedPipe.setPendingWant(ItemStack.EMPTY);
         }
     }
 
     /**
      * The Power Controller requests view's "reset everything" action: cancels and drops every
-     * in-flight transit touching this network, and clears every Withdraw pipe's standing want in
+     * in-flight transit touching this network, and clears every Request pipe's standing want in
      * it, so nothing is left queued up or moving.
      */
     public void resetAllRequests() {
@@ -649,12 +649,12 @@ public final class LogisticsNetwork {
         connections.put(pos, linkedDirections);
     }
 
-    void addRequestEndpoint(BlockPos pos) {
-        requestEndpoints.add(pos);
-    }
-
     void addSupplyEndpoint(BlockPos pos) {
         supplyEndpoints.add(pos);
+    }
+
+    void addProviderEndpoint(BlockPos pos) {
+        providerEndpoints.add(pos);
     }
 
     void addBasicEndpoint(BlockPos pos) {

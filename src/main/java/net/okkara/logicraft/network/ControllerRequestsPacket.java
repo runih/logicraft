@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Server -> client: a fresh snapshot of every in-flight transit and outstanding Withdraw want
+ * Server -> client: a fresh snapshot of every in-flight transit and outstanding Request want
  * across every network a Power Controller touches, for its requests view. Display-only, same as
  * {@code NetworkRecipesPacket} — plain item identity and count, no components, since nothing
  * here is ever assembled into a real stack.
@@ -84,11 +84,11 @@ public class ControllerRequestsPacket implements CustomPacketPayload {
         int count = buf.readVarInt();
         List<PendingRequestInfo> result = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
-            BlockPos withdrawPipePos = buf.readBlockPos();
+            BlockPos requestPipePos = buf.readBlockPos();
             ItemStack wanted = readItem(buf);
             int outstanding = buf.readVarInt();
             boolean crafting = buf.readBoolean();
-            result.add(new PendingRequestInfo(withdrawPipePos, wanted, outstanding, crafting));
+            result.add(new PendingRequestInfo(requestPipePos, wanted, outstanding, crafting));
         }
         return result;
     }
@@ -96,7 +96,7 @@ public class ControllerRequestsPacket implements CustomPacketPayload {
     static void writePending(RegistryFriendlyByteBuf buf, List<PendingRequestInfo> pendingRequests) {
         buf.writeVarInt(pendingRequests.size());
         for (PendingRequestInfo pending : pendingRequests) {
-            buf.writeBlockPos(pending.withdrawPipePos());
+            buf.writeBlockPos(pending.requestPipePos());
             writeItem(buf, pending.wanted());
             buf.writeVarInt(pending.outstanding());
             buf.writeBoolean(pending.crafting());

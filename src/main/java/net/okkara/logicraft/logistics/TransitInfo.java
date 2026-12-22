@@ -4,7 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * A snapshot of one in-flight {@link PipeItemTransit}, for the Power Controller's and Withdraw terminals' requests views —
+ * A snapshot of one in-flight {@link PipeItemTransit}, for the Power Controller's and Request terminals' requests views —
  * {@code id} is what a cancel click actually refers back to, since a transit's position in any
  * list is never stable from one snapshot to the next. {@code progress} runs 0..1 along the trip
  * (smooth, including the stretch between two pipes) and {@code totalHops} is how many pipe hops

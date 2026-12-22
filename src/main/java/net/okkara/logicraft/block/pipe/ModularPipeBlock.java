@@ -30,7 +30,7 @@ import javax.annotation.Nullable;
 /**
  * One tier of Modular Pipe — a pipe with {@code moduleSlotCount} slots, each independently
  * running whatever {@link PipeModuleItem} is plugged into it, so a single block can combine
- * several basic pipe types' jobs at once (e.g. a Request module and a Supply module together).
+ * several basic pipe types' jobs at once (e.g. a Supply module and a Provider module together).
  * Right-clicking with a module in hand plugs it into the first empty slot; right-clicking with an
  * empty hand (or anything that isn't a module) opens the management GUI instead. The socket facade
  * and per-arm link-diode are block-entity-driven, not blockstate properties — see {@link
@@ -80,13 +80,13 @@ public class ModularPipeBlock extends RoutingPipeBlock {
     }
 
     /**
-     * A Modular Pipe takes power from an adjacent Power Controller only while it holds a Supply module,
-     * like a Supply Pipe. Which side the controller is on lives in the block entity, not the blockstate,
+     * A Modular Pipe takes power from an adjacent Power Controller only while it holds a Provider module,
+     * like a Provider Pipe. Which side the controller is on lives in the block entity, not the blockstate,
      * since adding the power-socket properties multiplies the block's states and ran the client out of heap.
      */
     @Override
     public boolean attachesControllerAt(BlockGetter level, BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof ModularPipeBlockEntity pipe && pipe.hasModule(ModuleType.SUPPLY);
+        return level.getBlockEntity(pos) instanceof ModularPipeBlockEntity pipe && pipe.hasModule(ModuleType.PROVIDER);
     }
 
     @Override

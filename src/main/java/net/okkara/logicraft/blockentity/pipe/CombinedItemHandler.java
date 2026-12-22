@@ -6,7 +6,7 @@ import net.neoforged.neoforge.items.IItemHandler;
 import java.util.List;
 
 /**
- * Presents several {@link IItemHandler}s (e.g. one per side a Supply pipe is attached to an
+ * Presents several {@link IItemHandler}s (e.g. one per side a Provider pipe is attached to an
  * inventory on) as a single handler with one concatenated slot range — unlike Forge's own {@code
  * CombinedInvWrapper}, this doesn't require each one to be {@code IItemHandlerModifiable}.
  */

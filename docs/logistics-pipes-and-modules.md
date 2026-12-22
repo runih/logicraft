@@ -45,16 +45,16 @@ Pipes link to the pipes around them automatically. A **Pipe Plug** stops a pipe 
 | --- | --- |
 | **Connection Pipe** | The base pipe. It just links things and always relays power. |
 | **Routing Pipe** | Routes items through the network. It also has a slot for a Power Upgrade, and it is the base for every pipe below. |
-| **Request Pipe** | **Pulls** items from the network to keep the attached inventory stocked. Its filter slots hold the item and the target amount. |
-| **Supply Pipe** | **Offers** what its inventory holds to the rest of the network. It attaches to every inventory it touches, not just one. |
-| **Withdraw Pipe** | A **terminal**. Browse everything on the network, search it, and withdraw items (or order crafts) into the attached inventory. |
+| **Supply Pipe** | **Pulls** items from the network to keep the attached inventory stocked. Its filter slots hold the item and the target amount. |
+| **Provider Pipe** | **Offers** what its inventory holds to the rest of the network. It attaches to every inventory it touches, not just one. |
+| **Request Pipe** | A **terminal**. Browse everything on the network, search it, and request items (or order crafts) into the attached inventory. |
 | **Extractor Pipe** | **Pushes** items out of its inventory into the network, in batches. Nine filter slots work as a whitelist, or a blacklist with the toggle on. |
 | **Basic Pipe** | A passive **home** for items. It takes the items named in its filter, or with *Default* on, anything nobody else claims. |
 | **Terminus Pipe** | The **overflow** destination. Items go here when the Basic pipe that names them is full. With nothing attached it drops them into the world. |
 | **Crafting Pipe** | Drives a crafter: an [Improved Crafting Grid](autocrafting.md), or a furnace, smoker or blast furnace. |
 | **Redstone Pipe** | Reads and emits redstone on every side. See [Redstone Distribution](redstone-distribution.md). |
 
-### Request Pipe options
+### Supply Pipe options
 
 | Option | Meaning |
 | --- | --- |
@@ -70,7 +70,7 @@ Open a pipe and use **Routes** to view its **routing table**: every other pipe i
 
 ## Tiers
 
-Request, Supply, Withdraw, Extractor and Crafting pipes come in four **tiers**. The tier sets how fast the pipe moves items.
+Request, Supply, Request, Extractor and Crafting pipes come in four **tiers**. The tier sets how fast the pipe moves items.
 
 ![Pipe tiers](images/pipe_tiers.png)
 
@@ -99,12 +99,12 @@ Right-click a Modular Pipe to open it. Right-click a module to configure it.
 
 | Module | Does the job of | Notes |
 | --- | --- | --- |
-| **Request** | Request Pipe | Filter + target amounts. |
-| **Supply** | Supply Pipe | Offers the attached inventory's items. |
+| **Request** | Supply Pipe | Filter + target amounts. |
+| **Supply** | Provider Pipe | Offers the attached inventory's items. |
 | **Extractor** (Iron → Emerald) | Extractor Pipe | Tiered the same way as pipes. Upgrade by combining it with the next metal. |
 | **Basic** | Basic Pipe | Sneak + right-click a Storage Vault to copy its item types into the filter. |
 | **Polymorph** | none | No filter. It keeps restocking whatever item types already sit in the attached inventory. The *Extract last item* option controls whether the final item of a kind can be taken. |
-| **Request Mod** | none | Works on whole mods. Passive: accepts any item from the listed mods. Active: pulls every item from those mods into the inventory. |
+| **Supply Mod** | none | Works on whole mods. Passive: accepts any item from the listed mods. Active: pulls every item from those mods into the inventory. |
 | **Crafting** | Crafting Pipe | Lets the attached block fetch its own ingredients and craft on demand. |
 | **Power** | none | Delivers RF to the machine it touches. See [Power](power-distribution.md). |
 | **Redstone** | none | Combines up to four redstone channels. See [Redstone](redstone-distribution.md). |
@@ -131,7 +131,7 @@ The full guide is in **[Improved Crafting Grid & Autocrafting](autocrafting.md)*
 | **Debug Goggles** | Show debug information about the pipes and machines you look at. |
 | **Chunk Rod** | Outlines chunk borders. When powered by redstone it keeps its chunk loaded. |
 
-The Logistics Tablet is made in the Module Fabricator from an empty Mobile Crafting Grid, a Power Module and an Iron Withdraw Pipe. A grid that still holds items in its buffers is not accepted, so empty it first. It costs 2000 RF, far more than anything else the fabricator makes, and it takes a while to build: the more RF a craft costs, the disproportionately longer it takes (at least 2 seconds), so the tablet takes about 10 minutes.
+The Logistics Tablet is made in the Module Fabricator from an empty Mobile Crafting Grid, a Power Module and an Iron Request Pipe. A grid that still holds items in its buffers is not accepted, so empty it first. It costs 2000 RF, far more than anything else the fabricator makes, and it takes a while to build: the more RF a craft costs, the disproportionately longer it takes (at least 2 seconds), so the tablet takes about 10 minutes.
 
 ![Logistics Tablet recipe](images/recipe_logistics_tablet.png)
 
@@ -157,9 +157,9 @@ In a fabricator, select the item you want, add the ingredients and press **Creat
 | Routing Pipe | ![](images/recipe_routing_pipe.png) |
 | Basic Pipe | ![](images/recipe_basic_pipe.png) |
 | Terminus Pipe | ![](images/recipe_terminus_pipe.png) |
-| Iron Request Pipe | ![](images/recipe_iron_request_pipe.png) |
 | Iron Supply Pipe | ![](images/recipe_iron_supply_pipe.png) |
-| Iron Withdraw Pipe | ![](images/recipe_iron_withdraw_pipe.png) |
+| Iron Provider Pipe | ![](images/recipe_iron_provider_pipe.png) |
+| Iron Request Pipe | ![](images/recipe_iron_request_pipe.png) |
 | Iron Extractor Pipe | ![](images/recipe_iron_extractor_pipe.png) |
 | Iron Crafting Pipe | ![](images/recipe_iron_crafting_pipe.png) |
 | Redstone Pipe | ![](images/recipe_redstone_pipe.png) |
@@ -174,12 +174,12 @@ Gold, Diamond and Emerald **Extractor** pipes are made by upgrading the previous
 
 | Result | Recipe |
 | --- | --- |
-| Request Module | ![](images/recipe_request_module.png) |
 | Supply Module | ![](images/recipe_supply_module.png) |
+| Provider Module | ![](images/recipe_provider_module.png) |
 | Iron Extractor Module | ![](images/recipe_iron_extractor_module.png) |
 | Basic Module | ![](images/recipe_basic_module.png) |
 | Polymorph Module | ![](images/recipe_polymorph_module.png) |
-| Request Mod Module | ![](images/recipe_request_mod_module.png) |
+| Supply Mod Module | ![](images/recipe_supply_mod_module.png) |
 | Crafting Module | ![](images/recipe_crafting_module.png) |
 | Power Module | ![](images/recipe_power_module.png) |
 | Redstone Module | ![](images/recipe_redstone_module.png) |

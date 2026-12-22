@@ -39,14 +39,14 @@ A [pipe network](logistics-pipes-and-modules.md) can do more than move items. It
 
 ![Crafting chain](images/crafting_chain.png)
 
-1. Someone **wants** an item. It could be you in a [Withdraw pipe](logistics-pipes-and-modules.md#pipe-types) terminal, a Request pipe, or another crafter that needs it as an ingredient.
+1. Someone **wants** an item. It could be you in a [Request pipe](logistics-pipes-and-modules.md#pipe-types) terminal, a Supply pipe, or another crafter that needs it as an ingredient.
 2. The network checks its stock. If it can't cover the want, it looks for a **Crafting pipe** whose crafter makes that item.
 3. The Crafting pipe **orders the missing ingredients** from the network, delivers them to the crafter, and the crafter crafts.
 4. The finished item becomes ordinary network stock, and the original request is fulfilled.
 
 A Crafting pipe **never acts on its own**. It doesn't pull ingredients or start crafts until something actually wants what it makes and the stock can't cover it. It repeats as many times as needed, or until an ingredient runs out.
 
-Crafts can be **chained**. If an ingredient is itself made by another crafter on the network, the network plans through both steps. The Withdraw pipe's **Crafting** tab lists everything craftable and asks you to confirm a craft, showing how many item types it will use.
+Crafts can be **chained**. If an ingredient is itself made by another crafter on the network, the network plans through both steps. The Request pipe's **Crafting** tab lists everything craftable and asks you to confirm a craft, showing how many item types it will use.
 
 > Like everything on the network, crafting needs [power](power-distribution.md).
 
@@ -61,7 +61,7 @@ The two **Fabricators** are the machines that build LogiCraft's own items. They 
 | | **Pipe Fabricator** | **Module Fabricator** |
 | --- | --- | --- |
 | **How you get it** | Crafted by hand (Crafting Table, 3 Iron Ingots, Redstone). | Built **in the Pipe Fabricator**. |
-| **What it builds** | Every pipe: Connection, Routing, Request, Supply, Withdraw, Extractor, Crafting, Basic, Terminus and Redstone. Also all four **Modular Pipes**, the **Autocrafter** and the **Module Fabricator** itself. | The **modules**: Request, Supply, Extractor (4 tiers), Basic, Polymorph, Request Mod, Crafting, Power, Redstone. Also the **Redstone Logic Card** and the Gold, Diamond and Emerald **Power Upgrades**. |
+| **What it builds** | Every pipe: Connection, Routing, Request, Supply, Request, Extractor, Crafting, Basic, Terminus and Redstone. Also all four **Modular Pipes**, the **Autocrafter** and the **Module Fabricator** itself. | The **modules**: Request, Supply, Extractor (4 tiers), Basic, Polymorph, Supply Mod, Crafting, Power, Redstone. Also the **Redstone Logic Card** and the Gold, Diamond and Emerald **Power Upgrades**. |
 | **Grid layout** | 3 slots in a row | 3 slots in a column |
 
 ![Pipe Fabricator recipe](images/recipe_pipe_fabricator.png)
@@ -107,12 +107,12 @@ The **Create** button shows why it can't start:
 
 Attach a **Crafting Pipe** (or Crafting Module) to a Fabricator and the network can order its recipes:
 
-- The Fabricator offers **every recipe it knows**. A Withdraw pipe lists each one as requestable and shows it on the **Crafting** tab.
-- Ask for, say, *Iron Request Pipe*, and the Crafting pipe fetches the ingredients (a Routing Pipe, a Hopper, Paper) into the Fabricator. The Fabricator crafts, and the pipe moves it out to the network.
+- The Fabricator offers **every recipe it knows**. A Request pipe lists each one as requestable and shows it on the **Crafting** tab.
+- Ask for, say, *Iron Supply Pipe*, and the Crafting pipe fetches the ingredients (a Routing Pipe, a Hopper, Paper) into the Fabricator. The Fabricator crafts, and the pipe moves it out to the network.
 - Only **one recipe runs at a time**. The Fabricator switches to a new recipe only when it is idle and its current recipe has no orders left. Ingredients left over from the old recipe are **sent back into the network** first.
 - Crafts **chain**. A Modular Pipe needs a Routing Pipe, and a Routing Pipe needs a Connection Pipe, Paper and a Dispenser. The network plans through each step. A finished part that the next recipe needs goes straight into the grid.
 
-> **Tip:** put a Pipe Fabricator and a Module Fabricator, each with a Crafting pipe, on the same network. You can then order pipes, modules and Power Upgrades from a Withdraw pipe's **Crafting** tab instead of building them by hand. The raw ingredients and RF still have to be on the network.
+> **Tip:** put a Pipe Fabricator and a Module Fabricator, each with a Crafting pipe, on the same network. You can then order pipes, modules and Power Upgrades from a Request pipe's **Crafting** tab instead of building them by hand. The raw ingredients and RF still have to be on the network.
 
 ---
 
@@ -130,8 +130,8 @@ A crafting table that keeps its contents. Place it, set a recipe, then attach a 
 | **Result** | Shows what the pattern crafts. Shift-click to craft repeatedly. |
 | **Buffer (18 slots)** | Holds the ingredients the grid uses. Crafting takes them from here. |
 | **Recipe Memory slot** | Insert a [Recipe Memory](#recipe-memory) chip to save and load patterns. |
-| **Network section** | Appears on the left when a **Withdraw pipe** is attached. It lets you browse and take network items, and sort them by name, mod or amount. |
-| **Insert slot** | Place an item here to send it back to the network. Only with a Withdraw pipe attached. |
+| **Network section** | Appears on the left when a **Request pipe** is attached. It lets you browse and take network items, and sort them by name, mod or amount. |
+| **Insert slot** | Place an item here to send it back to the network. Only with a Request pipe attached. |
 
 ### Pattern vs real items
 
@@ -147,7 +147,7 @@ A real item wins over the ghost. To set a ghost, **middle-click** (or use a numb
 | Button | Meaning |
 | --- | --- |
 | **Inv / Buf** | Where shift-clicked crafts go: your **inventory** or the crafting **buffer**. Click to switch. If the chosen place is full, the other is used. |
-| **Times** + **Request** | With a Withdraw pipe attached: enter how many crafts you want and press **Request** to have the network fetch the ingredients into the buffer. A warning reads *"Not enough … in the buffer — press Request"* when something is short. |
+| **Times** + **Request** | With a Request pipe attached: enter how many crafts you want and press **Request** to have the network fetch the ingredients into the buffer. A warning reads *"Not enough … in the buffer — press Request"* when something is short. |
 | **Clear grid** | Empties the pattern. Real items in the grid go to the buffer. |
 | **Save recipe** | Stores the current pattern in the Recipe Memory chip. |
 
@@ -207,7 +207,7 @@ Click the **Out** button to cycle between three modes:
 
 | Mode | Behaviour |
 | --- | --- |
-| **Out: Network** | A Crafting pipe triggers crafts and the result goes into the pipe network. A finished item is real network supply the moment it is made, so any Request or Withdraw pipe can pull it. It never falls into the world. |
+| **Out: Network** | A Crafting pipe triggers crafts and the result goes into the pipe network. A finished item is real network supply the moment it is made, so any Request or Request pipe can pull it. It never falls into the world. |
 | **Out: Collect** | **Right-click** crafts one item and gives it straight to you, skipping the screen. If ingredients are missing, it asks the network for them. **Shift-right-click** still opens the screen. A Crafting pipe can't trigger crafts in this mode. |
 | **Out: Drop** | Crafts **by itself** whenever the grid is stocked and puts the result into an inventory below (for example a hopper), or drops it below the block. A Crafting pipe only feeds ingredients. |
 
@@ -250,7 +250,7 @@ Use it if a recipe changed or something is stuck.
 
 Crafting isn't only for crafting tables:
 
-- A **furnace, smoker or blast furnace** works in *Furnace* mode. The furnace manages its own fuel. To keep it lit, put a **Request** module filtered to charcoal or coal on the same pipe. A Request module can fill the fuel slot.
+- A **furnace, smoker or blast furnace** works in *Furnace* mode. The furnace manages its own fuel. To keep it lit, put a **Request** module filtered to charcoal or coal on the same pipe. A Supply module can fill the fuel slot.
 - Another **machine that turns one input into a product**, such as a smelting machine from another mod, can be driven the same way.
 - The **Pipe Fabricator** and **Module Fabricator** can be driven by a Crafting pipe too. The network can then build **any recipe they know**, one at a time.
 
@@ -263,8 +263,8 @@ For example, *sticks* made from planks, with an Improved Crafting Grid:
 1. Build a small [network](logistics-pipes-and-modules.md#building-a-network) with a chest of planks and [power](power-distribution.md).
 2. Place an **Improved Crafting Grid** and put the stick recipe in the grid. Middle-click planks into the two cells of the recipe.
 3. Attach a **Crafting Pipe** to the grid, in *Crafting* mode.
-4. Attach a **Withdraw Pipe** (with a chest) somewhere else on the network.
-5. Open the Withdraw pipe's **Crafting** tab, pick *Stick*, set an amount and confirm.
+4. Attach a **Request Pipe** (with a chest) somewhere else on the network.
+5. Open the Request pipe's **Crafting** tab, pick *Stick*, set an amount and confirm.
 
 The network pulls planks to the grid, crafts the sticks and delivers them to your chest.
 
@@ -274,8 +274,8 @@ The network pulls planks to the grid, crafts the sticks and delivers them to you
 
 | Problem | Try this |
 | --- | --- |
-| Nothing is crafted | Check the network has [power](power-distribution.md). A Withdraw pipe shows *Out of power*. |
-| Crafting pipe seems idle | It only works when something wants the item. Ask for it through a Withdraw pipe. |
+| Nothing is crafted | Check the network has [power](power-distribution.md). A Request pipe shows *Out of power*. |
+| Crafting pipe seems idle | It only works when something wants the item. Ask for it through a Request pipe. |
 | Grid ignores the recipe | In the pipe's *Crafting* mode, an all-empty pipe recipe keeps the grid's own pattern. Fill the pipe's pattern to override it. |
 | Autocrafter does nothing | It must be **locked**. In *Collect* mode a pipe can't trigger it, and in *Drop* mode only feeds it. |
 | An order is stuck | Open the crafter's **Contents** tab and press **Send all to network**. Or use **Reset Everything** on a [Power Controller](power-distribution.md#power-controller). |

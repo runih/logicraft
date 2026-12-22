@@ -77,7 +77,7 @@ public abstract class PipeBlock extends Block implements EntityBlock {
 
     /**
      * Which single side (if any) is adjacent to a Power Controller. Only declared by pipe types
-     * where {@link #supportsControllerAttachment()} is true — currently Supply pipes only, so
+     * where {@link #supportsControllerAttachment()} is true — currently Provider pipes only, so
      * power has to enter the network the same way items do. Drives a distinct "power socket" arm
      * model so the connection is visible, not just functional.
      */
@@ -190,7 +190,7 @@ public abstract class PipeBlock extends Block implements EntityBlock {
         return false;
     }
 
-    /** Whether this pipe type may attach directly to a Power Controller — Supply pipes only. */
+    /** Whether this pipe type may attach directly to a Power Controller — Provider pipes only. */
     public abstract boolean supportsControllerAttachment();
 
     /** Whether the pipe at {@code pos} may be fed power by an adjacent Power Controller; a Modular Pipe decides by its modules, the rest by type. */
@@ -201,7 +201,7 @@ public abstract class PipeBlock extends Block implements EntityBlock {
     /**
      * Whether this pipe type can be trusted at a junction to look up the real route instead of
      * picking blind, and relays power past itself the same way a Routing pipe does. True for every
-     * pipe type by default — every "smart" endpoint (Request/Supply/Extractor/Default/Withdraw) is
+     * pipe type by default — every "smart" endpoint (Request/Supply/Extractor/Default/Request) is
      * built from a Routing pipe and legitimately carries that same relay capability — only a bare
      * {@link ConnectionPipeBlock} overrides this to false, since it's pure dumb tubing with no idea
      * which way an item should go and nothing routing-pipe-like inside it. Looking up the route
@@ -239,7 +239,7 @@ public abstract class PipeBlock extends Block implements EntityBlock {
 
     /**
      * The shared prefix this pipe's facade models are registered under — e.g. {@code
-     * "request_pipe"} for every tier of Request pipe, since they all reuse the same model set.
+     * "supply_pipe"} for every tier of Supply pipe, since they all reuse the same model set.
      * {@code null} for pipe types with no socket facade or link-diode to draw (Connection, Routing).
      * Used by {@link net.okkara.logicraft.client.PowerConduitRenderer} to look up the standalone
      * models registered via {@code ModelEvent.RegisterAdditional} (see {@link
@@ -286,7 +286,7 @@ public abstract class PipeBlock extends Block implements EntityBlock {
      * properties" compounds multiplicatively (each boolean doubles the state count), not
      * additively, so a pipe five classes deep would multiply in every ancestor's rendering-only
      * properties it has no use for — the exact "blew the heap building the permutation table"
-     * failure {@link SupplyPipeBlock}'s own class doc already warns about, just reached through
+     * failure {@link ProviderPipeBlock}'s own class doc already warns about, just reached through
      * the class hierarchy instead of a single block's own property count. Every concrete leaf
      * type calls this directly instead of its immediate superclass's override, and adds only its
      * own properties on top — so blockstate size always matches what that one leaf actually
@@ -322,8 +322,8 @@ public abstract class PipeBlock extends Block implements EntityBlock {
      * Pipe-to-pipe link eligibility, plus a direct inventory link for pipe types that support it
      * (Request/Supply/Modular) — Connection pipes never satisfy the inventory branch since
      * {@link #supportsInventoryAttachment()} is false for them — plus a direct Power Controller
-     * link, restricted the same way via {@link #supportsControllerAttachment()} (Supply pipes
-     * only): power has to enter the network through a Supply pipe, same as items do.
+     * link, restricted the same way via {@link #supportsControllerAttachment()} (Provider pipes
+     * only): power has to enter the network through a Provider pipe, same as items do.
      */
     protected boolean canLinkTowards(BlockGetter level, BlockPos pos, Direction direction) {
         if (blocksLink(level, pos, direction)) {

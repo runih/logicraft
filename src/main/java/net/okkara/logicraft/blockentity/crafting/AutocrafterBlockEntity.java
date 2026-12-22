@@ -70,7 +70,7 @@ import java.util.UUID;
  * Every face of this glass-walled block exposes {@link #networkHandler()} as a capability (see
  * {@code ModCapabilities}), so a pipe attached on any side can feed it raw ingredients or reach
  * its output. A finished result
- * lands in {@link #outputBuffer} — real, extractable network supply, so a Request/Withdraw pipe
+ * lands in {@link #outputBuffer} — real, extractable network supply, so a Request/Request pipe
  * elsewhere can pull it on its own, the same way it would from any ordinary chest — or, failing
  * that, directly at whatever in the network still wants it or the network's Basic pipe; it never
  * falls any further than that, so it can never end up dropped in the world or stuck in a hopper.
@@ -97,7 +97,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
      * extractable slot, unlike the grid's own capability view, so the item is genuine network
      * supply the instant it's made: discoverable by {@link
      * net.okkara.logicraft.logistics.LogisticsNetwork#aggregatedInventory()} and pullable by any
-     * ordinary Request/Withdraw pipe, with no standing "want" needed first.
+     * ordinary Request/Request pipe, with no standing "want" needed first.
      */
     private final ItemStackHandler outputBuffer = new ItemStackHandler(1) {
         @Override
@@ -800,7 +800,7 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
      * own. Checked *before* starting the animation: the output buffer is where a result normally
      * lands (see {@link #ejectResult}) and almost always has room, but if it's backed up — the
      * previous result hasn't been collected yet — this also checks whether the network itself
-     * currently has anywhere else willing to take the whole result (a Request/Withdraw pipe's
+     * currently has anywhere else willing to take the whole result (a Request/Request pipe's
      * outstanding want, or a Basic pipe). If neither does, the craft is held off entirely rather
      * than starting an animation for a result that would have nowhere to go once it finished — this
      * block never drops anything into a hopper or the world on its own. A no-op while a previous
@@ -1162,11 +1162,11 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
 
     /**
      * Parks the freshly-assembled stack in {@link #outputBuffer} first — real, extractable network
-     * supply the moment it lands there, exactly like a chest a Supply pipe is attached to, so a
-     * Request/Withdraw pipe elsewhere can pull it on its own with no explicit want registered up
+     * supply the moment it lands there, exactly like a chest a Provider pipe is attached to, so a
+     * Request/Request pipe elsewhere can pull it on its own with no explicit want registered up
      * front; this is the normal case and almost always has room. Only when the buffer itself is
      * backed up (the previous result hasn't been collected yet) does this fall back to the pipe
-     * network's own active delivery — a Request/Withdraw pipe's outstanding want, or the network's
+     * network's own active delivery — a Request/Request pipe's outstanding want, or the network's
      * Basic pipe. Nothing falls any further than that: {@link #tryAutoCraft}'s own pre-check
      * already confirmed one of these two has room before any ingredient was consumed, so this never
      * needs — and never has — a hopper-below or world-drop fallback.

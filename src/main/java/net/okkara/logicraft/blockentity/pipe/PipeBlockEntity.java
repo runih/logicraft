@@ -65,7 +65,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
      * Whether {@link #inventorySide}'s neighbor is inset (a chest, a hopper, ...), so the client
      * knows to draw the gap-bridging socket connector instead of the flush one. Synced as a plain
      * field rather than a blockstate property — see {@link net.okkara.logicraft.block.pipe.PipeBlock#SOCKET}.
-     * {@code protected} so {@link SupplyPipeBlockEntity}'s own multi-side override can set it too
+     * {@code protected} so {@link ProviderPipeBlockEntity}'s own multi-side override can set it too
      * (purely for facade rendering — its real attachment side set is {@code inventorySides}).
      */
     protected boolean socketExtended;
@@ -460,7 +460,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
      * Pushes a fresh {priority, pass-through count, routing table} snapshot to any player whose
      * open menu is a {@link PipeInfoCapableMenu} pointed at this pipe — called once per tick from
      * every "smart" pipe type's own {@code tick()} (not from a bare Connection pipe, which has no
-     * GUI to feed). Throttled the same way {@code WithdrawPipeBlockEntity} throttles its own
+     * GUI to feed). Throttled the same way {@code RequestPipeBlockEntity} throttles its own
      * network-inventory snapshot, for the same reason: nobody needs this more than a few times a
      * second, and computing the routing table isn't free.
      */
@@ -528,11 +528,11 @@ public abstract class PipeBlockEntity extends BlockEntity {
 
     /**
      * Every direction this pipe currently has an inventory attached on — one at most for every
-     * pipe type except {@code SupplyPipeBlockEntity} (overridden there), which can attach on all
+     * pipe type except {@code ProviderPipeBlockEntity} (overridden there), which can attach on all
      * six at once. Lets a caller that needs the real neighbor position, not just {@link
      * #currentInventory()}'s already-merged handler, enumerate them generically — e.g. {@link
      * LogisticsNetwork#storageStats} scanning every attached inventory in the network without
-     * double-counting one a Supply pipe touches on several sides.
+     * double-counting one a Provider pipe touches on several sides.
      */
     public List<Direction> attachedInventorySides() {
         return inventorySide == null ? List.of() : List.of(inventorySide);
@@ -601,7 +601,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
     /**
      * Updates {@link #connectionStatus} (0 = not attached to an inventory, 1 = attached but the
      * network has no power, 2 = attached and powered) from current network state. Used by
-     * Request/Supply/Withdraw/Crafting/Extractor/Basic/Modular pipes — not Connection/Routing
+     * Request/Supply/Request/Crafting/Extractor/Basic/Modular pipes — not Connection/Routing
      * pipes, which have no inventory attachment to be "disconnected" from.
      */
     protected void updateConnectionStatus() {
@@ -645,21 +645,21 @@ public abstract class PipeBlockEntity extends BlockEntity {
 
     /**
      * Whether this pipe currently offers itself as a network request destination — true
-     * unconditionally for a dedicated {@code RequestPipeBlockEntity}, and for a Modular Pipe only
+     * unconditionally for a dedicated {@code SupplyPipeBlockEntity}, and for a Modular Pipe only
      * while it holds a Request or Polymorph module. Drives {@link
      * net.okkara.logicraft.logistics.LogisticsNetworkManager#onPipeAdded} registration generically,
      * so the network doesn't need an {@code instanceof} check per concrete pipe type.
      */
-    public boolean actsAsRequestEndpoint() {
-        return false;
-    }
-
-    /** @see #actsAsRequestEndpoint() */
     public boolean actsAsSupplyEndpoint() {
         return false;
     }
 
-    /** @see #actsAsRequestEndpoint() */
+    /** @see #actsAsSupplyEndpoint() */
+    public boolean actsAsProviderEndpoint() {
+        return false;
+    }
+
+    /** @see #actsAsSupplyEndpoint() */
     public boolean actsAsBasicEndpoint() {
         return false;
     }
@@ -674,7 +674,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
 
     /**
      * Whether this Basic endpoint takes {@code stack} because it belongs to a mod the pipe is set
-     * to receive (a passive Request Mod module). Checked after {@link #isBasicDestinationFor}, so a
+     * to receive (a passive Supply Mod module). Checked after {@link #isBasicDestinationFor}, so a
      * Basic pipe that names the exact item wins over a mod match.
      */
     public boolean isModDestinationFor(ItemStack stack) {
@@ -689,7 +689,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return false;
     }
 
-    /** Whether this Basic endpoint takes anything no Request pipe and no specific Basic destination claims. */
+    /** Whether this Basic endpoint takes anything no Supply pipe and no specific Basic destination claims. */
     public boolean isBasicCatchAll() {
         return actsAsBasicEndpoint();
     }
@@ -715,7 +715,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
     /**
      * How many more of {@code template}'s item this pipe currently wants, or 0/negative if it
      * isn't acting as a request destination for it at all. Default is 0 for every pipe type that
-     * never requests anything; {@code RequestPipeBlockEntity} and a Modular Pipe holding a Request
+     * never requests anything; {@code SupplyPipeBlockEntity} and a Modular Pipe holding a Request
      * or Polymorph module override this so {@link
      * net.okkara.logicraft.blockentity.pipe.PipeTransferLogic#findDestination} can check any
      * request-capable pipe generically instead of needing to know its concrete class.
@@ -751,7 +751,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
     }
 
     /**
-     * What a player ordered to this pipe through a Withdraw pipe or a Logistics Tablet and that
+     * What a player ordered to this pipe through a Request pipe or a Logistics Tablet and that
      * hasn't arrived yet. {@code count} only goes down as items actually arrive ({@link
      * #onItemsDelivered}), never by looking at what the attached inventory holds, so using the items
      * afterwards doesn't make them be ordered again. While it is set the pipe also counts as a
@@ -828,7 +828,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
 
     /**
      * How much of {@code template} this pipe wants pushed to it by an Extractor (or any other push
-     * source). Defaults to {@link #deficitFor}; Request pipes and modules override it to 0, since
+     * source). Defaults to {@link #deficitFor}; Supply pipes and modules override it to 0, since
      * they only fetch from suppliers themselves and never accept pushed items.
      */
     public int pushDeficitFor(ItemStack template, LogisticsNetwork network) {

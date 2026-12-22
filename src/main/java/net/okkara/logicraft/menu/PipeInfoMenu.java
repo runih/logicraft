@@ -13,7 +13,7 @@ import net.okkara.logicraft.registry.ModMenus;
 /**
  * The read-only "inspector" GUI for any pipe type with no other functional screen of its own
  * (Routing/Supply) — just the routing table, priority stepper, pass-through counter and
- * Power Upgrade slot every pipe built on Routing now shows; Request and Withdraw pipes show the
+ * Power Upgrade slot every pipe built on Routing now shows; Request and Request pipes show the
  * same three things, but inline alongside their own functional slots in their own menus, rather
  * than through this one. Positions must match {@code PipeInfoScreen}.
  */

@@ -175,10 +175,10 @@ public class PowerControllerBlockEntity extends BlockEntity implements MenuProvi
         return false;
     }
 
-    /** Clears one specific Withdraw pipe's standing want. */
-    public void cancelPendingWant(BlockPos withdrawPipePos) {
+    /** Clears one specific Request pipe's standing want. */
+    public void cancelPendingWant(BlockPos requestPipePos) {
         for (LogisticsNetwork network : touchedNetworks()) {
-            network.cancelPendingWant(withdrawPipePos);
+            network.cancelPendingWant(requestPipePos);
         }
     }
 
