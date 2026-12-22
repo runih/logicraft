@@ -1,18 +1,13 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "key": {
-    "G": { "item": "minecraft:glass_pane" },
-    "I": { "item": "minecraft:iron_ingot" },
-    "W": { "item": "logicraft:iron_withdraw_pipe" },
-    "R": { "item": "minecraft:redstone" }
-  },
-  "pattern": [
-    "GGG",
-    "IWI",
-    "IRI"
+  "type": "logicraft:module_fabricating",
+  "ingredients": [
+    { "ingredient": { "item": "logicraft:mobile_crafting_grid" }, "count": 1 },
+    { "ingredient": { "item": "logicraft:power_module" }, "count": 1 },
+    { "ingredient": { "item": "logicraft:iron_withdraw_pipe" }, "count": 1 }
   ],
   "result": {
     "id": "logicraft:logistics_tablet",
     "count": 1
-  }
+  },
+  "rf_cost": 100
 }

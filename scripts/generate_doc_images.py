@@ -347,7 +347,7 @@ def main():
     # recipes
     for r in ["mobile_chest", "storage_vault", "storage_card_mk1", "storage_card_mk2", "storage_card_mk3", "storage_card_mk4",
               "storage_card_mk5", "remote_vault", "remote_key_card", "remote_chest", "power_controller", "power_converter",
-              "power_upgrade", "redstone_link", "signal_key", "pipe_fabricator", "improved_crafting_grid", "logistics_tablet",
+              "power_upgrade", "redstone_link", "signal_key", "pipe_fabricator", "improved_crafting_grid",
               "welcome_booklet", "recipe_memory_mk1", "recipe_memory_mk2", "recipe_memory_mk3", "recipe_memory_mk4", "mask_card", "chunk_rod", "redstone_upgrade", "pipe_plug"]:
         crafting_image(r)
     paired_key_image()
@@ -355,7 +355,7 @@ def main():
               "iron_withdraw_pipe", "iron_extractor_pipe", "iron_crafting_pipe", "modular_pipe_mk1", "modular_pipe_mk2",
               "modular_pipe_mk3", "modular_pipe_mk4", "module_fabricator", "autocrafter", "request_module", "supply_module", "basic_module",
               "iron_extractor_module", "polymorph_module", "request_mod_module", "crafting_module", "power_module",
-              "redstone_module", "redstone_logic_card", "redstone_pipe", "gold_power_upgrade"]:
+              "redstone_module", "redstone_logic_card", "redstone_pipe", "gold_power_upgrade", "logistics_tablet"]:
         fabricator_image(r)
 
     # beginners

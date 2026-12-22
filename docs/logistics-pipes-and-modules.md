@@ -131,6 +131,8 @@ The full guide is in **[Improved Crafting Grid & Autocrafting](autocrafting.md)*
 | **Debug Goggles** | Show debug information about the pipes and machines you look at. |
 | **Chunk Rod** | Outlines chunk borders. When powered by redstone it keeps its chunk loaded. |
 
+The Logistics Tablet is made in the Module Fabricator from an empty Mobile Crafting Grid, a Power Module and an Iron Withdraw Pipe. A grid that still holds items in its buffers is not accepted, so empty it first.
+
 ![Logistics Tablet recipe](images/recipe_logistics_tablet.png)
 
 ---

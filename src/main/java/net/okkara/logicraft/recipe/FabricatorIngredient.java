@@ -2,10 +2,12 @@ package net.okkara.logicraft.recipe;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.crafting.Ingredient;
 
 /**
@@ -28,8 +30,13 @@ public record FabricatorIngredient(Ingredient ingredient, int count) {
             FabricatorIngredient::new
     );
 
-    /** Whether a single slot's stack satisfies this requirement by itself. */
+    /**
+     * Whether a single slot's stack satisfies this requirement by itself. A container still holding
+     * items (a Mobile Crafting Grid with ingredients in its buffers, say) never matches, so a recipe
+     * can't swallow stored items.
+     */
     public boolean matches(ItemStack stack) {
-        return count <= stack.getCount() && ingredient.test(stack);
+        return count <= stack.getCount() && ingredient.test(stack)
+                && stack.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).equals(ItemContainerContents.EMPTY);
     }
 }
