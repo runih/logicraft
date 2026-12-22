@@ -14,7 +14,7 @@ import net.okkara.logicraft.menu.WithdrawCapableMenu;
 import java.util.List;
 
 /**
- * Server -> client: what is still on its way to one Withdraw pipe — every in-flight transit
+ * Server -> client: what is still on its way to one Request pipe — every in-flight transit
  * headed for it, plus its own standing want if the network hasn't covered it yet — for the
  * "Requests" tab of a Withdraw/Improved Crafting Grid screen. Same display-only encoding as
  * {@link ControllerRequestsPacket}.

@@ -53,7 +53,7 @@ public class ImprovedCraftingGridRenderer implements BlockEntityRenderer<Improve
     }
 
     /**
-     * With a Withdraw pipe attached the block is glass-walled, so the recipe is drawn inside it with
+     * With a Request pipe attached the block is glass-walled, so the recipe is drawn inside it with
      * the same layout as the Autocrafter (flat grid, glowing divider, spinning result). For a few
      * ticks after the pipe attaches, a flash and a scan sweep play over the block.
      */

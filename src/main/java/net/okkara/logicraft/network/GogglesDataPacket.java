@@ -90,8 +90,8 @@ public class GogglesDataPacket implements CustomPacketPayload {
                 "Network size: " + network.pipeCount() + " pipes",
                 network.hasReachablePower() ? "Powered" : "Unpowered",
                 "RF buffered: " + network.totalBufferedEnergy() + " / " + network.totalEnergyCapacity(),
-                "Supply endpoints: " + network.supplyEndpoints().size()
-                        + "  Request endpoints: " + network.requestEndpoints().size());
+                "Provider endpoints: " + network.providerEndpoints().size()
+                        + "  Supply endpoints: " + network.supplyEndpoints().size());
     }
 
     private static List<String> describeController(PowerControllerBlockEntity controller) {

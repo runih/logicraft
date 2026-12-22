@@ -18,7 +18,7 @@ LogiCraft uses **RF** (Forge Energy) in two separate ways. Both are worth unders
 
 ## 1. Powering the network
 
-Every item transfer costs RF. By default, **20 RF** is drawn from the network for each pull, push or withdrawal. Without power, pipes sit idle and a Withdraw pipe shows **"Out of power"**.
+Every item transfer costs RF. By default, **20 RF** is drawn from the network for each pull, push or withdrawal. Without power, pipes sit idle and a Request pipe shows **"Out of power"**.
 
 ![Powering a network](images/power_network.png)
 

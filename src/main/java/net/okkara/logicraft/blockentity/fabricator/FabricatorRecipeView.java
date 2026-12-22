@@ -18,7 +18,7 @@ import java.util.Map;
 /**
  * One recipe of a Fabricator as the logistics network sees it: a crafter that makes exactly that
  * item. A Fabricator can build any of its recipes, so a Crafting Pipe attached to it gets one of
- * these per recipe (see {@link NetworkCraftable#variants()}) and a Withdraw pipe can request any of
+ * these per recipe (see {@link NetworkCraftable#variants()}) and a Request pipe can request any of
  * them. They all share the one machine: the fabricator is switched to this recipe the moment this
  * view is asked for ingredients, but only while it is idle and not still busy with another order.
  */

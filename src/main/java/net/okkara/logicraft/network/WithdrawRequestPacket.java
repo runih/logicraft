@@ -75,7 +75,7 @@ public class WithdrawRequestPacket implements CustomPacketPayload {
     public void handle(IPayloadContext context) {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player) || requestedCount <= 0
-                    || !(player.containerMenu instanceof WithdrawCapableMenu menu) || !pipePos.equals(menu.withdrawPipePos())) {
+                    || !(player.containerMenu instanceof WithdrawCapableMenu menu) || !pipePos.equals(menu.requestPipePos())) {
                 return;
             }
             if (!(player.level() instanceof ServerLevel serverLevel)) {
@@ -110,12 +110,12 @@ public class WithdrawRequestPacket implements CustomPacketPayload {
             }
             if (toWithdraw > 0) {
                 if (!network.hasPowerAt(pipePos)) {
-                    player.displayClientMessage(Component.translatable("gui.logicraft.withdraw_pipe.out_of_power"), true);
+                    player.displayClientMessage(Component.translatable("gui.logicraft.request_pipe.out_of_power"), true);
                 } else {
                     int withdrawn = PipeTransferLogic.tryWithdraw(template, toWithdraw, pipePos, network);
                     TabletPower.payForItems(player, withdrawn);
                     if (withdrawn == 0) {
-                        player.displayClientMessage(Component.translatable("gui.logicraft.withdraw_pipe.out_of_power"), true);
+                        player.displayClientMessage(Component.translatable("gui.logicraft.request_pipe.out_of_power"), true);
                     }
                 }
             }

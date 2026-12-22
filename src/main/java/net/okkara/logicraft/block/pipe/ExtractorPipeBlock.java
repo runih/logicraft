@@ -22,8 +22,8 @@ import javax.annotation.Nullable;
 
 /**
  * Attaches to one inventory and actively pushes its contents into the network — the push
- * counterpart to the Supply pipe's passive "available to be pulled" role. Routes what it takes to
- * whichever Request pipe currently has an unmet deficit for that item, or, if nothing wants it, to
+ * counterpart to the Provider pipe's passive "available to be pulled" role. Routes what it takes to
+ * whichever Supply pipe currently has an unmet deficit for that item, or, if nothing wants it, to
  * a Basic pipe's attached inventory as a catch-all. How fast it does so depends on its
  * {@link PipeTier}: each tier is its own registered block. The socket facade and per-arm
  * link-diode are block-entity-driven, not blockstate properties — see {@link

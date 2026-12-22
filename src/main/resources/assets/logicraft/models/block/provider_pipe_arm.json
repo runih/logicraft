@@ -1,0 +1,6 @@
+{
+  "parent": "logicraft:block/pipe_arm_shape",
+  "textures": {
+    "pipe": "logicraft:block/provider_pipe"
+  }
+}

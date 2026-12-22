@@ -5,7 +5,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
-import net.okkara.logicraft.blockentity.pipe.WithdrawPipeBlockEntity;
+import net.okkara.logicraft.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logicraft.network.NetworkRecipesPacket;
 import net.okkara.logicraft.network.WithdrawCancelPacket;
 import net.okkara.logicraft.network.WithdrawInventoryPacket;
@@ -16,15 +16,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The server side of ordering items to a pipe: what a Withdraw pipe's screen and a Logistics
+ * The server side of ordering items to a pipe: what a Request pipe's screen and a Logistics
  * Tablet's screen both do for "the pipe I'm ordering to". The pipe can be any pipe with somewhere
- * to put the items ({@link #canOrderTo}); a Withdraw pipe has no inventory and drops what arrives instead.
+ * to put the items ({@link #canOrderTo}); a Request pipe has no inventory and drops what arrives instead.
  */
 public final class RemoteOrdering {
 
-    /** Whether items ordered to {@code pipe} have anywhere to go: an Withdraw pipe, or any pipe that delivers into an inventory. */
+    /** Whether items ordered to {@code pipe} have anywhere to go: an Request pipe, or any pipe that delivers into an inventory. */
     public static boolean canOrderTo(PipeBlockEntity pipe) {
-        return pipe instanceof WithdrawPipeBlockEntity || pipe.deliveryInventory() != null || pipe.dropsDeliveriesIntoWorld();
+        return pipe instanceof RequestPipeBlockEntity || pipe.deliveryInventory() != null || pipe.dropsDeliveriesIntoWorld();
     }
 
     /** Pushes the network's current stock and known recipes, and the pipe's requests, to one player viewing a terminal for {@code pipe}. */
@@ -64,7 +64,7 @@ public final class RemoteOrdering {
         if (network == null || pipe.pendingWant().isEmpty()) {
             return List.of();
         }
-        return network.pendingRequests().stream().filter(p -> pipe.getBlockPos().equals(p.withdrawPipePos())).toList();
+        return network.pendingRequests().stream().filter(p -> pipe.getBlockPos().equals(p.requestPipePos())).toList();
     }
 
     /**

@@ -3,14 +3,14 @@ package net.okkara.logicraft.item.module;
 /**
  * What a {@link PipeModuleItem} does once slotted into a Modular Pipe. Every filled slot on a
  * Modular Pipe runs simultaneously — the whole point of "modular" over picking one fixed pipe
- * type — so a single block can combine, say, a Request module and a Supply module at once.
+ * type — so a single block can combine, say, a Supply module and a Provider module at once.
  */
 public enum ModuleType {
 
-    /** Pulls network stock to match a player-set filter+target, same role as a Request Pipe. */
-    REQUEST,
-    /** Offers the attached inventory's contents to the network, same role as a Supply Pipe. */
+    /** Pulls network stock to match a player-set filter+target, same role as a Supply Pipe. */
     SUPPLY,
+    /** Offers the attached inventory's contents to the network, same role as a Provider Pipe. */
+    PROVIDER,
     /** Actively pushes items out of the attached inventory, same role as an Extractor Pipe. */
     EXTRACTOR,
     /** Passive catch-all destination for anything no Request wants, same role as a Basic Pipe. */
@@ -21,7 +21,7 @@ public enum ModuleType {
      * Works on whole mods from its own list. Passive: a destination for any item from a listed mod
      * (after Basic pipes that name the item). Active: pulls every item from a listed mod out of the network.
      */
-    REQUEST_MOD,
+    SUPPLY_MOD,
     /**
      * Lets the attached block pull its own missing ingredients and auto-craft, on demand — see
      * {@code PipeTransferLogic#tryCraftOnDemand}. Works with an Improved Crafting Grid, a

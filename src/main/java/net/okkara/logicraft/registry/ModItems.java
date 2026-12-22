@@ -48,14 +48,14 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> ROUTING_PIPE = ITEMS.register("routing_pipe",
             () -> new BlockItem(ModBlocks.ROUTING_PIPE.get(), new Item.Properties()));
 
-    public static final Map<PipeTier, DeferredHolder<Item, Item>> REQUEST_PIPES =
-            registerTieredPipeItems("request_pipe", ModBlocks.REQUEST_PIPES);
-
     public static final Map<PipeTier, DeferredHolder<Item, Item>> SUPPLY_PIPES =
             registerTieredPipeItems("supply_pipe", ModBlocks.SUPPLY_PIPES);
 
-    public static final Map<PipeTier, DeferredHolder<Item, Item>> WITHDRAW_PIPES =
-            registerTieredPipeItems("withdraw_pipe", ModBlocks.WITHDRAW_PIPES);
+    public static final Map<PipeTier, DeferredHolder<Item, Item>> PROVIDER_PIPES =
+            registerTieredPipeItems("provider_pipe", ModBlocks.PROVIDER_PIPES);
+
+    public static final Map<PipeTier, DeferredHolder<Item, Item>> REQUEST_PIPES =
+            registerTieredPipeItems("request_pipe", ModBlocks.REQUEST_PIPES);
 
     public static final Map<PipeTier, DeferredHolder<Item, Item>> EXTRACTOR_PIPES =
             registerTieredPipeItems("extractor_pipe", ModBlocks.EXTRACTOR_PIPES);
@@ -83,19 +83,19 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> MODULAR_PIPE_MK4 = ITEMS.register("modular_pipe_mk4",
             () -> new BlockItem(ModBlocks.MODULAR_PIPE_MK4.get(), new Item.Properties()));
 
-    public static final DeferredHolder<Item, Item> REQUEST_MODULE = ITEMS.register("request_module",
-            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.REQUEST));
-
     public static final DeferredHolder<Item, Item> SUPPLY_MODULE = ITEMS.register("supply_module",
-            () -> new PipeModuleItem(new Item.Properties(), ModuleType.SUPPLY));
+            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.SUPPLY));
+
+    public static final DeferredHolder<Item, Item> PROVIDER_MODULE = ITEMS.register("provider_module",
+            () -> new PipeModuleItem(new Item.Properties(), ModuleType.PROVIDER));
 
     public static final Map<PipeTier, DeferredHolder<Item, Item>> EXTRACTOR_MODULES = registerExtractorModules();
 
     public static final DeferredHolder<Item, Item> BASIC_MODULE = ITEMS.register("basic_module",
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.BASIC));
 
-    public static final DeferredHolder<Item, Item> REQUEST_MOD_MODULE = ITEMS.register("request_mod_module",
-            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.REQUEST_MOD));
+    public static final DeferredHolder<Item, Item> SUPPLY_MOD_MODULE = ITEMS.register("supply_mod_module",
+            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.SUPPLY_MOD));
 
     public static final DeferredHolder<Item, Item> POLYMORPH_MODULE = ITEMS.register("polymorph_module",
             () -> new PipeModuleItem(new Item.Properties(), ModuleType.POLYMORPH));

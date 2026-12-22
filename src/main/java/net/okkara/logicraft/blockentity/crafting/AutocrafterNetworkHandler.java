@@ -8,8 +8,8 @@ import net.neoforged.neoforge.items.IItemHandler;
  * grid slots ({@link AutocrafterItemHandler} — insert-only, feeding ingredients in) followed by one
  * more slot backed by {@link AutocrafterBlockEntity#outputBuffer()}. Unlike the grid, that slot is
  * genuinely extractable, so the crafted result is real network supply — something a Request or
- * Withdraw pipe (or the network's aggregated-inventory listing) can see and pull from on its own,
- * the same way it would from any chest a Supply pipe is attached to, without first needing a
+ * Request pipe (or the network's aggregated-inventory listing) can see and pull from on its own,
+ * the same way it would from any chest a Provider pipe is attached to, without first needing a
  * standing "want" registered for it.
  */
 final class AutocrafterNetworkHandler implements IItemHandler {

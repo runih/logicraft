@@ -39,8 +39,8 @@ import java.util.List;
  * network currently wants the item {@code target} produces, and the network's real stock can't
  * already cover that want, does it pull what's missing in and let a craft happen — repeating that
  * as many times as it takes to catch up, or until the network runs out of an ingredient. Also the
- * gateway the rest of the network reaches it through — a supply endpoint for whatever it's made (so
- * a Request/Withdraw pipe elsewhere can pull the result out) and a request endpoint for whatever
+ * gateway the rest of the network reaches it through — a provider endpoint for whatever it's made (so
+ * a Request/Request pipe elsewhere can pull the result out) and a supply endpoint for whatever
  * it's still missing, driven by {@link #deficitFor} rather than a player-set filter. That request
  * side only feeds the demand planning: nothing is ever pushed into it (see {@link #pushDeficitFor}).
  */
@@ -67,7 +67,7 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
     /**
      * What to feed a vanilla Furnace/Smoker/Blast Furnace's input slot while in furnace mode. A
      * plain template, never consumed from here directly: the item just sits in this slot as
-     * configuration, the same way a Request pipe's filter does.
+     * configuration, the same way a Supply pipe's filter does.
      */
     private final ItemStackHandler ingredientFilter = new ItemStackHandler(1) {
         @Override
@@ -110,12 +110,12 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
     }
 
     @Override
-    public boolean actsAsSupplyEndpoint() {
+    public boolean actsAsProviderEndpoint() {
         return true;
     }
 
     @Override
-    public boolean actsAsRequestEndpoint() {
+    public boolean actsAsSupplyEndpoint() {
         return true;
     }
 

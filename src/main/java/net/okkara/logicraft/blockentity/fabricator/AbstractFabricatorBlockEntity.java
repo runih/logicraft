@@ -60,7 +60,7 @@ import java.util.Map;
  * the output slot — a plain accumulator a player (or an attached pipe) draws from afterward, the
  * same shape as a furnace's output slot.
  * Through a Crafting Pipe the selected recipe also becomes something the network can build: a
- * Withdraw pipe lists {@link #displayedResult} as requestable, and while a build order is open
+ * Request pipe lists {@link #displayedResult} as requestable, and while a build order is open
  * ({@link #plannedOutput}) the pipe fetches the ingredients and triggers each craft.
  */
 public abstract class AbstractFabricatorBlockEntity extends BlockEntity implements MenuProvider, NetworkCraftable {
@@ -205,7 +205,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
     /** Every recipe this kind of Fabricator knows, for the network to offer as things it can build. */
     protected abstract List<? extends RecipeHolder<? extends AbstractFabricatorRecipe>> allRecipes();
 
-    /** One crafter per recipe, so a Withdraw pipe can request any of them — see {@link FabricatorRecipeView}. */
+    /** One crafter per recipe, so a Request pipe can request any of them — see {@link FabricatorRecipeView}. */
     @Override
     public List<NetworkCraftable> variants() {
         List<NetworkCraftable> variants = new ArrayList<>();

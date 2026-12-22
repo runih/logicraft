@@ -30,12 +30,12 @@ import net.okkara.logicraft.block.pipe.ExtractorPipeBlock;
 import net.okkara.logicraft.block.pipe.PipeTier;
 import net.okkara.logicraft.block.pipe.ModularPipeBlock;
 import net.okkara.logicraft.block.pipe.PipeBlock;
-import net.okkara.logicraft.block.pipe.RequestPipeBlock;
+import net.okkara.logicraft.block.pipe.SupplyPipeBlock;
 import net.okkara.logicraft.block.pipe.RoutingPipeBlock;
 import net.okkara.logicraft.block.pipe.RedstonePipeBlock;
 import net.okkara.logicraft.block.pipe.TerminusPipeBlock;
-import net.okkara.logicraft.block.pipe.SupplyPipeBlock;
-import net.okkara.logicraft.block.pipe.WithdrawPipeBlock;
+import net.okkara.logicraft.block.pipe.ProviderPipeBlock;
+import net.okkara.logicraft.block.pipe.RequestPipeBlock;
 
 /**
  * Registers every block in the mod. A {@link DeferredRegister} collects the blocks and NeoForge
@@ -64,20 +64,20 @@ public final class ModBlocks {
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(RoutingPipeBlock.POWERED) ? 4 : 0)));
 
-    public static final Map<PipeTier, DeferredHolder<Block, Block>> REQUEST_PIPES = registerTieredPipes("request_pipe",
-            () -> BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5f).sound(SoundType.METAL).noOcclusion()
-                    .lightLevel(state -> state.getValue(RequestPipeBlock.POWERED) ? 4 : 0),
-            RequestPipeBlock::new);
-
     public static final Map<PipeTier, DeferredHolder<Block, Block>> SUPPLY_PIPES = registerTieredPipes("supply_pipe",
             () -> BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5f).sound(SoundType.METAL).noOcclusion()
                     .lightLevel(state -> state.getValue(SupplyPipeBlock.POWERED) ? 4 : 0),
             SupplyPipeBlock::new);
 
-    public static final Map<PipeTier, DeferredHolder<Block, Block>> WITHDRAW_PIPES = registerTieredPipes("withdraw_pipe",
+    public static final Map<PipeTier, DeferredHolder<Block, Block>> PROVIDER_PIPES = registerTieredPipes("provider_pipe",
             () -> BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5f).sound(SoundType.METAL).noOcclusion()
-                    .lightLevel(state -> state.getValue(WithdrawPipeBlock.POWERED) ? 4 : 0),
-            WithdrawPipeBlock::new);
+                    .lightLevel(state -> state.getValue(ProviderPipeBlock.POWERED) ? 4 : 0),
+            ProviderPipeBlock::new);
+
+    public static final Map<PipeTier, DeferredHolder<Block, Block>> REQUEST_PIPES = registerTieredPipes("request_pipe",
+            () -> BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5f).sound(SoundType.METAL).noOcclusion()
+                    .lightLevel(state -> state.getValue(RequestPipeBlock.POWERED) ? 4 : 0),
+            RequestPipeBlock::new);
 
     public static final Map<PipeTier, DeferredHolder<Block, Block>> EXTRACTOR_PIPES = registerTieredPipes("extractor_pipe",
             () -> BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5f).sound(SoundType.METAL).noOcclusion()

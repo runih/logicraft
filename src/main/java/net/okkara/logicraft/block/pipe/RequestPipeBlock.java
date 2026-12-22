@@ -5,10 +5,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -21,14 +21,11 @@ import net.okkara.logicraft.registry.ModBlockEntities;
 import javax.annotation.Nullable;
 
 /**
- * Attaches to one inventory and pulls items from the network into it. Each material tier is its
- * own registered block. The socket facade and the per-arm link-diode on/off model used to be
- * blockstate properties ({@code SOCKET}/{@code SOCKET_EXTENDED}/{@code CONNECTION_STATUS}) — that
- * multiplied every one of these blocks' state count ~42x (64 × 3 × 7 × 2), which is
- * exactly what blew up client-side model baking once there were four tiers of it. Both are now
- * drawn procedurally from {@code RequestPipeBlockEntity}'s own fields instead — see {@link
- * net.okkara.logicraft.client.PowerConduitRenderer}. {@link #POWERED} is the one cheap boolean kept
- * in blockstate, purely because light emission can only ever read blockstate.
+ * Never attaches to a Controller — it's a terminal, not a power endpoint. Right-click with an
+ * empty hand opens a searchable view of everything the network's Provider pipes hold, lets the
+ * player pick an item and a quantity, and withdraws it: straight into an attached inventory if
+ * this pipe has one (same single-inventory-side mechanism as Request/Supply), otherwise dropped
+ * in the world at this pipe — see {@code PipeItemTransit#complete} for the destination logic.
  */
 public class RequestPipeBlock extends RoutingPipeBlock {
 
@@ -51,13 +48,6 @@ public class RequestPipeBlock extends RoutingPipeBlock {
         return "request_pipe";
     }
 
-    /** Bypasses Connection/Routing's own rendering-only properties — see {@link PipeBlock#addCoreStateProperties}. */
-    @Override
-    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        addCoreStateProperties(builder);
-        builder.add(POWERED);
-    }
-
     @Override
     public boolean supportsInventoryAttachment() {
         return true;
@@ -71,6 +61,18 @@ public class RequestPipeBlock extends RoutingPipeBlock {
     @Override
     public boolean supportsPriority() {
         return true;
+    }
+
+    /**
+     * Bypasses Connection/Routing's own rendering-only properties — see {@link
+     * PipeBlock#addCoreStateProperties}. The socket facade is block-entity-driven, not a
+     * blockstate property — see {@link net.okkara.logicraft.client.PowerConduitRenderer} — to
+     * avoid multiplying this block's state count across all four tiers.
+     */
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        addCoreStateProperties(builder);
+        builder.add(POWERED);
     }
 
     @Nullable
@@ -93,8 +95,13 @@ public class RequestPipeBlock extends RoutingPipeBlock {
         if (priorityResult != InteractionResult.PASS) {
             return priorityResult;
         }
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof RequestPipeBlockEntity pipe) {
-            ((ServerPlayer) player).openMenu(pipe, pos);
+        if (!player.getMainHandItem().isEmpty() || !player.getOffhandItem().isEmpty()) {
+            return InteractionResult.PASS;
+        }
+        if (!level.isClientSide && level.getBlockEntity(pos) instanceof RequestPipeBlockEntity pipe
+                && player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.openMenu(pipe, pos);
+            pipe.sendInventorySnapshot(serverPlayer);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

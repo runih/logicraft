@@ -55,7 +55,7 @@ public interface NetworkCraftable {
      * The item the current pattern is set up to produce, independent of whether the ingredients to
      * actually make it are on hand right now — what {@link
      * net.okkara.logicraft.logistics.LogisticsNetwork#aggregatedInventory()} surfaces (at whatever
-     * real stock happens to exist, possibly zero) so a Withdraw pipe's browse panel can list it as
+     * real stock happens to exist, possibly zero) so a Request pipe's browse panel can list it as
      * requestable even while the network's still empty-handed. {@link ItemStack#EMPTY} if nothing's
      * been set up to build, or this implementation doesn't support being discovered this way.
      */

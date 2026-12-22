@@ -26,7 +26,7 @@ import java.util.List;
 
 /**
  * Right-click a pipe to open the Withdraw terminal for it from anywhere: whatever is withdrawn is
- * sent to that pipe, just as if it were a Withdraw pipe's screen. Works on any pipe that delivers
+ * sent to that pipe, just as if it were a Request pipe's screen. Works on any pipe that delivers
  * into an inventory. Handled in {@link #onItemUseFirst} so the pipe's own screen (a Basic pipe's
  * filter, say) doesn't open instead.
  */
@@ -83,7 +83,7 @@ public class LogisticsTabletItem extends RemoteChestItem {
             player.openMenu(new SimpleMenuProvider(
                             (id, inventory, who) -> new ImprovedCraftingGridMenu(id, inventory, grid, hand),
                             Component.translatable("block.logicraft.improved_crafting_grid")),
-                    buf -> ImprovedCraftingGridMenu.writeRemoteData(buf, grid, hand, ImprovedCraftingGridMenu.remoteWithdrawPipe(player, grid)));
+                    buf -> ImprovedCraftingGridMenu.writeRemoteData(buf, grid, hand, ImprovedCraftingGridMenu.remoteRequestPipe(player, grid)));
         } else {
             RemoteVaultMenu.openFromChest(player, hand);
         }

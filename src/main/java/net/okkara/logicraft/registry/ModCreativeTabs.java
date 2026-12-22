@@ -28,10 +28,10 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.CONNECTION_PIPE.get());
                         output.accept(ModItems.ROUTING_PIPE.get());
                         for (PipeTier tier : PipeTier.values()) {
-                            output.accept(ModItems.REQUEST_PIPES.get(tier).get());
+                            output.accept(ModItems.SUPPLY_PIPES.get(tier).get());
                         }
                         for (PipeTier tier : PipeTier.values()) {
-                            output.accept(ModItems.SUPPLY_PIPES.get(tier).get());
+                            output.accept(ModItems.PROVIDER_PIPES.get(tier).get());
                         }
                         for (PipeTier tier : PipeTier.values()) {
                             output.accept(ModItems.EXTRACTOR_PIPES.get(tier).get());
@@ -40,7 +40,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.TERMINUS_PIPE.get());
                         output.accept(ModItems.REDSTONE_PIPE.get());
                         for (PipeTier tier : PipeTier.values()) {
-                            output.accept(ModItems.WITHDRAW_PIPES.get(tier).get());
+                            output.accept(ModItems.REQUEST_PIPES.get(tier).get());
                         }
                         for (PipeTier tier : PipeTier.values()) {
                             output.accept(ModItems.CRAFTING_PIPES.get(tier).get());
@@ -49,13 +49,13 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.MODULAR_PIPE_MK2.get());
                         output.accept(ModItems.MODULAR_PIPE_MK3.get());
                         output.accept(ModItems.MODULAR_PIPE_MK4.get());
-                        output.accept(ModItems.REQUEST_MODULE.get());
                         output.accept(ModItems.SUPPLY_MODULE.get());
+                        output.accept(ModItems.PROVIDER_MODULE.get());
                         for (PipeTier tier : PipeTier.values()) {
                             output.accept(ModItems.EXTRACTOR_MODULES.get(tier).get());
                         }
                         output.accept(ModItems.BASIC_MODULE.get());
-                        output.accept(ModItems.REQUEST_MOD_MODULE.get());
+                        output.accept(ModItems.SUPPLY_MOD_MODULE.get());
                         output.accept(ModItems.POLYMORPH_MODULE.get());
                         output.accept(ModItems.CRAFTING_MODULE.get());
                         output.accept(ModItems.POWER_MODULE.get());

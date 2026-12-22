@@ -20,12 +20,12 @@ import net.okkara.logicraft.blockentity.pipe.CraftingPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.BasicPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.ExtractorPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.ModularPipeBlockEntity;
-import net.okkara.logicraft.blockentity.pipe.RequestPipeBlockEntity;
-import net.okkara.logicraft.blockentity.pipe.RoutingPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.SupplyPipeBlockEntity;
+import net.okkara.logicraft.blockentity.pipe.RoutingPipeBlockEntity;
+import net.okkara.logicraft.blockentity.pipe.ProviderPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.RedstonePipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.TerminusPipeBlockEntity;
-import net.okkara.logicraft.blockentity.pipe.WithdrawPipeBlockEntity;
+import net.okkara.logicraft.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logicraft.blockentity.storage.RemoteVaultBlockEntity;
 import net.okkara.logicraft.blockentity.storage.StorageVaultBlockEntity;
 
@@ -43,15 +43,15 @@ public final class ModBlockEntities {
             BLOCK_ENTITY_TYPES.register("connection_pipe",
                     () -> BlockEntityType.Builder.of(ConnectionPipeBlockEntity::new, ModBlocks.CONNECTION_PIPE.get()).build(null));
 
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RequestPipeBlockEntity>> REQUEST_PIPE =
-            BLOCK_ENTITY_TYPES.register("request_pipe",
-                    () -> BlockEntityType.Builder.of(RequestPipeBlockEntity::new,
-                            ModBlocks.REQUEST_PIPES.values().stream().map(h -> h.get()).toArray(Block[]::new)).build(null));
-
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SupplyPipeBlockEntity>> SUPPLY_PIPE =
             BLOCK_ENTITY_TYPES.register("supply_pipe",
                     () -> BlockEntityType.Builder.of(SupplyPipeBlockEntity::new,
                             ModBlocks.SUPPLY_PIPES.values().stream().map(h -> h.get()).toArray(Block[]::new)).build(null));
+
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ProviderPipeBlockEntity>> PROVIDER_PIPE =
+            BLOCK_ENTITY_TYPES.register("provider_pipe",
+                    () -> BlockEntityType.Builder.of(ProviderPipeBlockEntity::new,
+                            ModBlocks.PROVIDER_PIPES.values().stream().map(h -> h.get()).toArray(Block[]::new)).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<PowerControllerBlockEntity>> POWER_CONTROLLER =
             BLOCK_ENTITY_TYPES.register("power_controller",
@@ -77,10 +77,10 @@ public final class ModBlockEntities {
             BLOCK_ENTITY_TYPES.register("redstone_link",
                     () -> BlockEntityType.Builder.of(RedstoneLinkBlockEntity::new, ModBlocks.REDSTONE_LINK.get()).build(null));
 
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<WithdrawPipeBlockEntity>> WITHDRAW_PIPE =
-            BLOCK_ENTITY_TYPES.register("withdraw_pipe",
-                    () -> BlockEntityType.Builder.of(WithdrawPipeBlockEntity::new,
-                            ModBlocks.WITHDRAW_PIPES.values().stream().map(h -> h.get()).toArray(Block[]::new)).build(null));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<RequestPipeBlockEntity>> REQUEST_PIPE =
+            BLOCK_ENTITY_TYPES.register("request_pipe",
+                    () -> BlockEntityType.Builder.of(RequestPipeBlockEntity::new,
+                            ModBlocks.REQUEST_PIPES.values().stream().map(h -> h.get()).toArray(Block[]::new)).build(null));
 
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ImprovedCraftingGridBlockEntity>> IMPROVED_CRAFTING_GRID =
             BLOCK_ENTITY_TYPES.register("improved_crafting_grid",

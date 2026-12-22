@@ -2,7 +2,7 @@
   "type": "logicraft:module_fabricating",
   "ingredients": [
     { "ingredient": { "item": "minecraft:redstone" }, "count": 1 },
-    { "ingredient": { "item": "minecraft:iron_ingot" }, "count": 1 }
+    { "ingredient": { "item": "minecraft:paper" }, "count": 1 }
   ],
   "result": {
     "id": "logicraft:supply_module",

@@ -22,7 +22,7 @@ import java.util.List;
 /**
  * A standalone, scrollable window listing everything currently moving or waiting on a Power
  * Controller's network(s) — one row per in-flight transit (source pipe -> destination pipe) and
- * one per Withdraw pipe's outstanding want still short of its target — each with its own Cancel
+ * one per Request pipe's outstanding want still short of its target — each with its own Cancel
  * hotspot, plus one "Reset Everything" button that clears the lot in one go. Reads straight from
  * {@link PowerControllerMenu}, which keeps receiving fresh snapshots from the server the whole
  * time this is open, the same way {@link RoutingTableScreen} reads its parent's own menu rather
@@ -197,7 +197,7 @@ public class RequestsScreen extends Screen {
         Component status = info.crafting()
                 ? Component.translatable("gui.logicraft.power_controller.crafting")
                 : Component.translatable("gui.logicraft.power_controller.waiting");
-        return Component.literal(formatPos(info.withdrawPipePos()) + "  ")
+        return Component.literal(formatPos(info.requestPipePos()) + "  ")
                 .append(Component.translatable("gui.logicraft.power_controller.wants", info.outstanding()))
                 .append(" ").append(itemCountLabel(info.wanted().copyWithCount(1))).append(" (").append(status).append(")");
     }
@@ -238,7 +238,7 @@ public class RequestsScreen extends Screen {
             return true;
         }
         if (row instanceof Row.Pending pending && mouseX >= cancelX) {
-            PacketDistributor.sendToServer(new CancelPendingWantPacket(menu.controllerPos(), pending.info().withdrawPipePos()));
+            PacketDistributor.sendToServer(new CancelPendingWantPacket(menu.controllerPos(), pending.info().requestPipePos()));
             return true;
         }
         return super.mouseClicked(mouseX, mouseY, button);

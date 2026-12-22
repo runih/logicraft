@@ -13,8 +13,8 @@ import java.util.List;
 
 /**
  * A standalone, scrollable window listing a pipe's full routing table — opened over top of
- * whichever pipe screen it was requested from ({@link PipeInfoScreen}/{@link RequestPipeScreen}/
- * {@link WithdrawPipeScreen}), closing back to it rather than to the game. Needs no menu or
+ * whichever pipe screen it was requested from ({@link PipeInfoScreen}/{@link SupplyPipeScreen}/
+ * {@link RequestPipeScreen}), closing back to it rather than to the game. Needs no menu or
  * server round-trip of its own: the table it shows was already pushed to the opening screen's
  * menu by the pipe's periodic info snapshot, so this just renders the list that's already there.
  */

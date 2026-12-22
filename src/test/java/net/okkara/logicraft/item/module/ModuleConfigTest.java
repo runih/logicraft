@@ -82,9 +82,9 @@ class ModuleConfigTest {
     }
 
     @Test
-    void onlySupplyModulesHaveNoConfigScreen() {
+    void onlyProviderModulesHaveNoConfigScreen() {
         for (ModuleType type : ModuleType.values()) {
-            assertEquals(type != ModuleType.SUPPLY, ModuleConfig.isConfigurable(type), type.name());
+            assertEquals(type != ModuleType.PROVIDER, ModuleConfig.isConfigurable(type), type.name());
         }
     }
 

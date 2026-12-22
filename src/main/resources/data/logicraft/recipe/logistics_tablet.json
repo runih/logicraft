@@ -3,7 +3,7 @@
   "ingredients": [
     { "ingredient": { "item": "logicraft:mobile_crafting_grid" }, "count": 1 },
     { "ingredient": { "item": "logicraft:power_module" }, "count": 1 },
-    { "ingredient": { "item": "logicraft:iron_withdraw_pipe" }, "count": 1 }
+    { "ingredient": { "item": "logicraft:iron_request_pipe" }, "count": 1 }
   ],
   "result": {
     "id": "logicraft:logistics_tablet",

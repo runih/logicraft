@@ -30,7 +30,7 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.block.crafting.ImprovedCraftingGridBlock;
-import net.okkara.logicraft.blockentity.pipe.WithdrawPipeBlockEntity;
+import net.okkara.logicraft.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logicraft.item.LinkAccess;
 import net.okkara.logicraft.item.RemoteKeyCardItem;
 import net.okkara.logicraft.item.RemoteLink;
@@ -118,8 +118,8 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
 
     /**
      * Not exposed as a generic {@code ITEM_HANDLER} capability like {@link #buffer} — reaching the
-     * network from here requires a Withdraw pipe specifically, which looks this slot up by
-     * instanceof check ({@code WithdrawPipeBlockEntity#tick}) rather than through the capability any
+     * network from here requires a Request pipe specifically, which looks this slot up by
+     * instanceof check ({@code RequestPipeBlockEntity#tick}) rather than through the capability any
      * pipe type could grab. Items placed here stay put, untouched by normal gameplay, until that
      * attached pipe finds the network has room for them — see {@link
      * net.okkara.logicraft.blockentity.pipe.PipeTransferLogic#tryPush}.
@@ -140,13 +140,13 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     private final NonNullList<ItemStack> lastMatchedSnapshot = NonNullList.withSize(GRID_SIZE, ItemStack.EMPTY);
     private ItemStack cachedResult = ItemStack.EMPTY;
 
-    /** Game time a Withdraw pipe last attached; only drives the client's link flash. */
+    /** Game time a Request pipe last attached; only drives the client's link flash. */
     private long linkGameTime = -1;
 
     /** Client-only: the last attach-animation tick whose particles were already spawned. */
     public int lastFxTick = -1;
 
-    /** Game time the Withdraw pipe last detached; only drives the client's un-link morph. */
+    /** Game time the Request pipe last detached; only drives the client's un-link morph. */
     private long unlinkGameTime = -1;
 
     /** Client-only: the last detach-animation tick whose particles were already spawned. */
@@ -164,12 +164,12 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         return unlinkGameTime;
     }
 
-    /** Server-side: keeps the block's {@code LINKED} state in step with whether a Withdraw pipe is attached. */
+    /** Server-side: keeps the block's {@code LINKED} state in step with whether a Request pipe is attached. */
     public void serverTick() {
         if (level == null || level.getGameTime() % 5 != 0) {
             return;
         }
-        boolean linked = findAttachedWithdrawPipe() != null;
+        boolean linked = findAttachedRequestPipe() != null;
         BlockState state = getBlockState();
         if (linked == state.getValue(ImprovedCraftingGridBlock.LINKED)) {
             return;
@@ -508,19 +508,19 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     }
 
     /**
-     * Which adjacent pipe (if any) is a Withdraw pipe attached specifically to this block —
+     * Which adjacent pipe (if any) is a Request pipe attached specifically to this block —
      * checked once, server-side, when the screen opens, and handed to the client via the menu's
      * extra data rather than recomputed there, since a pipe's {@code inventorySide} is
      * server-only state the client has no reliable way to re-derive.
      */
     @Nullable
-    public BlockPos findAttachedWithdrawPipe() {
+    public BlockPos findAttachedRequestPipe() {
         if (level == null) {
             return null;
         }
         for (Direction dir : Direction.values()) {
             BlockPos neighborPos = worldPosition.relative(dir);
-            if (level.getBlockEntity(neighborPos) instanceof WithdrawPipeBlockEntity pipe
+            if (level.getBlockEntity(neighborPos) instanceof RequestPipeBlockEntity pipe
                     && dir.getOpposite().equals(pipe.inventorySide())) {
                 return neighborPos;
             }

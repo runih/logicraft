@@ -8,7 +8,7 @@ import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.menu.PipeInfoMenu;
 
 /**
- * The inspector for Routing/Supply pipes: a compact vanilla-styled 176x155 panel ({@code
+ * The inspector for Routing/Provider pipes: a compact vanilla-styled 176x155 panel ({@code
  * pipe_info_panel.png}) with the Power Upgrade slot in the top-right corner (a ghosted bolt while
  * empty), the priority stepper, and the "Routed" counter beside the Routes button. A plain Routing
  * pipe's priority also boosts every pipe behind it, which its tooltip on the priority row says.

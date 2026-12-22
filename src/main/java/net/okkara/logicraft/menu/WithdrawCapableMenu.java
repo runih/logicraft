@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * Implemented by any menu that can show the network search/withdraw grid. {@link
- * WithdrawPipeMenu} always can; other menus (the Improved Crafting Grid) can too, only when a Withdraw
+ * RequestPipeMenu} always can; other menus (the Improved Crafting Grid) can too, only when a Withdraw
  * pipe happens to be attached to their block. Letting {@code WithdrawInventoryPacket}/{@code
  * WithdrawRequestPacket} and the pipe's periodic refresh target this interface instead of a
  * concrete menu type is what makes that reuse possible without the pipe or packets needing to
@@ -19,9 +19,9 @@ import java.util.List;
  */
 public interface WithdrawCapableMenu {
 
-    /** The Withdraw pipe this menu is drawing from, or {@code null} if none is attached. */
+    /** The Request pipe this menu is drawing from, or {@code null} if none is attached. */
     @Nullable
-    BlockPos withdrawPipePos();
+    BlockPos requestPipePos();
 
     /** Called client-side when a fresh network-inventory snapshot arrives. */
     void setNetworkInventory(List<ItemStack> items);
@@ -36,7 +36,7 @@ public interface WithdrawCapableMenu {
     /** Called client-side when a fresh snapshot of what's still on its way to this pipe arrives. */
     void setRequests(List<TransitInfo> transits, List<PendingRequestInfo> pending);
 
-    /** In-flight transits headed for the Withdraw pipe, with how far along each one is. */
+    /** In-flight transits headed for the Request pipe, with how far along each one is. */
     List<TransitInfo> requestTransits();
 
     /** The pipe's standing want if the network hasn't covered it yet (empty or a single entry). */

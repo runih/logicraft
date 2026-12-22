@@ -1,6 +1,0 @@
-{
-  "parent": "logicraft:block/pipe_plate_shape",
-  "textures": {
-    "plate": "logicraft:block/withdraw_pipe_plate"
-  }
-}

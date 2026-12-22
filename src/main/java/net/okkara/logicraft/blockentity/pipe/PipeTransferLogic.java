@@ -24,7 +24,7 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Shared pull logic used by fixed Request pipes and (later) Request modules alike. The item
+ * Shared pull logic used by fixed Supply pipes and (later) Supply modules alike. The item
  * leaves the supply inventory for real as soon as a pull commits, but lands in the requester's
  * inventory only once a visible {@link net.okkara.logicraft.logistics.PipeItemTransit} has carried
  * it along the actual pipe path — see {@link LogisticsNetwork#beginTransit}.
@@ -46,7 +46,7 @@ public final class PipeTransferLogic {
 
     /**
      * @param partial false makes the pull all-or-nothing: nothing is fetched until the network's
-     *                supply endpoints together hold the whole shortfall, which is then fetched at once.
+     *                provider endpoints together hold the whole shortfall, which is then fetched at once.
      */
     public static boolean tryPullMatching(ItemStack template, IItemHandler requesterInventory, BlockPos requesterPipePos,
                                            LogisticsNetwork network, boolean partial) {
@@ -79,7 +79,7 @@ public final class PipeTransferLogic {
     /**
      * Pulls exactly {@code amount} (as far as the network and the inventory's room allow) with no
      * reference to what the inventory already holds — for an order that tracks what it has
-     * received itself, like the Withdraw pipe's standing want, so using up delivered items
+     * received itself, like the Request pipe's standing want, so using up delivered items
      * doesn't make them be ordered again.
      */
     public static boolean tryPullAmount(ItemStack template, int amount, IItemHandler requesterInventory,
@@ -104,13 +104,13 @@ public final class PipeTransferLogic {
         if (!network.hasPowerAt(requesterPipePos) || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
             return 0;
         }
-        // Takes the whole shortfall in one go, drawing on further slots and supply pipes when a
+        // Takes the whole shortfall in one go, drawing on further slots and provider pipes when a
         // single stack doesn't cover it, so a multi-item need isn't trickled in a stack at a time.
         int remaining = deficit;
-        for (BlockPos supplyPos : network.supplyEndpointsNear(requesterPipePos)) {
-            IItemHandler supplyInventory = network.inventoryAt(supplyPos);
-            if (supplyInventory != null) {
-                remaining -= moveMatching(supplyInventory, requesterInventory, template, remaining, supplyPos, requesterPipePos, network);
+        for (BlockPos providerPos : network.providerEndpointsNear(requesterPipePos)) {
+            IItemHandler providerInventory = network.inventoryAt(providerPos);
+            if (providerInventory != null) {
+                remaining -= moveMatching(providerInventory, requesterInventory, template, remaining, providerPos, requesterPipePos, network);
                 if (remaining <= 0) {
                     break;
                 }
@@ -150,10 +150,10 @@ public final class PipeTransferLogic {
 
     private static int availableInNetwork(ItemStack template, BlockPos requesterPipePos, LogisticsNetwork network) {
         int available = 0;
-        for (BlockPos supplyPos : network.supplyEndpointsNear(requesterPipePos)) {
-            IItemHandler supplyInventory = network.inventoryAt(supplyPos);
-            if (supplyInventory != null) {
-                available += countMatching(supplyInventory, template);
+        for (BlockPos providerPos : network.providerEndpointsNear(requesterPipePos)) {
+            IItemHandler providerInventory = network.inventoryAt(providerPos);
+            if (providerInventory != null) {
+                available += countMatching(providerInventory, template);
             }
         }
         return available;
@@ -162,9 +162,9 @@ public final class PipeTransferLogic {
     /**
      * Pulls up to {@code amount} of {@code template}'s item from anywhere in the network toward
      * {@code destinationPipePos} — unlike {@link #tryPullMatching}, there's no destination
-     * inventory to check acceptance against, since a Withdraw pipe has none; the transit just
+     * inventory to check acceptance against, since a Request pipe has none; the transit just
      * drops whatever arrives into the world instead (see {@code PipeItemTransit#complete}). May
-     * draw from several Supply endpoints to fill one order. Returns how many were actually
+     * draw from several Provider endpoints to fill one order. Returns how many were actually
      * committed, which can be less than {@code amount} if the network runs out of power or stock
      * partway through — the caller (the C2S withdraw packet handler) decides what to do with that.
      */
@@ -173,33 +173,33 @@ public final class PipeTransferLogic {
             return 0;
         }
         int remaining = amount;
-        for (BlockPos supplyPos : network.supplyEndpointsNear(destinationPipePos)) {
+        for (BlockPos providerPos : network.providerEndpointsNear(destinationPipePos)) {
             if (remaining <= 0) {
                 break;
             }
-            IItemHandler supplyInventory = network.inventoryAt(supplyPos);
-            if (supplyInventory == null) {
+            IItemHandler providerInventory = network.inventoryAt(providerPos);
+            if (providerInventory == null) {
                 continue;
             }
-            for (int slot = 0; slot < supplyInventory.getSlots() && remaining > 0; slot++) {
-                ItemStack existing = supplyInventory.getStackInSlot(slot);
+            for (int slot = 0; slot < providerInventory.getSlots() && remaining > 0; slot++) {
+                ItemStack existing = providerInventory.getStackInSlot(slot);
                 if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, template)) {
                     continue;
                 }
                 if (!network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
                     return amount - remaining;
                 }
-                List<BlockPos> path = network.pathBetween(supplyPos, destinationPipePos);
+                List<BlockPos> path = network.pathBetween(providerPos, destinationPipePos);
                 if (path.size() < 2) {
                     continue;
                 }
                 int take = Math.min(remaining, existing.getCount());
-                ItemStack extracted = supplyInventory.extractItem(slot, take, false);
+                ItemStack extracted = providerInventory.extractItem(slot, take, false);
                 if (extracted.isEmpty()) {
                     continue;
                 }
-                // Only a Withdraw pipe, which has no inventory, drops what arrives; any other pipe takes it into its inventory or sends it back.
-                network.beginTransit(path, extracted, destinationPipePos, network.blockEntityAt(destinationPipePos) instanceof WithdrawPipeBlockEntity);
+                // Only a Request pipe, which has no inventory, drops what arrives; any other pipe takes it into its inventory or sends it back.
+                network.beginTransit(path, extracted, destinationPipePos, network.blockEntityAt(destinationPipePos) instanceof RequestPipeBlockEntity);
                 remaining -= extracted.getCount();
             }
         }
@@ -209,8 +209,8 @@ public final class PipeTransferLogic {
     /**
      * Active push counterpart to {@link #tryPullMatching}, used by the Extractor pipe: grabs up to
      * {@code maxItems} of one stack from the inventory attached at {@code extractorPos} and routes
-     * it to whichever Request pipe in the network currently has an unmet deficit for that item
-     * ({@link RequestPipeBlockEntity#deficitFor}), or — if nothing wants it — to a Basic pipe's
+     * it to whichever Supply pipe in the network currently has an unmet deficit for that item
+     * ({@link SupplyPipeBlockEntity#deficitFor}), or — if nothing wants it — to a Basic pipe's
      * attached inventory as a catch-all. Returns how many items were sent.
      */
     public static int tryExtract(BlockPos extractorPos, LogisticsNetwork network, int maxItems, Predicate<ItemStack> allowed) {
@@ -218,11 +218,11 @@ public final class PipeTransferLogic {
     }
 
     /**
-     * Shared implementation behind {@link #tryExtract}, also used directly by the Withdraw pipe to
+     * Shared implementation behind {@link #tryExtract}, also used directly by the Request pipe to
      * push the Improved Crafting Grid's dedicated "insert to network" slot — a handler that isn't
      * the block's generically attached inventory, so it can't be reached through {@code
      * network.inventoryAt(sourcePos)} the way an Extractor pipe's source can. If nothing in the
-     * network currently has room for the item (no Request pipe deficit and no reachable Basic
+     * network currently has room for the item (no Supply pipe deficit and no reachable Basic
      * pipe), nothing is extracted and the item simply stays in {@code source} until a later call
      * finds room.
      */
@@ -281,12 +281,12 @@ public final class PipeTransferLogic {
     }
 
     /**
-     * Prefers a Request pipe with an unmet deficit, then a Basic destination that names the item
+     * Prefers a Supply pipe with an unmet deficit, then a Basic destination that names the item
      * (or, if that one is full, a Terminus pipe that takes its overflow), then a pipe receiving the
-     * item's mod (Request Mod), then a Basic pipe's catch-all — and within
+     * item's mod (Supply Mod), then a Basic pipe's catch-all — and within
      * each tier, highest {@link PipeBlockEntity#priority()} wins, and a
      * priority tie goes to whichever candidate is closest to {@code fromPos} (see {@link
-     * LogisticsNetwork#requestEndpointsNear}/{@link LogisticsNetwork#basicEndpointsNear}).
+     * LogisticsNetwork#supplyEndpointsNear}/{@link LogisticsNetwork#basicEndpointsNear}).
      */
     @Nullable
     private static BlockPos findDestination(ItemStack template, LogisticsNetwork network, BlockPos fromPos) {
@@ -296,9 +296,9 @@ public final class PipeTransferLogic {
     @Nullable
     private static BlockPos findDestination(ItemStack template, LogisticsNetwork network, BlockPos fromPos,
                                             @Nullable BlockPos excluded) {
-        for (BlockPos requestPos : network.requestEndpointsNear(fromPos)) {
-            if (!requestPos.equals(excluded) && network.blockEntityAt(requestPos) instanceof PipeBlockEntity requestPipe
-                    && requestPipe.totalPushDeficitFor(template, network) > 0) {
+        for (BlockPos requestPos : network.supplyEndpointsNear(fromPos)) {
+            if (!requestPos.equals(excluded) && network.blockEntityAt(requestPos) instanceof PipeBlockEntity supplyPipe
+                    && supplyPipe.totalPushDeficitFor(template, network) > 0) {
                 return requestPos;
             }
         }
@@ -347,7 +347,7 @@ public final class PipeTransferLogic {
     }
 
     /**
-     * Active Request Mod: pulls up to {@code maxItems} of whatever Supply endpoints hold that
+     * Active Supply Mod: pulls up to {@code maxItems} of whatever Provider endpoints hold that
      * {@code wanted} accepts into {@code target}, as stacks in transit. Items a Basic pipe with room
      * names for itself are left alone, since that pipe outranks a mod match. Returns how many were sent.
      */
@@ -357,8 +357,8 @@ public final class PipeTransferLogic {
             return 0;
         }
         int moved = 0;
-        for (BlockPos supplyPos : network.supplyEndpointsNear(pipePos)) {
-            IItemHandler supply = supplyPos.equals(pipePos) ? null : network.inventoryAt(supplyPos);
+        for (BlockPos providerPos : network.providerEndpointsNear(pipePos)) {
+            IItemHandler supply = providerPos.equals(pipePos) ? null : network.inventoryAt(providerPos);
             if (supply == null) {
                 continue;
             }
@@ -376,7 +376,7 @@ public final class PipeTransferLogic {
                 if (!network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
                     return moved;
                 }
-                moved += moveFromSlot(supply, target, slot, take, supplyPos, pipePos, network);
+                moved += moveFromSlot(supply, target, slot, take, providerPos, pipePos, network);
             }
         }
         return moved;
@@ -562,8 +562,8 @@ public final class PipeTransferLogic {
      * FurnaceNetworkCraftable} — into one.
      *
      * <p>Delivering the result to whoever actually asked for it is deliberately left to the
-     * ordinary network pull mechanisms (a Withdraw pipe's own pull toward its pending want, a
-     * Request pipe's own filter pull) once the freshly-made stock lands in {@code craftable}'s own
+     * ordinary network pull mechanisms (a Request pipe's own pull toward its pending want, a
+     * Supply pipe's own filter pull) once the freshly-made stock lands in {@code craftable}'s own
      * supply — this method's only job is making sure there's something there to pull in the first
      * place, never pushing it anywhere itself.
      */
@@ -793,18 +793,18 @@ public final class PipeTransferLogic {
         if (output == null || countMatching(output, product) <= 0 || !network.hasPowerAt(pipePos)) {
             return;
         }
-        for (BlockPos requestPos : network.requestEndpointsNear(pipePos)) {
-            if (!(network.blockEntityAt(requestPos) instanceof PipeBlockEntity requestPipe) || requestPipe.networkCraftable() != null) {
+        for (BlockPos requestPos : network.supplyEndpointsNear(pipePos)) {
+            if (!(network.blockEntityAt(requestPos) instanceof PipeBlockEntity supplyPipe) || supplyPipe.networkCraftable() != null) {
                 continue;
             }
-            int deficit = requestPipe.totalDeficitFor(product, network);
+            int deficit = supplyPipe.totalDeficitFor(product, network);
             IItemHandler destination = network.inventoryAt(requestPos);
             if (deficit <= 0 || destination == null || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
                 continue;
             }
             int sent = moveMatching(output, destination, product, deficit, pipePos, requestPos, network);
             if (sent > 0) {
-                CraftTrace.log("crafter pipe {}: delivered {}x {} straight to request pipe {} (it was short by {})",
+                CraftTrace.log("crafter pipe {}: delivered {}x {} straight to supply pipe {} (it was short by {})",
                         pipePos, sent, CraftTrace.name(product.getItem()), requestPos, deficit);
             }
             if (countMatching(output, product) <= 0) {
@@ -938,7 +938,7 @@ public final class PipeTransferLogic {
     }
 
     /**
-     * Orders {@code item} for a crafter the way a Withdraw pipe orders its want: the first time it
+     * Orders {@code item} for a crafter the way a Request pipe orders its want: the first time it
      * is short, the {@code missing} amount becomes an order recorded on the pipe, and only items arriving through the pipe work it off (see
      * {@link PipeBlockEntity#onItemsDelivered}). While the order stands the pipe keeps fetching
      * what is still outstanding and not already in flight, however fast the delivered items get
@@ -1003,8 +1003,8 @@ public final class PipeTransferLogic {
             return;
         }
         boolean anyHeld = false;
-        for (BlockPos supplyPos : network.supplyEndpointsNear(pipePos)) {
-            IItemHandler inventory = network.inventoryAt(supplyPos);
+        for (BlockPos providerPos : network.providerEndpointsNear(pipePos)) {
+            IItemHandler inventory = network.inventoryAt(providerPos);
             int held = inventory == null ? 0 : countMatching(inventory, template);
             if (held <= 0) {
                 continue;
@@ -1013,10 +1013,10 @@ public final class PipeTransferLogic {
             int offered = Math.min(amount, held);
             int accepted = offered - ItemHandlerHelper.insertItemStacked(sink, template.copyWithCount(offered), true).getCount();
             LogiCraftMod.LOGGER.info("LogiCraft: crafter at {} wants {}x {}; supply at {} holds {} but nothing was sent (path {} pipes, crafter would accept {})",
-                    pipePos, amount, name, supplyPos, held, network.pathBetween(supplyPos, pipePos).size(), accepted);
+                    pipePos, amount, name, providerPos, held, network.pathBetween(providerPos, pipePos).size(), accepted);
         }
         if (!anyHeld) {
-            LogiCraftMod.LOGGER.info("LogiCraft: crafter at {} wants {}x {} but no supply endpoint (of {}) holds any", pipePos, amount, name, network.supplyEndpoints().size());
+            LogiCraftMod.LOGGER.info("LogiCraft: crafter at {} wants {}x {} but no provider endpoint (of {}) holds any", pipePos, amount, name, network.providerEndpoints().size());
         }
     }
 
@@ -1030,26 +1030,26 @@ public final class PipeTransferLogic {
      */
     private static int totalOutstandingDemand(ItemStack product, LogisticsNetwork network, boolean includeCrafters) {
         int total = 0;
-        for (BlockPos pos : network.requestEndpoints()) {
-            if (network.blockEntityAt(pos) instanceof PipeBlockEntity requestPipe) {
-                if (!includeCrafters && requestPipe.networkCraftable() != null) {
+        for (BlockPos pos : network.supplyEndpoints()) {
+            if (network.blockEntityAt(pos) instanceof PipeBlockEntity supplyPipe) {
+                if (!includeCrafters && supplyPipe.networkCraftable() != null) {
                     continue;
                 }
-                total += requestPipe.totalDeficitFor(product, network);
+                total += supplyPipe.totalDeficitFor(product, network);
             }
         }
         return total;
     }
 
     /**
-     * Real stock of {@code template} actually sitting in the network's Supply endpoints right now
+     * Real stock of {@code template} actually sitting in the network's Provider endpoints right now
      * — never counts anything a Crafting pipe could still make but hasn't yet, unlike {@link
      * net.okkara.logicraft.logistics.LogisticsNetwork#aggregatedInventory()}'s own listing.
      */
     static int countNetworkStock(ItemStack template, LogisticsNetwork network) {
         int total = 0;
-        for (BlockPos supplyPos : network.supplyEndpoints()) {
-            IItemHandler inventory = stockInventory(supplyPos, network);
+        for (BlockPos providerPos : network.providerEndpoints()) {
+            IItemHandler inventory = stockInventory(providerPos, network);
             if (inventory != null) {
                 total += countMatching(inventory, template);
             }
@@ -1059,20 +1059,20 @@ public final class PipeTransferLogic {
 
     /** A crafter's finished results only — its ingredient buffer isn't stock, even though a pipe sees it as part of the same inventory. */
     @Nullable
-    private static IItemHandler stockInventory(BlockPos supplyPos, LogisticsNetwork network) {
-        if (network.blockEntityAt(supplyPos) instanceof PipeBlockEntity pipe) {
+    private static IItemHandler stockInventory(BlockPos providerPos, LogisticsNetwork network) {
+        if (network.blockEntityAt(providerPos) instanceof PipeBlockEntity pipe) {
             NetworkCraftable craftable = pipe.networkCraftable();
             IItemHandler output = craftable == null ? null : craftable.outputInventory();
             if (output != null) {
                 return output;
             }
         }
-        return network.inventoryAt(supplyPos);
+        return network.inventoryAt(providerPos);
     }
 
     /**
      * Non-committing counterpart to {@link #tryDeliverCrafted}: true if the network currently has
-     * somewhere {@code result} could go in full right now — a Request endpoint with an outstanding
+     * somewhere {@code result} could go in full right now — a Supply endpoint with an outstanding
      * deficit, or a Basic pipe — without actually moving anything or spending power the way the
      * real delivery does. Used by {@code AutocrafterBlockEntity} to decide, before it even consumes
      * ingredients, whether a craft has anywhere to land at all.

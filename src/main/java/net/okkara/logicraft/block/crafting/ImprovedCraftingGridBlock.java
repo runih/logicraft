@@ -26,13 +26,13 @@ import javax.annotation.Nullable;
 /**
  * A small persistent chest (the "buffer") plus a 3x3 crafting grid that survives closing the
  * screen — unlike a vanilla Crafting Table, whose grid is thrown away the moment you close it.
- * Attaching a Withdraw pipe to it (same single-inventory-side mechanism as any other pipe) feeds
+ * Attaching a Request pipe to it (same single-inventory-side mechanism as any other pipe) feeds
  * withdrawn items straight into the buffer, and also surfaces that pipe's search/withdraw UI
  * directly inside this block's own screen — see {@code ImprovedCraftingGridMenu}.
  */
 public class ImprovedCraftingGridBlock extends Block implements EntityBlock {
 
-    /** True while a Withdraw pipe is attached to this block: switches to the glass-and-circuitry look. */
+    /** True while a Request pipe is attached to this block: switches to the glass-and-circuitry look. */
     public static final BooleanProperty LINKED = BooleanProperty.create("linked");
 
     public ImprovedCraftingGridBlock(BlockBehaviour.Properties properties) {
@@ -63,11 +63,11 @@ public class ImprovedCraftingGridBlock extends Block implements EntityBlock {
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof ImprovedCraftingGridBlockEntity terminal
                 && player instanceof ServerPlayer serverPlayer) {
-            BlockPos withdrawPipePos = terminal.findAttachedWithdrawPipe();
+            BlockPos requestPipePos = terminal.findAttachedRequestPipe();
             serverPlayer.openMenu(terminal, buf -> {
                 buf.writeBoolean(false);
                 buf.writeBlockPos(pos);
-                buf.writeNullable(withdrawPipePos, (b, p) -> b.writeBlockPos(p));
+                buf.writeNullable(requestPipePos, (b, p) -> b.writeBlockPos(p));
                 buf.writeUtf(terminal.linkAccess().ownerName());
             });
         }

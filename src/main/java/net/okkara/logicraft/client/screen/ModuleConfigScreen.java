@@ -25,7 +25,7 @@ import java.util.function.BooleanSupplier;
  * The settings screen of one module. Filter modules (Request, Extractor, Basic) show a row of nine
  * phantom filter slots and one toggle switch; the Crafting module shows the Crafting/Furnace mode
  * selector over a 3x3 recipe or a single furnace ingredient, with the product previewed beside
- * it, like the Crafting pipe; the Request Mod module shows its Active toggle, a mod picker with an
+ * it, like the Crafting pipe; the Supply Mod module shows its Active toggle, a mod picker with an
  * Add button and a scrollable list of mods with remove buttons. Opened from a Modular Pipe it also has a Back button. Slot
  * positions must match {@link ModuleConfigMenu}.
  */
@@ -113,43 +113,43 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
                     ModuleConfigMenu.BUTTON_TOGGLE, menu::toggleState))
                     .setTooltip(Tooltip.create(toggleTooltip()));
             if (menu.modLayout()) {
-                addButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.request_mod.add"), btn -> press(ModuleConfigMenu.BUTTON_ADD_MOD))
+                addButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.supply_mod.add"), btn -> press(ModuleConfigMenu.BUTTON_ADD_MOD))
                         .bounds(leftPos + RIGHT_EDGE - ADD_WIDTH, topPos + ModuleConfigMenu.MOD_SLOT_Y, ADD_WIDTH, 16)
                         .build());
             }
-            if (menu.type() == ModuleType.REQUEST) {
-                Component partial = Component.translatable("gui.logicraft.request.partial");
+            if (menu.type() == ModuleType.SUPPLY) {
+                Component partial = Component.translatable("supply.partial");
                 int partialLabelWidth = font.width(partial);
                 int partialWidth = partialLabelWidth + LABEL_GAP + SWITCH_WIDTH;
                 addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - partialWidth, topPos + TOGGLE_Y + 14, partialWidth, partialLabelWidth,
                         partial, ModuleConfigMenu.BUTTON_PARTIAL, menu::partialState))
-                        .setTooltip(Tooltip.create(Component.translatable("gui.logicraft.request.partial_tooltip")));
-                Component perSlot = Component.translatable("gui.logicraft.request.per_slot");
+                        .setTooltip(Tooltip.create(Component.translatable("supply.partial_tooltip")));
+                Component perSlot = Component.translatable("supply.per_slot");
                 int perSlotLabelWidth = font.width(perSlot);
                 int perSlotWidth = perSlotLabelWidth + LABEL_GAP + SWITCH_WIDTH;
                 addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - perSlotWidth, topPos + TOGGLE_Y + 28, perSlotWidth, perSlotLabelWidth,
                         perSlot, ModuleConfigMenu.BUTTON_PER_SLOT, menu::perSlotState))
-                        .setTooltip(Tooltip.create(Component.translatable("gui.logicraft.request.per_slot_tooltip")));
+                        .setTooltip(Tooltip.create(Component.translatable("supply.per_slot_tooltip")));
             }
         }
     }
 
     private Component toggleLabel() {
         return Component.translatable(switch (menu.type()) {
-            case REQUEST -> "gui.logicraft.request_pipe.drops_to_world";
+            case SUPPLY -> "gui.logicraft.supply_pipe.drops_to_world";
             case EXTRACTOR -> "gui.logicraft.extractor_pipe.blacklist";
             case POLYMORPH -> "gui.logicraft.polymorph.allow_last";
-            case REQUEST_MOD -> "gui.logicraft.request_mod.active";
+            case SUPPLY_MOD -> "gui.logicraft.supply_mod.active";
             default -> "gui.logicraft.basic_pipe.default";
         });
     }
 
     private Component toggleTooltip() {
         return Component.translatable(switch (menu.type()) {
-            case REQUEST -> "gui.logicraft.request_pipe.drops_to_world_tooltip";
+            case SUPPLY -> "gui.logicraft.supply_pipe.drops_to_world_tooltip";
             case EXTRACTOR -> "gui.logicraft.extractor_pipe.blacklist_tooltip";
             case POLYMORPH -> "gui.logicraft.polymorph.allow_last_tooltip";
-            case REQUEST_MOD -> "gui.logicraft.request_mod.active_tooltip";
+            case SUPPLY_MOD -> "gui.logicraft.supply_mod.active_tooltip";
             default -> "gui.logicraft.basic_pipe.accept_everything_tooltip";
         });
     }
@@ -161,7 +161,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             boolean canAdd = menu.canAddMod();
             addButton.active = canAdd;
             addButton.setTooltip(Tooltip.create(Component.translatable(canAdd || menu.pickedMod() == null
-                    ? "gui.logicraft.request_mod.add_tooltip" : "gui.logicraft.request_mod.already_added")));
+                    ? "gui.logicraft.supply_mod.add_tooltip" : "gui.logicraft.supply_mod.already_added")));
         }
     }
 
@@ -244,7 +244,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             graphics.drawCenteredString(font, "x", at[0] + REMOVE_SIZE / 2 + 1, at[1] + 1, 0xFFFFFFFF);
         }
         if (mods.isEmpty()) {
-            graphics.drawCenteredString(font, Component.translatable("gui.logicraft.request_mod.empty"), x + LIST_WIDTH / 2, y + height / 2 - 3, HINT_COLOR);
+            graphics.drawCenteredString(font, Component.translatable("gui.logicraft.supply_mod.empty"), x + LIST_WIDTH / 2, y + height / 2 - 3, HINT_COLOR);
         }
         if (scrollbar) {
             int barX = x + LIST_WIDTH - 1 - SCROLLBAR_WIDTH;
@@ -299,15 +299,15 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         graphics.drawString(font, font.substrByWidth(title, titleWidth).getString(), titleLabelX, titleLabelY, LABEL_COLOR, false);
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, LABEL_COLOR, false);
         if (menu.modLayout()) {
-            graphics.drawString(font, Component.translatable(menu.toggleState() ? "gui.logicraft.request_mod.mode_active" : "gui.logicraft.request_mod.mode_passive"),
+            graphics.drawString(font, Component.translatable(menu.toggleState() ? "gui.logicraft.supply_mod.mode_active" : "gui.logicraft.supply_mod.mode_passive"),
                     LEFT_EDGE, MOD_TOGGLE_Y + 3, HINT_COLOR, false);
             String picked = menu.pickedMod();
             Component slotText = picked == null
-                    ? Component.translatable("gui.logicraft.request_mod.drop_hint").withStyle(style -> style.withColor(HINT_COLOR))
+                    ? Component.translatable("gui.logicraft.supply_mod.drop_hint").withStyle(style -> style.withColor(HINT_COLOR))
                     : Component.literal(ModuleConfig.modDisplayName(picked));
             graphics.drawString(font, font.substrByWidth(slotText, RIGHT_EDGE - ADD_WIDTH - 4 - MOD_NAME_X).getString(),
                     MOD_NAME_X, ModuleConfigMenu.MOD_SLOT_Y + 5, picked == null ? HINT_COLOR : LABEL_COLOR, false);
-            graphics.drawString(font, Component.translatable("gui.logicraft.request_mod.list"), LEFT_EDGE, LIST_Y - 10, LABEL_COLOR, false);
+            graphics.drawString(font, Component.translatable("gui.logicraft.supply_mod.list"), LEFT_EDGE, LIST_Y - 10, LABEL_COLOR, false);
         }
         if (menu.powerLayout()) {
             graphics.drawString(font, Component.translatable("gui.logicraft.power_module.rate", menu.powerRate()),
@@ -321,7 +321,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         super.renderTooltip(graphics, mouseX, mouseY);
         if (menu.modLayout() && overList(mouseX, mouseY) && removeRowAt(mouseX, mouseY) >= 0) {
-            graphics.renderTooltip(font, Component.translatable("gui.logicraft.request_mod.remove"), mouseX, mouseY);
+            graphics.renderTooltip(font, Component.translatable("gui.logicraft.supply_mod.remove"), mouseX, mouseY);
         }
         if (contentsView != null) {
             contentsView.renderTooltip(graphics, mouseX, mouseY);

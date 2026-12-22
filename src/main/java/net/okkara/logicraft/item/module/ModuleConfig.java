@@ -38,7 +38,7 @@ public final class ModuleConfig {
     public static final String INGREDIENT = "Ingredient";
     /** Power: the Power Upgrades that raise its RF/t. */
     public static final String UPGRADES = "Upgrades";
-    /** Request: drop to world. Extractor: blacklist. Basic: accept everything. Polymorph: allow taking the last item of a kind. Request Mod: active (pull from the network) instead of passive. */
+    /** Request: drop to world. Extractor: blacklist. Basic: accept everything. Polymorph: allow taking the last item of a kind. Supply Mod: active (pull from the network) instead of passive. */
     public static final String TOGGLE = "Toggle";
     public static final String FURNACE_MODE = "FurnaceMode";
     /** Request: wait until the network holds the whole missing amount before fetching (stored inverted so existing modules stay partial). */
@@ -46,9 +46,9 @@ public final class ModuleConfig {
     /** Request: keep the filter's amount in every slot of the attached inventory instead of in total. */
     public static final String PER_SLOT = "PerSlot";
 
-    /** Request Mod: the namespaces of the mods it works on. */
+    /** Supply Mod: the namespaces of the mods it works on. */
     public static final String MODS = "Mods";
-    /** Request Mod: the one phantom slot whose item's mod the Add button adds. */
+    /** Supply Mod: the one phantom slot whose item's mod the Add button adds. */
     public static final String MOD_PICK = "ModPick";
 
     private static final String ROOT = "ModuleConfig";
@@ -56,8 +56,8 @@ public final class ModuleConfig {
     /** Whether a module of this type has a configuration screen. */
     public static boolean isConfigurable(ModuleType type) {
         return switch (type) {
-            case REQUEST, EXTRACTOR, BASIC, REQUEST_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE, LOGIC -> true;
-            case SUPPLY -> false;
+            case SUPPLY, EXTRACTOR, BASIC, SUPPLY_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE, LOGIC -> true;
+            case PROVIDER -> false;
         };
     }
 
@@ -126,7 +126,7 @@ public final class ModuleConfig {
         return rate;
     }
 
-    /** The mod namespaces a Request Mod module works on, in the order they were added. */
+    /** The mod namespaces a Supply Mod module works on, in the order they were added. */
     public static List<String> mods(ItemStack module) {
         ListTag list = root(module).getList(MODS, Tag.TAG_STRING);
         List<String> mods = new ArrayList<>(list.size());

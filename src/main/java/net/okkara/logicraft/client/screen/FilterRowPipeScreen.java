@@ -15,7 +15,7 @@ import javax.annotation.Nullable;
 import java.util.function.BooleanSupplier;
 
 /**
- * Shared screen for {@link BasicPipeScreen} and {@link RequestPipeScreen}: one vanilla-styled
+ * Shared screen for {@link BasicPipeScreen} and {@link SupplyPipeScreen}: one vanilla-styled
  * 176x190 panel ({@code pipe_panel.png} holds the panel, the upgrade/inventory slot cells and one
  * spare slot cell at 176,0 that is stamped once per filter slot), a row of phantom filter slots
  * under the title, the Power Upgrade slot in the top-right corner (showing a ghosted bolt while

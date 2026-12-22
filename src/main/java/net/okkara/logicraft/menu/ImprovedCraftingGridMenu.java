@@ -44,13 +44,13 @@ import java.util.Optional;
 /**
  * Crafting grid (persistent, unlike a vanilla Crafting Table's) + a small buffer chest + the
  * player's own inventory, with a fourth section — the network search/withdraw grid — appearing
- * only when a Withdraw pipe is attached to this block. Whether that's the case is decided once,
- * server-side, when the screen opens ({@link ImprovedCraftingGridBlockEntity#findAttachedWithdrawPipe}),
+ * only when a Request pipe is attached to this block. Whether that's the case is decided once,
+ * server-side, when the screen opens ({@link ImprovedCraftingGridBlockEntity#findAttachedRequestPipe}),
  * and handed to the client through the menu's extra data so both sides agree on the layout.
  */
 public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements WithdrawCapableMenu, TabletDockView, TabletPoweredMenu {
 
-    /** Width of the network section that sits to the left of the crafting section when a Withdraw pipe is attached. */
+    /** Width of the network section that sits to the left of the crafting section when a Request pipe is attached. */
     public static final int NETWORK_WIDTH = 176;
     /** Height of the crafting section on its own; the window grows past it (see {@link #layoutPlayerInventory}) when the network section is taller. */
     public static final int CRAFTING_HEIGHT = 234;
@@ -100,7 +100,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     private boolean clientManage;
     private int clientKeyId;
     @Nullable
-    private final BlockPos withdrawPipePos;
+    private final BlockPos requestPipePos;
     /** Button ids for {@link #clickMenuButton}: where a shift-clicked craft goes. */
     public static final int BUTTON_CRAFT_TO_INVENTORY = 0;
     public static final int BUTTON_CRAFT_TO_BUFFER = 1;
@@ -135,21 +135,21 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     }
 
     public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal) {
-        this(containerId, playerInventory, terminal, terminal.findAttachedWithdrawPipe(), terminal.linkAccess().ownerName(), null);
+        this(containerId, playerInventory, terminal, terminal.findAttachedRequestPipe(), terminal.linkAccess().ownerName(), null);
     }
 
     /** Opened from a Logistics Tablet: the grid may be far away (even unseen by the client), so the client works on a copy kept up to date by packets. */
     public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal, InteractionHand hand) {
-        this(containerId, playerInventory, terminal, remoteWithdrawPipe(playerInventory.player, terminal), terminal.linkAccess().ownerName(), hand);
+        this(containerId, playerInventory, terminal, remoteRequestPipe(playerInventory.player, terminal), terminal.linkAccess().ownerName(), hand);
     }
 
     /**
-     * The grid's attached Withdraw pipe, when the player is in the same dimension: the withdraw packets and the live inventory
+     * The grid's attached Request pipe, when the player is in the same dimension: the withdraw packets and the live inventory
      * snapshots work on the player's own level, so a grid in another dimension gets no network panel.
      */
     @Nullable
-    public static BlockPos remoteWithdrawPipe(Player player, ImprovedCraftingGridBlockEntity terminal) {
-        return terminal.getLevel() == player.level() ? terminal.findAttachedWithdrawPipe() : null;
+    public static BlockPos remoteRequestPipe(Player player, ImprovedCraftingGridBlockEntity terminal) {
+        return terminal.getLevel() == player.level() ? terminal.findAttachedRequestPipe() : null;
     }
 
     /** How far the tablet's dock moves right when the network panel widens the window. */
@@ -159,11 +159,11 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
 
     /** What the client needs to open a grid window that isn't tied to a block it can see. */
     public static void writeRemoteData(RegistryFriendlyByteBuf buf, ImprovedCraftingGridBlockEntity terminal, InteractionHand hand,
-                                       @Nullable BlockPos withdrawPipe) {
+                                       @Nullable BlockPos requestPipe) {
         buf.writeBoolean(true);
         buf.writeBlockPos(terminal.getBlockPos());
         buf.writeNbt(terminal.getUpdateTag(terminal.getLevel().registryAccess()));
-        buf.writeNullable(withdrawPipe, (b, pos) -> b.writeBlockPos(pos));
+        buf.writeNullable(requestPipe, (b, pos) -> b.writeBlockPos(pos));
         buf.writeUtf(terminal.linkAccess().ownerName());
         buf.writeBoolean(hand == InteractionHand.MAIN_HAND);
     }
@@ -231,7 +231,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     private String lastRemoteSync = "";
 
     private ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal,
-                                  @Nullable BlockPos withdrawPipePos, String ownerName, @Nullable InteractionHand remoteHand) {
+                                  @Nullable BlockPos requestPipePos, String ownerName, @Nullable InteractionHand remoteHand) {
         super(ModMenus.IMPROVED_CRAFTING_GRID.get(), containerId);
         this.remote = remoteHand != null;
         this.dock = remoteHand == null ? null : new TabletDock(playerInventory.player, remoteHand);
@@ -239,10 +239,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         this.terminal = terminal;
         this.player = playerInventory.player;
         this.playerInventory = playerInventory;
-        this.withdrawPipePos = withdrawPipePos;
+        this.requestPipePos = requestPipePos;
         this.craftingContainer = new PersistentCraftingContainer(this::onCraftingGridChanged, 3, 3, terminal.effectiveGrid());
 
-        this.craftOffsetX = withdrawPipePos != null ? NETWORK_WIDTH : 0;
+        this.craftOffsetX = requestPipePos != null ? NETWORK_WIDTH : 0;
         int gridLeft = craftOffsetX + GRID_X;
 
         addSlot(new BufferResultSlot(terminal, craftingContainer, resultContainer, gridLeft + 95, GRID_Y + 19, this::onCraftingGridChanged));
@@ -283,7 +283,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         });
         addSlot(new StampSlot(terminal.stampSlot(), craftOffsetX + 176 + SIDE_PANEL_GAP + SETTINGS_SLOT_X, STAMP_Y));
         if (dock != null) {
-            dock.addSlots(this::addSlot, slots.size(), dockShift(withdrawPipePos != null));
+            dock.addSlots(this::addSlot, slots.size(), dockShift(requestPipePos != null));
             dock.addDataSlots(this::addDataSlot);
         }
         addDataSlot(new DataSlot() {
@@ -325,7 +325,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     }
 
     /**
-     * Client-side only: with a Withdraw pipe attached the window's height follows the game window,
+     * Client-side only: with a Request pipe attached the window's height follows the game window,
      * so the player inventory moves down with it. {@code Slot#x}/{@code y} are final, so each slot
      * is swapped for one at the new position, keeping its index — the server never reads a slot's
      * position, only its index.
@@ -375,14 +375,14 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         return player.level().isClientSide ? clientKeyId : terminal.linkAccess().shortId();
     }
 
-    public boolean hasWithdrawPipe() {
-        return withdrawPipePos != null;
+    public boolean hasRequestPipe() {
+        return requestPipePos != null;
     }
 
     @Override
     @Nullable
-    public BlockPos withdrawPipePos() {
-        return withdrawPipePos;
+    public BlockPos requestPipePos() {
+        return requestPipePos;
     }
 
     @Override
@@ -847,10 +847,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             return canManage();
         }
 
-        /** The tablet keeps linking to the block itself, and cards are only handed out where a Withdraw pipe is attached, from the settings panel. */
+        /** The tablet keeps linking to the block itself, and cards are only handed out where a Request pipe is attached, from the settings panel. */
         @Override
         public boolean isActive() {
-            return !remote && withdrawPipePos != null && settingsOpen;
+            return !remote && requestPipePos != null && settingsOpen;
         }
 
         @Override

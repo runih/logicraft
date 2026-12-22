@@ -195,28 +195,7 @@
         "model": "logicraft:block/supply_pipe_arm"
       },
       "when": {
-        "north": "true",
-        "power_socket": "none|south|east|west|up|down"
-      }
-    },
-    {
-      "apply": {
-        "model": "logicraft:block/pipe_power_arm"
-      },
-      "when": {
-        "north": "true",
-        "power_socket": "north",
-        "power_socket_extended": "false"
-      }
-    },
-    {
-      "apply": {
-        "model": "logicraft:block/pipe_power_arm_extended"
-      },
-      "when": {
-        "north": "true",
-        "power_socket": "north",
-        "power_socket_extended": "true"
+        "north": "true"
       }
     },
     {
@@ -225,30 +204,7 @@
         "y": 90
       },
       "when": {
-        "east": "true",
-        "power_socket": "none|north|south|west|up|down"
-      }
-    },
-    {
-      "apply": {
-        "model": "logicraft:block/pipe_power_arm",
-        "y": 90
-      },
-      "when": {
-        "east": "true",
-        "power_socket": "east",
-        "power_socket_extended": "false"
-      }
-    },
-    {
-      "apply": {
-        "model": "logicraft:block/pipe_power_arm_extended",
-        "y": 90
-      },
-      "when": {
-        "east": "true",
-        "power_socket": "east",
-        "power_socket_extended": "true"
+        "east": "true"
       }
     },
     {
@@ -257,30 +213,7 @@
         "y": 180
       },
       "when": {
-        "south": "true",
-        "power_socket": "none|north|east|west|up|down"
-      }
-    },
-    {
-      "apply": {
-        "model": "logicraft:block/pipe_power_arm",
-        "y": 180
-      },
-      "when": {
-        "south": "true",
-        "power_socket": "south",
-        "power_socket_extended": "false"
-      }
-    },
-    {
-      "apply": {
-        "model": "logicraft:block/pipe_power_arm_extended",
-        "y": 180
-      },
-      "when": {
-        "south": "true",
-        "power_socket": "south",
-        "power_socket_extended": "true"
+        "south": "true"
       }
     },
     {
@@ -289,30 +222,7 @@
         "y": 270
       },
       "when": {
-        "west": "true",
-        "power_socket": "none|north|south|east|up|down"
-      }
-    },
-    {
-      "apply": {
-        "model": "logicraft:block/pipe_power_arm",
-        "y": 270
-      },
-      "when": {
-        "west": "true",
-        "power_socket": "west",
-        "power_socket_extended": "false"
-      }
-    },
-    {
-      "apply": {
-        "model": "logicraft:block/pipe_power_arm_extended",
-        "y": 270
-      },
-      "when": {
-        "west": "true",
-        "power_socket": "west",
-        "power_socket_extended": "true"
+        "west": "true"
       }
     },
     {
@@ -321,30 +231,7 @@
         "x": 270
       },
       "when": {
-        "up": "true",
-        "power_socket": "none|north|south|east|west|down"
-      }
-    },
-    {
-      "apply": {
-        "model": "logicraft:block/pipe_power_arm",
-        "x": 270
-      },
-      "when": {
-        "up": "true",
-        "power_socket": "up",
-        "power_socket_extended": "false"
-      }
-    },
-    {
-      "apply": {
-        "model": "logicraft:block/pipe_power_arm_extended",
-        "x": 270
-      },
-      "when": {
-        "up": "true",
-        "power_socket": "up",
-        "power_socket_extended": "true"
+        "up": "true"
       }
     },
     {
@@ -353,30 +240,7 @@
         "x": 90
       },
       "when": {
-        "down": "true",
-        "power_socket": "none|north|south|east|west|up"
-      }
-    },
-    {
-      "apply": {
-        "model": "logicraft:block/pipe_power_arm",
-        "x": 90
-      },
-      "when": {
-        "down": "true",
-        "power_socket": "down",
-        "power_socket_extended": "false"
-      }
-    },
-    {
-      "apply": {
-        "model": "logicraft:block/pipe_power_arm_extended",
-        "x": 90
-      },
-      "when": {
-        "down": "true",
-        "power_socket": "down",
-        "power_socket_extended": "true"
+        "down": "true"
       }
     }
   ]

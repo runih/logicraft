@@ -14,7 +14,7 @@ import net.okkara.logicraft.logistics.RemoteOrdering;
 import net.okkara.logicraft.menu.WithdrawCapableMenu;
 
 /**
- * Client -> server: cancel something requested through a Withdraw pipe, from the "Requests" tab.
+ * Client -> server: cancel something requested through a Request pipe, from the "Requests" tab.
  * {@code target} is a transit id to cancel just that one, {@link #PENDING_WANT} for the pipe's
  * standing want, or {@link #EVERYTHING} for all of it (transits headed here plus the want).
  */
@@ -55,7 +55,7 @@ public class WithdrawCancelPacket implements CustomPacketPayload {
     public void handle(IPayloadContext context) {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player) || !(player.level() instanceof ServerLevel serverLevel)
-                    || !(player.containerMenu instanceof WithdrawCapableMenu menu) || !pipePos.equals(menu.withdrawPipePos())) {
+                    || !(player.containerMenu instanceof WithdrawCapableMenu menu) || !pipePos.equals(menu.requestPipePos())) {
                 return;
             }
             if (serverLevel.getBlockEntity(pipePos) instanceof PipeBlockEntity pipe) {

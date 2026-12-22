@@ -332,7 +332,7 @@ def main():
     banner("banner_beginners", "BEGINNER TOOLS", "Mobile Chest  -  Mobile Crafting Grid",
            ["logicraft:mobile_chest"], ["logicraft:mobile_crafting_grid"])
     banner("banner_pipes", "PIPES & MODULES", "Move, route and craft items",
-           ["logicraft:iron_request_pipe", "logicraft:routing_pipe"], ["logicraft:modular_pipe_mk4", "logicraft:emerald_supply_pipe"], (45, 215, 105))
+           ["logicraft:iron_supply_pipe", "logicraft:routing_pipe"], ["logicraft:modular_pipe_mk4", "logicraft:emerald_provider_pipe"], (45, 215, 105))
     banner("banner_storage", "STORAGE VAULT", "Cards decide how much it holds",
            ["logicraft:storage_vault"], ["logicraft:storage_card_mk5"], (80, 230, 235))
     banner("banner_remote", "REMOTE STORAGE", "Open a vault from anywhere",
@@ -351,10 +351,10 @@ def main():
               "welcome_booklet", "recipe_memory_mk1", "recipe_memory_mk2", "recipe_memory_mk3", "recipe_memory_mk4", "mask_card", "chunk_rod", "redstone_upgrade", "pipe_plug"]:
         crafting_image(r)
     paired_key_image()
-    for r in ["connection_pipe", "routing_pipe", "basic_pipe", "terminus_pipe", "iron_request_pipe", "iron_supply_pipe",
-              "iron_withdraw_pipe", "iron_extractor_pipe", "iron_crafting_pipe", "modular_pipe_mk1", "modular_pipe_mk2",
-              "modular_pipe_mk3", "modular_pipe_mk4", "module_fabricator", "autocrafter", "request_module", "supply_module", "basic_module",
-              "iron_extractor_module", "polymorph_module", "request_mod_module", "crafting_module", "power_module",
+    for r in ["connection_pipe", "routing_pipe", "basic_pipe", "terminus_pipe", "iron_supply_pipe", "iron_provider_pipe",
+              "iron_request_pipe", "iron_extractor_pipe", "iron_crafting_pipe", "modular_pipe_mk1", "modular_pipe_mk2",
+              "modular_pipe_mk3", "modular_pipe_mk4", "module_fabricator", "autocrafter", "supply_module", "provider_module", "basic_module",
+              "iron_extractor_module", "polymorph_module", "supply_mod_module", "crafting_module", "power_module",
               "redstone_module", "redstone_logic_card", "redstone_pipe", "gold_power_upgrade", "logistics_tablet"]:
         fabricator_image(r)
 
@@ -383,9 +383,9 @@ def main():
     strip("pipe_types", [
         ("logicraft:connection_pipe", "Connection", "links pipes"),
         ("logicraft:routing_pipe", "Routing", "routes + relays"),
-        ("logicraft:iron_request_pipe", "Request", "pulls to stock"),
-        ("logicraft:iron_supply_pipe", "Supply", "offers its items"),
-        ("logicraft:iron_withdraw_pipe", "Withdraw", "terminal"),
+        ("logicraft:iron_supply_pipe", "Request", "pulls to stock"),
+        ("logicraft:iron_provider_pipe", "Supply", "offers its items"),
+        ("logicraft:iron_request_pipe", "Withdraw", "terminal"),
         ("logicraft:iron_extractor_pipe", "Extractor", "pushes out"),
         ("logicraft:basic_pipe", "Basic", "default home"),
         ("logicraft:terminus_pipe", "Terminus", "overflow"),
@@ -397,16 +397,16 @@ def main():
         ("logicraft:modular_pipe_mk3", "Mk. III", "4 slots"),
         ("logicraft:modular_pipe_mk4", "Mk. IV", "5 slots")])
     strip("modules", [
-        ("logicraft:request_module", "Request", None), ("logicraft:supply_module", "Supply", None),
+        ("logicraft:supply_module", "Request", None), ("logicraft:provider_module", "Supply", None),
         ("logicraft:iron_extractor_module", "Extractor", "4 tiers"), ("logicraft:basic_module", "Basic", None),
-        ("logicraft:polymorph_module", "Polymorph", None), ("logicraft:request_mod_module", "Request Mod", None),
+        ("logicraft:polymorph_module", "Polymorph", None), ("logicraft:supply_mod_module", "Supply Mod", None),
         ("logicraft:crafting_module", "Crafting", None), ("logicraft:power_module", "Power", None),
         ("logicraft:redstone_module", "Redstone", None), ("logicraft:redstone_logic_card", "Logic Card", None)], cols=5)
     flow("pipe_network", [
         ("minecraft:chest", "Chest", "full of items"),
         ("logicraft:iron_extractor_pipe", "Extractor", "pushes items out"),
         ("logicraft:routing_pipe", "Routing", "finds a home"),
-        ("logicraft:iron_request_pipe", "Request", "wants 64 stone"),
+        ("logicraft:iron_supply_pipe", "Request", "wants 64 stone"),
         ("minecraft:chest", "Chest", "gets stocked")])
     strip("recipe_memory_cards", [
         ("logicraft:recipe_memory_mk1", "Mk. I", "5 recipes"), ("logicraft:recipe_memory_mk2", "Mk. II", "9 recipes"),
@@ -420,12 +420,12 @@ def main():
     flow("fabricator_chain", [
         ("logicraft:pipe_fabricator", "Pipe Fabricator", "hand-crafted"),
         ("logicraft:module_fabricator", "Module Fabricator", "built in the above"),
-        ("logicraft:request_module", "Modules", "built in the Module Fab.")], ["builds", "builds"], gap=70)
+        ("logicraft:supply_module", "Modules", "built in the Module Fab.")], ["builds", "builds"], gap=70)
     flow("crafting_chain", [
-        ("logicraft:iron_withdraw_pipe", "Withdraw", "you ask for a craft"),
+        ("logicraft:iron_request_pipe", "Withdraw", "you ask for a craft"),
         ("logicraft:iron_crafting_pipe", "Crafting Pipe", "orders ingredients"),
         ("logicraft:improved_crafting_grid", "Improved Grid", "crafts the item"),
-        ("logicraft:iron_withdraw_pipe", "Network", "result is available")], ["want", "feeds", "result"], gap=50)
+        ("logicraft:iron_request_pipe", "Network", "result is available")], ["want", "feeds", "result"], gap=50)
 
     # storage
     strip("storage_cards", [

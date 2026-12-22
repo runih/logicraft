@@ -133,7 +133,7 @@ public final class LogisticsNetworkManager extends SavedData {
 
     /**
      * How much of {@code template}'s item is already committed to a transit heading for {@code
-     * destinationPipePos} but hasn't arrived yet — subtracted from a request pipe's deficit so a
+     * destinationPipePos} but hasn't arrived yet — subtracted from a supply pipe's deficit so a
      * pull already in flight isn't double-counted and re-requested again before it lands.
      */
     public int countInFlightTo(BlockPos destinationPipePos, ItemStack template) {
@@ -260,11 +260,11 @@ public final class LogisticsNetworkManager extends SavedData {
             if (level.getBlockEntity(pipePos) instanceof PipeBlockEntity pipeBE) {
                 // Independent ifs, not else-if: a Modular Pipe can hold modules for more than one
                 // role at once, so it may legitimately register as several endpoint kinds together.
-                if (pipeBE.actsAsRequestEndpoint()) {
-                    network.addRequestEndpoint(pipePos);
-                }
                 if (pipeBE.actsAsSupplyEndpoint()) {
                     network.addSupplyEndpoint(pipePos);
+                }
+                if (pipeBE.actsAsProviderEndpoint()) {
+                    network.addProviderEndpoint(pipePos);
                 }
                 if (pipeBE.actsAsBasicEndpoint()) {
                     network.addBasicEndpoint(pipePos);
@@ -276,8 +276,8 @@ public final class LogisticsNetworkManager extends SavedData {
             network.addPipe(pipePos, linked);
             nodeNetwork.put(pipePos, id);
 
-            // A Power Controller is required to power a network — but only a Supply pipe may feed
-            // it in, same as items; Connection and Request pipes never satisfy
+            // A Power Controller is required to power a network — but only a Provider pipe may feed
+            // it in, same as items; Connection and Supply pipes never satisfy
             // supportsControllerAttachment() so canLinkTowards never renders an arm toward one, and
             // this scan skips them here too. A bare generator touching a pipe directly does NOT
             // count either way — generators feed a Controller by sitting next to the Controller

@@ -60,7 +60,7 @@ import java.util.UUID;
 public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider, SignalReceiver {
 
     private static final int TICK_INTERVAL = 10;
-    /** Most items one active Request Mod module sends per run. */
+    /** Most items one active Supply Mod module sends per run. */
     private static final int ACTIVE_MOD_PULL_ITEMS = 64;
 
     private final ItemStackHandler moduleSlots;
@@ -116,10 +116,10 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return ModuleConfig.flag(moduleSlots.getStackInSlot(slot), key);
     }
 
-    /** Whether any Request module is set to drop what it receives into the world when nothing is attached. */
+    /** Whether any Supply module is set to drop what it receives into the world when nothing is attached. */
     private boolean requestDropsToWorld() {
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
-            if (moduleTypeAt(i) == ModuleType.REQUEST && flagAt(i, ModuleConfig.TOGGLE)) {
+            if (moduleTypeAt(i) == ModuleType.SUPPLY && flagAt(i, ModuleConfig.TOGGLE)) {
                 return true;
             }
         }
@@ -248,13 +248,13 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     }
 
     @Override
-    public boolean actsAsRequestEndpoint() {
-        return hasModule(ModuleType.REQUEST) || hasModule(ModuleType.CRAFTING);
+    public boolean actsAsSupplyEndpoint() {
+        return hasModule(ModuleType.SUPPLY) || hasModule(ModuleType.CRAFTING);
     }
 
     @Override
-    public boolean actsAsSupplyEndpoint() {
-        return hasModule(ModuleType.SUPPLY) || hasModule(ModuleType.CRAFTING);
+    public boolean actsAsProviderEndpoint() {
+        return hasModule(ModuleType.PROVIDER) || hasModule(ModuleType.CRAFTING);
     }
 
     @Nullable
@@ -312,13 +312,13 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
      * face-restricted lookup, so a Request/Supply/Extractor module can still reach the furnace's
      * fuel slot from the side exactly as it always could.
      */
-    /** Every inventory this pipe touches while it has a Supply module, which — like a Supply pipe — reaches all of them, not just one. */
-    private final Set<Direction> supplySides = EnumSet.noneOf(Direction.class);
+    /** Every inventory this pipe touches while it has a Provider module, which — like a Provider pipe — reaches all of them, not just one. */
+    private final Set<Direction> providerSides = EnumSet.noneOf(Direction.class);
 
-    /** Which side a Power Controller feeds this pipe from; only meaningful while a Supply module is present, and rebuilt by every network scan. */
+    /** Which side a Power Controller feeds this pipe from; only meaningful while a Provider module is present, and rebuilt by every network scan. */
     @Nullable
     private Direction powerSide;
-    private boolean hadSupplyModule;
+    private boolean hadProviderModule;
 
     @Nullable
     public Direction powerSide() {
@@ -348,11 +348,11 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
     }
 
-    /** Adding or removing a Supply module changes whether a Power Controller can feed this pipe, so links and the network are re-derived. */
-    private void onSupplyModuleChanged(boolean hasSupply) {
-        hadSupplyModule = hasSupply;
+    /** Adding or removing a Provider module changes whether a Power Controller can feed this pipe, so links and the network are re-derived. */
+    private void onProviderModuleChanged(boolean hasProvider) {
+        hadProviderModule = hasProvider;
         Direction previous = powerSide;
-        if (!hasSupply) {
+        if (!hasProvider) {
             powerSide = null;
             refreshControllerCollar(previous);
         }
@@ -367,13 +367,13 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         if (level == null) {
             return;
         }
-        boolean hasSupply = hasModule(ModuleType.SUPPLY);
-        if (hasSupply != hadSupplyModule) {
-            onSupplyModuleChanged(hasSupply);
+        boolean hasProvider = hasModule(ModuleType.PROVIDER);
+        if (hasProvider != hadProviderModule) {
+            onProviderModuleChanged(hasProvider);
         }
-        if (!hasSupply) {
-            if (!supplySides.isEmpty()) {
-                supplySides.clear();
+        if (!hasProvider) {
+            if (!providerSides.isEmpty()) {
+                providerSides.clear();
                 inventorySide = null;
                 if (level instanceof ServerLevel serverLevel) {
                     LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
@@ -388,11 +388,11 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 found.add(dir);
             }
         }
-        if (found.equals(supplySides)) {
+        if (found.equals(providerSides)) {
             return;
         }
-        supplySides.clear();
-        supplySides.addAll(found);
+        providerSides.clear();
+        providerSides.addAll(found);
 
         Direction facade = found.isEmpty() ? null : found.iterator().next();
         boolean extended = facade != null && PipeBlock.neighborIsInset(level, worldPosition.relative(facade), facade.getOpposite());
@@ -409,15 +409,15 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     @Override
     public List<Direction> attachedInventorySides() {
-        return supplySides.isEmpty() ? super.attachedInventorySides() : List.copyOf(supplySides);
+        return providerSides.isEmpty() ? super.attachedInventorySides() : List.copyOf(providerSides);
     }
 
     @Nullable
     @Override
     public IItemHandler currentInventory() {
-        if (!supplySides.isEmpty() && level != null && !(hasModule(ModuleType.CRAFTING) && craftingFurnaceMode())) {
+        if (!providerSides.isEmpty() && level != null && !(hasModule(ModuleType.CRAFTING) && craftingFurnaceMode())) {
             List<IItemHandler> handlers = new ArrayList<>();
-            for (Direction dir : supplySides) {
+            for (Direction dir : providerSides) {
                 IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, worldPosition.relative(dir), dir.getOpposite());
                 if (handler != null) {
                     handlers.add(handler);
@@ -454,7 +454,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return inventory == null && level != null && dropsWhenUnattached() ? new WorldDropHandler(level, worldPosition) : inventory;
     }
 
-    /** Caps each slot at the filter amount of every Request module set to "per slot", so deliveries spread over the cells. */
+    /** Caps each slot at the filter amount of every Supply module set to "per slot", so deliveries spread over the cells. */
     @Nullable
     private IItemHandler perSlotView(@Nullable IItemHandler inventory) {
         if (inventory == null) {
@@ -462,7 +462,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
         List<ItemStack> targets = new ArrayList<>();
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
-            if (moduleTypeAt(i) == ModuleType.REQUEST && flagAt(i, ModuleConfig.PER_SLOT)) {
+            if (moduleTypeAt(i) == ModuleType.SUPPLY && flagAt(i, ModuleConfig.PER_SLOT)) {
                 targets.addAll(filtersAt(i));
             }
         }
@@ -490,7 +490,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     @Override
     public boolean actsAsBasicEndpoint() {
-        return hasModule(ModuleType.BASIC) || hasModule(ModuleType.POLYMORPH) || hasModule(ModuleType.REQUEST_MOD);
+        return hasModule(ModuleType.BASIC) || hasModule(ModuleType.POLYMORPH) || hasModule(ModuleType.SUPPLY_MOD);
     }
 
     @Override
@@ -510,12 +510,12 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return false;
     }
 
-    /** A passive Request Mod module takes every item of the mods on its list. */
+    /** A passive Supply Mod module takes every item of the mods on its list. */
     @Override
     public boolean isModDestinationFor(ItemStack stack) {
         String namespace = ModuleConfig.namespaceOf(stack);
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
-            if (moduleTypeAt(i) == ModuleType.REQUEST_MOD && !flagAt(i, ModuleConfig.TOGGLE)
+            if (moduleTypeAt(i) == ModuleType.SUPPLY_MOD && !flagAt(i, ModuleConfig.TOGGLE)
                     && ModuleConfig.mods(moduleSlots.getStackInSlot(i)).contains(namespace)) {
                 return true;
             }
@@ -541,7 +541,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     }
 
     /**
-     * Returns the largest deficit across this pipe's Request modules' filters (and a Crafting
+     * Returns the largest deficit across this pipe's Supply modules' filters (and a Crafting
      * module's pending ingredients), so {@link PipeTransferLogic#findDestination} can treat this
      * pipe as one request destination however many such modules it holds.
      */
@@ -550,7 +550,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return deficit(template, network);
     }
 
-    /** Neither Request modules nor a Crafting module accept pushes; a Crafting module only receives what it ordered for a craft. */
+    /** Neither Supply modules nor a Crafting module accept pushes; a Crafting module only receives what it ordered for a craft. */
     @Override
     public int pushDeficitFor(ItemStack template, LogisticsNetwork network) {
         return 0;
@@ -573,7 +573,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             ModuleType type = moduleTypeAt(i);
             IItemHandler inventory = attached;
             int missing;
-            if (type == ModuleType.REQUEST) {
+            if (type == ModuleType.SUPPLY) {
                 inventory = requestTarget(attached, i);
                 if (inventory == null) {
                     continue;
@@ -601,7 +601,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return ItemStack.EMPTY;
     }
 
-    /** Where a Request module's items go: the attached inventory, or the world if it's set to drop and nothing is attached. */
+    /** Where a Supply module's items go: the attached inventory, or the world if it's set to drop and nothing is attached. */
     @Nullable
     private IItemHandler requestTarget(@Nullable IItemHandler attached, int slot) {
         if (attached != null || level == null || !flagAt(slot, ModuleConfig.TOGGLE)) {
@@ -618,12 +618,12 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         for (int i = 0; i < legacyFilters.getSlots(); i++) {
             ItemStack legacy = legacyFilters.getStackInSlot(i);
             ModuleType type = moduleTypeAt(i);
-            if (legacy.isEmpty() || (type != ModuleType.REQUEST && type != ModuleType.CRAFTING)) {
+            if (legacy.isEmpty() || (type != ModuleType.SUPPLY && type != ModuleType.CRAFTING)) {
                 continue;
             }
             ItemStack module = moduleSlots.getStackInSlot(i);
-            String key = type == ModuleType.REQUEST ? ModuleConfig.FILTERS : ModuleConfig.INGREDIENT;
-            ModuleConfig.handler(module, key, type == ModuleType.REQUEST ? ModuleConfig.FILTER_SLOTS : 1, level.registryAccess(), () -> { })
+            String key = type == ModuleType.SUPPLY ? ModuleConfig.FILTERS : ModuleConfig.INGREDIENT;
+            ModuleConfig.handler(module, key, type == ModuleType.SUPPLY ? ModuleConfig.FILTER_SLOTS : 1, level.registryAccess(), () -> { })
                     .setStackInSlot(0, legacy);
             if (type == ModuleType.CRAFTING) {
                 ModuleConfig.setFlag(module, ModuleConfig.FURNACE_MODE, true);
@@ -662,7 +662,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 continue;
             }
             switch (type) {
-                case REQUEST -> {
+                case SUPPLY -> {
                     IItemHandler target = requestTarget(inventory, i);
                     if (target != null) {
                         for (ItemStack filter : filtersAt(i)) {
@@ -684,7 +684,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         craftingHandled = true;
                     }
                 }
-                case REQUEST_MOD -> {
+                case SUPPLY_MOD -> {
                     if (inventory != null && flagAt(i, ModuleConfig.TOGGLE)) {
                         Set<String> mods = new HashSet<>(ModuleConfig.mods(moduleSlots.getStackInSlot(i)));
                         if (!mods.isEmpty()) {
@@ -692,7 +692,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         }
                     }
                 }
-                case SUPPLY, BASIC, POWER, REDSTONE, LOGIC -> {
+                case PROVIDER, BASIC, POWER, REDSTONE, LOGIC -> {
                     // Passive: handled by the endpoint-role flags, the paired Power Converter (Power), or every tick in tickRedstoneModules.
                 }
             }

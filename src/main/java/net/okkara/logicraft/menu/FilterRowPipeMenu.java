@@ -12,7 +12,7 @@ import net.okkara.logicraft.blockentity.pipe.RoutingPipeBlockEntity;
 /**
  * Shared menu for the pipes whose GUI is the Power Upgrade slot, one row of phantom filter slots,
  * a priority stepper and a single on/off toggle — {@link BasicPipeMenu} and {@link
- * RequestPipeMenu}. Slot order is fixed (upgrade, filters, player inventory), so the index
+ * SupplyPipeMenu}. Slot order is fixed (upgrade, filters, player inventory), so the index
  * constants below are valid for every subclass. Filter slots only ever hold markers: clicking one
  * with an item in hand sets it to {@link #markerFor(ItemStack)}, clicking with an empty hand (or
  * shift-clicking it) clears it, and nothing is taken from or given to the player. Positions must

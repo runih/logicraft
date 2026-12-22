@@ -31,8 +31,8 @@ import net.okkara.logicraft.menu.PowerControllerMenu;
 import net.okkara.logicraft.menu.PowerConverterMenu;
 import net.okkara.logicraft.menu.RemoteVaultMenu;
 import net.okkara.logicraft.menu.StorageVaultMenu;
+import net.okkara.logicraft.menu.SupplyPipeMenu;
 import net.okkara.logicraft.menu.RequestPipeMenu;
-import net.okkara.logicraft.menu.WithdrawPipeMenu;
 
 /**
  * Registers the menu types. A menu is the server-side half of a GUI (slots and item-moving
@@ -43,8 +43,8 @@ public final class ModMenus {
     public static final DeferredRegister<MenuType<?>> MENU_TYPES =
             DeferredRegister.create(BuiltInRegistries.MENU, LogiCraftMod.MODID);
 
-    public static final DeferredHolder<MenuType<?>, MenuType<RequestPipeMenu>> REQUEST_PIPE = MENU_TYPES.register("request_pipe",
-            () -> IMenuTypeExtension.create(RequestPipeMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<SupplyPipeMenu>> SUPPLY_PIPE = MENU_TYPES.register("supply_pipe",
+            () -> IMenuTypeExtension.create(SupplyPipeMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<ExtractorPipeMenu>> EXTRACTOR_PIPE = MENU_TYPES.register("extractor_pipe",
             () -> IMenuTypeExtension.create(ExtractorPipeMenu::new));
@@ -54,8 +54,8 @@ public final class ModMenus {
     public static final DeferredHolder<MenuType<?>, MenuType<TerminusPipeMenu>> TERMINUS_PIPE = MENU_TYPES.register("terminus_pipe",
             () -> IMenuTypeExtension.create(TerminusPipeMenu::new));
 
-    public static final DeferredHolder<MenuType<?>, MenuType<WithdrawPipeMenu>> WITHDRAW_PIPE = MENU_TYPES.register("withdraw_pipe",
-            () -> IMenuTypeExtension.create(WithdrawPipeMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<RequestPipeMenu>> REQUEST_PIPE = MENU_TYPES.register("request_pipe",
+            () -> IMenuTypeExtension.create(RequestPipeMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<ImprovedCraftingGridMenu>> IMPROVED_CRAFTING_GRID = MENU_TYPES.register("improved_crafting_grid",
             () -> IMenuTypeExtension.create(ImprovedCraftingGridMenu::new));
