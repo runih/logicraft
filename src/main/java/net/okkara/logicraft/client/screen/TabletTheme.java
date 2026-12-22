@@ -29,11 +29,11 @@ final class TabletTheme {
             "  verifying key .............. OK",
             "> LINK ESTABLISHED"
     };
-    private static final int CHARS_PER_SECOND = 70;
-    private static final int LINE_PAUSE_MS = 120;
+    private static final int CHARS_PER_SECOND = 175;
+    private static final int LINE_PAUSE_MS = 50;
     private static final int PROGRESS_LINE = 3;
     private static final int PROGRESS_CELLS = 16;
-    private static final int PROGRESS_MS = 700;
+    private static final int PROGRESS_MS = 280;
 
     private TabletTheme() {
     }
@@ -96,7 +96,7 @@ final class TabletTheme {
             total += i == PROGRESS_LINE ? PROGRESS_MS : lineDuration(SCRIPT[i].length());
             total += LINE_PAUSE_MS;
         }
-        return total + 300;
+        return total + 120;
     }
 
     private static long lineDuration(int chars) {

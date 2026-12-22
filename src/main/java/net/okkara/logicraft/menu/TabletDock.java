@@ -54,12 +54,12 @@ public final class TabletDock implements TabletDockView {
     }
 
     /** Adds the dock's slots to a menu; {@code firstSlotIndex} is where the first of them will sit in the menu's list. */
-    public void addSlots(Consumer<Slot> adder, int firstSlotIndex) {
+    public void addSlots(Consumer<Slot> adder, int firstSlotIndex, int xShift) {
         firstSlot = firstSlotIndex;
         for (int i = 0; i < cards.getContainerSize(); i++) {
             adder.accept(i < RemoteChestItem.KEYS
-                    ? new KeySlot(cards, i, RemoteVaultMenu.KEY_X, RemoteVaultMenu.KEY_Y + i * RemoteVaultMenu.KEY_PITCH)
-                    : new SignalKeySlot(cards, i, RemoteVaultMenu.KEY_X, RemoteVaultMenu.SIGNAL_Y));
+                    ? new KeySlot(cards, i, RemoteVaultMenu.KEY_X + xShift, RemoteVaultMenu.KEY_Y + i * RemoteVaultMenu.KEY_PITCH)
+                    : new SignalKeySlot(cards, i, RemoteVaultMenu.KEY_X + xShift, RemoteVaultMenu.SIGNAL_Y));
         }
     }
 

@@ -83,7 +83,7 @@ public class LogisticsTabletItem extends RemoteChestItem {
             player.openMenu(new SimpleMenuProvider(
                             (id, inventory, who) -> new ImprovedCraftingGridMenu(id, inventory, grid, hand),
                             Component.translatable("block.logicraft.improved_crafting_grid")),
-                    buf -> ImprovedCraftingGridMenu.writeRemoteData(buf, grid, hand));
+                    buf -> ImprovedCraftingGridMenu.writeRemoteData(buf, grid, hand, ImprovedCraftingGridMenu.remoteWithdrawPipe(player, grid)));
         } else {
             RemoteVaultMenu.openFromChest(player, hand);
         }

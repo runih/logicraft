@@ -123,7 +123,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
 
     private ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, boolean remote, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, remote ? detachedTerminal(playerInventory, extraData) : resolveTerminal(playerInventory, extraData.readBlockPos()),
-                remote ? null : extraData.readNullable(buf -> buf.readBlockPos()), extraData.readUtf(),
+                extraData.readNullable(buf -> buf.readBlockPos()), extraData.readUtf(),
                 remote ? (extraData.readBoolean() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND) : null);
     }
 
@@ -133,14 +133,30 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
 
     /** Opened from a Logistics Tablet: the grid may be far away (even unseen by the client), so the client works on a copy kept up to date by packets. */
     public ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal, InteractionHand hand) {
-        this(containerId, playerInventory, terminal, null, terminal.linkAccess().ownerName(), hand);
+        this(containerId, playerInventory, terminal, remoteWithdrawPipe(playerInventory.player, terminal), terminal.linkAccess().ownerName(), hand);
+    }
+
+    /**
+     * The grid's attached Withdraw pipe, when the player is in the same dimension: the withdraw packets and the live inventory
+     * snapshots work on the player's own level, so a grid in another dimension gets no network panel.
+     */
+    @Nullable
+    public static BlockPos remoteWithdrawPipe(Player player, ImprovedCraftingGridBlockEntity terminal) {
+        return terminal.getLevel() == player.level() ? terminal.findAttachedWithdrawPipe() : null;
+    }
+
+    /** How far the tablet's dock moves right when the network panel widens the window. */
+    public static int dockShift(boolean withNetwork) {
+        return withNetwork ? NETWORK_WIDTH - 18 : 0;
     }
 
     /** What the client needs to open a grid window that isn't tied to a block it can see. */
-    public static void writeRemoteData(RegistryFriendlyByteBuf buf, ImprovedCraftingGridBlockEntity terminal, InteractionHand hand) {
+    public static void writeRemoteData(RegistryFriendlyByteBuf buf, ImprovedCraftingGridBlockEntity terminal, InteractionHand hand,
+                                       @Nullable BlockPos withdrawPipe) {
         buf.writeBoolean(true);
         buf.writeBlockPos(terminal.getBlockPos());
         buf.writeNbt(terminal.getUpdateTag(terminal.getLevel().registryAccess()));
+        buf.writeNullable(withdrawPipe, (b, pos) -> b.writeBlockPos(pos));
         buf.writeUtf(terminal.linkAccess().ownerName());
         buf.writeBoolean(hand == InteractionHand.MAIN_HAND);
     }
@@ -239,7 +255,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         addSlot(new SlotItemHandler(terminal.memorySlot(), 0, craftOffsetX + MEMORY_X, MEMORY_Y));
         addSlot(new StampSlot(terminal.stampSlot(), craftOffsetX + STAMP_X, STAMP_Y));
         if (dock != null) {
-            dock.addSlots(this::addSlot, slots.size());
+            dock.addSlots(this::addSlot, slots.size(), dockShift(withdrawPipePos != null));
         }
         addDataSlot(new DataSlot() {
             @Override
@@ -788,6 +804,12 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         @Override
         public boolean mayPickup(Player who) {
             return canManage();
+        }
+
+        /** The tablet keeps linking to the block itself, so its window doesn't show the Link section. */
+        @Override
+        public boolean isActive() {
+            return !remote;
         }
 
         @Override

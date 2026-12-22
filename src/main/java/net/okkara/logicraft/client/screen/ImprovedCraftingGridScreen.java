@@ -19,6 +19,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.okkara.logicraft.item.LinkAccess;
+import net.okkara.logicraft.item.RemoteLink;
 import net.okkara.logicraft.item.memory.RecipeMemory;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logicraft.config.LogiCraftClientConfig;
@@ -93,7 +94,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     public ImprovedCraftingGridScreen(ImprovedCraftingGridMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
-        this.imageWidth = menu.isRemote() ? TabletDockPanel.WIDTH : 176 + menu.leftWidth();
+        this.imageWidth = menu.isRemote() ? TabletDockPanel.WIDTH + stageShift() : 176 + menu.leftWidth();
         this.imageHeight = menu.isRemote() ? 240 : ImprovedCraftingGridMenu.CRAFTING_HEIGHT;
     }
 
@@ -103,6 +104,16 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     private static final int STAGE_WIDTH = 194;
     private TabletDockPanel dock;
+    private boolean linkEstablished;
+
+    private int stageShift() {
+        return ImprovedCraftingGridMenu.dockShift(menu.hasWithdrawPipe());
+    }
+
+    private net.minecraft.core.GlobalPos target() {
+        RemoteLink.Link link = menu.dock() == null ? null : RemoteLink.get(menu.card(menu.activeCard()));
+        return link == null ? null : link.pos();
+    }
 
     private boolean tabletTheme() {
         return menu.isRemote();
@@ -113,7 +124,17 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     private boolean uplinkEstablished() {
-        return !tabletTheme() || uplinkElapsed() >= TabletTheme.connectDurationMs();
+        if (!tabletTheme() || linkEstablished) {
+            return true;
+        }
+        net.minecraft.core.GlobalPos target = target();
+        if (target != null && TabletUplink.isConnected(target) || uplinkElapsed() >= TabletTheme.connectDurationMs()) {
+            linkEstablished = true;
+            if (target != null) {
+                TabletUplink.connect(target);
+            }
+        }
+        return linkEstablished;
     }
 
     @Override
@@ -122,11 +143,11 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         int rows = 0;
         if (menu.hasWithdrawPipe()) {
             rows = NetworkTerminalPanel.rowsFor(height, WINDOW_MARGIN, NETWORK_BASE_HEIGHT, MIN_NETWORK_ROWS);
-            imageHeight = NETWORK_BASE_HEIGHT + rows * CELL;
+            imageHeight = Math.max(NETWORK_BASE_HEIGHT + rows * CELL, tabletTheme() ? 240 : 0);
             dy = imageHeight - ImprovedCraftingGridMenu.CRAFTING_HEIGHT;
         }
         super.init();
-        dock = menu.dock() != null ? new TabletDockPanel(menu, menu, font, () -> leftPos, () -> topPos) : null;
+        dock = menu.dock() != null ? new TabletDockPanel(menu, menu, font, () -> leftPos, () -> topPos, stageShift()) : null;
         titleLabelX = craftOffsetX() + 8;
         titleLabelY = 6;
         inventoryLabelX = titleLabelX;
@@ -235,6 +256,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     private void updateRegenerateButton() {
+        regenerateButton.visible = !tabletTheme();
         regenerateButton.active = menu.canManage();
         regenerateButton.setMessage(Component.translatable(confirmingRegenerate ? "gui.logicraft.link.confirm_short" : "gui.logicraft.link.regenerate_short"));
         regenerateButton.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.link.regenerate")
@@ -242,6 +264,9 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     private void renderStampSlotTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (tabletTheme()) {
+            return;
+        }
         Slot slot = menu.slots.get(ImprovedCraftingGridMenu.STAMP_SLOT_INDEX);
         if (slot.hasItem() || !isOverSlot(slot, mouseX, mouseY)) {
             return;
@@ -439,7 +464,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         if (!uplinkEstablished()) {
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 300);
-            TabletTheme.renderConnecting(graphics, font, leftPos + 6, topPos + 6, STAGE_WIDTH - 6, imageHeight - 12,
+            TabletTheme.renderConnecting(graphics, font, leftPos + 6, topPos + 6, STAGE_WIDTH + stageShift() - 6, imageHeight - 12,
                     Component.translatable("block.logicraft.improved_crafting_grid").getString().toUpperCase(java.util.Locale.ROOT).replace(' ', '_'),
                     uplinkElapsed());
             graphics.pose().popPose();
@@ -644,7 +669,12 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     @Override
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        super.renderLabels(graphics, mouseX, mouseY);
+        if (tabletTheme()) {
+            graphics.drawString(font, title, titleLabelX, titleLabelY, TabletTheme.CYAN, false);
+            graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, TabletTheme.DIM, false);
+        } else {
+            super.renderLabels(graphics, mouseX, mouseY);
+        }
         if (dock != null) {
             dock.renderLabels(graphics);
         }
@@ -660,6 +690,10 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         if (dock != null) {
             dock.renderChrome(graphics, mouseX, mouseY);
         }
+        if (network != null) {
+            TerminalPanel.panel(graphics, leftPos, topPos, 176, imageHeight);
+            network.renderBg(graphics, mouseX, mouseY);
+        }
 
         for (Slot slot : menu.slots) {
             if (slot.index == 0) {
@@ -667,7 +701,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             }
             int x = leftPos + slot.x;
             int y = topPos + slot.y;
-            if (dock != null && TabletDockPanel.isDockSlot(slot)) {
+            if (dock != null && menu.dock().isDockSlot(slot.index)) {
                 dock.renderSlotFrame(graphics, slot);
                 continue;
             }
@@ -748,7 +782,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         if (dock != null && dock.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
-        if (!uplinkEstablished() && mouseX < leftPos + STAGE_WIDTH) {
+        if (!uplinkEstablished() && mouseX < leftPos + STAGE_WIDTH + stageShift()) {
             return true;
         }
         int recipe = recipeCellAt(mouseX, mouseY);

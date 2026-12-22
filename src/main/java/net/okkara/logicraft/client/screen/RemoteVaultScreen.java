@@ -55,7 +55,7 @@ public class RemoteVaultScreen extends StorageVaultScreen {
     protected void init() {
         super.init();
         confirming = false;
-        dock = chest() ? new TabletDockPanel(remote, menu, font, () -> leftPos, () -> topPos) : null;
+        dock = chest() ? new TabletDockPanel(remote, menu, font, () -> leftPos, () -> topPos, 0) : null;
         if (remote.mode() == RemoteVaultMenu.Mode.BLOCK) {
             regenerate = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.link.regenerate"), btn -> {
                         if (confirming && minecraft != null && minecraft.gameMode != null) {
@@ -77,6 +77,9 @@ public class RemoteVaultScreen extends StorageVaultScreen {
             regenerate.active = remote.canManage();
             regenerate.setMessage(Component.translatable(confirming ? "gui.logicraft.link.confirm" : "gui.logicraft.link.regenerate"));
         }
+        if (chest() && !remote.online() && activeTarget() != null) {
+            TabletUplink.drop(activeTarget());
+        }
         super.render(graphics, mouseX, mouseY, partialTick);
         if (remote.mode() == RemoteVaultMenu.Mode.CHEST && !remote.online() && noCards()) {
             graphics.pose().pushPose();
@@ -96,6 +99,12 @@ public class RemoteVaultScreen extends StorageVaultScreen {
             }
         }
         return true;
+    }
+
+    /** The block the active card points at, when it points at one. */
+    private net.minecraft.core.GlobalPos activeTarget() {
+        RemoteLink.Link link = RemoteLink.get(remote.card(remote.activeCard()));
+        return link == null ? null : link.pos();
     }
 
     private boolean chest() {
