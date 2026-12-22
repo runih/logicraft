@@ -336,7 +336,7 @@ def main():
     banner("banner_storage", "STORAGE VAULT", "Cards decide how much it holds",
            ["logicraft:storage_vault"], ["logicraft:storage_card_mk5"], (80, 230, 235))
     banner("banner_remote", "REMOTE STORAGE", "Open a vault from anywhere",
-           ["logicraft:remote_vault"], ["logicraft:remote_chest"], (45, 215, 105))
+           ["logicraft:remote_vault"], ["logicraft:logistics_tablet"], (45, 215, 105))
     banner("banner_power", "POWER", "RF for the network and your machines",
            ["logicraft:power_controller"], ["logicraft:power_converter"], (250, 200, 60))
     banner("banner_crafting", "AUTOCRAFTING", "Improved Grid  -  Autocrafter  -  Crafting Pipes",
@@ -346,7 +346,7 @@ def main():
 
     # recipes
     for r in ["mobile_chest", "storage_vault", "storage_card_mk1", "storage_card_mk2", "storage_card_mk3", "storage_card_mk4",
-              "storage_card_mk5", "remote_vault", "remote_key_card", "remote_chest", "power_controller", "power_converter",
+              "storage_card_mk5", "remote_vault", "remote_key_card", "power_controller", "power_converter",
               "power_upgrade", "redstone_link", "signal_key", "pipe_fabricator", "improved_crafting_grid",
               "welcome_booklet", "recipe_memory_mk1", "recipe_memory_mk2", "recipe_memory_mk3", "recipe_memory_mk4", "mask_card", "chunk_rod", "redstone_upgrade", "pipe_plug"]:
         crafting_image(r)
@@ -440,10 +440,10 @@ def main():
     flow("remote_setup", [
         ("logicraft:remote_vault", "Remote Vault", "blank card in its slot"),
         ("logicraft:remote_key_card_linked", "Linked Key Card", "stamped with the vault"),
-        ("logicraft:remote_chest", "Remote Chest", "up to 5 cards")], ["stamps", "place in"], gap=86)
+        ("logicraft:logistics_tablet", "Logistics Tablet", "up to 5 cards")], ["stamps", "place in"], gap=86)
     strip("remote_items", [
         ("logicraft:remote_key_card", "Key Card", "blank"), ("logicraft:remote_key_card_linked", "Key Card", "linked"),
-        ("logicraft:remote_chest", "Remote Chest", "5 cards"), ("logicraft:paired_signal_key", "Paired Key", "signal toggle")])
+        ("logicraft:logistics_tablet", "Logistics Tablet", "5 cards"), ("logicraft:paired_signal_key", "Paired Key", "signal toggle")])
 
     # power
     flow("power_network", [

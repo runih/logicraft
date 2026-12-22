@@ -497,7 +497,6 @@
   "item.logicraft.remote_key_card": "Remote Key Card",
   "item.logicraft.remote_key_card.blank": "Blank - put it in a Remote Vault or Improved Crafting Grid to link it",
   "item.logicraft.remote_key_card.linked": "Linked to %s",
-  "item.logicraft.remote_chest": "Remote Chest (retired - use the Logistics Tablet)",
   "gui.logicraft.link.title": "Link",
   "gui.logicraft.link.regenerate": "Regenerate key",
   "gui.logicraft.link.regenerate_short": "New",
