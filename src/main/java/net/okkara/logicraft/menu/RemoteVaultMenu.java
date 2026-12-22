@@ -20,6 +20,8 @@ import net.okkara.logicraft.blockentity.storage.RemoteVaultBlockEntity;
 import net.okkara.logicraft.item.PairedSignalKeyItem;
 import net.okkara.logicraft.item.RemoteChestItem;
 import net.okkara.logicraft.item.RemoteKeyCardItem;
+import net.okkara.logicraft.network.RenameCardPacket;
+import net.okkara.logicraft.item.RemoteKeyCardItem;
 import net.okkara.logicraft.item.RemoteLink;
 import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.registry.ModMenus;
@@ -220,6 +222,18 @@ public class RemoteVaultMenu extends StorageVaultMenu {
 
     public boolean signalOn() {
         return signalOn;
+    }
+
+    /** Names the card in a slot (blank clears it). Only the block's owner may rename a card sitting in a vault. */
+    public void renameCard(int index, String name) {
+        if (index < 0 || index >= cardCount() || (mode == Mode.BLOCK && !canManage())) {
+            return;
+        }
+        ItemStack card = cards.getItem(index);
+        if (card.getItem() instanceof RemoteKeyCardItem) {
+            RenameCardPacket.apply(card, name);
+            cards.setChanged();
+        }
     }
 
     public ItemStack card(int index) {

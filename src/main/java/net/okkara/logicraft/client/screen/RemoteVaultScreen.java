@@ -2,6 +2,9 @@ package net.okkara.logicraft.client.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.okkara.logicraft.network.RenameCardPacket;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -44,6 +47,8 @@ public class RemoteVaultScreen extends StorageVaultScreen {
 
     private final RemoteVaultMenu remote;
     private int hoveredCard = -1;
+    private EditBox renameBox;
+    private int renameRow = -1;
     private Button regenerate;
     /** The first click on Regenerate only arms it, so a slip doesn't lock out everyone holding a card. */
     private boolean confirming;
@@ -81,6 +86,11 @@ public class RemoteVaultScreen extends StorageVaultScreen {
         }
         hoveredCard = cardAt(mouseX, mouseY);
         super.render(graphics, mouseX, mouseY, partialTick);
+        if (renameBox != null) {
+            graphics.pose().translate(0, 0, 400);
+            renameBox.render(graphics, mouseX, mouseY, partialTick);
+            graphics.pose().translate(0, 0, -400);
+        }
     }
 
     /** The card row under the mouse that could be picked (chest mode, linked, not the active one), or -1. */
@@ -101,8 +111,73 @@ public class RemoteVaultScreen extends StorageVaultScreen {
                 && mouseY >= topPos + TOGGLE_Y && mouseY < topPos + TOGGLE_Y + TOGGLE_HEIGHT;
     }
 
+    /** The card row under the mouse, whatever its state, or -1; right-click on it renames the card. */
+    private int renameRowAt(double mouseX, double mouseY) {
+        if (remote.mode() != RemoteVaultMenu.Mode.CHEST || mouseX < leftPos + RemoteVaultMenu.KEY_X + 20 || mouseX >= leftPos + imageWidth - 2) {
+            return -1;
+        }
+        int row = (int) Math.floor((mouseY - topPos - RemoteVaultMenu.KEY_Y + 4) / RemoteVaultMenu.KEY_PITCH);
+        return row >= 0 && row < remote.cardCount() && !remote.card(row).isEmpty() ? row : -1;
+    }
+
+    private void startRename(int row) {
+        ItemStack card = remote.card(row);
+        renameRow = row;
+        renameBox = new EditBox(font, leftPos + RemoteVaultMenu.KEY_X + 20, topPos + RemoteVaultMenu.KEY_Y + row * RemoteVaultMenu.KEY_PITCH,
+                imageWidth - RemoteVaultMenu.KEY_X - 24, 12, Component.translatable("gui.logicraft.link.rename"));
+        renameBox.setMaxLength(RenameCardPacket.MAX_LENGTH);
+        renameBox.setValue(card.has(DataComponents.CUSTOM_NAME) ? card.getHoverName().getString() : "");
+        renameBox.setFocused(true);
+        setFocused(renameBox);
+    }
+
+    private void finishRename(boolean save) {
+        if (save && renameBox != null) {
+            PacketDistributor.sendToServer(new RenameCardPacket(renameRow, renameBox.getValue()));
+        }
+        renameBox = null;
+        renameRow = -1;
+        setFocused(null);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (renameBox != null) {
+            if (keyCode == 257 || keyCode == 335) {
+                finishRename(true);
+            } else if (keyCode == 256) {
+                finishRename(false);
+            } else {
+                renameBox.keyPressed(keyCode, scanCode, modifiers);
+            }
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override
+    public boolean charTyped(char codePoint, int modifiers) {
+        if (renameBox != null) {
+            return renameBox.charTyped(codePoint, modifiers);
+        }
+        return super.charTyped(codePoint, modifiers);
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (renameBox != null) {
+            boolean inside = renameBox.isMouseOver(mouseX, mouseY);
+            if (inside) {
+                return renameBox.mouseClicked(mouseX, mouseY, button);
+            }
+            finishRename(true);
+            return true;
+        }
+        int renameTarget = renameRowAt(mouseX, mouseY);
+        if (button == 1 && renameTarget >= 0 && !(remote.mode() == RemoteVaultMenu.Mode.BLOCK)) {
+            startRename(renameTarget);
+            return true;
+        }
         if (button == 0 && overToggle(mouseX, mouseY) && !remote.signalKey().isEmpty() && minecraft != null && minecraft.gameMode != null) {
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, RemoteVaultMenu.SIGNAL_BUTTON);
             return true;

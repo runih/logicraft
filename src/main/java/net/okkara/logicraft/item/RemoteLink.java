@@ -80,6 +80,11 @@ public final class RemoteLink {
         return resolveTarget(server, card) instanceof ImprovedCraftingGridBlockEntity grid ? grid : null;
     }
 
+    /** The card's own name when it has one, otherwise where it points. */
+    public static String label(ItemStack card, Link link) {
+        return card.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME) ? card.getHoverName().getString() : describe(link);
+    }
+
     public static String describe(Link link) {
         BlockPos pos = link.pos().pos();
         return pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + " (" + link.pos().dimension().location().getPath() + ")";

@@ -54,6 +54,10 @@ Right-clicking the tablet opens the **active** card's vault, or the first card t
 
 A Remote Vault block can only be opened in person from a short distance (about 8 blocks).
 
+### Naming cards
+
+**Right-click a Key Card** in the air to give it a name, or **right-click its row** in the tablet's card window. The name shows in the card dock and in the tablet's tooltip. Leave the name empty to clear it.
+
 ### What you see
 
 While you are connected, the vault shows a snapshot of your surroundings inside its glass, so someone standing at the vault can see where you are. The status panel shows **LINK STABLE** or **NO SIGNAL**.

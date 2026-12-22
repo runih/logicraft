@@ -114,7 +114,7 @@ public class RemoteChestItem extends Item {
         tooltip.add(Component.translatable("item.logicraft.remote_chest.cards", linked, KEYS).withStyle(ChatFormatting.GRAY));
         RemoteLink.Link link = RemoteLink.get(keys(stack).get(active(stack)));
         if (link != null) {
-            tooltip.add(Component.translatable("item.logicraft.remote_chest.active", RemoteLink.describe(link)).withStyle(ChatFormatting.GREEN));
+            tooltip.add(Component.translatable("item.logicraft.remote_chest.active", RemoteLink.label(keys(stack).get(active(stack)), link)).withStyle(ChatFormatting.GREEN));
         }
         tooltip.add(Component.translatable("item.logicraft.remote_chest.hint").withStyle(ChatFormatting.DARK_GRAY));
         if (signalOn(stack) && signalKey(stack).getItem() instanceof PairedSignalKeyItem) {
