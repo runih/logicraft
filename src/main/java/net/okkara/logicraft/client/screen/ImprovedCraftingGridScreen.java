@@ -204,10 +204,6 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             }
 
             @Override
-            public void renderString(GuiGraphics graphics, net.minecraft.client.gui.Font font, int color) {
-            }
-
-            @Override
             protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
                 if (tabletTheme()) {
                     TabletTheme.button(graphics, font, getX(), getY(), width, height, Component.empty(), isHoveredOrFocused(), true, false);
@@ -276,6 +272,10 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                         confirmingRegenerate = true;
                     }
                 }, narration -> narration.get()) {
+            @Override
+            public void renderString(GuiGraphics graphics, net.minecraft.client.gui.Font font, int color) {
+            }
+
             @Override
             protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
                 super.renderWidget(graphics, mouseX, mouseY, partialTick);
