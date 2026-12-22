@@ -204,6 +204,10 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             }
 
             @Override
+            public void renderString(GuiGraphics graphics, net.minecraft.client.gui.Font font, int color) {
+            }
+
+            @Override
             protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
                 if (tabletTheme()) {
                     TabletTheme.button(graphics, font, getX(), getY(), width, height, Component.empty(), isHoveredOrFocused(), true, false);
@@ -263,8 +267,8 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     private void addRegenerateButton() {
         confirmingRegenerate = false;
-        regenerateButton = addRenderableWidget(new Button(leftPos + craftOffsetX() + ImprovedCraftingGridMenu.STAMP_X - 22, topPos + ImprovedCraftingGridMenu.STAMP_Y - 1,
-                18, 18, Component.translatable("gui.logicraft.link.regenerate"), btn -> {
+        regenerateButton = addRenderableWidget(new Button(leftPos + craftOffsetX() + ImprovedCraftingGridMenu.STAMP_X - 17, topPos + ImprovedCraftingGridMenu.STAMP_Y,
+                14, 16, Component.translatable("gui.logicraft.link.regenerate"), btn -> {
                     if (confirmingRegenerate) {
                         minecraft.gameMode.handleInventoryButtonClick(menu.containerId, ImprovedCraftingGridMenu.BUTTON_REGENERATE_KEY);
                         confirmingRegenerate = false;
@@ -276,8 +280,8 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
                 super.renderWidget(graphics, mouseX, mouseY, partialTick);
                 int color = !active ? 0xFF707070 : confirmingRegenerate ? 0xFFE03030 : 0xFF202020;
-                int ox = getX() + 5;
-                int oy = getY() + 5;
+                int ox = getX() + 2;
+                int oy = getY() + 4;
                 for (int row = 0; row < REGENERATE_ICON.length; row++) {
                     for (int col = 0; col < REGENERATE_ICON[row].length(); col++) {
                         if (REGENERATE_ICON[row].charAt(col) == 'X') {
