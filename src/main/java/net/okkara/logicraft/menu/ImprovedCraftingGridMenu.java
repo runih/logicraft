@@ -189,13 +189,18 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     }
 
     @Override
-    public ItemStack signalKey() {
-        return dock == null ? ItemStack.EMPTY : dock.signalKey();
+    public int signalCount() {
+        return dock == null ? 0 : dock.signalCount();
     }
 
     @Override
-    public boolean signalOn() {
-        return dock != null && dock.signalOn();
+    public ItemStack signalKey(int index) {
+        return dock == null ? ItemStack.EMPTY : dock.signalKey(index);
+    }
+
+    @Override
+    public boolean signalOn(int index) {
+        return dock != null && dock.signalOn(index);
     }
 
     @Override
@@ -256,6 +261,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         addSlot(new StampSlot(terminal.stampSlot(), craftOffsetX + STAMP_X, STAMP_Y));
         if (dock != null) {
             dock.addSlots(this::addSlot, slots.size(), dockShift(withdrawPipePos != null));
+            dock.addDataSlots(this::addDataSlot);
         }
         addDataSlot(new DataSlot() {
             @Override
@@ -693,7 +699,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             }
             if (dock != null && index >= invStart && index < invEnd
                     && (slot.getItem().getItem() instanceof RemoteKeyCardItem || slot.getItem().getItem() instanceof PairedSignalKeyItem)
-                    && moveItemStackTo(slot.getItem(), dock.firstSlot(), dock.firstSlot() + dock.cardSlotCount() + 1, false)) {
+                    && moveItemStackTo(slot.getItem(), dock.firstSlot(), dock.firstSlot() + dock.slotCount(), false)) {
                 slot.setChanged();
                 return ItemStack.EMPTY;
             }

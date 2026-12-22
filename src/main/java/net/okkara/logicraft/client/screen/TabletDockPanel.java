@@ -10,7 +10,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
-import net.okkara.logicraft.item.RemoteChestItem;
+import net.okkara.logicraft.item.PairedSignalKeyItem;
 import net.okkara.logicraft.item.RemoteLink;
 import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.menu.RemoteVaultMenu;
@@ -29,9 +29,10 @@ final class TabletDockPanel {
     static final int WIDTH = 300;
     private static final int TEXT_WIDTH = 72;
     private static final int SIGNAL_DIVIDER_Y = 150;
-    private static final int TOGGLE_Y = 190;
-    private static final int TOGGLE_WIDTH = 88;
-    private static final int TOGGLE_HEIGHT = 14;
+    private static final int TOGGLE_OFFSET_Y = 11;
+    private static final int SIGNAL_HEADER_Y = 154;
+    private static final int TOGGLE_WIDTH = 44;
+    private static final int TOGGLE_HEIGHT = 10;
     private static final int STAGE_DIVIDER_X = 194;
     private static final int TEXT_OFFSET = 22;
 
@@ -77,32 +78,34 @@ final class TabletDockPanel {
         graphics.fill(x0 + STAGE_DIVIDER_X + shift, y0 + 14, x0 + STAGE_DIVIDER_X + shift + 1, y0 + 150, 0x3050EBD2);
         graphics.fill(x0 + keyX - 4, y0 + SIGNAL_DIVIDER_Y, x0 + width - 8, y0 + SIGNAL_DIVIDER_Y + 1, 0x4050EBD2);
         hoveredCard = cardAt(mouseX, mouseY);
-        renderToggle(graphics, mouseX, mouseY);
+        for (int i = 0; i < view.signalCount(); i++) {
+            renderToggle(graphics, i, mouseX, mouseY);
+        }
     }
 
     /** The bracket frame for a dock slot, drawn at its screen position. */
     void renderSlotFrame(GuiGraphics graphics, Slot slot) {
         int x = left.getAsInt() + slot.x;
         int y = top.getAsInt() + slot.y;
-        if (slot.getContainerSlot() == RemoteChestItem.SIGNAL_SLOT) {
-            signalFrame(graphics, x, y);
+        if (slot.getContainerSlot() >= view.cardCount()) {
+            signalFrame(graphics, x, y, slot.getContainerSlot() - view.cardCount());
         } else {
             cardFrame(graphics, x, y, slot.getContainerSlot());
         }
     }
 
-    private boolean signalSending() {
-        return view.signalOn() && !view.signalKey().isEmpty();
+    private boolean signalSending(int index) {
+        return view.signalOn(index) && !view.signalKey(index).isEmpty();
     }
 
-    private void signalFrame(GuiGraphics graphics, int x, int y) {
-        boolean sending = signalSending();
+    private void signalFrame(GuiGraphics graphics, int x, int y, int index) {
+        boolean sending = signalSending(index);
         if (sending) {
             graphics.fill(x - 3, y - 3, x + 19, y + 19, 0x46FF4646);
         }
-        TabletTheme.brackets(graphics, x - 2, y - 2, x + 18, y + 18, 5,
-                sending ? TabletTheme.SIGNAL : view.signalKey().isEmpty() ? 0x6050EBD2 : TabletTheme.CYAN);
-        if (view.signalKey().isEmpty()) {
+        boolean empty = view.signalKey(index).isEmpty();
+        TabletTheme.brackets(graphics, x - 2, y - 2, x + 18, y + 18, 5, sending ? TabletTheme.SIGNAL : empty ? 0x6050EBD2 : TabletTheme.CYAN);
+        if (empty) {
             graphics.fill(x + 7, y + 8, x + 9, y + 10, 0x6050EBD2);
         }
     }
@@ -119,13 +122,20 @@ final class TabletDockPanel {
         }
     }
 
-    private void renderToggle(GuiGraphics graphics, int mouseX, int mouseY) {
-        int x = left.getAsInt() + keyX;
-        int y = top.getAsInt() + TOGGLE_Y;
-        boolean enabled = !view.signalKey().isEmpty();
-        boolean on = signalSending();
-        int accent = on ? TabletTheme.SIGNAL : enabled ? TabletTheme.CYAN : 0x6050EBD2;
-        if (overToggle(mouseX, mouseY) && enabled) {
+    private int signalRowY(int index) {
+        return RemoteVaultMenu.SIGNAL_Y + index * RemoteVaultMenu.SIGNAL_PITCH;
+    }
+
+    private void renderToggle(GuiGraphics graphics, int index, int mouseX, int mouseY) {
+        boolean enabled = !view.signalKey(index).isEmpty();
+        if (!enabled) {
+            return;
+        }
+        int x = left.getAsInt() + textX;
+        int y = top.getAsInt() + signalRowY(index) + TOGGLE_OFFSET_Y;
+        boolean on = signalSending(index);
+        int accent = on ? TabletTheme.SIGNAL : TabletTheme.CYAN;
+        if (overToggle(index, mouseX, mouseY)) {
             accent = on ? 0xFFFF8A80 : TabletTheme.EMERALD;
         }
         graphics.fill(x, y, x + TOGGLE_WIDTH, y + TOGGLE_HEIGHT, on ? 0x50FF4646 : 0x40000000);
@@ -133,45 +143,45 @@ final class TabletDockPanel {
         graphics.fill(x, y + TOGGLE_HEIGHT - 1, x + TOGGLE_WIDTH, y + TOGGLE_HEIGHT, accent);
         graphics.fill(x, y, x + 1, y + TOGGLE_HEIGHT, accent);
         graphics.fill(x + TOGGLE_WIDTH - 1, y, x + TOGGLE_WIDTH, y + TOGGLE_HEIGHT, accent);
-        int knobX = on ? x + TOGGLE_WIDTH - 12 : x + 3;
-        graphics.fill(knobX, y + 3, knobX + 8, y + 11, on ? TabletTheme.SIGNAL : enabled ? 0xFF466068 : 0xFF2F4044);
-        if (on) {
-            graphics.fill(knobX + 2, y + 5, knobX + 4, y + 7, 0xFFFFC0B8);
-        }
+        int knobX = on ? x + TOGGLE_WIDTH - 9 : x + 2;
+        graphics.fill(knobX, y + 2, knobX + 7, y + TOGGLE_HEIGHT - 2, on ? TabletTheme.SIGNAL : 0xFF466068);
     }
 
     /** The dock's text, in the window's label coordinate space (origin at the window's top-left). */
     void renderLabels(GuiGraphics graphics) {
         graphics.drawString(font, Component.translatable("gui.logicraft.remote_vault.cards"), keyX, 6, TabletTheme.CYAN, false);
+        boolean online = view.online();
+        Component status = Component.translatable(online ? "gui.logicraft.remote_vault.stable" : "gui.logicraft.remote_vault.no_signal");
+        graphics.drawString(font, status, width - 6 - font.width(status), 6, online ? TabletTheme.EMERALD : TabletTheme.RED, false);
         for (int i = 0; i < view.cardCount(); i++) {
             renderCardText(graphics, i);
         }
-        renderSignalText(graphics);
-        boolean online = view.online();
-        graphics.drawString(font, Component.translatable(online ? "gui.logicraft.remote_vault.stable" : "gui.logicraft.remote_vault.no_signal"),
-                keyX, 210, online ? TabletTheme.EMERALD : TabletTheme.RED, false);
-        if (!online) {
-            graphics.drawWordWrap(font, Component.translatable("gui.logicraft.remote_vault.offline_hint"),
-                    keyX, 221, width - keyX - 6, TabletTheme.DIM);
+        boolean anySending = false;
+        for (int i = 0; i < view.signalCount(); i++) {
+            anySending |= signalSending(i);
+        }
+        graphics.drawString(font, Component.translatable("gui.logicraft.remote_vault.signal"), keyX, SIGNAL_HEADER_Y,
+                anySending ? TabletTheme.SIGNAL : TabletTheme.CYAN, false);
+        for (int i = 0; i < view.signalCount(); i++) {
+            renderSignalText(graphics, i);
         }
     }
 
-    private void renderSignalText(GuiGraphics graphics) {
-        boolean sending = signalSending();
-        graphics.drawString(font, Component.translatable("gui.logicraft.remote_vault.signal"), keyX, 154,
-                sending ? TabletTheme.SIGNAL : TabletTheme.CYAN, false);
-        ItemStack key = view.signalKey();
-        UUID channel = SignalLink.get(key);
-        if (key.isEmpty() || channel == null) {
-            graphics.drawString(font, Component.translatable("gui.logicraft.remote_vault.signal_key_empty"), textX, RemoteVaultMenu.SIGNAL_Y + 4, TabletTheme.FAINT, false);
-        } else {
-            graphics.drawString(font, Component.translatable("gui.logicraft.remote_vault.signal_key"), textX, RemoteVaultMenu.SIGNAL_Y, 0xFFFFFFFF, false);
-            graphics.drawString(font, font.plainSubstrByWidth(Component.translatable("item.logicraft.signal_key.channel", SignalLink.shortId(channel)).getString(), TEXT_WIDTH),
-                    textX, RemoteVaultMenu.SIGNAL_Y + 10, TabletTheme.DIM, false);
+    private void renderSignalText(GuiGraphics graphics, int index) {
+        ItemStack key = view.signalKey(index);
+        int y = signalRowY(index);
+        if (key.isEmpty() || SignalLink.get(key) == null) {
+            graphics.drawString(font, Component.translatable("gui.logicraft.remote_vault.signal_key_empty"), textX, y + 4, TabletTheme.FAINT, false);
+            return;
         }
-        Component label = Component.translatable(sending ? "gui.logicraft.remote_vault.signal_on" : "gui.logicraft.remote_vault.signal_off");
-        graphics.drawString(font, label, keyX + (sending ? 8 : 15), TOGGLE_Y + 3,
-                sending ? 0xFFFFDCD7 : key.isEmpty() ? TabletTheme.FAINT : TabletTheme.DIM, false);
+        boolean sending = signalSending(index);
+        String name = key.has(DataComponents.CUSTOM_NAME)
+                ? key.getHoverName().getString()
+                : Component.translatable("item.logicraft.signal_key.channel", SignalLink.shortId(SignalLink.get(key))).getString();
+        graphics.drawString(font, font.plainSubstrByWidth(name, TEXT_WIDTH), textX, y, sending ? TabletTheme.SIGNAL : 0xFFFFFFFF, false);
+        graphics.drawString(font, Component.translatable(sending ? "gui.logicraft.remote_vault.signal_on" : "gui.logicraft.remote_vault.signal_off"),
+                textX + 4, y + TOGGLE_OFFSET_Y + 1, sending ? 0xFFFFDCD7 : TabletTheme.DIM, false);
+        graphics.drawString(font, Integer.toString(PairedSignalKeyItem.level(key)), textX + TOGGLE_WIDTH + 4, y + TOGGLE_OFFSET_Y + 1, TabletTheme.FAINT, false);
     }
 
     private void renderCardText(GuiGraphics graphics, int index) {
@@ -210,29 +220,54 @@ final class TabletDockPanel {
 
     // ---- input ----
 
+    /** The container slot of the card or signal key row under the mouse (cards first, then signal keys), or -1. */
     private int rowAt(double mouseX, double mouseY) {
         if (mouseX < left.getAsInt() + keyX + 20 || mouseX >= left.getAsInt() + width - 2) {
             return -1;
         }
-        int row = (int) Math.floor((mouseY - top.getAsInt() - RemoteVaultMenu.KEY_Y + 4) / RemoteVaultMenu.KEY_PITCH);
-        return row >= 0 && row < view.cardCount() ? row : -1;
+        double y = mouseY - top.getAsInt();
+        int card = (int) Math.floor((y - RemoteVaultMenu.KEY_Y + 4) / RemoteVaultMenu.KEY_PITCH);
+        if (card >= 0 && card < view.cardCount()) {
+            return card;
+        }
+        int signal = (int) Math.floor((y - RemoteVaultMenu.SIGNAL_Y + 4) / RemoteVaultMenu.SIGNAL_PITCH);
+        return signal >= 0 && signal < view.signalCount() ? view.cardCount() + signal : -1;
+    }
+
+    private ItemStack itemAt(int slot) {
+        return slot < view.cardCount() ? view.card(slot) : view.signalKey(slot - view.cardCount());
+    }
+
+    private int rowY(int slot) {
+        return slot < view.cardCount() ? RemoteVaultMenu.KEY_Y + slot * RemoteVaultMenu.KEY_PITCH : signalRowY(slot - view.cardCount());
     }
 
     /** The card row under the mouse that could be picked (linked, not the active one), or -1. */
     private int cardAt(double mouseX, double mouseY) {
         int row = rowAt(mouseX, mouseY);
-        return row >= 0 && RemoteLink.get(view.card(row)) != null && row != view.activeCard() ? row : -1;
+        return row >= 0 && row < view.cardCount() && RemoteLink.get(view.card(row)) != null && row != view.activeCard() ? row : -1;
     }
 
-    private boolean overToggle(double mouseX, double mouseY) {
-        return mouseX >= left.getAsInt() + keyX && mouseX < left.getAsInt() + keyX + TOGGLE_WIDTH
-                && mouseY >= top.getAsInt() + TOGGLE_Y && mouseY < top.getAsInt() + TOGGLE_Y + TOGGLE_HEIGHT;
+    /** The signal key whose toggle is under the mouse, or -1. */
+    private int toggleAt(double mouseX, double mouseY) {
+        for (int i = 0; i < view.signalCount(); i++) {
+            if (!view.signalKey(i).isEmpty() && overToggle(i, mouseX, mouseY)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private boolean overToggle(int index, double mouseX, double mouseY) {
+        int x = left.getAsInt() + textX;
+        int y = top.getAsInt() + signalRowY(index) + TOGGLE_OFFSET_Y;
+        return mouseX >= x && mouseX < x + TOGGLE_WIDTH && mouseY >= y && mouseY < y + TOGGLE_HEIGHT;
     }
 
     private void startRename(int row) {
-        ItemStack card = view.card(row);
+        ItemStack card = itemAt(row);
         renameRow = row;
-        renameBox = new EditBox(font, left.getAsInt() + keyX + 20, top.getAsInt() + RemoteVaultMenu.KEY_Y + row * RemoteVaultMenu.KEY_PITCH,
+        renameBox = new EditBox(font, left.getAsInt() + keyX + 20, top.getAsInt() + rowY(row),
                 width - keyX - 24, 12, Component.translatable("gui.logicraft.link.rename"));
         renameBox.setMaxLength(RenameCardPacket.MAX_LENGTH);
         renameBox.setValue(card.has(DataComponents.CUSTOM_NAME) ? card.getHoverName().getString() : "");
@@ -277,12 +312,13 @@ final class TabletDockPanel {
         }
         Minecraft minecraft = Minecraft.getInstance();
         int renameTarget = rowAt(mouseX, mouseY);
-        if (button == 1 && renameTarget >= 0 && !view.card(renameTarget).isEmpty()) {
+        if (button == 1 && renameTarget >= 0 && !itemAt(renameTarget).isEmpty()) {
             startRename(renameTarget);
             return true;
         }
-        if (button == 0 && overToggle(mouseX, mouseY) && !view.signalKey().isEmpty() && minecraft.gameMode != null) {
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, RemoteVaultMenu.SIGNAL_BUTTON);
+        int toggle = toggleAt(mouseX, mouseY);
+        if (button == 0 && toggle >= 0 && minecraft.gameMode != null) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, RemoteVaultMenu.SIGNAL_BUTTON + toggle);
             return true;
         }
         int row = cardAt(mouseX, mouseY);

@@ -7,16 +7,14 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.okkara.logicraft.blockentity.redstone.RemoteSignals;
 import net.okkara.logicraft.item.PairedSignalKeyItem;
 import net.okkara.logicraft.item.RemoteChestItem;
 import net.okkara.logicraft.item.RemoteKeyCardItem;
 import net.okkara.logicraft.item.RemoteLink;
+import net.minecraft.world.inventory.DataSlot;
 import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.network.RenameCardPacket;
 
-import javax.annotation.Nullable;
-import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
@@ -27,11 +25,9 @@ public final class TabletDock implements TabletDockView {
 
     private final Player player;
     private final InteractionHand hand;
-    private final KeyContainer cards = new KeyContainer(RemoteChestItem.KEYS + 1);
+    private final KeyContainer cards = new KeyContainer(RemoteChestItem.SLOTS);
     private int activeKey;
-    private boolean signalOn;
-    @Nullable
-    private UUID signalChannel;
+    private int signalMask;
     private int firstSlot = -1;
 
     public TabletDock(Player player, InteractionHand hand) {
@@ -44,8 +40,7 @@ public final class TabletDock implements TabletDockView {
                 cards.items.set(i, stored.get(i));
             }
             activeKey = RemoteChestItem.active(tablet);
-            signalOn = RemoteChestItem.signalOn(tablet);
-            signalChannel = SignalLink.get(stored.get(RemoteChestItem.SIGNAL_SLOT));
+            signalMask = RemoteChestItem.signalMask(tablet);
         }
     }
 
@@ -59,8 +54,35 @@ public final class TabletDock implements TabletDockView {
         for (int i = 0; i < cards.getContainerSize(); i++) {
             adder.accept(i < RemoteChestItem.KEYS
                     ? new KeySlot(cards, i, RemoteVaultMenu.KEY_X + xShift, RemoteVaultMenu.KEY_Y + i * RemoteVaultMenu.KEY_PITCH)
-                    : new SignalKeySlot(cards, i, RemoteVaultMenu.KEY_X + xShift, RemoteVaultMenu.SIGNAL_Y));
+                    : new SignalKeySlot(cards, i, RemoteVaultMenu.KEY_X + xShift,
+                    RemoteVaultMenu.SIGNAL_Y + (i - RemoteChestItem.KEYS) * RemoteVaultMenu.SIGNAL_PITCH));
         }
+    }
+
+    /** The values the client can't work out itself, kept in step by the menu's data slots. */
+    public void addDataSlots(Consumer<DataSlot> adder) {
+        adder.accept(new DataSlot() {
+            @Override
+            public int get() {
+                return activeKey;
+            }
+
+            @Override
+            public void set(int value) {
+                activeKey = value;
+            }
+        });
+        adder.accept(new DataSlot() {
+            @Override
+            public int get() {
+                return signalMask;
+            }
+
+            @Override
+            public void set(int value) {
+                signalMask = value;
+            }
+        });
     }
 
     public boolean isDockSlot(int index) {
@@ -71,18 +93,16 @@ public final class TabletDock implements TabletDockView {
         return firstSlot;
     }
 
-    public int cardSlotCount() {
-        return RemoteChestItem.KEYS;
+    public int slotCount() {
+        return RemoteChestItem.SLOTS;
     }
 
     /** Handles the dock's menu buttons; returns whether the card that is now active should make the caller switch windows. */
     public boolean clickButton(int id) {
-        if (id == RemoteVaultMenu.SIGNAL_BUTTON) {
+        if (id >= RemoteVaultMenu.SIGNAL_BUTTON && id < RemoteVaultMenu.SIGNAL_BUTTON + RemoteChestItem.SIGNAL_KEYS) {
             ItemStack tablet = player.getItemInHand(hand);
-            if (!player.level().isClientSide && tablet.getItem() instanceof RemoteChestItem && signalKey().getItem() instanceof PairedSignalKeyItem) {
-                signalOn = !signalOn;
-                RemoteChestItem.setSignalOn(tablet, signalOn);
-                RemoteChestItem.sendSignal(tablet, player.getServer());
+            if (!player.level().isClientSide && tablet.getItem() instanceof RemoteChestItem) {
+                signalMask = RemoteChestItem.toggleSignal(tablet, id - RemoteVaultMenu.SIGNAL_BUTTON, player.getServer());
             }
             return false;
         }
@@ -122,13 +142,18 @@ public final class TabletDock implements TabletDockView {
     }
 
     @Override
-    public ItemStack signalKey() {
-        return cards.getItem(RemoteChestItem.SIGNAL_SLOT);
+    public int signalCount() {
+        return RemoteChestItem.SIGNAL_KEYS;
     }
 
     @Override
-    public boolean signalOn() {
-        return signalOn;
+    public ItemStack signalKey(int index) {
+        return cards.getItem(RemoteChestItem.SIGNAL_FIRST + index);
+    }
+
+    @Override
+    public boolean signalOn(int index) {
+        return (signalMask & 1 << index) != 0;
     }
 
     @Override
@@ -138,25 +163,14 @@ public final class TabletDock implements TabletDockView {
 
     @Override
     public void renameCard(int index, String name) {
-        if (index < 0 || index >= cardCount()) {
+        if (index < 0 || index >= RemoteChestItem.SLOTS) {
             return;
         }
         ItemStack card = cards.getItem(index);
-        if (card.getItem() instanceof RemoteKeyCardItem) {
+        if (card.getItem() instanceof RemoteKeyCardItem || card.getItem() instanceof PairedSignalKeyItem) {
             RenameCardPacket.apply(card, name);
             cards.setChanged();
         }
-    }
-
-    /** Taking the Paired Signal Key out switches the signal off, and tells that key's Output Links so. */
-    private void releaseRemovedKey(ItemStack tablet) {
-        UUID now = SignalLink.get(cards.items.get(RemoteChestItem.SIGNAL_SLOT));
-        if (signalChannel != null && !signalChannel.equals(now)) {
-            RemoteSignals.send(player.getServer(), signalChannel, 0);
-            signalOn = false;
-            RemoteChestItem.setSignalOn(tablet, false);
-        }
-        signalChannel = now;
     }
 
     private final class KeyContainer implements Container {
@@ -173,8 +187,9 @@ public final class TabletDock implements TabletDockView {
             }
             ItemStack tablet = player.getItemInHand(hand);
             if (tablet.getItem() instanceof RemoteChestItem) {
+                NonNullList<ItemStack> before = RemoteChestItem.slots(tablet);
                 RemoteChestItem.setKeys(tablet, items);
-                releaseRemovedKey(tablet);
+                signalMask = RemoteChestItem.syncSignals(tablet, before, player.getServer());
             }
         }
 

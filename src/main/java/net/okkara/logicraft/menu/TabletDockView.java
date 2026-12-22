@@ -11,13 +11,16 @@ public interface TabletDockView {
 
     int activeCard();
 
-    ItemStack signalKey();
+    int signalCount();
 
-    boolean signalOn();
+    /** The Paired Signal Key in signal slot {@code index}, or empty. */
+    ItemStack signalKey(int index);
+
+    boolean signalOn(int index);
 
     /** Whether the active card currently reaches its block. */
     boolean online();
 
-    /** Names the card in a slot; blank clears it. */
+    /** Names the card or signal key in a container slot (cards first, then signal keys); blank clears it. */
     void renameCard(int index, String name);
 }

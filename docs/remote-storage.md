@@ -89,7 +89,7 @@ Both linkable blocks have a **Link** section showing the **owner** and a short *
 
 ## Remote signal toggle
 
-A Logistics Tablet also has a **signal slot** for a **Paired Signal Key**. A toggle in the screen switches the tablet between **SIGNAL ON** and **SIGNAL OFF**. While on, and while you carry the tablet, it sends a full-strength (**15**) redstone signal on the key's channel. An **Output Redstone Link** holding the other key of the pair then emits that signal.
+A Logistics Tablet has **three signal slots** for **Paired Signal Keys**, so you can carry several independent signals. Right-click a Paired Signal Key in your hand to open its screen: give it a **name** and set the **redstone strength (1-15)** it sends. In the tablet each key shows its name with a toggle under it that switches it **ON** or **OFF** (right-click a key's row to rename it). While on, and while you carry the tablet, it sends that key's strength on its channel. An **Output Redstone Link** holding the other key of the pair then emits that signal. Taking a key out of the tablet switches it off.
 
 You can use it as a wireless lever, for example to open a door at home from anywhere.
 

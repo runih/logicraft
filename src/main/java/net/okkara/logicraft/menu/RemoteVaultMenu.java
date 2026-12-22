@@ -46,8 +46,9 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
     public static final int KEY_X = 202;
     public static final int KEY_Y = 22;
     public static final int KEY_PITCH = 26;
-    /** The Paired Signal Key slot under the cards, and the menu button that toggles the signal it sends. */
+    /** The Paired Signal Key slots under the cards, and the menu buttons (base + signal index) that toggle the signal each sends. */
     public static final int SIGNAL_Y = 166;
+    public static final int SIGNAL_PITCH = 26;
     public static final int SIGNAL_BUTTON = 3000;
     /** Menu button that swaps the key of the block the window is opened on, so every card linked so far stops working. */
     public static final int REGENERATE_BUTTON = 4000;
@@ -62,10 +63,7 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
     private final KeyContainer cards;
     private final int firstKeySlot;
     private int activeKey;
-    private boolean signalOn;
-    /** Server side: the channel of the key in the signal slot, to notice it being taken out. */
-    @Nullable
-    private UUID signalChannel;
+    private int signalMask;
     private boolean clientOnline;
     /** Client side: what the server says about the block's link, which the client has no way to look up itself. */
     private boolean clientManage;
@@ -92,7 +90,7 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
         this.hand = hand;
         this.player = playerInventory.player;
         this.pos = pos;
-        this.cards = new KeyContainer(mode == Mode.BLOCK ? 1 : RemoteChestItem.KEYS + 1);
+        this.cards = new KeyContainer(mode == Mode.BLOCK ? 1 : RemoteChestItem.SLOTS);
         if (!player.level().isClientSide) {
             if (mode == Mode.BLOCK && vault != null) {
                 cards.items.set(0, vault.stampKey());
@@ -103,15 +101,14 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
                     cards.items.set(i, stored.get(i));
                 }
                 activeKey = RemoteChestItem.active(chest);
-                signalOn = RemoteChestItem.signalOn(chest);
-                signalChannel = SignalLink.get(stored.get(RemoteChestItem.SIGNAL_SLOT));
+                signalMask = RemoteChestItem.signalMask(chest);
             }
         }
         this.firstKeySlot = slots.size();
         for (int i = 0; i < cards.getContainerSize(); i++) {
             addSlot(i < RemoteChestItem.KEYS
                     ? new KeySlot(cards, i, KEY_X, KEY_Y + i * KEY_PITCH)
-                    : new SignalKeySlot(cards, i, KEY_X, SIGNAL_Y));
+                    : new SignalKeySlot(cards, i, KEY_X, SIGNAL_Y + (i - RemoteChestItem.KEYS) * SIGNAL_PITCH));
         }
         addDataSlot(new DataSlot() {
             @Override
@@ -127,12 +124,12 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
         addDataSlot(new DataSlot() {
             @Override
             public int get() {
-                return signalOn ? 1 : 0;
+                return signalMask;
             }
 
             @Override
             public void set(int value) {
-                signalOn = value != 0;
+                signalMask = value;
             }
         });
         addDataSlot(new DataSlot() {
@@ -216,25 +213,30 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
         return mode == Mode.BLOCK ? 1 : RemoteChestItem.KEYS;
     }
 
-    /** The Paired Signal Key in a Remote Chest, or empty. */
     @Override
-    public ItemStack signalKey() {
-        return mode == Mode.CHEST ? cards.getItem(RemoteChestItem.SIGNAL_SLOT) : ItemStack.EMPTY;
+    public int signalCount() {
+        return mode == Mode.CHEST ? RemoteChestItem.SIGNAL_KEYS : 0;
+    }
+
+    /** The Paired Signal Key in a signal slot of a Logistics Tablet, or empty. */
+    @Override
+    public ItemStack signalKey(int index) {
+        return mode == Mode.CHEST ? cards.getItem(RemoteChestItem.SIGNAL_FIRST + index) : ItemStack.EMPTY;
     }
 
     @Override
-    public boolean signalOn() {
-        return signalOn;
+    public boolean signalOn(int index) {
+        return (signalMask & 1 << index) != 0;
     }
 
     /** Names the card in a slot (blank clears it). Only the block's owner may rename a card sitting in a vault. */
     @Override
     public void renameCard(int index, String name) {
-        if (index < 0 || index >= cardCount() || (mode == Mode.BLOCK && !canManage())) {
+        if (index < 0 || index >= cards.getContainerSize() || (mode == Mode.BLOCK && !canManage())) {
             return;
         }
         ItemStack card = cards.getItem(index);
-        if (card.getItem() instanceof RemoteKeyCardItem) {
+        if (card.getItem() instanceof RemoteKeyCardItem || card.getItem() instanceof PairedSignalKeyItem) {
             RenameCardPacket.apply(card, name);
             cards.setChanged();
         }
@@ -281,8 +283,8 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
 
     @Override
     public boolean clickMenuButton(Player clicker, int id) {
-        if (id == SIGNAL_BUTTON) {
-            toggleSignal();
+        if (id >= SIGNAL_BUTTON && id < SIGNAL_BUTTON + RemoteChestItem.SIGNAL_KEYS) {
+            toggleSignal(id - SIGNAL_BUTTON);
             return true;
         }
         if (id == REGENERATE_BUTTON) {
@@ -313,16 +315,13 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
         return true;
     }
 
-    /** Server side: flips the chest's signal, and tells the paired Output Links at once instead of on the chest's next refresh. */
-    private void toggleSignal() {
+    /** Server side: flips one signal key's signal, and tells the paired Output Links at once instead of on the tablet's next refresh. */
+    private void toggleSignal(int signal) {
         ItemStack chest = player.getItemInHand(hand);
-        if (mode != Mode.CHEST || player.level().isClientSide || !(chest.getItem() instanceof RemoteChestItem)
-                || !(signalKey().getItem() instanceof PairedSignalKeyItem)) {
+        if (mode != Mode.CHEST || player.level().isClientSide || !(chest.getItem() instanceof RemoteChestItem)) {
             return;
         }
-        signalOn = !signalOn;
-        RemoteChestItem.setSignalOn(chest, signalOn);
-        RemoteChestItem.sendSignal(chest, player.getServer());
+        signalMask = RemoteChestItem.toggleSignal(chest, signal, player.getServer());
     }
 
     /** Server side: follows the active card to its vault, which may have just become reachable or gone out of reach. */
@@ -403,17 +402,6 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
         return super.quickMoveStack(who, index);
     }
 
-    /** Server side: taking the Paired Signal Key out switches the signal off, and tells that key's Output Links so. */
-    private void releaseRemovedKey(ItemStack chest) {
-        UUID now = SignalLink.get(items().get(RemoteChestItem.SIGNAL_SLOT));
-        if (signalChannel != null && !signalChannel.equals(now)) {
-            RemoteSignals.send(player.getServer(), signalChannel, 0);
-            signalOn = false;
-            RemoteChestItem.setSignalOn(chest, false);
-        }
-        signalChannel = now;
-    }
-
     private NonNullList<ItemStack> items() {
         return cards.items;
     }
@@ -445,8 +433,9 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
             } else {
                 ItemStack chest = player.getItemInHand(hand);
                 if (chest.getItem() instanceof RemoteChestItem) {
+                    NonNullList<ItemStack> before = RemoteChestItem.slots(chest);
                     RemoteChestItem.setKeys(chest, items);
-                    releaseRemovedKey(chest);
+                    signalMask = RemoteChestItem.syncSignals(chest, before, player.getServer());
                 }
             }
         }

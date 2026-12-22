@@ -20,7 +20,11 @@ import net.minecraft.world.level.Level;
 import net.okkara.logicraft.blockentity.redstone.RemoteSignals;
 import net.okkara.logicraft.menu.RemoteVaultMenu;
 
+import javax.annotation.Nullable;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -30,21 +34,23 @@ import java.util.UUID;
 public class RemoteChestItem extends Item {
 
     public static final int KEYS = 5;
-    /** The container slot after the cards that holds the Paired Signal Key. */
-    public static final int SIGNAL_SLOT = KEYS;
-    /** The level a Remote Chest sends while its signal is on. */
-    public static final int SIGNAL_LEVEL = 15;
+    /** How many Paired Signal Keys fit after the cards, each with its own toggle. */
+    public static final int SIGNAL_KEYS = 3;
+    /** The container slot of the first Paired Signal Key. */
+    public static final int SIGNAL_FIRST = KEYS;
+    /** Cards followed by signal keys. */
+    public static final int SLOTS = KEYS + SIGNAL_KEYS;
     private static final int SIGNAL_REFRESH_TICKS = 5;
     private static final String ACTIVE = "ActiveCard";
-    private static final String SIGNAL_ON = "SignalOn";
+    private static final String SIGNALS_ON = "SignalsOn";
 
     public RemoteChestItem(Properties properties) {
         super(properties.stacksTo(1));
     }
 
-    /** The cards followed by the Paired Signal Key, as kept in the stack's container. */
+    /** The cards followed by the Paired Signal Keys, as kept in the stack's container. */
     public static NonNullList<ItemStack> slots(ItemStack chest) {
-        NonNullList<ItemStack> slots = NonNullList.withSize(KEYS + 1, ItemStack.EMPTY);
+        NonNullList<ItemStack> slots = NonNullList.withSize(SLOTS, ItemStack.EMPTY);
         chest.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(slots);
         return slots;
     }
@@ -55,32 +61,89 @@ public class RemoteChestItem extends Item {
         return keys;
     }
 
-    public static ItemStack signalKey(ItemStack chest) {
-        return slots(chest).get(SIGNAL_SLOT);
-    }
-
-    public static boolean signalOn(ItemStack chest) {
+    /** Bit {@code i} is set while the signal of the tablet's {@code i}th signal key is on. */
+    public static int signalMask(ItemStack chest) {
         CustomData data = chest.get(DataComponents.CUSTOM_DATA);
-        return data != null && data.copyTag().getBoolean(SIGNAL_ON);
+        return data == null ? 0 : data.copyTag().getInt(SIGNALS_ON);
     }
 
-    public static void setSignalOn(ItemStack chest, boolean on) {
-        CustomData.update(DataComponents.CUSTOM_DATA, chest, tag -> tag.putBoolean(SIGNAL_ON, on));
+    private static void setSignalMask(ItemStack chest, int mask) {
+        CustomData.update(DataComponents.CUSTOM_DATA, chest, tag -> tag.putInt(SIGNALS_ON, mask));
     }
 
-    /** Posts the chest's signal level on its key's channel for the Output Redstone Links holding the paired key. */
-    public static void sendSignal(ItemStack chest, MinecraftServer server) {
-        ItemStack key = signalKey(chest);
-        UUID channel = key.getItem() instanceof PairedSignalKeyItem ? SignalLink.get(key) : null;
-        if (channel != null) {
-            RemoteSignals.send(server, channel, signalOn(chest) ? SIGNAL_LEVEL : 0);
+    @Nullable
+    private static UUID channelOf(ItemStack key) {
+        return key.getItem() instanceof PairedSignalKeyItem ? SignalLink.get(key) : null;
+    }
+
+    /** Flips the signal of one signal key (when it holds a stamped key) and sends it; returns the new mask. */
+    public static int toggleSignal(ItemStack chest, int signal, MinecraftServer server) {
+        NonNullList<ItemStack> slots = slots(chest);
+        int mask = signalMask(chest);
+        if (signal >= 0 && signal < SIGNAL_KEYS && channelOf(slots.get(SIGNAL_FIRST + signal)) != null) {
+            mask ^= 1 << signal;
+            setSignalMask(chest, mask);
+            post(slots, mask, channelsOf(slots), server);
         }
+        return mask;
+    }
+
+    /**
+     * Call after the tablet's slots changed from {@code before}: a signal whose key was taken out or swapped switches off, and every
+     * channel involved is told its new level straight away. Returns the new mask.
+     */
+    public static int syncSignals(ItemStack chest, List<ItemStack> before, MinecraftServer server) {
+        NonNullList<ItemStack> now = slots(chest);
+        int mask = signalMask(chest);
+        Set<UUID> channels = channelsOf(now);
+        for (int i = 0; i < SIGNAL_KEYS; i++) {
+            UUID was = channelOf(before.get(SIGNAL_FIRST + i));
+            if (was != null) {
+                channels.add(was);
+            }
+            if (!Objects.equals(was, channelOf(now.get(SIGNAL_FIRST + i)))) {
+                mask &= ~(1 << i);
+            }
+        }
+        setSignalMask(chest, mask);
+        post(now, mask, channels, server);
+        return mask;
+    }
+
+    private static Set<UUID> channelsOf(List<ItemStack> slots) {
+        Set<UUID> channels = new HashSet<>();
+        for (int i = 0; i < SIGNAL_KEYS; i++) {
+            UUID channel = channelOf(slots.get(SIGNAL_FIRST + i));
+            if (channel != null) {
+                channels.add(channel);
+            }
+        }
+        return channels;
+    }
+
+    /** Each channel gets the strongest level among its keys that are switched on, and 0 when none is. */
+    private static void post(List<ItemStack> slots, int mask, Set<UUID> channels, MinecraftServer server) {
+        for (UUID channel : channels) {
+            int level = 0;
+            for (int i = 0; i < SIGNAL_KEYS; i++) {
+                ItemStack key = slots.get(SIGNAL_FIRST + i);
+                if ((mask & 1 << i) != 0 && channel.equals(channelOf(key))) {
+                    level = Math.max(level, PairedSignalKeyItem.level(key));
+                }
+            }
+            RemoteSignals.send(server, channel, level);
+        }
+    }
+
+    public static void sendSignals(ItemStack chest, MinecraftServer server) {
+        NonNullList<ItemStack> slots = slots(chest);
+        post(slots, signalMask(chest), channelsOf(slots), server);
     }
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         if (!level.isClientSide && level.getGameTime() % SIGNAL_REFRESH_TICKS == 0) {
-            sendSignal(stack, level.getServer());
+            sendSignals(stack, level.getServer());
         }
     }
 
@@ -117,7 +180,7 @@ public class RemoteChestItem extends Item {
             tooltip.add(Component.translatable("item.logicraft.remote_chest.active", RemoteLink.label(keys(stack).get(active(stack)), link)).withStyle(ChatFormatting.GREEN));
         }
         tooltip.add(Component.translatable("item.logicraft.remote_chest.hint").withStyle(ChatFormatting.DARK_GRAY));
-        if (signalOn(stack) && signalKey(stack).getItem() instanceof PairedSignalKeyItem) {
+        if (signalMask(stack) != 0) {
             tooltip.add(Component.translatable("item.logicraft.remote_chest.signal_on").withStyle(ChatFormatting.RED));
         }
     }
