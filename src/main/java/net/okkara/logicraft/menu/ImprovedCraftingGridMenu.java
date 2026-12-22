@@ -78,8 +78,8 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     public static final int MEMORY_Y = 6;
     /** The Remote Key Card slot comes last of all, again to leave every index above untouched. */
     public static final int STAMP_SLOT_INDEX = MEMORY_SLOT_INDEX + 1;
-    public static final int STAMP_X = 152;
-    public static final int STAMP_Y = 28;
+    public static final int STAMP_X = 130;
+    public static final int STAMP_Y = 6;
 
     private final ImprovedCraftingGridBlockEntity terminal;
     private final PersistentCraftingContainer craftingContainer;

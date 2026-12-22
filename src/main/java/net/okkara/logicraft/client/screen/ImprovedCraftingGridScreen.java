@@ -250,24 +250,48 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     /** Under the Remote Key Card slot: swaps the link key. The first click arms it, the second one confirms. */
+    private static final String[] REGENERATE_ICON = {
+            "..XXXXX..",
+            ".X.....X.",
+            "X.....XXX",
+            "X......X.",
+            "X........",
+            "X.......X",
+            ".X.....X.",
+            "..XXXXX..",
+    };
+
     private void addRegenerateButton() {
         confirmingRegenerate = false;
-        regenerateButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.link.regenerate_short"), btn -> {
+        regenerateButton = addRenderableWidget(new Button(leftPos + craftOffsetX() + ImprovedCraftingGridMenu.STAMP_X - 22, topPos + ImprovedCraftingGridMenu.STAMP_Y - 1,
+                18, 18, Component.translatable("gui.logicraft.link.regenerate"), btn -> {
                     if (confirmingRegenerate) {
                         minecraft.gameMode.handleInventoryButtonClick(menu.containerId, ImprovedCraftingGridMenu.BUTTON_REGENERATE_KEY);
                         confirmingRegenerate = false;
                     } else {
                         confirmingRegenerate = true;
                     }
-                })
-                .bounds(leftPos + craftOffsetX() + ImprovedCraftingGridMenu.STAMP_X - 3, topPos + ImprovedCraftingGridMenu.STAMP_Y + 19, 22, 12)
-                .build());
+                }, narration -> narration.get()) {
+            @Override
+            protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+                super.renderWidget(graphics, mouseX, mouseY, partialTick);
+                int color = !active ? 0xFF707070 : confirmingRegenerate ? 0xFFE03030 : 0xFF202020;
+                int ox = getX() + 5;
+                int oy = getY() + 5;
+                for (int row = 0; row < REGENERATE_ICON.length; row++) {
+                    for (int col = 0; col < REGENERATE_ICON[row].length(); col++) {
+                        if (REGENERATE_ICON[row].charAt(col) == 'X') {
+                            graphics.fill(ox + col, oy + row, ox + col + 1, oy + row + 1, color);
+                        }
+                    }
+                }
+            }
+        });
     }
 
     private void updateRegenerateButton() {
         regenerateButton.visible = !tabletTheme() && menu.hasWithdrawPipe();
         regenerateButton.active = menu.canManage();
-        regenerateButton.setMessage(Component.translatable(confirmingRegenerate ? "gui.logicraft.link.confirm_short" : "gui.logicraft.link.regenerate_short"));
         regenerateButton.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.link.regenerate")
                 .append("\n").append(Component.translatable(confirmingRegenerate ? "gui.logicraft.link.confirm_hint" : "gui.logicraft.link.regenerate_tooltip").withStyle(confirmingRegenerate ? ChatFormatting.RED : ChatFormatting.GRAY))));
     }
