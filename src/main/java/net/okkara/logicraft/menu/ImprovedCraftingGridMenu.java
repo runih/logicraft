@@ -254,10 +254,31 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         // Sits at the right end of the Times/Request row — the screen draws an "insert" icon in it
         // while it's empty, so it reads as "drop an item here to send it into network storage"
         // instead of looking like a second crafting output next to the result slot.
-        addSlot(new SlotItemHandler(terminal.insertSlot(), 0, craftOffsetX + INSERT_X, INSERT_Y));
+        addSlot(new SlotItemHandler(terminal.insertSlot(), 0, craftOffsetX + INSERT_X, INSERT_Y) {
+            @Override
+            public boolean isActive() {
+                return !remote;
+            }
+
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return !remote && super.mayPlace(stack);
+            }
+        });
 
         addPlayerInventory(INVENTORY_Y);
-        addSlot(new SlotItemHandler(terminal.memorySlot(), 0, craftOffsetX + MEMORY_X, MEMORY_Y));
+        // The tablet has no Recipe Memory or insert slot for now; they stay in the list so every index is the same.
+        addSlot(new SlotItemHandler(terminal.memorySlot(), 0, craftOffsetX + MEMORY_X, MEMORY_Y) {
+            @Override
+            public boolean isActive() {
+                return !remote;
+            }
+
+            @Override
+            public boolean mayPlace(ItemStack stack) {
+                return !remote && super.mayPlace(stack);
+            }
+        });
         addSlot(new StampSlot(terminal.stampSlot(), craftOffsetX + STAMP_X, STAMP_Y));
         if (dock != null) {
             dock.addSlots(this::addSlot, slots.size(), dockShift(withdrawPipePos != null));
@@ -722,7 +743,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
                 slot.setChanged();
                 return ItemStack.EMPTY;
             }
-            if (index >= invStart && slot.getItem().getItem() instanceof RecipeMemoryItem
+            if (!remote && index >= invStart && slot.getItem().getItem() instanceof RecipeMemoryItem
                     && !slots.get(MEMORY_SLOT_INDEX).hasItem()) {
                 ItemStack chip = slot.getItem();
                 slots.get(MEMORY_SLOT_INDEX).set(chip.copyWithCount(1));

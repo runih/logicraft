@@ -95,6 +95,7 @@ final class NetworkTerminalPanel {
     private static final float ARRIVING_PROGRESS = 0.9f;
 
     private static final int LABEL_COLOR = 0xFF404040;
+    private boolean themed;
     private static final int DIALOG_X = 6;
     private static final int DIALOG_Y = 44;
     private static final int DIALOG_WIDTH = WIDTH - 12;
@@ -173,6 +174,66 @@ final class NetworkTerminalPanel {
         this.relayout = relayout;
     }
 
+    /** Draws everything in the Logistics Tablet's glass style instead of the vanilla one. Call before {@link #init}. */
+    NetworkTerminalPanel themed(boolean themed) {
+        this.themed = themed;
+        return this;
+    }
+
+    private int label() {
+        return themed ? TabletTheme.TEXT : LABEL_COLOR;
+    }
+
+    private int grey() {
+        return themed ? TabletTheme.DIM : GREY_TEXT;
+    }
+
+    private int ok() {
+        return themed ? TabletTheme.EMERALD : OK_TEXT;
+    }
+
+    private int missing() {
+        return themed ? TabletTheme.RED : MISSING_TEXT;
+    }
+
+    private int craftable() {
+        return themed ? TabletTheme.AMBER : CRAFTABLE_TEXT;
+    }
+
+    private Button button(Component label, Button.OnPress press, int x, int y, int width, int height) {
+        return themed ? new TabletButton(font, x, y, width, height, label, press)
+                : Button.builder(label, press).bounds(x, y, width, height).build();
+    }
+
+    private EditBox editBox(int x, int y, int width, int height, Component label) {
+        return themed ? new ThemedEditBox(font, x, y, width, height, label) : new EditBox(font, x, y, width, height, label);
+    }
+
+    private void cell(GuiGraphics graphics, int x, int y) {
+        if (themed) {
+            TabletTheme.cell(graphics, x + 1, y + 1);
+        } else {
+            TerminalPanel.slot(graphics, x, y);
+        }
+    }
+
+    private void drawButton(GuiGraphics graphics, int x, int y, int width, int height, Component label, boolean hovered) {
+        if (themed) {
+            TabletTheme.button(graphics, font, x, y, width, height, label, hovered, true, false);
+        } else {
+            graphics.blitSprite(hovered ? BUTTON_HIGHLIGHTED_SPRITE : BUTTON_SPRITE, x, y, width, height);
+            graphics.drawCenteredString(font, label, x + width / 2, y + (height - 8) / 2, 0xFFFFFFFF);
+        }
+    }
+
+    private void drawDialog(GuiGraphics graphics, int x, int y, int width, int height) {
+        if (themed) {
+            TabletTheme.dialog(graphics, x, y, width, height);
+        } else {
+            VanillaPanel.panel(graphics, x, y, width, height);
+        }
+    }
+
     // ---- layout ----
 
     /**
@@ -216,16 +277,16 @@ final class NetworkTerminalPanel {
                     relayout.run();
                 });
         fit.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.network.fit_height_tooltip")));
-        add.accept(fit);
+        add.accept(fit.themed(themed));
 
         add.accept(new TabButton(font, left + 8, top + TAB_Y, 48,
-                Component.translatable("gui.logicraft.withdraw_pipe.tab_storage"), () -> tab == Tab.STORAGE, () -> selectTab(Tab.STORAGE)));
+                Component.translatable("gui.logicraft.withdraw_pipe.tab_storage"), () -> tab == Tab.STORAGE, () -> selectTab(Tab.STORAGE)).themed(themed));
         add.accept(new TabButton(font, left + 58, top + TAB_Y, 52,
-                Component.translatable("gui.logicraft.withdraw_pipe.tab_crafting"), () -> tab == Tab.CRAFTING, () -> selectTab(Tab.CRAFTING)));
+                Component.translatable("gui.logicraft.withdraw_pipe.tab_crafting"), () -> tab == Tab.CRAFTING, () -> selectTab(Tab.CRAFTING)).themed(themed));
         add.accept(new TabButton(font, left + 112, top + TAB_Y, 56,
-                Component.translatable("gui.logicraft.withdraw_pipe.tab_requests"), () -> tab == Tab.REQUESTS, () -> selectTab(Tab.REQUESTS)));
+                Component.translatable("gui.logicraft.withdraw_pipe.tab_requests"), () -> tab == Tab.REQUESTS, () -> selectTab(Tab.REQUESTS)).themed(themed));
 
-        searchBox = new EditBox(font, left + 8, top + SEARCH_Y, sortable ? SORT_X - 12 : 160, 14,
+        searchBox = editBox(left + 8, top + SEARCH_Y, sortable ? SORT_X - 12 : 160, 14,
                 Component.translatable("gui.logicraft.withdraw_pipe.search"));
         searchBox.setMaxLength(50);
         searchBox.setHint(Component.translatable("gui.logicraft.withdraw_pipe.search_hint"));
@@ -238,14 +299,12 @@ final class NetworkTerminalPanel {
         gridWidgets.add(searchBox);
 
         if (sortable) {
-            Button sortButton = Button.builder(sortLabel(), btn -> {
+            Button sortButton = button(sortLabel(), btn -> {
                         sort = Sort.values()[(sort.ordinal() + 1) % Sort.values().length];
                         btn.setMessage(sortLabel());
                         scrollOffset = 0;
-                    })
-                    .bounds(left + SORT_X, top + SEARCH_Y, SORT_WIDTH, 14)
-                    .tooltip(Tooltip.create(Component.translatable("gui.logicraft.network.sort_tooltip")))
-                    .build();
+                    }, left + SORT_X, top + SEARCH_Y, SORT_WIDTH, 14);
+            sortButton.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.network.sort_tooltip")));
             add.accept(sortButton);
             gridWidgets.add(sortButton);
         }
@@ -255,34 +314,31 @@ final class NetworkTerminalPanel {
             int preset = PRESETS[i];
             TabButton button = new TabButton(font, left + 8 + i * 32, presetsY, 30,
                     Component.literal(Integer.toString(preset)), () -> amount == preset, () -> setAmount(preset));
-            add.accept(button);
+            add.accept(button.themed(themed));
             gridWidgets.add(button);
         }
 
         int rowY = top + amountRowY();
-        Button minus = Button.builder(Component.literal("-"), btn -> setAmount(amount - 1)).bounds(left + 8, rowY, 14, 16).build();
+        Button minus = button(Component.literal("-"), btn -> setAmount(amount - 1), left + 8, rowY, 14, 16);
         add.accept(minus);
         gridWidgets.add(minus);
-        amountBox = new EditBox(font, left + 24, rowY, 34, 16, Component.translatable("gui.logicraft.withdraw_pipe.quantity"));
+        amountBox = editBox(left + 24, rowY, 34, 16, Component.translatable("gui.logicraft.withdraw_pipe.quantity"));
         amountBox.setMaxLength(5);
         amountBox.setFilter(s -> s.isEmpty() || s.chars().allMatch(Character::isDigit));
         amountBox.setValue(Integer.toString(amount));
         amountBox.setResponder(text -> amount = text.isEmpty() ? 0 : Integer.parseInt(text));
         add.accept(amountBox);
         gridWidgets.add(amountBox);
-        Button plus = Button.builder(Component.literal("+"), btn -> setAmount(amount + 1)).bounds(left + 60, rowY, 14, 16).build();
+        Button plus = button(Component.literal("+"), btn -> setAmount(amount + 1), left + 60, rowY, 14, 16);
         add.accept(plus);
         gridWidgets.add(plus);
-        withdrawButton = Button.builder(Component.translatable("gui.logicraft.withdraw_pipe.withdraw"), btn -> doWithdraw())
-                .bounds(left + 78, rowY, 90, 16).build();
+        withdrawButton = button(Component.translatable("gui.logicraft.withdraw_pipe.withdraw"), btn -> doWithdraw(), left + 78, rowY, 90, 16);
         add.accept(withdrawButton);
         gridWidgets.add(withdrawButton);
 
-        Button clear = Button.builder(Component.translatable("gui.logicraft.withdraw_pipe.requests_clear"),
-                        btn -> cancel(WithdrawCancelPacket.EVERYTHING))
-                .bounds(left + SORT_X, top + SEARCH_Y, SORT_WIDTH, 14)
-                .tooltip(Tooltip.create(Component.translatable("gui.logicraft.withdraw_pipe.requests_clear_tooltip")))
-                .build();
+        Button clear = button(Component.translatable("gui.logicraft.withdraw_pipe.requests_clear"),
+                btn -> cancel(WithdrawCancelPacket.EVERYTHING), left + SORT_X, top + SEARCH_Y, SORT_WIDTH, 14);
+        clear.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.withdraw_pipe.requests_clear_tooltip")));
         add.accept(clear);
         requestWidgets.add(clear);
 
@@ -398,12 +454,12 @@ final class NetworkTerminalPanel {
                 status = Component.translatable("gui.logicraft.withdraw_pipe.status_hops", transit.hopsDone(), transit.totalHops());
             }
             result.add(new RequestRow(transit.item(), transit.item().getCount(), transit.progress(), false, status, transit.id(),
-                    GREY_TEXT, null, null));
+                    grey(), null, null));
         }
         for (PendingRequestInfo pending : menu.requestPending()) {
             Component status = Component.translatable(pending.crafting()
                     ? "gui.logicraft.withdraw_pipe.status_crafting" : "gui.logicraft.withdraw_pipe.status_waiting");
-            int color = GREY_TEXT;
+            int color = grey();
             CraftActivity activity = null;
             Component hint = null;
             NetworkRecipe recipe = pending.crafting() ? recipeFor(pending.wanted()) : null;
@@ -419,7 +475,7 @@ final class NetworkTerminalPanel {
                 if (key != null) {
                     status = Component.translatable("gui.logicraft.withdraw_pipe.craft_" + key);
                     hint = Component.translatable("gui.logicraft.withdraw_pipe.craft_" + key + "_hint");
-                    color = activity == CraftActivity.OUTPUT_BLOCKED ? MISSING_TEXT : activity.isStalled() ? CRAFTABLE_TEXT : GREY_TEXT;
+                    color = activity == CraftActivity.OUTPUT_BLOCKED ? missing() : activity.isStalled() ? craftable() : grey();
                 }
             }
             result.add(new RequestRow(pending.wanted(), pending.outstanding(), null, pending.crafting(), status,
@@ -460,7 +516,7 @@ final class NetworkTerminalPanel {
             for (int col = 0; col < COLS; col++) {
                 int x = gridX + col * CELL;
                 int y = gridY + row * CELL;
-                TerminalPanel.slot(graphics, x - 1, y - 1);
+                cell(graphics, x - 1, y - 1);
                 int index = (scrollOffset + row) * COLS + col;
                 if (index >= entries.size()) {
                     continue;
@@ -477,11 +533,15 @@ final class NetworkTerminalPanel {
                 }
             }
         }
-        TerminalPanel.scrollbar(graphics, left + SCROLLBAR_X, gridY, rows * CELL, scrollOffset, maxScroll());
+        if (themed) {
+            TabletTheme.scrollbar(graphics, left + SCROLLBAR_X, gridY, rows * CELL, scrollOffset, maxScroll());
+        } else {
+            TerminalPanel.scrollbar(graphics, left + SCROLLBAR_X, gridY, rows * CELL, scrollOffset, maxScroll());
+        }
         if (entries.isEmpty() && query.isEmpty()) {
             Component text = Component.translatable(tab == Tab.CRAFTING
                     ? "gui.logicraft.withdraw_pipe.nothing_craftable" : "gui.logicraft.withdraw_pipe.nothing_stored");
-            graphics.drawString(font, fit(text.getString(), COLS * CELL), gridX + 2, gridY + 4, GREY_TEXT, false);
+            graphics.drawString(font, fit(text.getString(), COLS * CELL), gridX + 2, gridY + 4, grey(), false);
         }
     }
 
@@ -500,13 +560,13 @@ final class NetworkTerminalPanel {
             if (row.crafting() && isOverRow(mouseX, mouseY, y)) {
                 graphics.fill(left + 6, y - 2, left + CANCEL_X - 1, y + REQUEST_ROW_HEIGHT - 2, 0x30FFFFFF);
             }
-            TerminalPanel.slot(graphics, left + 7, y - 1);
+            cell(graphics, left + 7, y - 1);
             graphics.renderItem(row.stack(), left + 8, y);
             if (row.crafting()) {
                 TerminalPanel.craftingBadge(graphics, left + 16, y + 8);
             }
             graphics.drawString(font, fit(row.stack().getHoverName().getString() + " x" + row.count(), CANCEL_X - 28 - 2),
-                    left + 28, y, LABEL_COLOR, false);
+                    left + 28, y, label(), false);
             if (row.progress() != null) {
                 TerminalPanel.progressBar(graphics, left + 28, y + 11, REQUEST_BAR_WIDTH, row.progress());
             } else if (row.activity() != null && row.activity().isStalled()) {
@@ -526,8 +586,7 @@ final class NetworkTerminalPanel {
             int cancelX = left + CANCEL_X;
             int cancelY = y + 1;
             boolean hovered = isOverCancel(mouseX, mouseY, cancelX, cancelY);
-            graphics.blitSprite(hovered ? BUTTON_HIGHLIGHTED_SPRITE : BUTTON_SPRITE, cancelX, cancelY, CANCEL_SIZE, CANCEL_SIZE);
-            graphics.drawCenteredString(font, "x", cancelX + CANCEL_SIZE / 2, cancelY + 3, 0xFFFFFFFF);
+            drawButton(graphics, cancelX, cancelY, CANCEL_SIZE, CANCEL_SIZE, Component.literal("x"), hovered);
         }
         if (hoveredHint != null && detailStack == null && confirmStack == null) {
             graphics.renderTooltip(font, hoveredHint, mouseX, mouseY);
@@ -557,12 +616,12 @@ final class NetworkTerminalPanel {
             int count = requestCount();
             graphics.drawString(font, count == 0
                     ? Component.translatable("gui.logicraft.withdraw_pipe.requests_none")
-                    : Component.translatable("gui.logicraft.withdraw_pipe.requests_count", count), 8, SEARCH_Y + 3, LABEL_COLOR, false);
+                    : Component.translatable("gui.logicraft.withdraw_pipe.requests_count", count), 8, SEARCH_Y + 3, label(), false);
             boolean overflow = count > requestCapacity();
             graphics.drawString(font, Component.translatable(overflow
-                    ? "gui.logicraft.withdraw_pipe.requests_more" : "gui.logicraft.withdraw_pipe.requests_hint"), 8, groupTop, GREY_TEXT, false);
+                    ? "gui.logicraft.withdraw_pipe.requests_more" : "gui.logicraft.withdraw_pipe.requests_hint"), 8, groupTop, grey(), false);
         } else {
-            graphics.drawString(font, selectionLine(), 8, groupTop, selected == null ? GREY_TEXT : LABEL_COLOR, false);
+            graphics.drawString(font, selectionLine(), 8, groupTop, selected == null ? grey() : label(), false);
         }
     }
 
@@ -898,23 +957,23 @@ final class NetworkTerminalPanel {
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 400);
         graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), 0xA0000000);
-        VanillaPanel.panel(graphics, x, y, DIALOG_WIDTH, height);
+        drawDialog(graphics, x, y, DIALOG_WIDTH, height);
 
         graphics.renderItem(detailStack, x + 8, y + 8);
         Component title = Component.translatable("gui.logicraft.withdraw_pipe.detail_title", detailWanted, detailStack.getHoverName());
-        graphics.drawString(font, fit(title.getString(), DIALOG_WIDTH - 36), x + 28, y + 8, LABEL_COLOR, false);
+        graphics.drawString(font, fit(title.getString(), DIALOG_WIDTH - 36), x + 28, y + 8, label(), false);
         long missing = needs.stream().filter(Need::missing).count();
         Component summary;
         int summaryColor;
         if (recipe == null) {
             summary = Component.translatable("gui.logicraft.withdraw_pipe.detail_unknown");
-            summaryColor = GREY_TEXT;
+            summaryColor = grey();
         } else if (missing == 0) {
             summary = Component.translatable("gui.logicraft.withdraw_pipe.detail_all_there");
-            summaryColor = OK_TEXT;
+            summaryColor = ok();
         } else {
             summary = Component.translatable("gui.logicraft.withdraw_pipe.detail_missing", missing);
-            summaryColor = MISSING_TEXT;
+            summaryColor = missing();
         }
         graphics.drawString(font, fit(summary.getString(), DIALOG_WIDTH - 36), x + 28, y + 20, summaryColor, false);
 
@@ -924,11 +983,11 @@ final class NetworkTerminalPanel {
                 graphics.fill(x + 4, rowY - 1, x + DIALOG_WIDTH - 4, rowY + DETAIL_ROW - 1, 0x40FFFFFF);
             }
             graphics.renderItem(need.stack(), x + 8, rowY);
-            int color = !need.missing() ? OK_TEXT : need.craftable() ? CRAFTABLE_TEXT : MISSING_TEXT;
+            int color = !need.missing() ? ok() : need.craftable() ? craftable() : missing();
             String amounts = WithdrawCapableMenu.compactCountLabel(need.have()) + "/" + WithdrawCapableMenu.compactCountLabel(need.need());
             int amountsWidth = font.width(amounts);
             graphics.drawString(font, fit(need.stack().getHoverName().getString(), DIALOG_WIDTH - 36 - amountsWidth - 4),
-                    x + 28, rowY + 4, LABEL_COLOR, false);
+                    x + 28, rowY + 4, label(), false);
             graphics.drawString(font, amounts, x + DIALOG_WIDTH - 8 - amountsWidth, rowY + 4, color, false);
             rowY += DETAIL_ROW;
         }
@@ -937,19 +996,17 @@ final class NetworkTerminalPanel {
         }
         if (craftByHand != null && missing > 0) {
             graphics.drawString(font, fit(Component.translatable("gui.logicraft.withdraw_pipe.detail_click_to_craft").getString(), DIALOG_WIDTH - 16),
-                    x + 8, rowY + (note ? DETAIL_NOTE : 0) - 2, GREY_TEXT, false);
+                    x + 8, rowY + (note ? DETAIL_NOTE : 0) - 2, grey(), false);
         }
         if (note) {
             graphics.drawString(font, fit(Component.translatable("gui.logicraft.withdraw_pipe.detail_craftable").getString(), DIALOG_WIDTH - 16),
-                    x + 8, rowY, CRAFTABLE_TEXT, false);
+                    x + 8, rowY, craftable(), false);
         }
 
         int buttonX = x + (DIALOG_WIDTH - DIALOG_BUTTON_WIDTH) / 2;
         int buttonY = y + height - DETAIL_FOOTER + 6;
-        graphics.blitSprite(isOverDetailClose(mouseX, mouseY) ? BUTTON_HIGHLIGHTED_SPRITE : BUTTON_SPRITE,
-                buttonX, buttonY, DIALOG_BUTTON_WIDTH, DIALOG_BUTTON_HEIGHT);
-        graphics.drawCenteredString(font, Component.translatable("gui.logicraft.withdraw_pipe.detail_close"),
-                buttonX + DIALOG_BUTTON_WIDTH / 2, buttonY + (DIALOG_BUTTON_HEIGHT - 8) / 2, 0xFFFFFFFF);
+        drawButton(graphics, buttonX, buttonY, DIALOG_BUTTON_WIDTH, DIALOG_BUTTON_HEIGHT,
+                Component.translatable("gui.logicraft.withdraw_pipe.detail_close"), isOverDetailClose(mouseX, mouseY));
         graphics.pose().popPose();
     }
 
@@ -976,23 +1033,20 @@ final class NetworkTerminalPanel {
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 400);
         graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), 0xA0000000);
-        VanillaPanel.panel(graphics, dialogLeft(), dialogTop(), DIALOG_WIDTH, DIALOG_HEIGHT);
+        drawDialog(graphics, dialogLeft(), dialogTop(), DIALOG_WIDTH, DIALOG_HEIGHT);
         int x = dialogLeft() + 8;
         int y = dialogTop() + 8;
         graphics.renderItem(confirmStack, x, y);
         Component title = Component.translatable("gui.logicraft.withdraw_pipe.confirm_title", confirmAmount, confirmStack.getHoverName());
-        graphics.drawString(font, fit(title.getString(), DIALOG_WIDTH - 36), x + 22, y + 4, LABEL_COLOR, false);
+        graphics.drawString(font, fit(title.getString(), DIALOG_WIDTH - 36), x + 22, y + 4, label(), false);
         Component types = Component.translatable(confirmTypes == 1
                 ? "gui.logicraft.withdraw_pipe.confirm_types_one" : "gui.logicraft.withdraw_pipe.confirm_types", confirmTypes);
-        graphics.drawString(font, fit(types.getString(), DIALOG_WIDTH - 16), x, y + 24, LABEL_COLOR, false);
+        graphics.drawString(font, fit(types.getString(), DIALOG_WIDTH - 16), x, y + 24, label(), false);
         for (boolean confirm : new boolean[]{true, false}) {
             int buttonX = dialogButtonX(confirm);
             int buttonY = dialogTop() + DIALOG_BUTTON_Y;
-            graphics.blitSprite(isOverDialogButton(mouseX, mouseY, confirm) ? BUTTON_HIGHLIGHTED_SPRITE : BUTTON_SPRITE,
-                    buttonX, buttonY, DIALOG_BUTTON_WIDTH, DIALOG_BUTTON_HEIGHT);
-            graphics.drawCenteredString(font, Component.translatable(confirm
-                            ? "gui.logicraft.withdraw_pipe.confirm_yes" : "gui.logicraft.withdraw_pipe.confirm_no"),
-                    buttonX + DIALOG_BUTTON_WIDTH / 2, buttonY + (DIALOG_BUTTON_HEIGHT - 8) / 2, 0xFFFFFFFF);
+            drawButton(graphics, buttonX, buttonY, DIALOG_BUTTON_WIDTH, DIALOG_BUTTON_HEIGHT, Component.translatable(confirm
+                    ? "gui.logicraft.withdraw_pipe.confirm_yes" : "gui.logicraft.withdraw_pipe.confirm_no"), isOverDialogButton(mouseX, mouseY, confirm));
         }
         graphics.pose().popPose();
     }

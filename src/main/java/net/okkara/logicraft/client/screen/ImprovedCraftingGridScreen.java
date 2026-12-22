@@ -168,6 +168,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         if (network == null) {
             network = new NetworkTerminalPanel(font, menu, true, stack -> getTooltipFromItem(minecraft, stack), this::setFocused, this::rebuildWidgets);
         }
+        network.themed(menu.isRemote());
         network.setCraftByHand(this::loadRecipeFor);
         network.init(leftPos, topPos, rows, widget -> addRenderableWidget(widget));
 
@@ -295,7 +296,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     private boolean hasMemory() {
-        return !memoryStack().isEmpty();
+        return !menu.isRemote() && !memoryStack().isEmpty();
     }
 
     private int popoutX() {
@@ -579,14 +580,14 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     private void renderInsertSlotTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         Slot insertSlot = menu.slots.get(ImprovedCraftingGridMenu.INSERT_SLOT_INDEX);
-        if (!insertSlot.hasItem() && isOverSlot(insertSlot, mouseX, mouseY)) {
+        if (insertSlot.isActive() && !insertSlot.hasItem() && isOverSlot(insertSlot, mouseX, mouseY)) {
             graphics.renderTooltip(font, Component.translatable("gui.logicraft.improved_crafting_grid.insert_to_network"), mouseX, mouseY);
         }
     }
 
     private void renderMemorySlotTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         Slot slot = menu.slots.get(ImprovedCraftingGridMenu.MEMORY_SLOT_INDEX);
-        if (!slot.hasItem() && isOverSlot(slot, mouseX, mouseY)) {
+        if (slot.isActive() && !slot.hasItem() && isOverSlot(slot, mouseX, mouseY)) {
             graphics.renderComponentTooltip(font, List.of(
                     Component.translatable("gui.logicraft.improved_crafting_grid.memory_slot"),
                     Component.translatable("gui.logicraft.improved_crafting_grid.memory_slot_hint").withStyle(ChatFormatting.GRAY)), mouseX, mouseY);
@@ -691,12 +692,12 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             dock.renderChrome(graphics, mouseX, mouseY);
         }
         if (network != null) {
-            TerminalPanel.panel(graphics, leftPos, topPos, 176, imageHeight);
+            TabletTheme.inset(graphics, leftPos + 2, topPos + 2, 176 - 4, imageHeight - 4);
             network.renderBg(graphics, mouseX, mouseY);
         }
 
         for (Slot slot : menu.slots) {
-            if (slot.index == 0) {
+            if (slot.index == 0 || !slot.isActive()) {
                 continue;
             }
             int x = leftPos + slot.x;
@@ -732,16 +733,6 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         graphics.fill(rx + 1, ry + 1, rx + 25, ry + 25, 0x4004161C);
         TabletTheme.brackets(graphics, rx, ry, rx + 26, ry + 26, 6, TabletTheme.CYAN);
 
-        Slot insert = menu.slots.get(ImprovedCraftingGridMenu.INSERT_SLOT_INDEX);
-        if (!insert.hasItem()) {
-            drawInsertGhost(graphics, leftPos + insert.x - 1, topPos + insert.y - 1);
-        }
-        Slot memorySlot = menu.slots.get(ImprovedCraftingGridMenu.MEMORY_SLOT_INDEX);
-        if (!memorySlot.hasItem()) {
-            drawMemoryGhost(graphics, leftPos + memorySlot.x - 1, topPos + memorySlot.y - 1);
-        } else {
-            renderPopout(graphics, 0, 0);
-        }
     }
 
     /** The "=>" between the grid and its result, and the result's larger cell. */

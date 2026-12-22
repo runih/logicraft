@@ -75,6 +75,44 @@ final class TabletTheme {
         brackets(graphics, x - 2, y - 2, x + 18, y + 18, 4, 0x8050EBD2);
     }
 
+    /** A button in the tablet's glass style; {@code selected} draws it lit, as a chosen tab or preset. */
+    static void button(GuiGraphics graphics, Font font, int x, int y, int width, int height, Component label,
+                       boolean hovered, boolean active, boolean selected) {
+        int accent = !active ? FAINT : selected ? CYAN : hovered ? CYAN : 0xB050EBD2;
+        graphics.fill(x, y, x + width, y + height, selected ? 0x6050EBD2 : hovered && active ? 0x4050EBD2 : 0x5004161C);
+        graphics.fill(x, y, x + width, y + 1, accent);
+        graphics.fill(x, y + height - 1, x + width, y + height, accent);
+        graphics.fill(x, y, x + 1, y + height, accent);
+        graphics.fill(x + width - 1, y, x + width, y + height, accent);
+        graphics.drawCenteredString(font, label, x + width / 2, y + (height - 8) / 2, !active ? FAINT : selected ? 0xFFFFFFFF : TEXT);
+    }
+
+    /** A scrollbar groove with a glowing handle; same geometry as {@link TerminalPanel#scrollbar}. */
+    static void scrollbar(GuiGraphics graphics, int x, int y, int height, int offset, int maxOffset) {
+        int width = TerminalPanel.SCROLLBAR_WIDTH;
+        graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, 0xA050EBD2);
+        graphics.fill(x, y, x + width, y + height, 0xE004161C);
+        int travel = height - TerminalPanel.SCROLLER_HEIGHT - 2;
+        int handleY = y + 1 + (maxOffset <= 0 ? 0 : travel * offset / maxOffset);
+        graphics.fill(x + 1, handleY, x + width - 1, handleY + TerminalPanel.SCROLLER_HEIGHT, maxOffset <= 0 ? 0x4050EBD2 : 0xC050EBD2);
+    }
+
+    /** A popup pane: dark glass with cyan brackets. */
+    static void dialog(GuiGraphics graphics, int x, int y, int width, int height) {
+        graphics.fill(x, y, x + width, y + height, 0xF0061218);
+        graphics.fill(x, y, x + width, y + 1, 0x8050EBD2);
+        graphics.fill(x, y + height - 1, x + width, y + height, 0x8050EBD2);
+        graphics.fill(x, y, x + 1, y + height, 0x8050EBD2);
+        graphics.fill(x + width - 1, y, x + width, y + height, 0x8050EBD2);
+        brackets(graphics, x, y, x + width, y + height, 8, CYAN);
+    }
+
+    /** The inset pane behind the withdraw grid. */
+    static void inset(GuiGraphics graphics, int x, int y, int width, int height) {
+        graphics.fill(x, y, x + width, y + height, 0x4004161C);
+        brackets(graphics, x, y, x + width, y + height, 6, 0x8050EBD2);
+    }
+
     /** The idle screen: nothing is linked yet. */
     static void renderIdle(GuiGraphics graphics, Font font, int x, int y, int width, int height, long timeMillis) {
         graphics.fill(x, y, x + width, y + height, 0xE004161C);

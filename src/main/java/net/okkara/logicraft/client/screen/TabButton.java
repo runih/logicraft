@@ -21,12 +21,18 @@ final class TabButton extends AbstractWidget {
     private final Font font;
     private final BooleanSupplier selected;
     private final Runnable onPress;
+    private boolean themed;
 
     TabButton(Font font, int x, int y, int width, Component label, BooleanSupplier selected, Runnable onPress) {
         super(x, y, width, HEIGHT, label);
         this.font = font;
         this.selected = selected;
         this.onPress = onPress;
+    }
+
+    TabButton themed(boolean themed) {
+        this.themed = themed;
+        return this;
     }
 
     @Override
@@ -36,6 +42,10 @@ final class TabButton extends AbstractWidget {
 
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (themed) {
+            TabletTheme.button(graphics, font, getX(), getY(), width, height, getMessage(), isHoveredOrFocused(), active, selected.getAsBoolean());
+            return;
+        }
         if (selected.getAsBoolean()) {
             graphics.fill(getX(), getY(), getX() + width, getY() + height, 0xFF000000);
             graphics.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1, SELECTED_COLOR);
