@@ -27,7 +27,7 @@ import javax.annotation.Nullable;
  * A small persistent chest (the "buffer") plus a 3x3 crafting grid that survives closing the
  * screen — unlike a vanilla Crafting Table, whose grid is thrown away the moment you close it.
  * Attaching a Request pipe to it (same single-inventory-side mechanism as any other pipe) feeds
- * withdrawn items straight into the buffer, and also surfaces that pipe's search/withdraw UI
+ * requested items straight into the buffer, and also surfaces that pipe's search/request UI
  * directly inside this block's own screen — see {@code ImprovedCraftingGridMenu}.
  */
 public class ImprovedCraftingGridBlock extends Block implements EntityBlock {

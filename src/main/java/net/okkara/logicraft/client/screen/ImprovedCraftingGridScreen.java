@@ -25,7 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logicraft.config.LogiCraftClientConfig;
 import net.okkara.logicraft.menu.ImprovedCraftingGridMenu;
 import net.okkara.logicraft.network.ApplyJeiRecipePacket;
-import net.okkara.logicraft.network.WithdrawRequestPacket;
+import net.okkara.logicraft.network.RequestPacket;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -959,8 +959,8 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
      * the buffer, to craft the grid's current recipe {@code craftCountBox} times over: one per cell
      * per craft, less what real items already sit in the grid's cells. Cells holding a real item
      * are first pinned as pattern (see {@link ImprovedCraftingGridMenu#BUTTON_PIN_REAL_ITEMS}) so
-     * the buffer's copies take over once those are used up. Reuses the same {@link WithdrawRequestPacket}/server-side handling as the
-     * network browse panel's single-item withdraw; the server re-validates and clamps each one
+     * the buffer's copies take over once those are used up. Reuses the same {@link RequestPacket}/server-side handling as the
+     * network browse panel's single-item request; the server re-validates and clamps each one
      * independently, so a shortfall on one ingredient doesn't block the others.
      */
     private void doCraftBatch() {
@@ -996,7 +996,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
             var customData = stack.get(DataComponents.CUSTOM_DATA);
             PacketDistributor.sendToServer(
-                    new WithdrawRequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), stack.getCount()));
+                    new RequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), stack.getCount()));
         }
     }
 }

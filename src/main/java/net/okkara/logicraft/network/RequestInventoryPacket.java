@@ -14,7 +14,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.okkara.logicraft.LogiCraftMod;
-import net.okkara.logicraft.menu.WithdrawCapableMenu;
+import net.okkara.logicraft.menu.RequestCapableMenu;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -26,21 +26,21 @@ import java.util.List;
  * item encoding instead of a vanilla item stream codec — those clamp count to a single byte and
  * don't fit an arbitrary display total.
  */
-public class WithdrawInventoryPacket implements CustomPacketPayload {
+public class RequestInventoryPacket implements CustomPacketPayload {
 
-    public static final CustomPacketPayload.Type<WithdrawInventoryPacket> TYPE =
-            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "withdraw_inventory"));
+    public static final CustomPacketPayload.Type<RequestInventoryPacket> TYPE =
+            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "request_inventory"));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, WithdrawInventoryPacket> STREAM_CODEC =
-            StreamCodec.of((buf, packet) -> packet.encode(buf), WithdrawInventoryPacket::new);
+    public static final StreamCodec<RegistryFriendlyByteBuf, RequestInventoryPacket> STREAM_CODEC =
+            StreamCodec.of((buf, packet) -> packet.encode(buf), RequestInventoryPacket::new);
 
     private final List<ItemStack> items;
 
-    public WithdrawInventoryPacket(List<ItemStack> items) {
+    public RequestInventoryPacket(List<ItemStack> items) {
         this.items = items;
     }
 
-    public WithdrawInventoryPacket(RegistryFriendlyByteBuf buf) {
+    public RequestInventoryPacket(RegistryFriendlyByteBuf buf) {
         int count = buf.readVarInt();
         List<ItemStack> read = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
@@ -88,7 +88,7 @@ public class WithdrawInventoryPacket implements CustomPacketPayload {
     public void handle(IPayloadContext context) {
         context.enqueueWork(() -> {
             if (Minecraft.getInstance().player != null
-                    && Minecraft.getInstance().player.containerMenu instanceof WithdrawCapableMenu menu) {
+                    && Minecraft.getInstance().player.containerMenu instanceof RequestCapableMenu menu) {
                 menu.setNetworkInventory(items);
             }
         });

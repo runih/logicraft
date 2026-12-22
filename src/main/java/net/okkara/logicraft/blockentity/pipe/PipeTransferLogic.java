@@ -166,9 +166,9 @@ public final class PipeTransferLogic {
      * drops whatever arrives into the world instead (see {@code PipeItemTransit#complete}). May
      * draw from several Provider endpoints to fill one order. Returns how many were actually
      * committed, which can be less than {@code amount} if the network runs out of power or stock
-     * partway through — the caller (the C2S withdraw packet handler) decides what to do with that.
+     * partway through — the caller (the C2S request packet handler) decides what to do with that.
      */
-    public static int tryWithdraw(ItemStack template, int amount, BlockPos destinationPipePos, LogisticsNetwork network) {
+    public static int tryRequest(ItemStack template, int amount, BlockPos destinationPipePos, LogisticsNetwork network) {
         if (!network.hasPowerAt(destinationPipePos)) {
             return 0;
         }

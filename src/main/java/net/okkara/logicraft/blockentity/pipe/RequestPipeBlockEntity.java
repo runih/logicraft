@@ -16,14 +16,14 @@ import net.okkara.logicraft.blockentity.crafting.ImprovedCraftingGridBlockEntity
 import net.okkara.logicraft.logistics.LogisticsNetwork;
 import net.okkara.logicraft.logistics.LogisticsNetworkManager;
 import net.okkara.logicraft.logistics.RemoteOrdering;
-import net.okkara.logicraft.menu.WithdrawCapableMenu;
+import net.okkara.logicraft.menu.RequestCapableMenu;
 import net.okkara.logicraft.menu.RequestPipeMenu;
 import net.okkara.logicraft.registry.ModBlockEntities;
 
 import javax.annotation.Nullable;
 
 /**
- * Block entity of the Request pipe. It lets a player browse the network's stock and withdraw
+ * Block entity of the Request pipe. It lets a player browse the network's stock and request
  * items into the attached inventory, and remembers what is still on its way.
  */
 public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements MenuProvider {
@@ -76,7 +76,7 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
         snapshotCooldown = SNAPSHOT_INTERVAL_TICKS;
         for (ServerPlayer player : serverLevel.players()) {
-            if (player.containerMenu instanceof WithdrawCapableMenu menu && worldPosition.equals(menu.requestPipePos())) {
+            if (player.containerMenu instanceof RequestCapableMenu menu && worldPosition.equals(menu.requestPipePos())) {
                 sendInventorySnapshot(player);
             }
         }

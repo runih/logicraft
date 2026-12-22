@@ -7,9 +7,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.RequestPipeBlockEntity;
 import net.okkara.logicraft.network.NetworkRecipesPacket;
-import net.okkara.logicraft.network.WithdrawCancelPacket;
-import net.okkara.logicraft.network.WithdrawInventoryPacket;
-import net.okkara.logicraft.network.WithdrawRequestsPacket;
+import net.okkara.logicraft.network.RequestCancelPacket;
+import net.okkara.logicraft.network.RequestInventoryPacket;
+import net.okkara.logicraft.network.RequestsPacket;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -34,7 +34,7 @@ public final class RemoteOrdering {
         }
         LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(pipe.getBlockPos());
         List<ItemStack> items = network == null ? List.of() : network.aggregatedInventory();
-        PacketDistributor.sendToPlayer(player, new WithdrawInventoryPacket(items));
+        PacketDistributor.sendToPlayer(player, new RequestInventoryPacket(items));
         PacketDistributor.sendToPlayer(player, new NetworkRecipesPacket(network == null ? List.of() : network.knownRecipes()));
         sendRequestsSnapshot(player, pipe);
     }
@@ -45,7 +45,7 @@ public final class RemoteOrdering {
             return;
         }
         LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(pipe.getBlockPos());
-        PacketDistributor.sendToPlayer(player, new WithdrawRequestsPacket(incomingTransits(pipe, network), pendingRequest(pipe, network)));
+        PacketDistributor.sendToPlayer(player, new RequestsPacket(incomingTransits(pipe, network), pendingRequest(pipe, network)));
     }
 
     private static List<TransitInfo> incomingTransits(PipeBlockEntity pipe, @Nullable LogisticsNetwork network) {
@@ -69,7 +69,7 @@ public final class RemoteOrdering {
 
     /**
      * Cancels one thing ordered to {@code pipe}: a transit headed there by id, the standing want
-     * ({@link WithdrawCancelPacket#PENDING_WANT}), or all of it ({@link WithdrawCancelPacket#EVERYTHING}).
+     * ({@link RequestCancelPacket#PENDING_WANT}), or all of it ({@link RequestCancelPacket#EVERYTHING}).
      * Transit ids are checked against the pipe's own incoming list so a client can't cancel
      * someone else's delivery.
      */
@@ -78,14 +78,14 @@ public final class RemoteOrdering {
             return;
         }
         LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(pipe.getBlockPos());
-        if (target == WithdrawCancelPacket.PENDING_WANT || target == WithdrawCancelPacket.EVERYTHING) {
+        if (target == RequestCancelPacket.PENDING_WANT || target == RequestCancelPacket.EVERYTHING) {
             pipe.setPendingWant(ItemStack.EMPTY);
         }
-        if (network == null || target == WithdrawCancelPacket.PENDING_WANT) {
+        if (network == null || target == RequestCancelPacket.PENDING_WANT) {
             return;
         }
         for (TransitInfo transit : incomingTransits(pipe, network)) {
-            if (target == WithdrawCancelPacket.EVERYTHING || transit.id() == target) {
+            if (target == RequestCancelPacket.EVERYTHING || transit.id() == target) {
                 network.cancelTransit(transit.id());
             }
         }

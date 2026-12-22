@@ -76,7 +76,7 @@ public final class CraftingPlanner {
         }
     }
 
-    /** What's wanted is {@code units} of {@code product}, on top of nothing — typically an outstanding Withdraw/Request demand. */
+    /** What's wanted is {@code units} of {@code product}, on top of nothing — typically an outstanding Request/Request demand. */
     public static Plan plan(LogisticsNetwork network, Item product, int units) {
         CraftingPlanner planner = new CraftingPlanner(network);
         planner.need(product, units, new HashSet<>());

@@ -19,7 +19,7 @@ import java.util.List;
  * priority/pass-through-counter data every "smart" pipe shows (the {@link PipeInfoCapableMenu}
  * contract), and the one slot every pipe built on Routing has available: the Power Upgrade slot
  * ({@link RoutingPipeBlockEntity#upgradeSlot()}) — previously only {@link PipeInfoMenu} exposed
- * it (and only for the literal Routing pipe), even though Request/Supply/Withdraw/Crafting/
+ * it (and only for the literal Routing pipe), even though Request/Supply/Request/Crafting/
  * Extractor/Basic/Modular have all had a working upgrade slot on their block entity since the
  * pipe class hierarchy was introduced. A leaf calls {@link #addUpgradeSlot} and {@link
  * #addPlayerInventory} wherever its own layout has room, in whatever order it likes — this base

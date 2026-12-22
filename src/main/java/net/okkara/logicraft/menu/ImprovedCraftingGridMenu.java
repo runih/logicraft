@@ -43,12 +43,12 @@ import java.util.Optional;
 
 /**
  * Crafting grid (persistent, unlike a vanilla Crafting Table's) + a small buffer chest + the
- * player's own inventory, with a fourth section — the network search/withdraw grid — appearing
+ * player's own inventory, with a fourth section — the network search/request grid — appearing
  * only when a Request pipe is attached to this block. Whether that's the case is decided once,
  * server-side, when the screen opens ({@link ImprovedCraftingGridBlockEntity#findAttachedRequestPipe}),
  * and handed to the client through the menu's extra data so both sides agree on the layout.
  */
-public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements WithdrawCapableMenu, TabletDockView, TabletPoweredMenu {
+public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements RequestCapableMenu, TabletDockView, TabletPoweredMenu {
 
     /** Width of the network section that sits to the left of the crafting section when a Request pipe is attached. */
     public static final int NETWORK_WIDTH = 176;
@@ -144,7 +144,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     }
 
     /**
-     * The grid's attached Request pipe, when the player is in the same dimension: the withdraw packets and the live inventory
+     * The grid's attached Request pipe, when the player is in the same dimension: the request packets and the live inventory
      * snapshots work on the player's own level, so a grid in another dimension gets no network panel.
      */
     @Nullable

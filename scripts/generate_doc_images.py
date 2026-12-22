@@ -385,7 +385,7 @@ def main():
         ("logicraft:routing_pipe", "Routing", "routes + relays"),
         ("logicraft:iron_supply_pipe", "Request", "pulls to stock"),
         ("logicraft:iron_provider_pipe", "Supply", "offers its items"),
-        ("logicraft:iron_request_pipe", "Withdraw", "terminal"),
+        ("logicraft:iron_request_pipe", "Request", "terminal"),
         ("logicraft:iron_extractor_pipe", "Extractor", "pushes out"),
         ("logicraft:basic_pipe", "Basic", "default home"),
         ("logicraft:terminus_pipe", "Terminus", "overflow"),
@@ -422,7 +422,7 @@ def main():
         ("logicraft:module_fabricator", "Module Fabricator", "built in the above"),
         ("logicraft:supply_module", "Modules", "built in the Module Fab.")], ["builds", "builds"], gap=70)
     flow("crafting_chain", [
-        ("logicraft:iron_request_pipe", "Withdraw", "you ask for a craft"),
+        ("logicraft:iron_request_pipe", "Request", "you ask for a craft"),
         ("logicraft:iron_crafting_pipe", "Crafting Pipe", "orders ingredients"),
         ("logicraft:improved_crafting_grid", "Improved Grid", "crafts the item"),
         ("logicraft:iron_request_pipe", "Network", "result is available")], ["want", "feeds", "result"], gap=50)

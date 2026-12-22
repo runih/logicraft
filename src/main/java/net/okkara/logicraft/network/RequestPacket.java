@@ -22,23 +22,23 @@ import net.okkara.logicraft.logistics.LogisticsNetwork;
 import net.okkara.logicraft.logistics.LogisticsNetworkManager;
 import net.okkara.logicraft.logistics.RemoteOrdering;
 import net.okkara.logicraft.item.TabletPower;
-import net.okkara.logicraft.menu.WithdrawCapableMenu;
+import net.okkara.logicraft.menu.RequestCapableMenu;
 
 import javax.annotation.Nullable;
 
 /**
- * Client -> server: "withdraw up to {@code count} of this item." The server never trusts the
+ * Client -> server: "request up to {@code count} of this item." The server never trusts the
  * requested count or even that the item still exists in the network — it re-aggregates the
  * network's current contents itself and clamps to whatever's actually there, same as it would for
  * any other player action that could be stale by the time it arrives.
  */
-public class WithdrawRequestPacket implements CustomPacketPayload {
+public class RequestPacket implements CustomPacketPayload {
 
-    public static final CustomPacketPayload.Type<WithdrawRequestPacket> TYPE =
-            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "withdraw_request"));
+    public static final CustomPacketPayload.Type<RequestPacket> TYPE =
+            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "request"));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, WithdrawRequestPacket> STREAM_CODEC =
-            StreamCodec.of((buf, packet) -> packet.encode(buf), WithdrawRequestPacket::new);
+    public static final StreamCodec<RegistryFriendlyByteBuf, RequestPacket> STREAM_CODEC =
+            StreamCodec.of((buf, packet) -> packet.encode(buf), RequestPacket::new);
 
     private final BlockPos pipePos;
     private final ResourceLocation itemId;
@@ -46,14 +46,14 @@ public class WithdrawRequestPacket implements CustomPacketPayload {
     private final CompoundTag tag;
     private final int requestedCount;
 
-    public WithdrawRequestPacket(BlockPos pipePos, ResourceLocation itemId, @Nullable CompoundTag tag, int requestedCount) {
+    public RequestPacket(BlockPos pipePos, ResourceLocation itemId, @Nullable CompoundTag tag, int requestedCount) {
         this.pipePos = pipePos;
         this.itemId = itemId;
         this.tag = tag;
         this.requestedCount = requestedCount;
     }
 
-    public WithdrawRequestPacket(RegistryFriendlyByteBuf buf) {
+    public RequestPacket(RegistryFriendlyByteBuf buf) {
         this.pipePos = buf.readBlockPos();
         this.itemId = buf.readResourceLocation();
         this.tag = buf.readNbt();
@@ -75,7 +75,7 @@ public class WithdrawRequestPacket implements CustomPacketPayload {
     public void handle(IPayloadContext context) {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player) || requestedCount <= 0
-                    || !(player.containerMenu instanceof WithdrawCapableMenu menu) || !pipePos.equals(menu.requestPipePos())) {
+                    || !(player.containerMenu instanceof RequestCapableMenu menu) || !pipePos.equals(menu.requestPipePos())) {
                 return;
             }
             if (!(player.level() instanceof ServerLevel serverLevel)) {
@@ -101,20 +101,20 @@ public class WithdrawRequestPacket implements CustomPacketPayload {
                     break;
                 }
             }
-            int toWithdraw = Math.min(requestedCount, available);
+            int toRequest = Math.min(requestedCount, available);
             boolean powerLimited = false;
-            if (toWithdraw > 0) {
+            if (toRequest > 0) {
                 int affordable = TabletPower.affordableItems(player);
-                powerLimited = affordable < toWithdraw;
-                toWithdraw = Math.min(toWithdraw, affordable);
+                powerLimited = affordable < toRequest;
+                toRequest = Math.min(toRequest, affordable);
             }
-            if (toWithdraw > 0) {
+            if (toRequest > 0) {
                 if (!network.hasPowerAt(pipePos)) {
                     player.displayClientMessage(Component.translatable("gui.logicraft.request_pipe.out_of_power"), true);
                 } else {
-                    int withdrawn = PipeTransferLogic.tryWithdraw(template, toWithdraw, pipePos, network);
-                    TabletPower.payForItems(player, withdrawn);
-                    if (withdrawn == 0) {
+                    int requested = PipeTransferLogic.tryRequest(template, toRequest, pipePos, network);
+                    TabletPower.payForItems(player, requested);
+                    if (requested == 0) {
                         player.displayClientMessage(Component.translatable("gui.logicraft.request_pipe.out_of_power"), true);
                     }
                 }
@@ -125,7 +125,7 @@ public class WithdrawRequestPacket implements CustomPacketPayload {
                 // elsewhere in the network is set up to produce it, this is what gets its next
                 // finished craft routed specifically back here instead of wherever else the network
                 // would otherwise send it.
-                if (requestedCount > toWithdraw && !powerLimited) {
+                if (requestedCount > toRequest && !powerLimited) {
                     pipeBE.setPendingWant(template.copyWithCount(requestedCount));
                 }
                 RemoteOrdering.sendInventorySnapshot(player, pipeBE);

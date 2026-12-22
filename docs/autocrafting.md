@@ -61,7 +61,7 @@ The two **Fabricators** are the machines that build LogiCraft's own items. They 
 | | **Pipe Fabricator** | **Module Fabricator** |
 | --- | --- | --- |
 | **How you get it** | Crafted by hand (Crafting Table, 3 Iron Ingots, Redstone). | Built **in the Pipe Fabricator**. |
-| **What it builds** | Every pipe: Connection, Routing, Request, Supply, Withdraw, Extractor, Crafting, Basic, Terminus and Redstone. Also all four **Modular Pipes**, the **Autocrafter** and the **Module Fabricator** itself. | The **modules**: Request, Supply, Extractor (4 tiers), Basic, Polymorph, Supply Mod, Crafting, Power, Redstone. Also the **Redstone Logic Card** and the Gold, Diamond and Emerald **Power Upgrades**. |
+| **What it builds** | Every pipe: Connection, Routing, Request, Supply, Request, Extractor, Crafting, Basic, Terminus and Redstone. Also all four **Modular Pipes**, the **Autocrafter** and the **Module Fabricator** itself. | The **modules**: Request, Supply, Extractor (4 tiers), Basic, Polymorph, Supply Mod, Crafting, Power, Redstone. Also the **Redstone Logic Card** and the Gold, Diamond and Emerald **Power Upgrades**. |
 | **Grid layout** | 3 slots in a row | 3 slots in a column |
 
 ![Pipe Fabricator recipe](images/recipe_pipe_fabricator.png)

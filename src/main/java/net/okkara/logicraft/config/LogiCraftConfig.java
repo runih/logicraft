@@ -26,7 +26,7 @@ public final class LogiCraftConfig {
                         "through before a Routing pipe is needed to relay it onward.")
                 .defineInRange("maxConnectionPipeRun", 8, 1, 128);
         TRANSFER_COST_RF = builder
-                .comment("RF drawn from the network for each item transfer operation (a pull, a push, or a withdrawal).")
+                .comment("RF drawn from the network for each item transfer operation (a pull, a push, or a request).")
                 .defineInRange("transferCostRF", 20, 0, 1_000_000);
         INSET_BLOCKS = builder
                 .comment(

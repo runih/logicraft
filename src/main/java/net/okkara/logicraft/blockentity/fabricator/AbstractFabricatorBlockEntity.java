@@ -722,7 +722,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
 
     /**
      * The network reachable through whichever adjacent pipe this Fabricator happens to be touching
-     * — same proximity rule the Power Controller itself and the Improved Crafting Grid's Withdraw
+     * — same proximity rule the Power Controller itself and the Improved Crafting Grid's Request
      * pipe already use, rather than a magic "anywhere in the network" shortcut. {@code null} if no
      * pipe is attached, or the attached pipe isn't (yet) part of any network.
      */

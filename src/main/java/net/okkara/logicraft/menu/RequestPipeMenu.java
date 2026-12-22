@@ -16,12 +16,12 @@ import java.util.List;
 
 /**
  * The Power Upgrade slot every pipe built on Routing has (see {@link RoutingPipeMenu}), then the
- * player inventory shown purely for reference — this is a browse-and-withdraw terminal, not
+ * player inventory shown purely for reference — this is a browse-and-request terminal, not
  * something you drag items through otherwise. The searchable item list itself lives client-side
  * only, pushed by {@link RequestPipeBlockEntity#sendInventorySnapshot} and read by the screen,
  * since it has no fixed slot count to model as real {@link Slot}s.
  */
-public class RequestPipeMenu extends RoutingPipeMenu implements WithdrawCapableMenu {
+public class RequestPipeMenu extends RoutingPipeMenu implements RequestCapableMenu {
 
     public static final int UPGRADE_SLOT = 0;
     private static final int PLAYER_INV_START = 1;

@@ -18,7 +18,7 @@ LogiCraft uses **RF** (Forge Energy) in two separate ways. Both are worth unders
 
 ## 1. Powering the network
 
-Every item transfer costs RF. By default, **20 RF** is drawn from the network for each pull, push or withdrawal. Without power, pipes sit idle and a Request pipe shows **"Out of power"**.
+Every item transfer costs RF. By default, **20 RF** is drawn from the network for each pull, push or request. Without power, pipes sit idle and a Request pipe shows **"Out of power"**.
 
 ![Powering a network](images/power_network.png)
 
@@ -88,7 +88,7 @@ Browsing is free: the tablet only spends power on items it moves, 10 RF per item
 | --- | --- |
 | Connection Pipe | **Always** |
 | Modular Pipe | **Always** |
-| Routing Pipe and the pipes built on it (Request, Supply, Withdraw, Extractor, Crafting, …) | Only with a **Power Upgrade** in the Routing slot |
+| Routing Pipe and the pipes built on it (Request, Supply, Request, Extractor, Crafting, …) | Only with a **Power Upgrade** in the Routing slot |
 
 A Routing pipe with a Power Upgrade passes on up to **2,000 / 4,000 / 8,000 / 16,000 RF/t** (Iron / Gold / Diamond / Emerald).
 

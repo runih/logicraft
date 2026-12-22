@@ -22,8 +22,8 @@ public final class LogiCraftNetworking {
         PayloadRegistrar registrar = event.registrar(PROTOCOL_VERSION);
         registrar.playToServer(GogglesQueryPacket.TYPE, GogglesQueryPacket.STREAM_CODEC, GogglesQueryPacket::handle);
         registrar.playToClient(GogglesDataPacket.TYPE, GogglesDataPacket.STREAM_CODEC, GogglesDataPacket::handle);
-        registrar.playToClient(WithdrawInventoryPacket.TYPE, WithdrawInventoryPacket.STREAM_CODEC, WithdrawInventoryPacket::handle);
-        registrar.playToServer(WithdrawRequestPacket.TYPE, WithdrawRequestPacket.STREAM_CODEC, WithdrawRequestPacket::handle);
+        registrar.playToClient(RequestInventoryPacket.TYPE, RequestInventoryPacket.STREAM_CODEC, RequestInventoryPacket::handle);
+        registrar.playToServer(RequestPacket.TYPE, RequestPacket.STREAM_CODEC, RequestPacket::handle);
         registrar.playToClient(PipeInfoPacket.TYPE, PipeInfoPacket.STREAM_CODEC, PipeInfoPacket::handle);
         registrar.playToServer(AdjustPriorityPacket.TYPE, AdjustPriorityPacket.STREAM_CODEC, AdjustPriorityPacket::handle);
         registrar.playToServer(SelectFabricatorRecipePacket.TYPE, SelectFabricatorRecipePacket.STREAM_CODEC, SelectFabricatorRecipePacket::handle);
@@ -36,9 +36,9 @@ public final class LogiCraftNetworking {
         registrar.playToClient(ControllerRequestsPacket.TYPE, ControllerRequestsPacket.STREAM_CODEC, ControllerRequestsPacket::handle);
         registrar.playToServer(CancelTransitPacket.TYPE, CancelTransitPacket.STREAM_CODEC, CancelTransitPacket::handle);
         registrar.playToServer(CancelPendingWantPacket.TYPE, CancelPendingWantPacket.STREAM_CODEC, CancelPendingWantPacket::handle);
-        registrar.playToClient(WithdrawRequestsPacket.TYPE, WithdrawRequestsPacket.STREAM_CODEC, WithdrawRequestsPacket::handle);
+        registrar.playToClient(RequestsPacket.TYPE, RequestsPacket.STREAM_CODEC, RequestsPacket::handle);
         registrar.playToClient(CraftingContentsPacket.TYPE, CraftingContentsPacket.STREAM_CODEC, CraftingContentsPacket::handle);
-        registrar.playToServer(WithdrawCancelPacket.TYPE, WithdrawCancelPacket.STREAM_CODEC, WithdrawCancelPacket::handle);
+        registrar.playToServer(RequestCancelPacket.TYPE, RequestCancelPacket.STREAM_CODEC, RequestCancelPacket::handle);
         registrar.playToServer(ResetAllRequestsPacket.TYPE, ResetAllRequestsPacket.STREAM_CODEC, ResetAllRequestsPacket::handle);
         registrar.playToServer(VaultSearchPacket.TYPE, VaultSearchPacket.STREAM_CODEC, VaultSearchPacket::handle);
         registrar.playToClient(RemoteViewPacket.TYPE, RemoteViewPacket.STREAM_CODEC, RemoteViewPacket::handle);

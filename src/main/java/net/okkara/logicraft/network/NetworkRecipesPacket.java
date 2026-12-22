@@ -13,14 +13,14 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.blockentity.CraftActivity;
 import net.okkara.logicraft.logistics.NetworkRecipe;
-import net.okkara.logicraft.menu.WithdrawCapableMenu;
+import net.okkara.logicraft.menu.RequestCapableMenu;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Server -> client: every recipe the network currently knows how to produce ({@code
- * LogisticsNetwork#knownRecipes()}), for a Withdraw/Improved Crafting Grid screen's recipes panel.
+ * LogisticsNetwork#knownRecipes()}), for a Request/Improved Crafting Grid screen's recipes panel.
  * Display-only — plain item identities, no NBT/components and no real counts, since nothing here
  * is ever meant to be assembled into an actual stack.
  */
@@ -90,7 +90,7 @@ public class NetworkRecipesPacket implements CustomPacketPayload {
     public void handle(IPayloadContext context) {
         context.enqueueWork(() -> {
             if (Minecraft.getInstance().player != null
-                    && Minecraft.getInstance().player.containerMenu instanceof WithdrawCapableMenu menu) {
+                    && Minecraft.getInstance().player.containerMenu instanceof RequestCapableMenu menu) {
                 menu.setNetworkRecipes(recipes);
             }
         });

@@ -21,9 +21,9 @@ import net.okkara.logicraft.config.LogiCraftClientConfig;
 import net.okkara.logicraft.logistics.NetworkRecipe;
 import net.okkara.logicraft.logistics.PendingRequestInfo;
 import net.okkara.logicraft.logistics.TransitInfo;
-import net.okkara.logicraft.menu.WithdrawCapableMenu;
-import net.okkara.logicraft.network.WithdrawCancelPacket;
-import net.okkara.logicraft.network.WithdrawRequestPacket;
+import net.okkara.logicraft.menu.RequestCapableMenu;
+import net.okkara.logicraft.network.RequestCancelPacket;
+import net.okkara.logicraft.network.RequestPacket;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -37,7 +37,7 @@ import java.util.function.Function;
  * 160-wide column with three tabs under the title — <b>Storage</b> (everything the network
  * holds), <b>Crafting</b> (everything it can make, ingredients in the tooltip) and
  * <b>Requests</b> (what has been asked for and how far along it is, crafting included) — plus the
- * search box, the scrollable grid, the amount controls and the Withdraw button.
+ * search box, the scrollable grid, the amount controls and the Request button.
  *
  * <p>Everything is laid out relative to the origin handed to {@link #init}, which the owning
  * screen must also use as its own {@code leftPos/topPos} for {@link #renderLabels} (the labels
@@ -79,7 +79,7 @@ final class NetworkTerminalPanel {
     private static final int COLS = 8;
     private static final int CELL = 18;
     private static final int SCROLLBAR_X = 156;
-    /** From the group top (just below the grid) to the bottom of the Withdraw row. */
+    /** From the group top (just below the grid) to the bottom of the Request row. */
     private static final int CONTROLS_END = 44;
     private static final int SORT_X = 128;
     private static final int SORT_WIDTH = 40;
@@ -118,7 +118,7 @@ final class NetworkTerminalPanel {
     private static final int CRAFTABLE_TEXT = 0xFFB8741A;
 
     private final Font font;
-    private final WithdrawCapableMenu menu;
+    private final RequestCapableMenu menu;
     private final boolean sortable;
     private final Function<ItemStack, List<Component>> tooltipLines;
     private final Consumer<GuiEventListener> setFocus;
@@ -140,7 +140,7 @@ final class NetworkTerminalPanel {
 
     private EditBox searchBox;
     private EditBox amountBox;
-    private Button withdrawButton;
+    private Button requestButton;
     /** The "are you sure" dialog shown over the panel after pressing Craft; null while closed. */
     @Nullable
     private ItemStack confirmStack;
@@ -163,7 +163,7 @@ final class NetworkTerminalPanel {
     private Tab entriesTab;
     private Sort entriesSort;
 
-    NetworkTerminalPanel(Font font, WithdrawCapableMenu menu, boolean sortable,
+    NetworkTerminalPanel(Font font, RequestCapableMenu menu, boolean sortable,
                          Function<ItemStack, List<Component>> tooltipLines, Consumer<GuiEventListener> setFocus,
                          Runnable relayout) {
         this.font = font;
@@ -257,7 +257,7 @@ final class NetworkTerminalPanel {
         return groupTop() + 28;
     }
 
-    /** The y (panel-relative) just below the Withdraw row. */
+    /** The y (panel-relative) just below the Request row. */
     int controlsBottom() {
         return groupTop() + CONTROLS_END;
     }
@@ -269,7 +269,7 @@ final class NetworkTerminalPanel {
         gridWidgets.clear();
         requestWidgets.clear();
 
-        // Flush with the grid's right edge, except where the Withdraw window's upgrade slot already holds that corner
+        // Flush with the grid's right edge, except where the Request window's upgrade slot already holds that corner
         int fitX = sortable ? WIDTH - 8 - 18 : 132;
         TabButton fit = new TabButton(font, left + fitX, top + 4, 18, Component.literal("\u2195"),
                 LogiCraftClientConfig::autoTerminalHeight, () -> {
@@ -332,12 +332,12 @@ final class NetworkTerminalPanel {
         Button plus = button(Component.literal("+"), btn -> setAmount(amount + 1), left + 60, rowY, 14, 16);
         add.accept(plus);
         gridWidgets.add(plus);
-        withdrawButton = button(Component.translatable("gui.logicraft.request_pipe.withdraw"), btn -> doWithdraw(), left + 78, rowY, 90, 16);
-        add.accept(withdrawButton);
-        gridWidgets.add(withdrawButton);
+        requestButton = button(Component.translatable("gui.logicraft.request_pipe.request"), btn -> doRequest(), left + 78, rowY, 90, 16);
+        add.accept(requestButton);
+        gridWidgets.add(requestButton);
 
         Button clear = button(Component.translatable("gui.logicraft.request_pipe.requests_clear"),
-                btn -> cancel(WithdrawCancelPacket.EVERYTHING), left + SORT_X, top + SEARCH_Y, SORT_WIDTH, 14);
+                btn -> cancel(RequestCancelPacket.EVERYTHING), left + SORT_X, top + SEARCH_Y, SORT_WIDTH, 14);
         clear.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.request_pipe.requests_clear_tooltip")));
         add.accept(clear);
         requestWidgets.add(clear);
@@ -374,7 +374,7 @@ final class NetworkTerminalPanel {
     private void cancel(long target) {
         BlockPos pipePos = menu.requestPipePos();
         if (pipePos != null) {
-            PacketDistributor.sendToServer(new WithdrawCancelPacket(pipePos, target));
+            PacketDistributor.sendToServer(new RequestCancelPacket(pipePos, target));
         }
     }
 
@@ -383,9 +383,9 @@ final class NetworkTerminalPanel {
     /** Call once per frame before drawing. */
     void update() {
         refreshEntries();
-        withdrawButton.active = selected != null && amount > 0 && confirmStack == null;
-        withdrawButton.setMessage(Component.translatable(tab == Tab.CRAFTING
-                ? "gui.logicraft.request_pipe.craft" : "gui.logicraft.request_pipe.withdraw"));
+        requestButton.active = selected != null && amount > 0 && confirmStack == null;
+        requestButton.setMessage(Component.translatable(tab == Tab.CRAFTING
+                ? "gui.logicraft.request_pipe.craft" : "gui.logicraft.request_pipe.request"));
         scrollOffset = Math.min(scrollOffset, maxScroll());
     }
 
@@ -479,7 +479,7 @@ final class NetworkTerminalPanel {
                 }
             }
             result.add(new RequestRow(pending.wanted(), pending.outstanding(), null, pending.crafting(), status,
-                    WithdrawCancelPacket.PENDING_WANT, color, activity, hint));
+                    RequestCancelPacket.PENDING_WANT, color, activity, hint));
         }
         // Crafting first, then deliveries, so what is still being made stays at the top.
         result.sort(Comparator.comparing((RequestRow row) -> !row.crafting() && row.progress() != null));
@@ -524,7 +524,7 @@ final class NetworkTerminalPanel {
                 ItemStack stack = entries.get(index).stack();
                 graphics.renderItem(stack, x, y);
                 if (tab == Tab.STORAGE) {
-                    graphics.renderItemDecorations(font, stack, x, y, WithdrawCapableMenu.compactCountLabel(stack.getCount()));
+                    graphics.renderItemDecorations(font, stack, x, y, RequestCapableMenu.compactCountLabel(stack.getCount()));
                 }
                 if (selected != null && ItemStack.isSameItemSameComponents(stack, selected)) {
                     graphics.fill(x, y, x + 16, y + 16, SELECTED_TINT);
@@ -641,7 +641,7 @@ final class NetworkTerminalPanel {
                     break;
                 }
             }
-            line = Component.translatable("gui.logicraft.request_pipe.available", name, WithdrawCapableMenu.countLabel(available));
+            line = Component.translatable("gui.logicraft.request_pipe.available", name, RequestCapableMenu.countLabel(available));
         }
         return fit(line.getString(), 160);
     }
@@ -820,13 +820,13 @@ final class NetworkTerminalPanel {
             return true;
         }
         if ((keyCode == 257 || keyCode == 335) && amountBox.isFocused()) {
-            doWithdraw();
+            doRequest();
             return true;
         }
         return false;
     }
 
-    private void doWithdraw() {
+    private void doRequest() {
         if (selected == null || amount <= 0 || menu.requestPipePos() == null) {
             return;
         }
@@ -837,7 +837,7 @@ final class NetworkTerminalPanel {
             setFocus.accept(null);
             return;
         }
-        sendWithdraw(selected, amount);
+        sendRequest(selected, amount);
     }
 
     /** How many different items the recipe for {@code result} uses. */
@@ -858,7 +858,7 @@ final class NetworkTerminalPanel {
 
     private void confirmCraft() {
         if (confirmStack != null) {
-            sendWithdraw(confirmStack, confirmAmount);
+            sendRequest(confirmStack, confirmAmount);
         }
         closeConfirm();
     }
@@ -984,7 +984,7 @@ final class NetworkTerminalPanel {
             }
             graphics.renderItem(need.stack(), x + 8, rowY);
             int color = !need.missing() ? ok() : need.craftable() ? craftable() : missing();
-            String amounts = WithdrawCapableMenu.compactCountLabel(need.have()) + "/" + WithdrawCapableMenu.compactCountLabel(need.need());
+            String amounts = RequestCapableMenu.compactCountLabel(need.have()) + "/" + RequestCapableMenu.compactCountLabel(need.need());
             int amountsWidth = font.width(amounts);
             graphics.drawString(font, fit(need.stack().getHoverName().getString(), DIALOG_WIDTH - 36 - amountsWidth - 4),
                     x + 28, rowY + 4, label(), false);
@@ -1051,7 +1051,7 @@ final class NetworkTerminalPanel {
         graphics.pose().popPose();
     }
 
-    private void sendWithdraw(ItemStack stack, int count) {
+    private void sendRequest(ItemStack stack, int count) {
         BlockPos pipePos = menu.requestPipePos();
         if (pipePos == null) {
             return;
@@ -1061,6 +1061,6 @@ final class NetworkTerminalPanel {
             return;
         }
         var customData = stack.get(DataComponents.CUSTOM_DATA);
-        PacketDistributor.sendToServer(new WithdrawRequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), count));
+        PacketDistributor.sendToServer(new RequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), count));
     }
 }

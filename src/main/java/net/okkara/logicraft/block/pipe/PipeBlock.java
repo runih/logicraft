@@ -201,7 +201,7 @@ public abstract class PipeBlock extends Block implements EntityBlock {
     /**
      * Whether this pipe type can be trusted at a junction to look up the real route instead of
      * picking blind, and relays power past itself the same way a Routing pipe does. True for every
-     * pipe type by default — every "smart" endpoint (Request/Supply/Extractor/Default/Withdraw) is
+     * pipe type by default — every "smart" endpoint (Request/Supply/Extractor/Default/Request) is
      * built from a Routing pipe and legitimately carries that same relay capability — only a bare
      * {@link ConnectionPipeBlock} overrides this to false, since it's pure dumb tubing with no idea
      * which way an item should go and nothing routing-pipe-like inside it. Looking up the route

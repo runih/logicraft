@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Server -> client: a fresh snapshot of every in-flight transit and outstanding Withdraw want
+ * Server -> client: a fresh snapshot of every in-flight transit and outstanding Request want
  * across every network a Power Controller touches, for its requests view. Display-only, same as
  * {@code NetworkRecipesPacket} — plain item identity and count, no components, since nothing
  * here is ever assembled into a real stack.

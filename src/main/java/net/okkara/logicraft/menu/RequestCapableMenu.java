@@ -10,14 +10,14 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * Implemented by any menu that can show the network search/withdraw grid. {@link
- * RequestPipeMenu} always can; other menus (the Improved Crafting Grid) can too, only when a Withdraw
- * pipe happens to be attached to their block. Letting {@code WithdrawInventoryPacket}/{@code
- * WithdrawRequestPacket} and the pipe's periodic refresh target this interface instead of a
+ * Implemented by any menu that can show the network search/request grid. {@link
+ * RequestPipeMenu} always can; other menus (the Improved Crafting Grid) can too, only when a Request
+ * pipe happens to be attached to their block. Letting {@code RequestInventoryPacket}/{@code
+ * RequestPacket} and the pipe's periodic refresh target this interface instead of a
  * concrete menu type is what makes that reuse possible without the pipe or packets needing to
  * know about the Improved Crafting Grid at all.
  */
-public interface WithdrawCapableMenu {
+public interface RequestCapableMenu {
 
     /** The Request pipe this menu is drawing from, or {@code null} if none is attached. */
     @Nullable

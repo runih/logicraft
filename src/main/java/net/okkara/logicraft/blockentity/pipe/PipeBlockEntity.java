@@ -601,7 +601,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
     /**
      * Updates {@link #connectionStatus} (0 = not attached to an inventory, 1 = attached but the
      * network has no power, 2 = attached and powered) from current network state. Used by
-     * Request/Supply/Withdraw/Crafting/Extractor/Basic/Modular pipes — not Connection/Routing
+     * Request/Supply/Request/Crafting/Extractor/Basic/Modular pipes — not Connection/Routing
      * pipes, which have no inventory attachment to be "disconnected" from.
      */
     protected void updateConnectionStatus() {

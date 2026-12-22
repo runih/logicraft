@@ -23,7 +23,7 @@ import javax.annotation.Nullable;
 /**
  * Never attaches to a Controller — it's a terminal, not a power endpoint. Right-click with an
  * empty hand opens a searchable view of everything the network's Provider pipes hold, lets the
- * player pick an item and a quantity, and withdraws it: straight into an attached inventory if
+ * player pick an item and a quantity, and requests it: straight into an attached inventory if
  * this pipe has one (same single-inventory-side mechanism as Request/Supply), otherwise dropped
  * in the world at this pipe — see {@code PipeItemTransit#complete} for the destination logic.
  */

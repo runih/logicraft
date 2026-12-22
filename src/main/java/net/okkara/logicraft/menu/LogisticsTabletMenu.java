@@ -20,12 +20,12 @@ import net.okkara.logicraft.registry.ModMenus;
 import java.util.List;
 
 /**
- * The Withdraw terminal opened by a Logistics Tablet: no slots at all, just the network browser,
+ * The Request terminal opened by a Logistics Tablet: no slots at all, just the network browser,
  * with everything ordered through it sent to {@link #requestPipePos()}. There is no pipe block
  * entity to push the live snapshots the way a Request pipe does, so the menu refreshes them itself
  * every {@link #SNAPSHOT_INTERVAL_TICKS} ticks while it is open.
  */
-public class LogisticsTabletMenu extends AbstractContainerMenu implements WithdrawCapableMenu, TabletPoweredMenu {
+public class LogisticsTabletMenu extends AbstractContainerMenu implements RequestCapableMenu, TabletPoweredMenu {
 
     private static final int SNAPSHOT_INTERVAL_TICKS = 10;
 

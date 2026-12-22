@@ -350,7 +350,7 @@ public final class LogisticsNetwork {
     /**
      * One entry per distinct recipe any crafting-capable pipe in the network (a Crafting Pipe or a
      * Modular Pipe's Crafting module, via {@link PipeBlockEntity#networkCraftable()}) is currently
-     * set up to produce — what a Withdraw/Improved Crafting Grid screen's recipes panel browses.
+     * set up to produce — what a Request/Improved Crafting Grid screen's recipes panel browses.
      * Deduplicated by result+ingredients, so two Autocrafters both set up to make the same thing
      * only show up once.
      */

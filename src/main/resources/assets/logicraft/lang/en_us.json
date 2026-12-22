@@ -110,7 +110,7 @@
   "item.logicraft.debug_goggles": "Debug Goggles",
   "gui.logicraft.request_pipe.search": "Search",
   "gui.logicraft.request_pipe.quantity": "Amount",
-  "gui.logicraft.request_pipe.withdraw": "Withdraw",
+  "gui.logicraft.request_pipe.request": "Request",
   "gui.logicraft.request_pipe.craft": "Craft",
   "gui.logicraft.request_pipe.confirm_title": "Craft %sx %s?",
   "gui.logicraft.request_pipe.confirm_types": "This uses %s types of items.",

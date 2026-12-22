@@ -9,33 +9,33 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.logistics.PendingRequestInfo;
 import net.okkara.logicraft.logistics.TransitInfo;
-import net.okkara.logicraft.menu.WithdrawCapableMenu;
+import net.okkara.logicraft.menu.RequestCapableMenu;
 
 import java.util.List;
 
 /**
  * Server -> client: what is still on its way to one Request pipe — every in-flight transit
  * headed for it, plus its own standing want if the network hasn't covered it yet — for the
- * "Requests" tab of a Withdraw/Improved Crafting Grid screen. Same display-only encoding as
+ * "Requests" tab of a Request/Improved Crafting Grid screen. Same display-only encoding as
  * {@link ControllerRequestsPacket}.
  */
-public class WithdrawRequestsPacket implements CustomPacketPayload {
+public class RequestsPacket implements CustomPacketPayload {
 
-    public static final CustomPacketPayload.Type<WithdrawRequestsPacket> TYPE =
-            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "withdraw_requests"));
+    public static final CustomPacketPayload.Type<RequestsPacket> TYPE =
+            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "request_list"));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, WithdrawRequestsPacket> STREAM_CODEC =
-            StreamCodec.of((buf, packet) -> packet.encode(buf), WithdrawRequestsPacket::new);
+    public static final StreamCodec<RegistryFriendlyByteBuf, RequestsPacket> STREAM_CODEC =
+            StreamCodec.of((buf, packet) -> packet.encode(buf), RequestsPacket::new);
 
     private final List<TransitInfo> transits;
     private final List<PendingRequestInfo> pendingRequests;
 
-    public WithdrawRequestsPacket(List<TransitInfo> transits, List<PendingRequestInfo> pendingRequests) {
+    public RequestsPacket(List<TransitInfo> transits, List<PendingRequestInfo> pendingRequests) {
         this.transits = transits;
         this.pendingRequests = pendingRequests;
     }
 
-    public WithdrawRequestsPacket(RegistryFriendlyByteBuf buf) {
+    public RequestsPacket(RegistryFriendlyByteBuf buf) {
         this.transits = ControllerRequestsPacket.readTransits(buf);
         this.pendingRequests = ControllerRequestsPacket.readPending(buf);
     }
@@ -53,7 +53,7 @@ public class WithdrawRequestsPacket implements CustomPacketPayload {
     public void handle(IPayloadContext context) {
         context.enqueueWork(() -> {
             if (Minecraft.getInstance().player != null
-                    && Minecraft.getInstance().player.containerMenu instanceof WithdrawCapableMenu menu) {
+                    && Minecraft.getInstance().player.containerMenu instanceof RequestCapableMenu menu) {
                 menu.setRequests(transits, pendingRequests);
             }
         });

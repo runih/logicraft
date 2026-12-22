@@ -25,7 +25,7 @@ import net.okkara.logicraft.menu.LogisticsTabletMenu;
 import java.util.List;
 
 /**
- * Right-click a pipe to open the Withdraw terminal for it from anywhere: whatever is withdrawn is
+ * Right-click a pipe to open the Request terminal for it from anywhere: whatever is requested is
  * sent to that pipe, just as if it were a Request pipe's screen. Works on any pipe that delivers
  * into an inventory. Handled in {@link #onItemUseFirst} so the pipe's own screen (a Basic pipe's
  * filter, say) doesn't open instead.

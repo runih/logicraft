@@ -7,7 +7,7 @@ import java.util.List;
 
 /**
  * One entry in the network-wide "if you put this in, this comes out" recipes list ({@link
- * LogisticsNetwork#knownRecipes()}) — purely for display in a Withdraw/Improved Crafting Grid
+ * LogisticsNetwork#knownRecipes()}) — purely for display in a Request/Improved Crafting Grid
  * screen's recipes panel, never used to drive any actual crafting itself (that's {@code
  * NetworkCraftable}'s job). An ingredient's count is how many one craft uses (1 when unknown) and the
  * result's count is what one craft makes; everything else only needs item identity. {@code activity}

@@ -47,7 +47,7 @@ Pipes link to the pipes around them automatically. A **Pipe Plug** stops a pipe 
 | **Routing Pipe** | Routes items through the network. It also has a slot for a Power Upgrade, and it is the base for every pipe below. |
 | **Supply Pipe** | **Pulls** items from the network to keep the attached inventory stocked. Its filter slots hold the item and the target amount. |
 | **Provider Pipe** | **Offers** what its inventory holds to the rest of the network. It attaches to every inventory it touches, not just one. |
-| **Request Pipe** | A **terminal**. Browse everything on the network, search it, and withdraw items (or order crafts) into the attached inventory. |
+| **Request Pipe** | A **terminal**. Browse everything on the network, search it, and request items (or order crafts) into the attached inventory. |
 | **Extractor Pipe** | **Pushes** items out of its inventory into the network, in batches. Nine filter slots work as a whitelist, or a blacklist with the toggle on. |
 | **Basic Pipe** | A passive **home** for items. It takes the items named in its filter, or with *Default* on, anything nobody else claims. |
 | **Terminus Pipe** | The **overflow** destination. Items go here when the Basic pipe that names them is full. With nothing attached it drops them into the world. |
@@ -70,7 +70,7 @@ Open a pipe and use **Routes** to view its **routing table**: every other pipe i
 
 ## Tiers
 
-Request, Supply, Withdraw, Extractor and Crafting pipes come in four **tiers**. The tier sets how fast the pipe moves items.
+Request, Supply, Request, Extractor and Crafting pipes come in four **tiers**. The tier sets how fast the pipe moves items.
 
 ![Pipe tiers](images/pipe_tiers.png)
 
