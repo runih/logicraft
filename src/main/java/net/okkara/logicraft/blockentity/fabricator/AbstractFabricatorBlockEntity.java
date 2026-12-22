@@ -84,6 +84,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
     private long craftStartTick = NO_CRAFT;
     /** Ticks a craft had already been running when this block entity was loaded, until {@link #resolveLoadedCraft} converts it. */
     private int loadedElapsed = -1;
+    private int craftDuration;
     /** The finished item waiting inside the machine for the animation to end. */
     private ItemStack craftingResult = ItemStack.EMPTY;
 
@@ -487,9 +488,14 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
         startCraft();
     }
 
-    /** How many ticks a craft takes; 0 means the result appears immediately, with no animation. */
-    protected int craftDurationTicks() {
+    /** How many ticks crafting {@code recipe} takes; 0 means the result appears immediately, with no animation. */
+    protected int craftDurationFor(AbstractFabricatorRecipe recipe) {
         return 0;
+    }
+
+    /** How many ticks the running craft takes; fixed when it starts, so it survives a recipe or config change. */
+    protected final int craftDurationTicks() {
+        return craftDuration;
     }
 
     /** Whether a craft is running right now (its ingredients are already spent, its result not yet delivered). */
@@ -586,6 +592,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
         craftingResult = recipe.assemble(new FabricatorRecipeInput(grid), level.registryAccess());
         consumeIngredients(recipe);
         consumeCraftEnergy(recipe.rfCost());
+        craftDuration = craftDurationFor(recipe);
         if (craftDurationTicks() <= 0) {
             finishCraft();
         } else {
@@ -636,7 +643,7 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
 
     /** Called every server tick while a craft runs, to play the beats of the animation; {@code elapsed} counts ticks since the start. */
     protected void onCraftTick(ServerLevel serverLevel, int elapsed) {
-        if (FabricatorAnimation.isStrokeTick(elapsed)) {
+        if (FabricatorAnimation.isStrokeTick(elapsed, craftDurationTicks())) {
             level.playSound(null, worldPosition, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.35F, 1.5F);
             serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                     worldPosition.getX() + 0.5, worldPosition.getY() + 0.5, worldPosition.getZ() + 0.5, 6, 0.2, 0.05, 0.2, 0.15);
@@ -817,8 +824,10 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
         }
         if (craftStartTick != NO_CRAFT && level != null) {
             tag.putInt("CraftElapsed", (int) (level.getGameTime() - craftStartTick));
+            tag.putInt("CraftDuration", craftDuration);
         } else if (loadedElapsed >= 0) {
             tag.putInt("CraftElapsed", loadedElapsed);
+            tag.putInt("CraftDuration", craftDuration);
         }
     }
 
@@ -834,5 +843,6 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
         craftingResult = tag.contains("CraftResult") ? ItemStack.parse(registries, tag.getCompound("CraftResult")).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
         craftStartTick = NO_CRAFT;
         loadedElapsed = tag.contains("CraftElapsed") ? tag.getInt("CraftElapsed") : -1;
+        craftDuration = tag.contains("CraftDuration") ? tag.getInt("CraftDuration") : FabricatorAnimation.DURATION_TICKS;
     }
 }

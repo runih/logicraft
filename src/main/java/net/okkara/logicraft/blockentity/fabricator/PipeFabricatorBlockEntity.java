@@ -27,8 +27,8 @@ public class PipeFabricatorBlockEntity extends AbstractFabricatorBlockEntity {
     }
 
     @Override
-    protected int craftDurationTicks() {
-        return FabricatorAnimation.DURATION_TICKS;
+    protected int craftDurationFor(AbstractFabricatorRecipe recipe) {
+        return FabricatorAnimation.durationFor(recipe.rfCost());
     }
 
     @Override

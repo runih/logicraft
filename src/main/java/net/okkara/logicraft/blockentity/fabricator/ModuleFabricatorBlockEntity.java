@@ -27,8 +27,8 @@ public class ModuleFabricatorBlockEntity extends AbstractFabricatorBlockEntity {
     }
 
     @Override
-    protected int craftDurationTicks() {
-        return FabricatorAnimation.DURATION_TICKS;
+    protected int craftDurationFor(AbstractFabricatorRecipe recipe) {
+        return FabricatorAnimation.durationFor(recipe.rfCost());
     }
 
     @Override
@@ -39,7 +39,7 @@ public class ModuleFabricatorBlockEntity extends AbstractFabricatorBlockEntity {
     /** Ingredients dissolve into the module with a rising tone, then a laser chirps and sparks along its rows. */
     @Override
     protected void onCraftTick(ServerLevel serverLevel, int elapsed) {
-        float progress = elapsed / (float) FabricatorAnimation.DURATION_TICKS;
+        float progress = elapsed / (float) craftDurationTicks();
         if (progress < FabricatorAnimation.ASSEMBLE_END) {
             if (elapsed % 5 == 0) {
                 level.playSound(null, worldPosition, SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 0.25F, 0.8F + progress * 2F);

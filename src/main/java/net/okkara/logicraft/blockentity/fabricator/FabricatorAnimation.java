@@ -10,6 +10,13 @@ public final class FabricatorAnimation {
     /** How long a craft takes from pressing Create until the result lands in the output slot. */
     public static final int DURATION_TICKS = 40;
 
+    /** Cheap recipes take {@link #DURATION_TICKS}; beyond that a craft takes one tick per this many RF, so more power means more time. */
+    public static final int RF_PER_TICK = 5;
+
+    public static int durationFor(int rfCost) {
+        return Math.max(DURATION_TICKS, rfCost / RF_PER_TICK);
+    }
+
     /** The ingredients fly into the middle and merge into the pipe until this point. */
     public static final float ASSEMBLE_END = 0.45F;
 
@@ -51,9 +58,9 @@ public final class FabricatorAnimation {
     }
 
     /** Whether the press hits the pipe on exactly this tick of the craft. */
-    public static boolean isStrokeTick(int elapsedTicks) {
+    public static boolean isStrokeTick(int elapsedTicks, int durationTicks) {
         for (float stroke : STROKES) {
-            if (Math.round(stroke * DURATION_TICKS) == elapsedTicks) {
+            if (Math.round(stroke * durationTicks) == elapsedTicks) {
                 return true;
             }
         }
