@@ -1,6 +1,11 @@
 package net.okkara.logicraft.client.screen;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.okkara.logicraft.item.TabletPower;
+import net.okkara.logicraft.registry.ModItems;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -74,9 +79,50 @@ final class TabletDockPanel {
         int y0 = top.getAsInt();
         graphics.fill(x0 + STAGE_DIVIDER_X + shift, y0 + 14, x0 + STAGE_DIVIDER_X + shift + 1, y0 + 150, 0x3050EBD2);
         hoveredCard = cardAt(mouseX, mouseY);
+        renderBattery(graphics);
         for (int i = 0; i < view.signalCount(); i++) {
             renderToggle(graphics, i, mouseX, mouseY);
         }
+    }
+
+    private static final int BATTERY_Y = 170;
+
+    private static ItemStack heldTablet() {
+        Player player = Minecraft.getInstance().player;
+        if (player != null) {
+            for (InteractionHand hand : InteractionHand.values()) {
+                if (player.getItemInHand(hand).is(ModItems.LOGISTICS_TABLET.get())) {
+                    return player.getItemInHand(hand);
+                }
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static int batteryColor(float fraction) {
+        return fraction <= 0f ? TabletTheme.RED : fraction < 0.2f ? TabletTheme.AMBER : TabletTheme.CYAN;
+    }
+
+    /** The tablet's charge: a glass bar below the cards, segmented like a battery. */
+    private void renderBattery(GuiGraphics graphics) {
+        ItemStack tablet = heldTablet();
+        if (tablet.isEmpty()) {
+            return;
+        }
+        float fraction = (float) TabletPower.stored(tablet) / TabletPower.CAPACITY;
+        int x = left.getAsInt() + keyX;
+        int y = top.getAsInt() + BATTERY_Y;
+        int w = width - 8 - keyX;
+        int color = batteryColor(fraction);
+        graphics.fill(x, y, x + w, y + 8, 0x5004161C);
+        TabletTheme.brackets(graphics, x - 1, y - 1, x + w + 1, y + 9, 3, color);
+        int filled = Math.round((w - 4) * fraction);
+        graphics.fill(x + 2, y + 2, x + 2 + filled, y + 6, color);
+        for (int segment = 1; segment < 10; segment++) {
+            int sx = x + 2 + (w - 4) * segment / 10;
+            graphics.fill(sx, y + 2, sx + 1, y + 6, 0x8004161C);
+        }
+        graphics.fill(x + w + 1, y + 2, x + w + 3, y + 6, color);
     }
 
     /** The bracket frame for a dock slot, drawn at its screen position. */
@@ -135,6 +181,12 @@ final class TabletDockPanel {
     /** The dock's text, in the window's label coordinate space (origin at the window's top-left). */
     void renderLabels(GuiGraphics graphics) {
         graphics.drawString(font, Component.translatable("gui.logicraft.remote_vault.cards"), keyX, 6, TabletTheme.CYAN, false);
+        ItemStack tablet = heldTablet();
+        if (!tablet.isEmpty()) {
+            float fraction = (float) TabletPower.stored(tablet) / TabletPower.CAPACITY;
+            Component percent = Component.translatable("gui.logicraft.remote_vault.battery", Math.round(fraction * 100));
+            graphics.drawString(font, percent, keyX, BATTERY_Y - 11, batteryColor(fraction), false);
+        }
         boolean online = view.online();
         Component status = Component.translatable(online ? "gui.logicraft.remote_vault.stable" : "gui.logicraft.remote_vault.no_signal");
         graphics.drawString(font, status, width - 6 - font.width(status), 6, online ? TabletTheme.EMERALD : TabletTheme.RED, false);

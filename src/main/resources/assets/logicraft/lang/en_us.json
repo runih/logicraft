@@ -517,6 +517,7 @@
   "item.logicraft.remote_chest.active": "Active: %s",
   "item.logicraft.remote_chest.hint": "Right click to open the linked vault or grid from anywhere (right-click a card in the window to rename it)",
   "gui.logicraft.remote_vault.card": "KEY CARD",
+  "gui.logicraft.remote_vault.battery": "BATTERY %s%%",
   "gui.logicraft.remote_vault.cards": "CARDS",
   "gui.logicraft.remote_vault.stamp_hint": "Put a blank Key Card here to link it to this vault",
   "gui.logicraft.remote_vault.active": "ACTIVE",
