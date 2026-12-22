@@ -741,6 +741,10 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         graphics.fill(rx + 1, ry + 1, rx + 25, ry + 25, 0x4004161C);
         TabletTheme.brackets(graphics, rx, ry, rx + 26, ry + 26, 6, TabletTheme.CYAN);
 
+        Slot insert = menu.slots.get(ImprovedCraftingGridMenu.INSERT_SLOT_INDEX);
+        if (!insert.hasItem()) {
+            drawInsertGhost(graphics, leftPos + insert.x - 1, topPos + insert.y - 1);
+        }
     }
 
     /** The "=>" between the grid and its result, and the result's larger cell. */

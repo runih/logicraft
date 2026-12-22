@@ -60,7 +60,7 @@ A Remote Vault block can only be opened in person from a short distance (about 8
 
 ### What you see
 
-While you are connected, the vault shows a snapshot of your surroundings inside its glass, so someone standing at the vault can see where you are. The status panel shows **LINK STABLE** or **NO SIGNAL**.
+While you are connected, the vault shows a snapshot of your surroundings inside its glass, so someone standing at the vault can see where you are. The status panel shows **STABLE** or **NO SIGNAL**.
 
 ---
 

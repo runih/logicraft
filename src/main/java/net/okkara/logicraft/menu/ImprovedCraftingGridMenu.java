@@ -254,20 +254,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
         // Sits at the right end of the Times/Request row — the screen draws an "insert" icon in it
         // while it's empty, so it reads as "drop an item here to send it into network storage"
         // instead of looking like a second crafting output next to the result slot.
-        addSlot(new SlotItemHandler(terminal.insertSlot(), 0, craftOffsetX + INSERT_X, INSERT_Y) {
-            @Override
-            public boolean isActive() {
-                return !remote;
-            }
-
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return !remote && super.mayPlace(stack);
-            }
-        });
+        addSlot(new SlotItemHandler(terminal.insertSlot(), 0, craftOffsetX + INSERT_X, INSERT_Y));
 
         addPlayerInventory(INVENTORY_Y);
-        // The tablet has no Recipe Memory or insert slot for now; they stay in the list so every index is the same.
+        // The tablet has no Recipe Memory slot for now; they stay in the list so every index is the same.
         addSlot(new SlotItemHandler(terminal.memorySlot(), 0, craftOffsetX + MEMORY_X, MEMORY_Y) {
             @Override
             public boolean isActive() {
