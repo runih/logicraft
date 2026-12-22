@@ -733,6 +733,16 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         if (tabletTheme()) {
             graphics.drawString(font, title, titleLabelX, titleLabelY, TabletTheme.CYAN, false);
             graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, TabletTheme.DIM, false);
+        } else if (menu.hasWithdrawPipe()) {
+            // The link slot and its button sit right of the title, so the title shrinks to fit before them.
+            int available = ImprovedCraftingGridMenu.STAMP_X - 17 - 4 - 8;
+            float scale = Math.min(1f, (float) available / font.width(title));
+            graphics.pose().pushPose();
+            graphics.pose().translate(titleLabelX, titleLabelY + (1 - scale) * 4, 0);
+            graphics.pose().scale(scale, scale, 1f);
+            graphics.drawString(font, title, 0, 0, 0xFF404040, false);
+            graphics.pose().popPose();
+            graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, 0xFF404040, false);
         } else {
             super.renderLabels(graphics, mouseX, mouseY);
         }
