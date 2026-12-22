@@ -119,6 +119,11 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         return menu.isRemote();
     }
 
+    private Button glassButton(Component label, Button.OnPress press, int x, int y, int width, int height) {
+        return tabletTheme() ? new TabletButton(font, x, y, width, height, label, press)
+                : Button.builder(label, press).bounds(x, y, width, height).build();
+    }
+
     private long uplinkElapsed() {
         return Util.getMillis() - openedAt;
     }
@@ -173,18 +178,19 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         network.init(leftPos, topPos, rows, widget -> addRenderableWidget(widget));
 
         int x = leftPos + craftOffsetX();
-        addRenderableWidget(Button.builder(Component.literal("-"), btn -> setCraftCount(craftCount - 1))
-                .bounds(x + 7, topPos + CRAFT_ROW_Y, 16, 16).build());
-        craftCountBox = addRenderableWidget(new EditBox(font, x + 25, topPos + CRAFT_ROW_Y, 24, 16,
-                Component.translatable("gui.logicraft.improved_crafting_grid.craft_count")));
+        addRenderableWidget(glassButton(Component.literal("-"), btn -> setCraftCount(craftCount - 1),
+                x + 7, topPos + CRAFT_ROW_Y, 16, 16));
+        craftCountBox = addRenderableWidget(tabletTheme()
+                ? new ThemedEditBox(font, x + 25, topPos + CRAFT_ROW_Y, 24, 16, Component.translatable("gui.logicraft.improved_crafting_grid.craft_count"))
+                : new EditBox(font, x + 25, topPos + CRAFT_ROW_Y, 24, 16, Component.translatable("gui.logicraft.improved_crafting_grid.craft_count")));
         craftCountBox.setMaxLength(3);
         craftCountBox.setFilter(s -> s.isEmpty() || s.chars().allMatch(Character::isDigit));
         craftCountBox.setValue(Integer.toString(craftCount));
         craftCountBox.setResponder(text -> craftCount = text.isEmpty() ? 0 : Integer.parseInt(text));
-        addRenderableWidget(Button.builder(Component.literal("+"), btn -> setCraftCount(craftCount + 1))
-                .bounds(x + 51, topPos + CRAFT_ROW_Y, 16, 16).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.improved_crafting_grid.craft_batch"), btn -> doCraftBatch())
-                .bounds(x + 69, topPos + CRAFT_ROW_Y, 56, 16).build());
+        addRenderableWidget(glassButton(Component.literal("+"), btn -> setCraftCount(craftCount + 1),
+                x + 51, topPos + CRAFT_ROW_Y, 16, 16));
+        addRenderableWidget(glassButton(Component.translatable("gui.logicraft.improved_crafting_grid.craft_batch"), btn -> doCraftBatch(),
+                x + 69, topPos + CRAFT_ROW_Y, 56, 16));
     }
 
     /** Small red cross above the "=>" arrow that empties the grid. */
@@ -199,7 +205,11 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
             @Override
             protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-                super.renderWidget(graphics, mouseX, mouseY, partialTick);
+                if (tabletTheme()) {
+                    TabletTheme.button(graphics, font, getX(), getY(), width, height, Component.empty(), isHoveredOrFocused(), true, false);
+                } else {
+                    super.renderWidget(graphics, mouseX, mouseY, partialTick);
+                }
                 int color = isHoveredOrFocused() ? 0xFFFF5555 : 0xFFC03030;
                 for (int k = 0; k < 6; k++) {
                     graphics.fill(getX() + 3 + k, getY() + 3 + k, getX() + 4 + k, getY() + 4 + k, color);
@@ -222,22 +232,20 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         minecraft.gameMode.handleInventoryButtonClick(menu.containerId,
                 toBuffer ? ImprovedCraftingGridMenu.BUTTON_CRAFT_TO_BUFFER : ImprovedCraftingGridMenu.BUTTON_CRAFT_TO_INVENTORY);
 
-        Button button = Button.builder(Component.translatable(toBuffer
+        Button button = glassButton(Component.translatable(toBuffer
                         ? "gui.logicraft.improved_crafting_grid.craft_to_buffer_short"
                         : "gui.logicraft.improved_crafting_grid.craft_to_inventory_short"), btn -> {
                     boolean next = !menu.craftToBuffer();
                     LogiCraftClientConfig.setShiftCraftToBuffer(next);
                     rebuildWidgets();
-                })
-                .bounds(leftPos + craftOffsetX() + ImprovedCraftingGridMenu.GRID_X + 90, topPos + ImprovedCraftingGridMenu.GRID_Y + 43, 26, 12)
-                .tooltip(Tooltip.create(Component.translatable("gui.logicraft.improved_crafting_grid.craft_destination_tooltip")
+                }, leftPos + craftOffsetX() + ImprovedCraftingGridMenu.GRID_X + 90, topPos + ImprovedCraftingGridMenu.GRID_Y + 43, 26, 12);
+        button.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.improved_crafting_grid.craft_destination_tooltip")
                         .append("\n")
                         .append(Component.translatable(toBuffer
                                 ? "gui.logicraft.improved_crafting_grid.craft_to_buffer"
                                 : "gui.logicraft.improved_crafting_grid.craft_to_inventory").withStyle(ChatFormatting.YELLOW))
                         .append("\n")
-                        .append(Component.translatable("gui.logicraft.improved_crafting_grid.click_to_switch").withStyle(ChatFormatting.GRAY))))
-                .build();
+                        .append(Component.translatable("gui.logicraft.improved_crafting_grid.click_to_switch").withStyle(ChatFormatting.GRAY))));
         addRenderableWidget(button);
     }
 
