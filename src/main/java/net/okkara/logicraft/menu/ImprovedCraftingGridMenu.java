@@ -73,8 +73,8 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     public static final int PLAYER_INVENTORY_SLOT_COUNT = 36;
     /** The Recipe Memory slot comes last, so every index above stays what it was. */
     public static final int MEMORY_SLOT_INDEX = PLAYER_INVENTORY_SLOT_START + PLAYER_INVENTORY_SLOT_COUNT;
-    /** Upper right corner of the crafting section. */
-    public static final int MEMORY_X = 152;
+    /** Upper right corner of the crafting section; the settings gear sits just right of it. */
+    public static final int MEMORY_X = 140;
     public static final int MEMORY_Y = 6;
     /** The Remote Key Card slot sits in the gap between the buffer and the inventory, on the right; it comes last of all, again to leave every index above untouched. */
     public static final int STAMP_SLOT_INDEX = MEMORY_SLOT_INDEX + 1;

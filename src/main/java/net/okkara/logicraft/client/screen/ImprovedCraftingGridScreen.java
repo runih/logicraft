@@ -166,7 +166,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                 .bounds(popoutX() + POPOUT_PADDING, popoutY() + popoutHeight() - POPOUT_FOOTER, POPOUT_WIDTH - POPOUT_PADDING * 2, SAVE_HEIGHT).build());
         decodedMemory = ItemStack.EMPTY;
         addRegenerateButton();
-        addSettingsButton(dy);
+        addSettingsButton();
 
         if (!menu.hasWithdrawPipe()) {
             return;
@@ -278,9 +278,9 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                 && mouseY >= topPos && mouseY < topPos + SETTINGS_HEIGHT;
     }
 
-    /** The gear under the buffer, on the right: opens the panel with the link slot and the key regeneration. */
-    private void addSettingsButton(int dy) {
-        settingsButton = addRenderableWidget(new Button(leftPos + craftOffsetX() + 152, topPos + 132 + dy, 16, 16,
+    /** The gear beside the recipe memory slot: opens the panel with the link slot and the key regeneration. */
+    private void addSettingsButton() {
+        settingsButton = addRenderableWidget(new Button(leftPos + craftOffsetX() + ImprovedCraftingGridMenu.MEMORY_X + 17, topPos + ImprovedCraftingGridMenu.MEMORY_Y + 2, 12, 12,
                 Component.translatable("gui.logicraft.link.title"), btn -> menu.setSettingsOpen(!menu.settingsOpen()), narration -> narration.get()) {
             @Override
             public void renderString(GuiGraphics graphics, net.minecraft.client.gui.Font font, int color) {
@@ -293,7 +293,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                 for (int row = 0; row < GEAR_ICON.length; row++) {
                     for (int col = 0; col < GEAR_ICON[row].length(); col++) {
                         if (GEAR_ICON[row].charAt(col) == 'X') {
-                            graphics.fill(getX() + 4 + col, getY() + 4 + row, getX() + 5 + col, getY() + 5 + row, color);
+                            graphics.fill(getX() + 1 + col, getY() + 1 + row, getX() + 2 + col, getY() + 2 + row, color);
                         }
                     }
                 }
