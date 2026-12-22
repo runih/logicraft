@@ -35,11 +35,11 @@ public class RemoteChestItem extends Item {
 
     public static final int KEYS = 5;
     /** How many Paired Signal Keys fit after the cards, each with its own toggle. */
-    public static final int SIGNAL_KEYS = 3;
+    public static final int SIGNAL_KEYS = KEYS;
     /** The container slot of the first Paired Signal Key. */
-    public static final int SIGNAL_FIRST = KEYS;
+    public static final int SIGNAL_FIRST = 0;
     /** Cards followed by signal keys. */
-    public static final int SLOTS = KEYS + SIGNAL_KEYS;
+    public static final int SLOTS = KEYS;
     private static final int SIGNAL_REFRESH_TICKS = 5;
     private static final String ACTIVE = "ActiveCard";
     private static final String SIGNALS_ON = "SignalsOn";
@@ -61,7 +61,7 @@ public class RemoteChestItem extends Item {
         return keys;
     }
 
-    /** Bit {@code i} is set while the signal of the tablet's {@code i}th signal key is on. */
+    /** Bit {@code i} is set while the signal of the key stored in the tablet's {@code i}th card is on. */
     public static int signalMask(ItemStack chest) {
         CustomData data = chest.get(DataComponents.CUSTOM_DATA);
         return data == null ? 0 : data.copyTag().getInt(SIGNALS_ON);
@@ -72,8 +72,8 @@ public class RemoteChestItem extends Item {
     }
 
     @Nullable
-    private static UUID channelOf(ItemStack key) {
-        return key.getItem() instanceof PairedSignalKeyItem ? SignalLink.get(key) : null;
+    private static UUID channelOf(ItemStack card) {
+        return SignalLink.get(RemoteKeyCardItem.signalKey(card));
     }
 
     /** Flips the signal of one signal key (when it holds a stamped key) and sends it; returns the new mask. */
@@ -126,9 +126,9 @@ public class RemoteChestItem extends Item {
         for (UUID channel : channels) {
             int level = 0;
             for (int i = 0; i < SIGNAL_KEYS; i++) {
-                ItemStack key = slots.get(SIGNAL_FIRST + i);
-                if ((mask & 1 << i) != 0 && channel.equals(channelOf(key))) {
-                    level = Math.max(level, PairedSignalKeyItem.level(key));
+                ItemStack card = slots.get(SIGNAL_FIRST + i);
+                if ((mask & 1 << i) != 0 && channel.equals(channelOf(card))) {
+                    level = Math.max(level, PairedSignalKeyItem.level(RemoteKeyCardItem.signalKey(card)));
                 }
             }
             RemoteSignals.send(server, channel, level);

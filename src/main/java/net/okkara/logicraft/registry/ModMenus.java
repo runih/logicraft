@@ -7,6 +7,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.menu.AutocrafterMenu;
+import net.okkara.logicraft.menu.CardConfigMenu;
 import net.okkara.logicraft.menu.CraftingPipeMenu;
 import net.okkara.logicraft.menu.LogisticsTabletMenu;
 import net.okkara.logicraft.menu.BasicPipeMenu;
@@ -73,6 +74,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<StorageVaultMenu>> STORAGE_VAULT = MENU_TYPES.register("storage_vault",
             () -> IMenuTypeExtension.create(StorageVaultMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<CardConfigMenu>> CARD_CONFIG = MENU_TYPES.register("card_config",
+            () -> IMenuTypeExtension.create(CardConfigMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<RemoteVaultMenu>> REMOTE_VAULT = MENU_TYPES.register("remote_vault",
             () -> IMenuTypeExtension.create(RemoteVaultMenu::new));

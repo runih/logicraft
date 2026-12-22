@@ -52,10 +52,7 @@ public final class TabletDock implements TabletDockView {
     public void addSlots(Consumer<Slot> adder, int firstSlotIndex, int xShift) {
         firstSlot = firstSlotIndex;
         for (int i = 0; i < cards.getContainerSize(); i++) {
-            adder.accept(i < RemoteChestItem.KEYS
-                    ? new KeySlot(cards, i, RemoteVaultMenu.KEY_X + xShift, RemoteVaultMenu.KEY_Y + i * RemoteVaultMenu.KEY_PITCH)
-                    : new SignalKeySlot(cards, i, RemoteVaultMenu.KEY_X + xShift,
-                    RemoteVaultMenu.SIGNAL_Y + (i - RemoteChestItem.KEYS) * RemoteVaultMenu.SIGNAL_PITCH));
+            adder.accept(new KeySlot(cards, i, RemoteVaultMenu.KEY_X + xShift, RemoteVaultMenu.KEY_Y + i * RemoteVaultMenu.KEY_PITCH));
         }
     }
 
@@ -119,7 +116,7 @@ public final class TabletDock implements TabletDockView {
     }
 
     public boolean isDockButton(int id) {
-        return id == RemoteVaultMenu.SIGNAL_BUTTON || id >= RemoteVaultMenu.SELECT_BUTTON_BASE && id < RemoteVaultMenu.REGENERATE_BUTTON;
+        return id >= RemoteVaultMenu.SIGNAL_BUTTON && id < RemoteVaultMenu.SIGNAL_BUTTON + RemoteChestItem.SIGNAL_KEYS || id >= RemoteVaultMenu.SELECT_BUTTON_BASE && id < RemoteVaultMenu.REGENERATE_BUTTON;
     }
 
     public boolean stillHolding(Player who) {
@@ -148,7 +145,7 @@ public final class TabletDock implements TabletDockView {
 
     @Override
     public ItemStack signalKey(int index) {
-        return cards.getItem(RemoteChestItem.SIGNAL_FIRST + index);
+        return RemoteKeyCardItem.signalKey(cards.getItem(index));
     }
 
     @Override
@@ -167,7 +164,7 @@ public final class TabletDock implements TabletDockView {
             return;
         }
         ItemStack card = cards.getItem(index);
-        if (card.getItem() instanceof RemoteKeyCardItem || card.getItem() instanceof PairedSignalKeyItem) {
+        if (card.getItem() instanceof RemoteKeyCardItem) {
             RenameCardPacket.apply(card, name);
             cards.setChanged();
         }
@@ -242,23 +239,6 @@ public final class TabletDock implements TabletDockView {
         public void clearContent() {
             items.clear();
             persist();
-        }
-    }
-
-    private static final class SignalKeySlot extends Slot {
-
-        SignalKeySlot(Container container, int index, int x, int y) {
-            super(container, index, x, y);
-        }
-
-        @Override
-        public int getMaxStackSize() {
-            return 1;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return stack.getItem() instanceof PairedSignalKeyItem && SignalLink.get(stack) != null;
         }
     }
 

@@ -47,8 +47,6 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
     public static final int KEY_Y = 22;
     public static final int KEY_PITCH = 26;
     /** The Paired Signal Key slots under the cards, and the menu buttons (base + signal index) that toggle the signal each sends. */
-    public static final int SIGNAL_Y = 166;
-    public static final int SIGNAL_PITCH = 26;
     public static final int SIGNAL_BUTTON = 3000;
     /** Menu button that swaps the key of the block the window is opened on, so every card linked so far stops working. */
     public static final int REGENERATE_BUTTON = 4000;
@@ -106,9 +104,7 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
         }
         this.firstKeySlot = slots.size();
         for (int i = 0; i < cards.getContainerSize(); i++) {
-            addSlot(i < RemoteChestItem.KEYS
-                    ? new KeySlot(cards, i, KEY_X, KEY_Y + i * KEY_PITCH)
-                    : new SignalKeySlot(cards, i, KEY_X, SIGNAL_Y + (i - RemoteChestItem.KEYS) * SIGNAL_PITCH));
+            addSlot(new KeySlot(cards, i, KEY_X, KEY_Y + i * KEY_PITCH));
         }
         addDataSlot(new DataSlot() {
             @Override
@@ -221,7 +217,7 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
     /** The Paired Signal Key in a signal slot of a Logistics Tablet, or empty. */
     @Override
     public ItemStack signalKey(int index) {
-        return mode == Mode.CHEST ? cards.getItem(RemoteChestItem.SIGNAL_FIRST + index) : ItemStack.EMPTY;
+        return mode == Mode.CHEST ? RemoteKeyCardItem.signalKey(cards.getItem(index)) : ItemStack.EMPTY;
     }
 
     @Override
@@ -236,7 +232,7 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
             return;
         }
         ItemStack card = cards.getItem(index);
-        if (card.getItem() instanceof RemoteKeyCardItem || card.getItem() instanceof PairedSignalKeyItem) {
+        if (card.getItem() instanceof RemoteKeyCardItem) {
             RenameCardPacket.apply(card, name);
             cards.setChanged();
         }
@@ -489,24 +485,6 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView 
         public void clearContent() {
             items.clear();
             persist();
-        }
-    }
-
-    /** Takes a stamped Paired Signal Key only; a chest's signal toggle sends on its channel. */
-    private final class SignalKeySlot extends Slot {
-
-        SignalKeySlot(Container container, int index, int x, int y) {
-            super(container, index, x, y);
-        }
-
-        @Override
-        public int getMaxStackSize() {
-            return 1;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return stack.getItem() instanceof PairedSignalKeyItem && SignalLink.get(stack) != null;
         }
     }
 

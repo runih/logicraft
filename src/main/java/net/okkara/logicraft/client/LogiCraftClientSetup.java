@@ -38,6 +38,7 @@ import net.okkara.logicraft.client.screen.RedstoneModuleScreen;
 import net.okkara.logicraft.client.screen.BasicPipeScreen;
 import net.okkara.logicraft.client.screen.ExtractorPipeScreen;
 import net.okkara.logicraft.client.screen.RequestPipeScreen;
+import net.okkara.logicraft.client.screen.CardConfigScreen;
 import net.okkara.logicraft.client.screen.RemoteVaultScreen;
 import net.okkara.logicraft.client.screen.StorageVaultScreen;
 import net.okkara.logicraft.client.screen.RedstonePipeScreen;
@@ -92,6 +93,7 @@ public final class LogiCraftClientSetup {
         event.register(ModMenus.CRAFTING_PIPE.get(), CraftingPipeScreen::new);
         event.register(ModMenus.STORAGE_VAULT.get(), StorageVaultScreen::new);
         event.register(ModMenus.REMOTE_VAULT.get(), RemoteVaultScreen::new);
+        event.register(ModMenus.CARD_CONFIG.get(), CardConfigScreen::new);
     }
 
     @SubscribeEvent
