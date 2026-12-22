@@ -28,7 +28,7 @@ final class TabletDockPanel {
     static final int WIDTH = 300;
     private static final int TEXT_WIDTH = 72;
     private static final int TOGGLE_OFFSET_Y = 11;
-    private static final int TOGGLE_WIDTH = 28;
+    private static final int TOGGLE_WIDTH = 20;
     private static final int TOGGLE_HEIGHT = 10;
     private static final int STAGE_DIVIDER_X = 194;
     private static final int TEXT_OFFSET = 22;
@@ -86,6 +86,11 @@ final class TabletDockPanel {
         cardFrame(graphics, x, y, slot.getContainerSlot());
     }
 
+    /** A card with a signal key that is switched off is drawn subdued. */
+    private boolean toned(int index) {
+        return !view.signalKey(index).isEmpty() && !signalSending(index);
+    }
+
     private boolean signalSending(int index) {
         return view.signalOn(index) && !view.signalKey(index).isEmpty();
     }
@@ -97,10 +102,10 @@ final class TabletDockPanel {
             graphics.fill(x - 3, y - 3, x + 19, y + 19, 0x403CEB96);
         }
         if (signalSending(index)) {
-            graphics.fill(x - 3, y - 3, x + 19, y + 19, 0x46FF4646);
+            graphics.fill(x - 3, y - 3, x + 19, y + 19, 0x503CEB96);
         }
         TabletTheme.brackets(graphics, x - 2, y - 2, x + 18, y + 18, 5,
-                signalSending(index) ? TabletTheme.SIGNAL : active ? TabletTheme.EMERALD : linked ? TabletTheme.CYAN : 0x6050EBD2);
+                signalSending(index) || active ? TabletTheme.EMERALD : toned(index) ? 0x6050EBD2 : linked ? TabletTheme.CYAN : 0x6050EBD2);
         if (view.card(index).isEmpty()) {
             graphics.fill(x + 7, y + 8, x + 9, y + 10, 0x6050EBD2);
         }
@@ -114,17 +119,17 @@ final class TabletDockPanel {
         int x = left.getAsInt() + textX;
         int y = top.getAsInt() + RemoteVaultMenu.KEY_Y + index * RemoteVaultMenu.KEY_PITCH + TOGGLE_OFFSET_Y;
         boolean on = signalSending(index);
-        int accent = on ? TabletTheme.SIGNAL : TabletTheme.CYAN;
+        int accent = on ? TabletTheme.EMERALD : TabletTheme.FAINT;
         if (overToggle(index, mouseX, mouseY)) {
-            accent = on ? 0xFFFF8A80 : TabletTheme.EMERALD;
+            accent = on ? 0xFF8CFFC8 : TabletTheme.CYAN;
         }
-        graphics.fill(x, y, x + TOGGLE_WIDTH, y + TOGGLE_HEIGHT, on ? 0x50FF4646 : 0x40000000);
+        graphics.fill(x, y, x + TOGGLE_WIDTH, y + TOGGLE_HEIGHT, on ? 0x503CEB96 : 0x40000000);
         graphics.fill(x, y, x + TOGGLE_WIDTH, y + 1, accent);
         graphics.fill(x, y + TOGGLE_HEIGHT - 1, x + TOGGLE_WIDTH, y + TOGGLE_HEIGHT, accent);
         graphics.fill(x, y, x + 1, y + TOGGLE_HEIGHT, accent);
         graphics.fill(x + TOGGLE_WIDTH - 1, y, x + TOGGLE_WIDTH, y + TOGGLE_HEIGHT, accent);
         int knobX = on ? x + TOGGLE_WIDTH - 9 : x + 2;
-        graphics.fill(knobX, y + 2, knobX + 7, y + TOGGLE_HEIGHT - 2, on ? TabletTheme.SIGNAL : 0xFF466068);
+        graphics.fill(knobX, y + 2, knobX + 7, y + TOGGLE_HEIGHT - 2, on ? TabletTheme.EMERALD : 0xFF466068);
     }
 
     /** The dock's text, in the window's label coordinate space (origin at the window's top-left). */
@@ -148,8 +153,8 @@ final class TabletDockPanel {
         }
         boolean active = link != null && index == view.activeCard();
         boolean hasSignal = !view.signalKey(index).isEmpty();
-        int nameColor = signalSending(index) ? TabletTheme.SIGNAL
-                : active ? 0xFFFFFFFF : index == hoveredCard ? TabletTheme.CYAN : link == null ? TabletTheme.DIM : TabletTheme.TEXT;
+        int nameColor = signalSending(index) ? TabletTheme.EMERALD
+                : active ? 0xFFFFFFFF : index == hoveredCard ? TabletTheme.CYAN : toned(index) || link == null ? TabletTheme.DIM : TabletTheme.TEXT;
         String name;
         if (card.has(DataComponents.CUSTOM_NAME)) {
             name = card.getHoverName().getString();
