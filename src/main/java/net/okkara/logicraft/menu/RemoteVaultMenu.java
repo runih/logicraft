@@ -52,6 +52,9 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView,
     public static final int REGENERATE_BUTTON = 4000;
 
     private static final int RESOLVE_INTERVAL = 20;
+    /** After a signal is switched on, whatever it powers (a Chunk Rod, say) may need a moment: look for the link this often, for this long. */
+    private static final int BOOST_INTERVAL = 5;
+    private static final int BOOST_TICKS = 300;
     private static final int VIEW_INTERVAL = 10;
 
     private final Mode mode;
@@ -68,6 +71,7 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView,
     private int clientKeyId;
     private final String ownerName;
     private int ticks;
+    private int reconnectBoost;
 
     /** Client side. */
     public RemoteVaultMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
@@ -318,6 +322,21 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView,
             return;
         }
         signalMask = RemoteChestItem.toggleSignal(chest, signal, player.getServer());
+        if ((signalMask & 1 << signal) != 0) {
+            reconnectBoost = BOOST_TICKS;
+            ticks = 0;
+            reconnect();
+        }
+    }
+
+    /** Server side: tries the active card again; a grid that has become reachable replaces this window with the grid window. Returns whether it did. */
+    private boolean reconnect() {
+        if (player instanceof ServerPlayer serverPlayer && RemoteLink.resolveGrid(serverPlayer.server, cards.getItem(activeKey)) != null) {
+            LogisticsTabletItem.open(serverPlayer, hand);
+            return true;
+        }
+        refreshVault();
+        return false;
     }
 
     /** Server side: follows the active card to its vault, which may have just become reachable or gone out of reach. */
@@ -343,8 +362,11 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView,
     public void broadcastChanges() {
         if (mode == Mode.CHEST && player instanceof ServerPlayer serverPlayer) {
             ticks++;
-            if (ticks % RESOLVE_INTERVAL == 0) {
-                refreshVault();
+            if (reconnectBoost > 0) {
+                reconnectBoost--;
+            }
+            if (ticks % (reconnectBoost > 0 ? BOOST_INTERVAL : RESOLVE_INTERVAL) == 0 && reconnect()) {
+                return;
             }
             RemoteVaultBlockEntity vault = remoteVault();
             if (vault != null && ticks % VIEW_INTERVAL == 0) {
