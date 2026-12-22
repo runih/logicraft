@@ -265,7 +265,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     private void updateRegenerateButton() {
-        regenerateButton.visible = !tabletTheme();
+        regenerateButton.visible = !tabletTheme() && menu.hasWithdrawPipe();
         regenerateButton.active = menu.canManage();
         regenerateButton.setMessage(Component.translatable(confirmingRegenerate ? "gui.logicraft.link.confirm_short" : "gui.logicraft.link.regenerate_short"));
         regenerateButton.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.link.regenerate")
@@ -273,7 +273,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     private void renderStampSlotTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (tabletTheme()) {
+        if (tabletTheme() || !menu.hasWithdrawPipe()) {
             return;
         }
         Slot slot = menu.slots.get(ImprovedCraftingGridMenu.STAMP_SLOT_INDEX);
@@ -643,7 +643,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         }
 
         for (Slot slot : menu.slots) {
-            if (slot.index == 0) {
+            if (slot.index == 0 || !slot.isActive()) {
                 continue;
             }
             int x = leftPos + slot.x;

@@ -822,7 +822,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            if (!(stack.getItem() instanceof RemoteKeyCardItem) || !canManage()) {
+            if (!(stack.getItem() instanceof RemoteKeyCardItem) || !canManage() || !isActive()) {
                 return false;
             }
             RemoteLink.Link link = RemoteLink.get(stack);
@@ -834,10 +834,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
             return canManage();
         }
 
-        /** The tablet keeps linking to the block itself, so its window doesn't show the Link section. */
+        /** The tablet keeps linking to the block itself, and cards are only handed out where a Withdraw pipe is attached. */
         @Override
         public boolean isActive() {
-            return !remote;
+            return !remote && withdrawPipePos != null;
         }
 
         @Override
