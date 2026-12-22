@@ -21,6 +21,7 @@ import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
 import net.okkara.logicraft.logistics.LogisticsNetworkManager;
 import net.okkara.logicraft.logistics.RemoteOrdering;
+import net.okkara.logicraft.item.TabletPower;
 import net.okkara.logicraft.menu.WithdrawCapableMenu;
 
 import javax.annotation.Nullable;
@@ -101,6 +102,9 @@ public class WithdrawRequestPacket implements CustomPacketPayload {
                 }
             }
             int toWithdraw = Math.min(requestedCount, available);
+            if (toWithdraw > 0 && !TabletPower.payForRequest(player)) {
+                return;
+            }
             if (toWithdraw > 0) {
                 if (!network.hasPowerAt(pipePos)) {
                     player.displayClientMessage(Component.translatable("gui.logicraft.withdraw_pipe.out_of_power"), true);

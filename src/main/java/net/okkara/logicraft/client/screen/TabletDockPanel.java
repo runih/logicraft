@@ -114,6 +114,9 @@ final class TabletDockPanel {
         int y = top.getAsInt() + BATTERY_Y;
         int w = width - 8 - keyX;
         int color = batteryColor(fraction);
+        if (fraction <= 0f && System.currentTimeMillis() / 400 % 2 == 0) {
+            graphics.fill(x - 1, y - 1, x + w + 3, y + 9, 0x60FF3B3B);
+        }
         graphics.fill(x, y, x + w, y + 8, 0x5004161C);
         TabletTheme.brackets(graphics, x - 1, y - 1, x + w + 1, y + 9, 3, color);
         int filled = Math.round((w - 4) * fraction);
@@ -185,7 +188,8 @@ final class TabletDockPanel {
         if (!tablet.isEmpty()) {
             float fraction = (float) TabletPower.stored(tablet) / TabletPower.CAPACITY;
             Component percent = Component.translatable("gui.logicraft.remote_vault.battery", Math.round(fraction * 100));
-            graphics.drawString(font, percent, keyX, BATTERY_Y - 11, batteryColor(fraction), false);
+            boolean dark = fraction <= 0f && System.currentTimeMillis() / 400 % 2 == 0;
+            graphics.drawString(font, percent, keyX, BATTERY_Y - 11, dark ? TabletTheme.FAINT : batteryColor(fraction), false);
         }
         boolean online = view.online();
         Component status = Component.translatable(online ? "gui.logicraft.remote_vault.stable" : "gui.logicraft.remote_vault.no_signal");

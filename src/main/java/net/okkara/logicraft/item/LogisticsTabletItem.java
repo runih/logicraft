@@ -46,9 +46,6 @@ public class LogisticsTabletItem extends RemoteChestItem {
         if (!(context.getPlayer() instanceof ServerPlayer player)) {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        if (!TabletPower.hasPower(stack)) {
-            return refuse(player, "item.logicraft.logistics_tablet.no_power");
-        }
         if (!(level instanceof ServerLevel serverLevel) || LogisticsNetworkManager.get(serverLevel).networkAt(pos) == null) {
             return refuse(player, "item.logicraft.logistics_tablet.no_network");
         }
@@ -70,11 +67,7 @@ public class LogisticsTabletItem extends RemoteChestItem {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (player instanceof ServerPlayer serverPlayer) {
-            if (TabletPower.hasPower(stack)) {
-                open(serverPlayer, hand);
-            } else {
-                refuse(serverPlayer, "item.logicraft.logistics_tablet.no_power");
-            }
+            open(serverPlayer, hand);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }

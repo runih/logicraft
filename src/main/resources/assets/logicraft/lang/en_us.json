@@ -438,7 +438,7 @@
   "item.logicraft.logistics_tablet": "Logistics Tablet",
   "item.logicraft.logistics_tablet.tooltip": "Right-click a pipe to order items from the network to it",
   "item.logicraft.logistics_tablet.charge": "Charge: %s / %s RF",
-  "item.logicraft.logistics_tablet.no_power": "The tablet is out of power. Charge it in a Power Converter",
+  "item.logicraft.logistics_tablet.no_power": "Out of power. Charge the tablet in a Power Converter",
   "item.logicraft.logistics_tablet.no_network": "This pipe isn't connected to a network",
   "item.logicraft.logistics_tablet.no_inventory": "This pipe has nowhere to put delivered items",
   "gui.logicraft.logistics_tablet.title": "Tablet → %s",

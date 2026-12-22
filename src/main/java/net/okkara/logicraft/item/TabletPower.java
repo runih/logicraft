@@ -1,6 +1,13 @@
 package net.okkara.logicraft.item;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.okkara.logicraft.menu.TabletPoweredMenu;
+import net.okkara.logicraft.registry.ModItems;
 import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.okkara.logicraft.registry.ModDataComponents;
 
@@ -8,8 +15,8 @@ import net.okkara.logicraft.registry.ModDataComponents;
 public final class TabletPower {
 
     public static final int CAPACITY = 100_000;
-    /** What an open tablet window draws: 80 RF a second, so a full charge lasts about twenty minutes. */
-    public static final int DRAW_PER_TICK = 4;
+    /** What each order of items from the network costs; browsing is free, so a full charge is a thousand orders. */
+    public static final int REQUEST_COST = 100;
 
     private TabletPower() {
     }
@@ -33,6 +40,36 @@ public final class TabletPower {
             set(tablet, stored(tablet) - taken);
         }
         return taken;
+    }
+
+    /** The tablet a player is using: the held one first, then any charged one in the inventory. */
+    public static ItemStack find(Player player) {
+        for (InteractionHand hand : InteractionHand.values()) {
+            ItemStack held = player.getItemInHand(hand);
+            if (held.is(ModItems.LOGISTICS_TABLET.get())) {
+                return held;
+            }
+        }
+        for (ItemStack stack : player.getInventory().items) {
+            if (stack.is(ModItems.LOGISTICS_TABLET.get()) && hasPower(stack)) {
+                return stack;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    /** Pays for one order when the window belongs to a tablet; false, with a message, when it is out of power. */
+    public static boolean payForRequest(ServerPlayer player) {
+        if (!(player.containerMenu instanceof TabletPoweredMenu menu) || !menu.drawsTabletPower()) {
+            return true;
+        }
+        ItemStack tablet = find(player);
+        if (!tablet.isEmpty() && stored(tablet) >= REQUEST_COST) {
+            draw(tablet, REQUEST_COST);
+            return true;
+        }
+        player.displayClientMessage(Component.translatable("item.logicraft.logistics_tablet.no_power").withStyle(ChatFormatting.RED), true);
+        return false;
     }
 
     /** Lets any charger that speaks RF fill the tablet, not just the Power Converter. */
