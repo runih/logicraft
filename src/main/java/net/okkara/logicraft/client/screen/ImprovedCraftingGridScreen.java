@@ -289,6 +289,29 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         });
     }
 
+    /** Stays up while the regenerate button is armed, so the cost of confirming isn't hidden behind a hover tooltip. */
+    private void renderRegenerateWarning(GuiGraphics graphics) {
+        if (!confirmingRegenerate || !regenerateButton.visible) {
+            return;
+        }
+        List<net.minecraft.util.FormattedCharSequence> lines = font.split(Component.translatable("gui.logicraft.link.warning_body"), 150);
+        int width = 158;
+        int height = 12 + 10 * (lines.size() + 1) + 4;
+        int x = Math.max(2, Math.min(regenerateButton.getX() - 70, this.width - width - 2));
+        int y = regenerateButton.getY() + regenerateButton.getHeight() + 4;
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 400);
+        graphics.fill(x - 1, y - 1, x + width + 1, y + height + 1, 0xFFE03030);
+        graphics.fill(x, y, x + width, y + height, 0xF0200808);
+        graphics.drawString(font, Component.translatable("gui.logicraft.link.warning_title").withStyle(ChatFormatting.BOLD), x + 4, y + 4, 0xFFFF6060, false);
+        int ty = y + 16;
+        for (net.minecraft.util.FormattedCharSequence line : lines) {
+            graphics.drawString(font, line, x + 4, ty, 0xFFFFFFFF, false);
+            ty += 10;
+        }
+        graphics.pose().popPose();
+    }
+
     private void updateRegenerateButton() {
         regenerateButton.visible = !tabletTheme() && menu.hasWithdrawPipe();
         regenerateButton.active = menu.canManage();
@@ -494,6 +517,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         updateSaveButton();
         updateRegenerateButton();
         super.render(graphics, mouseX, mouseY, partialTick);
+        renderRegenerateWarning(graphics);
         if (!uplinkEstablished()) {
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 300);

@@ -507,6 +507,8 @@
   "gui.logicraft.link.confirm_short": "Sure?",
   "gui.logicraft.link.confirm": "Click again to confirm",
   "gui.logicraft.link.confirm_hint": "Click again to confirm. Every card linked to this block stops working.",
+  "gui.logicraft.link.warning_title": "Regenerate the key?",
+  "gui.logicraft.link.warning_body": "Every linked card and tablet stops working. You will have to link everything again, and put the linking card back in the slot. Click the button again to confirm.",
   "gui.logicraft.link.regenerate_tooltip": "Cuts off every card handed out so far; the card in the slot is relinked",
   "gui.logicraft.link.owner": "Owner: %s",
   "gui.logicraft.link.nobody": "nobody yet",
