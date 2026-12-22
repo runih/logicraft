@@ -76,10 +76,10 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements W
     /** Upper right corner of the crafting section. */
     public static final int MEMORY_X = 152;
     public static final int MEMORY_Y = 6;
-    /** The Remote Key Card slot comes last of all, again to leave every index above untouched. */
+    /** The Remote Key Card slot sits in the gap between the buffer and the inventory, on the right; it comes last of all, again to leave every index above untouched. */
     public static final int STAMP_SLOT_INDEX = MEMORY_SLOT_INDEX + 1;
-    public static final int STAMP_X = 134;
-    public static final int STAMP_Y = 6;
+    public static final int STAMP_X = 152;
+    public static final int STAMP_Y = 132;
 
     private final ImprovedCraftingGridBlockEntity terminal;
     private final PersistentCraftingContainer craftingContainer;
