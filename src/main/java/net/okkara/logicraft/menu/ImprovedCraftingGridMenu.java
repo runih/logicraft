@@ -808,7 +808,9 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements R
      * pushed back out of the block; whatever fits neither the buffer nor the inventory is dropped.
      */
     private ItemStack quickCraft(Player player, Slot slot, int gridEnd, int bufferEnd, int invStart, int invEnd) {
-        if (!slot.mayPickup(player)) {
+        // The click handler repeats this while the result matches. The client's buffer can run ahead of the server's,
+        // so predicting here flashes crafts in every free slot until the server's slot sync corrects it.
+        if (player.level().isClientSide || !slot.mayPickup(player)) {
             return ItemStack.EMPTY;
         }
         ItemStack crafted = slot.getItem().copy();
