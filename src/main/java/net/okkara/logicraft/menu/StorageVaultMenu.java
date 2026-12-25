@@ -157,6 +157,11 @@ public class StorageVaultMenu extends AbstractContainerMenu {
         return StorageCardItem.capacityOfTier(tier());
     }
 
+    /** Whether the vault view takes this item from the player; a Remote Vault window refuses Logistics Tablets. */
+    protected boolean acceptsItem(ItemStack stack) {
+        return true;
+    }
+
     /** Whether a Creative Card is in the vault, which makes the slots work differently (see {@link #creativeClick}). */
     public boolean creative() {
         return StorageCardItem.isCreative(tier());
@@ -195,7 +200,7 @@ public class StorageVaultMenu extends AbstractContainerMenu {
                         setCarried(held.copyWithCount(amount));
                     }
                 } else if (held.isEmpty()) {
-                    if (vault.creativeAccept(vaultSlot, carried)) {
+                    if (acceptsItem(carried) && vault.creativeAccept(vaultSlot, carried)) {
                         if (button == 1 && carried.getCount() > 1) {
                             carried.shrink(1);
                         } else {
@@ -326,6 +331,9 @@ public class StorageVaultMenu extends AbstractContainerMenu {
             }
         } else {
             if (vault == null) {
+                return ItemStack.EMPTY;
+            }
+            if (!(stack.getItem() instanceof StorageCardItem) && !acceptsItem(stack)) {
                 return ItemStack.EMPTY;
             }
             if (stack.getItem() instanceof StorageCardItem && !slots.get(CARD_SLOT).hasItem() && slots.get(CARD_SLOT).mayPlace(stack)) {
@@ -468,7 +476,7 @@ public class StorageVaultMenu extends AbstractContainerMenu {
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return isActive() && !creative();
+            return isActive() && !creative() && acceptsItem(stack);
         }
 
         @Override

@@ -376,6 +376,12 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView,
         super.broadcastChanges();
     }
 
+    /** A tablet stored in a vault it reaches through would be unreachable, so none may go in. */
+    @Override
+    protected boolean acceptsItem(ItemStack stack) {
+        return !(stack.getItem() instanceof LogisticsTabletItem);
+    }
+
     @Override
     public boolean drawsTabletPower() {
         return mode == Mode.CHEST && player.getItemInHand(hand).getItem() instanceof LogisticsTabletItem;
