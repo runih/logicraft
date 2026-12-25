@@ -84,7 +84,7 @@ class ModuleConfigTest {
     @Test
     void providerAndFluidModulesHaveNoConfigScreen() {
         for (ModuleType type : ModuleType.values()) {
-            boolean none = type == ModuleType.PROVIDER || type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_OUTLET;
+            boolean none = type == ModuleType.PROVIDER || type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_OUTLET || type == ModuleType.FLUID_PROVIDER;
             assertEquals(!none, ModuleConfig.isConfigurable(type), type.name());
         }
     }

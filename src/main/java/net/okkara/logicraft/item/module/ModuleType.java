@@ -50,5 +50,7 @@ public enum ModuleType {
      */
     FLUID_EXTRACTOR,
     /** Empties arriving Fluid Capsules into the attached tank; the only destination a capsule is ever routed to. */
-    FLUID_OUTLET
+    FLUID_OUTLET,
+    /** Marks the attached tank as a passive fluid source: Fluid Outlets with room pull capsules from it, it never pushes. */
+    FLUID_PROVIDER
 }

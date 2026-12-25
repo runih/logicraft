@@ -49,14 +49,18 @@ public class FluidPipeBlockEntity extends RoutingPipeBlockEntity {
         syncLitProperty(FluidPipeBlock.POWERED, connectionStatus() == 2);
         tickInfoSnapshot(serverLevel);
 
-        if (role != FluidPipeBlock.Role.EXTRACTOR || --cooldown > 0) {
+        if (--cooldown > 0) {
             return;
         }
         cooldown = EXTRACT_INTERVAL_TICKS;
         IFluidHandler tank = currentFluidHandler();
         LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
         if (tank != null && network != null) {
-            PipeTransferLogic.tryExtractFluid(worldPosition, tank, network);
+            if (role == FluidPipeBlock.Role.EXTRACTOR) {
+                PipeTransferLogic.tryExtractFluid(worldPosition, tank, network);
+            } else {
+                PipeTransferLogic.tryPullFluid(worldPosition, tank, network);
+            }
         }
     }
 

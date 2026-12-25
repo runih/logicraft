@@ -50,6 +50,7 @@ public final class LogisticsNetwork {
     /** Pipes with a standing order (see {@link PipeBlockEntity#pendingWant()}); they count as request destinations while it lasts. */
     private final Set<BlockPos> orderTargets = new LinkedHashSet<>();
     private final List<BlockPos> providerEndpoints = new ArrayList<>();
+    private final List<BlockPos> fluidProviderEndpoints = new ArrayList<>();
     private final List<BlockPos> basicEndpoints = new ArrayList<>();
     // Source block position -> the side of that source block facing the adjacent pipe.
     // Any pipe type adjacent to an RF-producing block counts, not just a dedicated controller.
@@ -140,6 +141,10 @@ public final class LogisticsNetwork {
     }
 
     /** @see #supplyEndpointsNear */
+    public List<BlockPos> fluidProviderEndpointsNear(BlockPos origin) {
+        return sortedByPriorityThenDistance(fluidProviderEndpoints, origin);
+    }
+
     public List<BlockPos> providerEndpointsNear(BlockPos origin) {
         return sortedByPriorityThenDistance(providerEndpoints, origin);
     }
@@ -669,6 +674,10 @@ public final class LogisticsNetwork {
 
     void addProviderEndpoint(BlockPos pos) {
         providerEndpoints.add(pos);
+    }
+
+    void addFluidProviderEndpoint(BlockPos pos) {
+        fluidProviderEndpoints.add(pos);
     }
 
     void addBasicEndpoint(BlockPos pos) {

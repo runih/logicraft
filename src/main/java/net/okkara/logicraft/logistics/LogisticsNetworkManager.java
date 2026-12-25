@@ -266,6 +266,9 @@ public final class LogisticsNetworkManager extends SavedData {
                 if (pipeBE.actsAsProviderEndpoint()) {
                     network.addProviderEndpoint(pipePos);
                 }
+                if (pipeBE.actsAsFluidProviderEndpoint()) {
+                    network.addFluidProviderEndpoint(pipePos);
+                }
                 if (pipeBE.actsAsBasicEndpoint()) {
                     network.addBasicEndpoint(pipePos);
                 }

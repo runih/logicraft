@@ -669,6 +669,11 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return false;
     }
 
+    /** A tank Fluid Outlets may pull capsules from; kept apart from item providers so item scans never see it. */
+    public boolean actsAsFluidProviderEndpoint() {
+        return false;
+    }
+
     /** @see #actsAsSupplyEndpoint() */
     public boolean actsAsBasicEndpoint() {
         return false;

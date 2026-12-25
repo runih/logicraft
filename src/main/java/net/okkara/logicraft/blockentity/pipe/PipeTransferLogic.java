@@ -308,6 +308,46 @@ public final class PipeTransferLogic {
         return false;
     }
 
+    /**
+     * An outlet's pull: seals a bucket from a Fluid Provider tank into a capsule bound for {@code outletPos}. It
+     * asks for the fluid already in its own tank, or any fluid while that tank is empty, and only when a whole
+     * capsule fits.
+     */
+    public static boolean tryPullFluid(BlockPos outletPos, IFluidHandler tank, LogisticsNetwork network) {
+        if (!network.hasPowerAt(outletPos)) {
+            return false;
+        }
+        FluidStack held = tank.getFluidInTank(0);
+        for (BlockPos providerPos : network.fluidProviderEndpointsNear(outletPos)) {
+            if (!(network.blockEntityAt(providerPos) instanceof PipeBlockEntity provider)) {
+                continue;
+            }
+            IFluidHandler source = provider.currentFluidHandler();
+            if (source == null) {
+                continue;
+            }
+            FluidStack offered = held.isEmpty()
+                    ? source.drain(FluidCapsuleItem.CAPACITY, IFluidHandler.FluidAction.SIMULATE)
+                    : source.drain(held.copyWithAmount(FluidCapsuleItem.CAPACITY), IFluidHandler.FluidAction.SIMULATE);
+            if (offered.getAmount() < FluidCapsuleItem.CAPACITY
+                    || tank.fill(offered, IFluidHandler.FluidAction.SIMULATE) < offered.getAmount()) {
+                continue;
+            }
+            List<BlockPos> path = network.pathBetween(providerPos, outletPos);
+            if (path.size() < 2 || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
+                continue;
+            }
+            FluidStack drained = source.drain(offered, IFluidHandler.FluidAction.EXECUTE);
+            if (drained.getAmount() < offered.getAmount()) {
+                source.fill(drained, IFluidHandler.FluidAction.EXECUTE);
+                return false;
+            }
+            network.beginTransit(path, FluidCapsuleItem.filled(drained), outletPos, false);
+            return true;
+        }
+        return false;
+    }
+
     /** The nearest Terminus-style overflow pipe that lists {@code stack}, has room for it and can be reached from {@code fromPos}. */
     @Nullable
     public static BlockPos findOverflowDestination(ItemStack stack, LogisticsNetwork network, BlockPos fromPos, BlockPos excluded) {

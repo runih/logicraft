@@ -120,6 +120,9 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> FLUID_OUTLET_MODULE = ITEMS.register("fluid_outlet_module",
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.FLUID_OUTLET));
 
+    public static final DeferredHolder<Item, Item> FLUID_PROVIDER_MODULE = ITEMS.register("fluid_provider_module",
+            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.FLUID_PROVIDER));
+
     public static final DeferredHolder<Item, Item> REDSTONE_UPGRADE = ITEMS.register("redstone_upgrade",
             () -> new RedstoneUpgradeItem(new Item.Properties().stacksTo(1)));
 

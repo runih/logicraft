@@ -254,6 +254,11 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     }
 
     @Override
+    public boolean actsAsFluidProviderEndpoint() {
+        return hasModule(ModuleType.FLUID_PROVIDER);
+    }
+
+    @Override
     public boolean actsAsProviderEndpoint() {
         return hasModule(ModuleType.PROVIDER) || hasModule(ModuleType.CRAFTING);
     }
@@ -441,7 +446,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     }
 
     private boolean hasFluidModule() {
-        return hasModule(ModuleType.FLUID_EXTRACTOR) || hasModule(ModuleType.FLUID_OUTLET);
+        return hasModule(ModuleType.FLUID_EXTRACTOR) || hasModule(ModuleType.FLUID_OUTLET) || hasModule(ModuleType.FLUID_PROVIDER);
     }
 
     @Override
@@ -727,7 +732,13 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         PipeTransferLogic.tryExtractFluid(worldPosition, tank, network);
                     }
                 }
-                case PROVIDER, BASIC, POWER, REDSTONE, LOGIC, FLUID_OUTLET -> {
+                case FLUID_OUTLET -> {
+                    IFluidHandler tank = currentFluidHandler();
+                    if (tank != null) {
+                        PipeTransferLogic.tryPullFluid(worldPosition, tank, network);
+                    }
+                }
+                case PROVIDER, BASIC, POWER, REDSTONE, LOGIC, FLUID_PROVIDER -> {
                     // Passive: handled by the endpoint-role flags, the paired Power Converter (Power), or every tick in tickRedstoneModules.
                 }
             }

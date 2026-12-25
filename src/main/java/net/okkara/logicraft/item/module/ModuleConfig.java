@@ -57,7 +57,7 @@ public final class ModuleConfig {
     public static boolean isConfigurable(ModuleType type) {
         return switch (type) {
             case SUPPLY, EXTRACTOR, BASIC, SUPPLY_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE, LOGIC -> true;
-            case PROVIDER, FLUID_EXTRACTOR, FLUID_OUTLET -> false;
+            case PROVIDER, FLUID_EXTRACTOR, FLUID_OUTLET, FLUID_PROVIDER -> false;
         };
     }
 
