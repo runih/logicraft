@@ -33,6 +33,7 @@ import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.block.pipe.SupplyPipeBlock;
 import net.okkara.logicraft.block.pipe.RoutingPipeBlock;
 import net.okkara.logicraft.block.pipe.RedstonePipeBlock;
+import net.okkara.logicraft.block.pipe.FluidPipeBlock;
 import net.okkara.logicraft.block.pipe.TerminusPipeBlock;
 import net.okkara.logicraft.block.pipe.ProviderPipeBlock;
 import net.okkara.logicraft.block.pipe.RequestPipeBlock;
@@ -119,6 +120,22 @@ public final class ModBlocks {
                     .sound(SoundType.METAL)
                     .noOcclusion()
                     .lightLevel(state -> state.getValue(BasicPipeBlock.POWERED) ? 4 : 0)));
+
+    public static final DeferredHolder<Block, Block> FLUID_EXTRACTOR_PIPE = BLOCKS.register("fluid_extractor_pipe",
+            () -> new FluidPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(BasicPipeBlock.POWERED) ? 4 : 0), FluidPipeBlock.Role.EXTRACTOR));
+
+    public static final DeferredHolder<Block, Block> FLUID_OUTLET_PIPE = BLOCKS.register("fluid_outlet_pipe",
+            () -> new FluidPipeBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(1.5f)
+                    .sound(SoundType.METAL)
+                    .noOcclusion()
+                    .lightLevel(state -> state.getValue(BasicPipeBlock.POWERED) ? 4 : 0), FluidPipeBlock.Role.OUTLET));
 
     public static final Map<PipeTier, DeferredHolder<Block, Block>> CRAFTING_PIPES = registerTieredPipes("crafting_pipe",
             () -> BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(1.5f).sound(SoundType.METAL).noOcclusion()

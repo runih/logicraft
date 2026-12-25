@@ -17,6 +17,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.item.FacadeItem;
+import net.okkara.logicraft.item.FluidCapsuleItem;
 import net.okkara.logicraft.item.RemoteKeyCardItem;
 import net.okkara.logicraft.item.PairedSignalKeyItem;
 import net.okkara.logicraft.item.SignalKeyItem;
@@ -68,6 +69,13 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> TERMINUS_PIPE = ITEMS.register("terminus_pipe",
             () -> new BlockItem(ModBlocks.TERMINUS_PIPE.get(), new Item.Properties()));
 
+    public static final DeferredHolder<Item, Item> FLUID_CAPSULE = ITEMS.register("fluid_capsule",
+            () -> new FluidCapsuleItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredHolder<Item, Item> FLUID_EXTRACTOR_PIPE = ITEMS.register("fluid_extractor_pipe",
+            () -> new BlockItem(ModBlocks.FLUID_EXTRACTOR_PIPE.get(), new Item.Properties()));
+    public static final DeferredHolder<Item, Item> FLUID_OUTLET_PIPE = ITEMS.register("fluid_outlet_pipe",
+            () -> new BlockItem(ModBlocks.FLUID_OUTLET_PIPE.get(), new Item.Properties()));
+
     public static final Map<PipeTier, DeferredHolder<Item, Item>> CRAFTING_PIPES =
             registerTieredPipeItems("crafting_pipe", ModBlocks.CRAFTING_PIPES);
 
@@ -107,7 +115,7 @@ public final class ModItems {
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.POWER));
 
     public static final DeferredHolder<Item, Item> REDSTONE_UPGRADE = ITEMS.register("redstone_upgrade",
-            () -> new RedstoneUpgradeItem(new Item.Properties().stacksTo(16)));
+            () -> new RedstoneUpgradeItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredHolder<Item, Item> REDSTONE_LOGIC_CARD = ITEMS.register("redstone_logic_card",
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.LOGIC));
@@ -146,10 +154,10 @@ public final class ModItems {
             () -> new BlockItem(ModBlocks.REDSTONE_LINK.get(), new Item.Properties()));
 
     public static final DeferredHolder<Item, Item> SIGNAL_KEY = ITEMS.register("signal_key",
-            () -> new SignalKeyItem(new Item.Properties().stacksTo(16)));
+            () -> new SignalKeyItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredHolder<Item, Item> PAIRED_SIGNAL_KEY = ITEMS.register("paired_signal_key",
-            () -> new PairedSignalKeyItem(new Item.Properties().stacksTo(16)));
+            () -> new PairedSignalKeyItem(new Item.Properties().stacksTo(1)));
 
     public static final DeferredHolder<Item, Item> STORAGE_VAULT = ITEMS.register("storage_vault",
             () -> new BlockItem(ModBlocks.STORAGE_VAULT.get(), new Item.Properties()));
@@ -161,7 +169,7 @@ public final class ModItems {
             () -> new BlockItem(ModBlocks.CHUNK_ROD.get(), new Item.Properties()));
 
     public static final DeferredHolder<Item, Item> REMOTE_KEY_CARD = ITEMS.register("remote_key_card",
-            () -> new RemoteKeyCardItem(new Item.Properties().stacksTo(16)));
+            () -> new RemoteKeyCardItem(new Item.Properties().stacksTo(1)));
 
     /** Memory cards for the Storage Vault, Mk. I to Mk. V. */
     public static final List<DeferredHolder<Item, Item>> STORAGE_CARDS = registerStorageCards();

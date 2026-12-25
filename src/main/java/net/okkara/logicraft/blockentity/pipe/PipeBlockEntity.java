@@ -695,6 +695,14 @@ public abstract class PipeBlockEntity extends BlockEntity {
     }
 
     /**
+     * True only for fluid pipes: they are the sole destinations for Fluid Capsules, and Fluid
+     * Capsules are never routed anywhere else.
+     */
+    public boolean handlesFluidCapsules() {
+        return false;
+    }
+
+    /**
      * Where items routed to this pipe get inserted. Same as {@link #currentInventory()} except for
      * a pipe that has somewhere else for them to go when nothing is attached (the Basic pipe drops
      * them into the world instead).

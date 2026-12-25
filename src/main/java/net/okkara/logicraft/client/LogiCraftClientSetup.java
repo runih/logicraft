@@ -10,6 +10,8 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.okkara.logicraft.item.FluidCapsuleItem;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -63,6 +65,14 @@ public final class LogiCraftClientSetup {
         // Only the key's light (layer 1) takes the dye colour.
         event.register((stack, tintIndex) -> tintIndex == 1 ? 0xFF000000 | SignalKeyItem.colorOf(stack) : -1,
                 ModItems.SIGNAL_KEY.get(), ModItems.PAIRED_SIGNAL_KEY.get());
+        // The capsule's fluid layer (layer 1) takes the fluid's own colour.
+        event.register((stack, tintIndex) -> {
+            if (tintIndex != 1) {
+                return -1;
+            }
+            FluidStack fluid = FluidCapsuleItem.contents(stack);
+            return fluid.isEmpty() ? -1 : CapsuleColors.of(fluid);
+        }, ModItems.FLUID_CAPSULE.get());
     }
 
     @SubscribeEvent
@@ -138,6 +148,7 @@ public final class LogiCraftClientSetup {
         event.registerBlockEntityRenderer(ModBlockEntities.EXTRACTOR_PIPE.get(), PowerConduitRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.BASIC_PIPE.get(), PowerConduitRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.TERMINUS_PIPE.get(), PowerConduitRenderer::new);
+        event.registerBlockEntityRenderer(ModBlockEntities.FLUID_PIPE.get(), PowerConduitRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.REDSTONE_PIPE.get(), PowerConduitRenderer::new);
         event.registerBlockEntityRenderer(ModBlockEntities.CRAFTING_PIPE.get(), PowerConduitRenderer::new);
     }

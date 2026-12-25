@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "logicraft:item/fluid_capsule",
+    "layer1": "logicraft:item/fluid_capsule_fluid"
+  }
+}

@@ -5,10 +5,15 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.okkara.logicraft.LogiCraftMod;
+import net.okkara.logicraft.block.pipe.FluidPipeBlock;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
+import net.okkara.logicraft.config.LogiCraftConfig;
+import net.okkara.logicraft.item.FluidCapsuleItem;
 import net.okkara.logicraft.logistics.CraftTrace;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
 
@@ -266,6 +271,45 @@ public final class PipeTransferLogic {
         return moved;
     }
 
+    /**
+     * Seals up to one bucket from {@code tank} into a new Fluid Capsule and sends it to the nearest
+     * Fluid Outlet that has room for all of it; the outlet uses the capsule up on delivery. Nothing is
+     * touched unless a destination and a route exist and the network can pay for the trip. Returns
+     * whether a capsule was sent.
+     */
+    public static boolean tryExtractFluid(BlockPos extractorPos, IFluidHandler tank, LogisticsNetwork network) {
+        if (!network.hasPowerAt(extractorPos)) {
+            return false;
+        }
+        FluidStack offered = tank.drain(FluidCapsuleItem.CAPACITY, IFluidHandler.FluidAction.SIMULATE);
+        if (offered.isEmpty()) {
+            return false;
+        }
+        for (BlockPos outletPos : network.basicEndpointsNear(extractorPos)) {
+            if (!(network.blockEntityAt(outletPos) instanceof FluidPipeBlockEntity outlet)
+                    || outlet.role() != FluidPipeBlock.Role.OUTLET) {
+                continue;
+            }
+            IFluidHandler destination = outlet.currentFluidHandler();
+            if (destination == null || destination.fill(offered, IFluidHandler.FluidAction.SIMULATE) < offered.getAmount()) {
+                continue;
+            }
+            List<BlockPos> path = network.pathBetween(extractorPos, outletPos);
+            if (path.size() < 2 || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
+                continue;
+            }
+            FluidStack drained = tank.drain(offered, IFluidHandler.FluidAction.EXECUTE);
+            if (drained.getAmount() < offered.getAmount()) {
+                // The tank changed between the simulation and the real drain: don't send a partial capsule.
+                tank.fill(drained, IFluidHandler.FluidAction.EXECUTE);
+                return false;
+            }
+            network.beginTransit(path, FluidCapsuleItem.filled(drained), outletPos, false);
+            return true;
+        }
+        return false;
+    }
+
     /** The nearest Terminus-style overflow pipe that lists {@code stack}, has room for it and can be reached from {@code fromPos}. */
     @Nullable
     public static BlockPos findOverflowDestination(ItemStack stack, LogisticsNetwork network, BlockPos fromPos, BlockPos excluded) {
@@ -295,13 +339,26 @@ public final class PipeTransferLogic {
     @Nullable
     private static BlockPos findDestination(ItemStack template, LogisticsNetwork network, BlockPos fromPos,
                                             @Nullable BlockPos excluded) {
+        boolean capsule = FluidCapsuleItem.isCapsule(template);
+        if (capsule) {
+            // Fluid Capsules only ever go to a fluid pipe that can empty them, never to a Supply or Basic destination.
+            for (BlockPos pos : network.basicEndpointsNear(fromPos)) {
+                if (!pos.equals(excluded) && network.blockEntityAt(pos) instanceof PipeBlockEntity pipe
+                        && pipe.handlesFluidCapsules() && hasRoomFor(template, network, pos)) {
+                    return pos;
+                }
+            }
+            return null;
+        }
         for (BlockPos requestPos : network.supplyEndpointsNear(fromPos)) {
             if (!requestPos.equals(excluded) && network.blockEntityAt(requestPos) instanceof PipeBlockEntity supplyPipe
                     && supplyPipe.totalPushDeficitFor(template, network) > 0) {
                 return requestPos;
             }
         }
-        List<BlockPos> basics = network.basicEndpointsNear(fromPos);
+        List<BlockPos> basics = network.basicEndpointsNear(fromPos).stream()
+                .filter(pos -> !(network.blockEntityAt(pos) instanceof PipeBlockEntity pipe) || !pipe.handlesFluidCapsules())
+                .toList();
         boolean specificDestinationFull = false;
         for (BlockPos basicPos : basics) {
             if (!basicPos.equals(excluded) && network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe

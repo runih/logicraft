@@ -44,6 +44,8 @@
     },
     "logicraft:storage_vault",
     "logicraft:remote_vault",
-    "logicraft:chunk_rod"
+    "logicraft:chunk_rod",
+    "logicraft:fluid_extractor_pipe",
+    "logicraft:fluid_outlet_pipe"
   ]
 }
