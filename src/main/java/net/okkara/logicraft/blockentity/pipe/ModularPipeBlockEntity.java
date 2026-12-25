@@ -438,12 +438,12 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 return cooking.ingredientInputHandler();
             }
         }
-        IItemHandler items = super.currentInventory();
-        if (items == null && hasFluidModule()) {
+        if (hasFluidModule()) {
+            // Fluid wins even when the block also has an item handler (Mekanism tanks and pumps have bucket slots).
             IFluidHandler tank = currentFluidHandler();
             return tank == null ? null : new FluidCapsuleInventory(tank, this::acceptsFluid);
         }
-        return items;
+        return super.currentInventory();
     }
 
     /** Whether the Fluid Outlet module (if any) is set to take {@code fluid}; a pipe without one takes anything. */
@@ -472,10 +472,10 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     @Override
     protected boolean hasInventory(Direction dir) {
-        if (super.hasInventory(dir)) {
-            return true;
+        if (!hasFluidModule()) {
+            return super.hasInventory(dir);
         }
-        if (level == null || !hasFluidModule() || blocksLink(dir)) {
+        if (level == null || blocksLink(dir)) {
             return false;
         }
         BlockPos neighborPos = worldPosition.relative(dir);
