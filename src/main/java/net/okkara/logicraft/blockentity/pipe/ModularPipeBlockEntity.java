@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.block.pipe.ModularPipeBlock;
@@ -431,7 +432,34 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 return cooking.ingredientInputHandler();
             }
         }
-        return super.currentInventory();
+        IItemHandler items = super.currentInventory();
+        if (items == null && hasFluidModule()) {
+            IFluidHandler tank = currentFluidHandler();
+            return tank == null ? null : new FluidCapsuleInventory(tank);
+        }
+        return items;
+    }
+
+    private boolean hasFluidModule() {
+        return hasModule(ModuleType.FLUID_EXTRACTOR) || hasModule(ModuleType.FLUID_OUTLET);
+    }
+
+    @Override
+    protected boolean hasInventory(Direction dir) {
+        if (super.hasInventory(dir)) {
+            return true;
+        }
+        if (level == null || !hasFluidModule() || blocksLink(dir)) {
+            return false;
+        }
+        BlockPos neighborPos = worldPosition.relative(dir);
+        return !(level.getBlockState(neighborPos).getBlock() instanceof PipeBlock)
+                && level.getCapability(Capabilities.FluidHandler.BLOCK, neighborPos, dir.getOpposite()) != null;
+    }
+
+    @Override
+    public boolean handlesFluidCapsules() {
+        return hasModule(ModuleType.FLUID_OUTLET);
     }
 
     private boolean craftingFurnaceMode() {
@@ -490,7 +518,8 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     @Override
     public boolean actsAsBasicEndpoint() {
-        return hasModule(ModuleType.BASIC) || hasModule(ModuleType.POLYMORPH) || hasModule(ModuleType.SUPPLY_MOD);
+        return hasModule(ModuleType.BASIC) || hasModule(ModuleType.POLYMORPH) || hasModule(ModuleType.SUPPLY_MOD)
+                || hasModule(ModuleType.FLUID_OUTLET);
     }
 
     @Override
@@ -692,7 +721,13 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         }
                     }
                 }
-                case PROVIDER, BASIC, POWER, REDSTONE, LOGIC -> {
+                case FLUID_EXTRACTOR -> {
+                    IFluidHandler tank = currentFluidHandler();
+                    if (tank != null) {
+                        PipeTransferLogic.tryExtractFluid(worldPosition, tank, network);
+                    }
+                }
+                case PROVIDER, BASIC, POWER, REDSTONE, LOGIC, FLUID_OUTLET -> {
                     // Passive: handled by the endpoint-role flags, the paired Power Converter (Power), or every tick in tickRedstoneModules.
                 }
             }

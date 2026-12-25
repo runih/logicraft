@@ -43,5 +43,12 @@ public enum ModuleType {
      * Checks redstone levels against {@link net.okkara.logicraft.item.MaskCardItem}s: combines rows with a gate, or splits one
      * channel into several by level — see {@link LogicCardConfig}.
      */
-    LOGIC
+    LOGIC,
+    /**
+     * Seals a bucket of fluid from the attached tank (a Mekanism pump, a Create tank, ...) into a Fluid Capsule and sends it
+     * to a Fluid Outlet — see {@code PipeTransferLogic#tryExtractFluid}. Pair it with a Power module to power a pump.
+     */
+    FLUID_EXTRACTOR,
+    /** Empties arriving Fluid Capsules into the attached tank; the only destination a capsule is ever routed to. */
+    FLUID_OUTLET
 }

@@ -60,14 +60,6 @@ public class FluidPipeBlockEntity extends RoutingPipeBlockEntity {
         }
     }
 
-    @Nullable
-    public IFluidHandler currentFluidHandler() {
-        if (level == null || inventorySide == null) {
-            return null;
-        }
-        return level.getCapability(Capabilities.FluidHandler.BLOCK, worldPosition.relative(inventorySide), inventorySide.getOpposite());
-    }
-
     /** Capsules arrive through the usual item delivery path, which sees the tank as a one-slot capsule sink. */
     @Nullable
     @Override
@@ -95,7 +87,7 @@ public class FluidPipeBlockEntity extends RoutingPipeBlockEntity {
 
     @Override
     public boolean handlesFluidCapsules() {
-        return true;
+        return role == FluidPipeBlock.Role.OUTLET;
     }
 
     @Override

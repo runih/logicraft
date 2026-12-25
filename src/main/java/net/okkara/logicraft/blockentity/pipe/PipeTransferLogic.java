@@ -10,7 +10,6 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.okkara.logicraft.LogiCraftMod;
-import net.okkara.logicraft.block.pipe.FluidPipeBlock;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.config.LogiCraftConfig;
 import net.okkara.logicraft.item.FluidCapsuleItem;
@@ -286,8 +285,7 @@ public final class PipeTransferLogic {
             return false;
         }
         for (BlockPos outletPos : network.basicEndpointsNear(extractorPos)) {
-            if (!(network.blockEntityAt(outletPos) instanceof FluidPipeBlockEntity outlet)
-                    || outlet.role() != FluidPipeBlock.Role.OUTLET) {
+            if (!(network.blockEntityAt(outletPos) instanceof PipeBlockEntity outlet) || !outlet.handlesFluidCapsules()) {
                 continue;
             }
             IFluidHandler destination = outlet.currentFluidHandler();
@@ -356,9 +354,7 @@ public final class PipeTransferLogic {
                 return requestPos;
             }
         }
-        List<BlockPos> basics = network.basicEndpointsNear(fromPos).stream()
-                .filter(pos -> !(network.blockEntityAt(pos) instanceof PipeBlockEntity pipe) || !pipe.handlesFluidCapsules())
-                .toList();
+        List<BlockPos> basics = network.basicEndpointsNear(fromPos);
         boolean specificDestinationFull = false;
         for (BlockPos basicPos : basics) {
             if (!basicPos.equals(excluded) && network.blockEntityAt(basicPos) instanceof PipeBlockEntity pipe

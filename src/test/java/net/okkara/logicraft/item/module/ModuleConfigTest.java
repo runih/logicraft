@@ -82,9 +82,10 @@ class ModuleConfigTest {
     }
 
     @Test
-    void onlyProviderModulesHaveNoConfigScreen() {
+    void providerAndFluidModulesHaveNoConfigScreen() {
         for (ModuleType type : ModuleType.values()) {
-            assertEquals(type != ModuleType.PROVIDER, ModuleConfig.isConfigurable(type), type.name());
+            boolean none = type == ModuleType.PROVIDER || type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_OUTLET;
+            assertEquals(!none, ModuleConfig.isConfigurable(type), type.name());
         }
     }
 

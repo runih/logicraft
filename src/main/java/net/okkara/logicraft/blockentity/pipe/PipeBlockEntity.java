@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -512,6 +513,15 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return level.getCapability(Capabilities.ItemHandler.BLOCK, worldPosition.relative(inventorySide), inventorySide.getOpposite());
     }
 
+    /** The tank this pipe is attached to, if any — only fluid pipes and Modular Pipes with a fluid module use it. */
+    @Nullable
+    public IFluidHandler currentFluidHandler() {
+        if (level == null || inventorySide == null) {
+            return null;
+        }
+        return level.getCapability(Capabilities.FluidHandler.BLOCK, worldPosition.relative(inventorySide), inventorySide.getOpposite());
+    }
+
     /**
      * What an outside block sees when it tries to insert into this pipe from {@code side}, or
      * {@code null} for a pipe type that never takes items from outside. Anything from the side the
@@ -695,8 +705,9 @@ public abstract class PipeBlockEntity extends BlockEntity {
     }
 
     /**
-     * True only for fluid pipes: they are the sole destinations for Fluid Capsules, and Fluid
-     * Capsules are never routed anywhere else.
+     * True only for a Fluid Outlet pipe or a Modular Pipe with a Fluid Outlet module: the sole
+     * destinations Fluid Capsules are routed to. Item destinations never take a capsule, and a
+     * tank's capsule sink never takes plain items, so the two kinds of traffic stay apart.
      */
     public boolean handlesFluidCapsules() {
         return false;
