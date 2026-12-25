@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/Minecraft-1.21.1-62B47A?logo=minecraft&logoColor=white" alt="Minecraft 1.21.1">
   <img src="https://img.shields.io/badge/NeoForge-21.1.267-E68C37" alt="NeoForge 21.1.267">
   <img src="https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white" alt="Java 21">
-  <img src="https://img.shields.io/badge/version-0.4.1-blue" alt="Version 0.4.1">
+  <img src="https://img.shields.io/badge/version-0.4.2-blue" alt="Version 0.4.2">
   <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-lightgrey" alt="License">
 </p>
 
