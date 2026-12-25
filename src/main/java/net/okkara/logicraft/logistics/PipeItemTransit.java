@@ -15,6 +15,7 @@ import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.RoutingPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.PipeTransferLogic;
+import net.okkara.logicraft.item.FluidCapsuleItem;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -44,6 +45,7 @@ final class PipeItemTransit {
     private static final double DEAD_END_EJECT_SPEED = 0.1;
     private static final int DEAD_END_PICKUP_DELAY_TICKS = 20;
     private static final int NETWORK_GRACE_TICKS = 600;
+    private static final int PARKED_RETRY_TICKS = 20;
     private static final AtomicLong NEXT_ID = new AtomicLong();
 
     /** Stable across ticks (unlike list position) — how the Power Controller's requests view lets a player cancel one specific transit. */
@@ -67,6 +69,9 @@ final class PipeItemTransit {
     /** Set once a Connection pipe turns out to be a dead end: the item rides on out of the open end and drops there. */
     @Nullable
     private Direction exitDirection;
+    /** A Fluid Capsule that can neither be delivered nor go back into its source tank waits at the source pipe instead of being dropped. */
+    private boolean parked;
+    private int parkedRetryTicks;
 
     /**
      * @param terminal true for a Request pipe's order: arriving with nowhere to put the stack
@@ -95,6 +100,7 @@ final class PipeItemTransit {
         this.nextPos = BlockPos.of(tag.getLong("Next"));
         this.returning = tag.getBoolean("Returning");
         this.overflowed = tag.getBoolean("Overflowed");
+        this.parked = tag.getBoolean("Parked");
         this.speed = tag.contains("Speed") ? tag.getDouble("Speed") : BASE_SPEED_PER_TICK;
         this.speedFromSource = true;
         this.exitDirection = tag.contains("Exit") ? Direction.byName(tag.getString("Exit")) : null;
@@ -121,6 +127,7 @@ final class PipeItemTransit {
         tag.putBoolean("Returning", returning);
         tag.putDouble("Speed", speed);
         tag.putBoolean("Overflowed", overflowed);
+        tag.putBoolean("Parked", parked);
         if (exitDirection != null) {
             tag.putString("Exit", exitDirection.getName());
         }
@@ -214,6 +221,10 @@ final class PipeItemTransit {
             networkGraceTicks = 0;
         }
 
+        if (parked) {
+            return tickParked(level);
+        }
+
         if (!speedFromSource) {
             speedFromSource = true;
             applyRouterSpeed(level, currentPos);
@@ -250,6 +261,9 @@ final class PipeItemTransit {
             if (currentPos.equals(deliveryTarget)) {
                 if (returning ? arriveAtSource(level) : arriveAtDestination(level)) {
                     return true;
+                }
+                if (parked) {
+                    return false;
                 }
                 continue;
             }
@@ -381,6 +395,10 @@ final class PipeItemTransit {
             return true;
         }
         entity.setItem(leftover);
+        if (!overflowed && network != null && FluidCapsuleItem.isCapsule(leftover)
+                && redirectCapsule(network, leftover, destinationPipePos)) {
+            return false;
+        }
         if (!overflowed && network != null && redirectToOverflow(level, network, leftover)) {
             return false;
         }
@@ -439,6 +457,18 @@ final class PipeItemTransit {
         IItemHandler source = network == null ? null : network.inventoryAt(sourcePipePos);
         ItemStack stack = entity.getItem();
         ItemStack leftover = source == null ? stack : ItemHandlerHelper.insertItemStacked(source, stack, false);
+        if (!leftover.isEmpty() && network != null && FluidCapsuleItem.isCapsule(leftover)) {
+            // The tank may have refilled while the capsule travelled. Its fluid is never dropped: try another outlet, else wait.
+            entity.setItem(leftover);
+            if (!redirectCapsule(network, leftover, null)) {
+                parked = true;
+                parkedRetryTicks = PARKED_RETRY_TICKS;
+                nextPos = currentPos;
+                return false;
+            }
+            returning = false;
+            return false;
+        }
         if (!leftover.isEmpty()) {
             LogiCraftMod.LOGGER.warn("LogiCraft: dropping {}x {} at {} — rejected by the destination and the source has no room to take it back either",
                     leftover.getCount(), leftover.getHoverName().getString(), sourcePipePos);
@@ -446,6 +476,52 @@ final class PipeItemTransit {
         dropHere(level, sourcePipePos, leftover);
         entity.discard();
         return true;
+    }
+
+    /** Sends a capsule that could not be delivered to another outlet that has room for it; false if there is none. */
+    private boolean redirectCapsule(LogisticsNetwork network, ItemStack capsule, @Nullable BlockPos excluded) {
+        BlockPos other = PipeTransferLogic.findCapsuleDestination(capsule, network, currentPos, excluded);
+        if (other == null) {
+            return false;
+        }
+        List<BlockPos> path = network.pathBetween(currentPos, other);
+        if (path.size() < 2) {
+            return false;
+        }
+        overflowed = true;
+        destinationPipePos = other;
+        nextPos = path.get(1);
+        speed = START_SPEED_PER_TICK;
+        return true;
+    }
+
+    /** Retries the source tank and the other outlets every second until the capsule finds a home; drops it only if its pipe is gone. */
+    private boolean tickParked(ServerLevel level) {
+        if (--parkedRetryTicks > 0) {
+            return false;
+        }
+        parkedRetryTicks = PARKED_RETRY_TICKS;
+        LogisticsNetwork network = LogisticsNetworkManager.get(level).networkAt(sourcePipePos);
+        if (network == null) {
+            if (networkGraceTicks > 0) {
+                return false;
+            }
+            dropHere(level, sourcePipePos, entity.getItem());
+            entity.discard();
+            return true;
+        }
+        IItemHandler source = network.inventoryAt(sourcePipePos);
+        ItemStack leftover = source == null ? entity.getItem() : ItemHandlerHelper.insertItemStacked(source, entity.getItem(), false);
+        if (leftover.isEmpty()) {
+            entity.discard();
+            return true;
+        }
+        entity.setItem(leftover);
+        if (redirectCapsule(network, leftover, null)) {
+            parked = false;
+            returning = false;
+        }
+        return false;
     }
 
     private void beginReturnTrip() {

@@ -289,9 +289,7 @@ public final class PipeTransferLogic {
             if (!(network.blockEntityAt(outletPos) instanceof PipeBlockEntity outlet) || !outlet.handlesFluidCapsules()) {
                 continue;
             }
-            IFluidHandler destination = outlet.currentFluidHandler();
-            if (destination == null || !outlet.acceptsFluid(offered)
-                    || destination.fill(offered, IFluidHandler.FluidAction.SIMULATE) < offered.getAmount()) {
+            if (!capsuleHasRoom(FluidCapsuleItem.filled(offered), network, outletPos, outlet)) {
                 continue;
             }
             List<BlockPos> path = network.pathBetween(extractorPos, outletPos);
@@ -308,6 +306,27 @@ public final class PipeTransferLogic {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Whether {@code pipe}'s tank can take this capsule on top of every capsule of the same fluid already on
+     * its way there. Without counting those, an extractor firing every few ticks would send more capsules than
+     * the tank can hold and the surplus would have to turn back.
+     */
+    private static boolean capsuleHasRoom(ItemStack capsule, LogisticsNetwork network, BlockPos pipePos, PipeBlockEntity pipe) {
+        FluidStack fluid = FluidCapsuleItem.contents(capsule);
+        IFluidHandler tank = pipe.currentFluidHandler();
+        if (fluid.isEmpty() || tank == null || !pipe.acceptsFluid(fluid)) {
+            return false;
+        }
+        int needed = FluidCapsuleItem.CAPACITY * (network.countInFlightTo(pipePos, capsule) + 1);
+        return tank.fill(fluid.copyWithAmount(needed), IFluidHandler.FluidAction.SIMULATE) >= needed;
+    }
+
+    /** Where a capsule that couldn't be delivered can go instead, other than {@code excluded}. */
+    @Nullable
+    public static BlockPos findCapsuleDestination(ItemStack capsule, LogisticsNetwork network, BlockPos fromPos, @Nullable BlockPos excluded) {
+        return findDestination(capsule, network, fromPos, excluded);
     }
 
     /** A full capsule's worth of the first fluid in {@code tank} that {@code allowed} accepts, or empty. */
@@ -332,7 +351,7 @@ public final class PipeTransferLogic {
      */
     public static boolean tryPullFluid(BlockPos outletPos, IFluidHandler tank, LogisticsNetwork network,
                                        Predicate<FluidStack> allowed) {
-        if (!network.hasPowerAt(outletPos)) {
+        if (!network.hasPowerAt(outletPos) || !(network.blockEntityAt(outletPos) instanceof PipeBlockEntity outletPipe)) {
             return false;
         }
         FluidStack held = tank.getFluidInTank(0);
@@ -347,7 +366,7 @@ public final class PipeTransferLogic {
             FluidStack offered = firstAllowed(source, fluid -> allowed.test(fluid)
                     && (held.isEmpty() || FluidStack.isSameFluidSameComponents(held, fluid)));
             if (offered.getAmount() < FluidCapsuleItem.CAPACITY
-                    || tank.fill(offered, IFluidHandler.FluidAction.SIMULATE) < offered.getAmount()) {
+                    || !capsuleHasRoom(FluidCapsuleItem.filled(offered), network, outletPos, outletPipe)) {
                 continue;
             }
             List<BlockPos> path = network.pathBetween(providerPos, outletPos);
@@ -399,7 +418,7 @@ public final class PipeTransferLogic {
             // Fluid Capsules only ever go to a fluid pipe that can empty them, never to a Supply or Basic destination.
             for (BlockPos pos : network.basicEndpointsNear(fromPos)) {
                 if (!pos.equals(excluded) && network.blockEntityAt(pos) instanceof PipeBlockEntity pipe
-                        && pipe.handlesFluidCapsules() && hasRoomFor(template, network, pos)) {
+                        && pipe.handlesFluidCapsules() && capsuleHasRoom(template, network, pos, pipe)) {
                     return pos;
                 }
             }
