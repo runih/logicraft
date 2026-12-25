@@ -523,6 +523,15 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return level.getCapability(Capabilities.FluidHandler.BLOCK, worldPosition.relative(inventorySide), inventorySide.getOpposite());
     }
 
+    /** The Mekanism chemical handler this pipe is attached to, if any (always null without Mekanism). */
+    @Nullable
+    public ChemicalPort currentChemicalPort() {
+        if (level == null || inventorySide == null) {
+            return null;
+        }
+        return ChemicalPorts.at(level, worldPosition.relative(inventorySide), inventorySide.getOpposite());
+    }
+
     /**
      * What an outside block sees when it tries to insert into this pipe from {@code side}, or
      * {@code null} for a pipe type that never takes items from outside. Anything from the side the
@@ -672,6 +681,11 @@ public abstract class PipeBlockEntity extends BlockEntity {
 
     /** Whether this pipe's fluid outlet is set to take {@code fluid}; an outlet with no filter takes everything. */
     public boolean acceptsFluid(FluidStack fluid) {
+        return true;
+    }
+
+    /** Chemical counterpart of {@link #acceptsFluid}. */
+    public boolean acceptsChemical(ResourceLocation chemical) {
         return true;
     }
 

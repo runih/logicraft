@@ -564,6 +564,7 @@
   "block.logicraft.fluid_outlet_pipe": "Fluid Outlet Pipe",
   "item.logicraft.fluid_outlet_pipe": "Fluid Outlet Pipe",
   "item.logicraft.fluid_capsule": "Fluid Capsule",
+  "item.logicraft.chemical_capsule": "Chemical Capsule",
   "item.logicraft.fluid_capsule.filled": "Capsule of %s",
   "item.logicraft.fluid_capsule.amount": "%s / %s mB",
   "item.logicraft.fluid_extractor_module": "Fluid Extractor Module",

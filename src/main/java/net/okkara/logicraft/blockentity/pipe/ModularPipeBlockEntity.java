@@ -12,6 +12,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.Containers;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
@@ -45,6 +46,7 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.UUID;
 
 /**
@@ -441,7 +443,9 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         if (hasFluidModule()) {
             // Fluid wins even when the block also has an item handler (Mekanism tanks and pumps have bucket slots).
             IFluidHandler tank = currentFluidHandler();
-            return tank == null ? null : new FluidCapsuleInventory(tank, this::acceptsFluid);
+            ChemicalPort chemicals = currentChemicalPort();
+            return tank == null && chemicals == null ? null
+                    : new FluidCapsuleInventory(tank, this::acceptsFluid, chemicals, this::acceptsChemical);
         }
         return super.currentInventory();
     }
@@ -452,14 +456,28 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return fluidModuleAllows(ModuleType.FLUID_OUTLET, fluid);
     }
 
+    @Override
+    public boolean acceptsChemical(ResourceLocation chemical) {
+        return moduleAllows(ModuleType.FLUID_OUTLET, module -> ModuleConfig.chemicalAllowed(module, chemical, level.registryAccess()));
+    }
+
     private boolean fluidModuleAllows(ModuleType type, FluidStack fluid) {
+        return moduleAllows(type, module -> ModuleConfig.fluidAllowed(module, fluid, level.registryAccess()));
+    }
+
+    private boolean chemicalModuleAllows(ModuleType type, ResourceLocation chemical) {
+        return moduleAllows(type, module -> ModuleConfig.chemicalAllowed(module, chemical, level.registryAccess()));
+    }
+
+    /** True when no module of {@code type} is installed, or when any installed one passes {@code check}. */
+    private boolean moduleAllows(ModuleType type, Predicate<ItemStack> check) {
         boolean present = false;
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
             if (moduleTypeAt(i) != type) {
                 continue;
             }
             present = true;
-            if (level != null && ModuleConfig.fluidAllowed(moduleSlots.getStackInSlot(i), fluid, level.registryAccess())) {
+            if (level != null && check.test(moduleSlots.getStackInSlot(i))) {
                 return true;
             }
         }
@@ -480,7 +498,8 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
         BlockPos neighborPos = worldPosition.relative(dir);
         return !(level.getBlockState(neighborPos).getBlock() instanceof PipeBlock)
-                && level.getCapability(Capabilities.FluidHandler.BLOCK, neighborPos, dir.getOpposite()) != null;
+                && (level.getCapability(Capabilities.FluidHandler.BLOCK, neighborPos, dir.getOpposite()) != null
+                || ChemicalPorts.at(level, neighborPos, dir.getOpposite()) != null);
     }
 
     @Override
@@ -749,14 +768,19 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 }
                 case FLUID_EXTRACTOR -> {
                     IFluidHandler tank = currentFluidHandler();
-                    if (tank != null) {
-                        PipeTransferLogic.tryExtractFluid(worldPosition, tank, network, fluid -> fluidModuleAllows(ModuleType.FLUID_EXTRACTOR, fluid));
+                    boolean moved = tank != null
+                            && PipeTransferLogic.tryExtractFluid(worldPosition, tank, network, fluid -> fluidModuleAllows(ModuleType.FLUID_EXTRACTOR, fluid));
+                    ChemicalPort chemicals = moved ? null : currentChemicalPort();
+                    if (chemicals != null) {
+                        PipeTransferLogic.tryExtractChemical(worldPosition, chemicals, network, id -> chemicalModuleAllows(ModuleType.FLUID_EXTRACTOR, id));
                     }
                 }
                 case FLUID_OUTLET -> {
                     IFluidHandler tank = currentFluidHandler();
-                    if (tank != null) {
-                        PipeTransferLogic.tryPullFluid(worldPosition, tank, network, this::acceptsFluid);
+                    boolean moved = tank != null && PipeTransferLogic.tryPullFluid(worldPosition, tank, network, this::acceptsFluid);
+                    ChemicalPort chemicals = moved ? null : currentChemicalPort();
+                    if (chemicals != null) {
+                        PipeTransferLogic.tryPullChemical(worldPosition, chemicals, network, this::acceptsChemical);
                     }
                 }
                 case PROVIDER, BASIC, POWER, REDSTONE, LOGIC, FLUID_PROVIDER -> {

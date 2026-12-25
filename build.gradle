@@ -109,7 +109,8 @@ dependencies {
     // Domum Ornamentum is only present in the dev runtime, to reproduce Improved Crafting Grid issues with it.
     runtimeOnly("curse.maven:domum-ornamentum-527361:${domum_ornamentum_file}")
 
-    // Mekanism is only present in the dev runtime so LogiCraft can be tested alongside it.
+    // Mekanism is optional: compiled against for chemical capsules, and present in the dev runtime.
+    compileOnly("mekanism:Mekanism:${mekanism_version}")
     runtimeOnly("mekanism:Mekanism:${mekanism_version}")
     runtimeOnly("mekanism:Mekanism:${mekanism_version}:generators")
     runtimeOnly("mekanism:Mekanism:${mekanism_version}:additions")

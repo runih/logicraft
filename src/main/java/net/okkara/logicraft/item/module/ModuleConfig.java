@@ -9,6 +9,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.okkara.logicraft.blockentity.pipe.ChemicalPorts;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.neoforged.fml.ModList;
@@ -69,15 +71,33 @@ public final class ModuleConfig {
      * filter allows everything.
      */
     public static boolean fluidAllowed(ItemStack module, FluidStack fluid, HolderLookup.Provider registries) {
+        return markerAllows(module, fluid, null, registries);
+    }
+
+    /** Like {@link #fluidAllowed}, for a Mekanism chemical; markers are Mekanism tanks (or similar) holding the chemical. */
+    public static boolean chemicalAllowed(ItemStack module, ResourceLocation chemical, HolderLookup.Provider registries) {
+        return markerAllows(module, FluidStack.EMPTY, chemical, registries);
+    }
+
+    /** A marker of either kind counts as "a filter is set", so a water-only filter doesn't let every gas through. */
+    private static boolean markerAllows(ItemStack module, FluidStack fluid, @Nullable ResourceLocation chemical,
+                                        HolderLookup.Provider registries) {
         boolean blacklist = flag(module, TOGGLE);
         boolean anySet = false;
         for (ItemStack marker : read(module, FILTERS, FILTER_SLOTS, registries)) {
-            FluidStack marked = marker.isEmpty() ? FluidStack.EMPTY : FluidUtil.getFluidContained(marker).orElse(FluidStack.EMPTY);
-            if (marked.isEmpty()) {
+            if (marker.isEmpty()) {
+                continue;
+            }
+            FluidStack markedFluid = FluidUtil.getFluidContained(marker).orElse(FluidStack.EMPTY);
+            ResourceLocation markedChemical = markedFluid.isEmpty() ? ChemicalPorts.containedIn(marker) : null;
+            if (markedFluid.isEmpty() && markedChemical == null) {
                 continue;
             }
             anySet = true;
-            if (FluidStack.isSameFluidSameComponents(marked, fluid)) {
+            boolean same = chemical == null
+                    ? !markedFluid.isEmpty() && FluidStack.isSameFluidSameComponents(markedFluid, fluid)
+                    : chemical.equals(markedChemical);
+            if (same) {
                 return !blacklist;
             }
         }

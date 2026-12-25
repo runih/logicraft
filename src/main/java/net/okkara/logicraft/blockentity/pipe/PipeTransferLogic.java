@@ -3,6 +3,7 @@ package net.okkara.logicraft.blockentity.pipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.fluids.FluidStack;
@@ -12,6 +13,8 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.config.LogiCraftConfig;
+import net.okkara.logicraft.item.ChemicalCapsuleItem;
+import net.okkara.logicraft.item.ChemicalContent;
 import net.okkara.logicraft.item.FluidCapsuleItem;
 import net.okkara.logicraft.logistics.CraftTrace;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
@@ -308,12 +311,102 @@ public final class PipeTransferLogic {
         return false;
     }
 
+    /** Chemical twin of {@link #tryExtractFluid}. */
+    public static boolean tryExtractChemical(BlockPos extractorPos, ChemicalPort source, LogisticsNetwork network,
+                                             Predicate<ResourceLocation> allowed) {
+        if (!network.hasPowerAt(extractorPos)) {
+            return false;
+        }
+        ChemicalContent offered = firstAllowedChemical(source, allowed);
+        if (offered == null) {
+            return false;
+        }
+        for (BlockPos outletPos : network.basicEndpointsNear(extractorPos)) {
+            if (!(network.blockEntityAt(outletPos) instanceof PipeBlockEntity outlet) || !outlet.handlesFluidCapsules()
+                    || !capsuleHasRoom(ChemicalCapsuleItem.filled(offered), network, outletPos, outlet)) {
+                continue;
+            }
+            List<BlockPos> path = network.pathBetween(extractorPos, outletPos);
+            if (path.size() < 2 || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
+                continue;
+            }
+            return sendChemical(source, offered, path, outletPos, network);
+        }
+        return false;
+    }
+
+    /** Chemical twin of {@link #tryPullFluid}: an outlet asks for the chemical already in its own tank, or any while empty. */
+    public static boolean tryPullChemical(BlockPos outletPos, ChemicalPort own, LogisticsNetwork network,
+                                          Predicate<ResourceLocation> allowed) {
+        if (!network.hasPowerAt(outletPos) || !(network.blockEntityAt(outletPos) instanceof PipeBlockEntity outletPipe)) {
+            return false;
+        }
+        List<ChemicalContent> held = own.contents();
+        for (BlockPos providerPos : network.fluidProviderEndpointsNear(outletPos)) {
+            if (!(network.blockEntityAt(providerPos) instanceof PipeBlockEntity provider)) {
+                continue;
+            }
+            ChemicalPort source = provider.currentChemicalPort();
+            if (source == null) {
+                continue;
+            }
+            ChemicalContent offered = firstAllowedChemical(source, id -> allowed.test(id)
+                    && (held.isEmpty() || held.get(0).id().equals(id)));
+            if (offered == null || offered.amount() < FluidCapsuleItem.CAPACITY
+                    || !capsuleHasRoom(ChemicalCapsuleItem.filled(offered), network, outletPos, outletPipe)) {
+                continue;
+            }
+            List<BlockPos> path = network.pathBetween(providerPos, outletPos);
+            if (path.size() < 2 || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
+                continue;
+            }
+            return sendChemical(source, offered, path, outletPos, network);
+        }
+        return false;
+    }
+
+    private static boolean sendChemical(ChemicalPort source, ChemicalContent offered, List<BlockPos> path, BlockPos outletPos,
+                                        LogisticsNetwork network) {
+        ChemicalContent drained = source.extract(offered, false);
+        if (drained.amount() < offered.amount()) {
+            // The source changed between the simulation and the real extraction: don't send a partial capsule.
+            source.insert(drained, false);
+            return false;
+        }
+        network.beginTransit(path, ChemicalCapsuleItem.filled(drained), outletPos, false);
+        return true;
+    }
+
+    /** A full capsule's worth of the first chemical in {@code port} that {@code allowed} accepts, or null. */
+    @Nullable
+    private static ChemicalContent firstAllowedChemical(ChemicalPort port, Predicate<ResourceLocation> allowed) {
+        for (ChemicalContent inTank : port.contents()) {
+            if (!allowed.test(inTank.id())) {
+                continue;
+            }
+            ChemicalContent offered = port.extract(inTank.withAmount(FluidCapsuleItem.CAPACITY), true);
+            if (offered.amount() > 0) {
+                return offered;
+            }
+        }
+        return null;
+    }
+
     /**
      * Whether {@code pipe}'s tank can take this capsule on top of every capsule of the same fluid already on
      * its way there. Without counting those, an extractor firing every few ticks would send more capsules than
      * the tank can hold and the surplus would have to turn back.
      */
     private static boolean capsuleHasRoom(ItemStack capsule, LogisticsNetwork network, BlockPos pipePos, PipeBlockEntity pipe) {
+        ChemicalContent chemical = ChemicalCapsuleItem.chemical(capsule);
+        if (chemical != null) {
+            ChemicalPort port = pipe.currentChemicalPort();
+            if (port == null || !pipe.acceptsChemical(chemical.id())) {
+                return false;
+            }
+            long needed = FluidCapsuleItem.CAPACITY * (network.countInFlightTo(pipePos, capsule) + 1L);
+            return port.insert(chemical.withAmount(needed), true) >= needed;
+        }
         FluidStack fluid = FluidCapsuleItem.contents(capsule);
         IFluidHandler tank = pipe.currentFluidHandler();
         if (fluid.isEmpty() || tank == null || !pipe.acceptsFluid(fluid)) {

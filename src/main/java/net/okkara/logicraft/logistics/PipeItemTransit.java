@@ -491,7 +491,7 @@ final class PipeItemTransit {
         overflowed = true;
         destinationPipePos = other;
         nextPos = path.get(1);
-        speed = START_SPEED_PER_TICK;
+        speed = BASE_SPEED_PER_TICK;
         return true;
     }
 

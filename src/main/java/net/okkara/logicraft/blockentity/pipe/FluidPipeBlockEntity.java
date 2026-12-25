@@ -54,12 +54,22 @@ public class FluidPipeBlockEntity extends RoutingPipeBlockEntity {
         }
         cooldown = EXTRACT_INTERVAL_TICKS;
         IFluidHandler tank = currentFluidHandler();
+        ChemicalPort chemicals = currentChemicalPort();
         LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
-        if (tank != null && network != null) {
+        if (network == null) {
+            return;
+        }
+        boolean moved = false;
+        if (tank != null) {
+            moved = role == FluidPipeBlock.Role.EXTRACTOR
+                    ? PipeTransferLogic.tryExtractFluid(worldPosition, tank, network, fluid -> true)
+                    : PipeTransferLogic.tryPullFluid(worldPosition, tank, network, fluid -> true);
+        }
+        if (!moved && chemicals != null) {
             if (role == FluidPipeBlock.Role.EXTRACTOR) {
-                PipeTransferLogic.tryExtractFluid(worldPosition, tank, network, fluid -> true);
+                PipeTransferLogic.tryExtractChemical(worldPosition, chemicals, network, id -> true);
             } else {
-                PipeTransferLogic.tryPullFluid(worldPosition, tank, network, fluid -> true);
+                PipeTransferLogic.tryPullChemical(worldPosition, chemicals, network, id -> true);
             }
         }
     }
@@ -69,7 +79,8 @@ public class FluidPipeBlockEntity extends RoutingPipeBlockEntity {
     @Override
     public IItemHandler currentInventory() {
         IFluidHandler tank = currentFluidHandler();
-        return tank == null ? null : new FluidCapsuleInventory(tank);
+        ChemicalPort chemicals = currentChemicalPort();
+        return tank == null && chemicals == null ? null : new FluidCapsuleInventory(tank, fluid -> true, chemicals, id -> true);
     }
 
     @Override
@@ -81,7 +92,8 @@ public class FluidPipeBlockEntity extends RoutingPipeBlockEntity {
         if (blocksLink(dir) || level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
             return false;
         }
-        return level.getCapability(Capabilities.FluidHandler.BLOCK, neighborPos, dir.getOpposite()) != null;
+        return level.getCapability(Capabilities.FluidHandler.BLOCK, neighborPos, dir.getOpposite()) != null
+                || ChemicalPorts.at(level, neighborPos, dir.getOpposite()) != null;
     }
 
     @Override

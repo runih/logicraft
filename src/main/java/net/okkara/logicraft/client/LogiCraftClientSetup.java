@@ -11,6 +11,9 @@ import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import net.neoforged.neoforge.fluids.FluidStack;
+import net.okkara.logicraft.blockentity.pipe.ChemicalPorts;
+import net.okkara.logicraft.item.ChemicalCapsuleItem;
+import net.okkara.logicraft.item.ChemicalContent;
 import net.okkara.logicraft.item.FluidCapsuleItem;
 import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
@@ -73,6 +76,10 @@ public final class LogiCraftClientSetup {
             FluidStack fluid = FluidCapsuleItem.contents(stack);
             return fluid.isEmpty() ? -1 : CapsuleColors.of(fluid);
         }, ModItems.FLUID_CAPSULE.get());
+        event.register((stack, tintIndex) -> {
+            ChemicalContent chemical = ChemicalCapsuleItem.chemical(stack);
+            return tintIndex != 1 || chemical == null ? -1 : ChemicalPorts.tint(chemical.id());
+        }, ModItems.CHEMICAL_CAPSULE.get());
     }
 
     @SubscribeEvent
