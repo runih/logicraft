@@ -6,6 +6,8 @@ import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.okkara.logicraft.item.FluidCapsuleItem;
 
+import java.util.function.Predicate;
+
 /**
  * Lets the item-based delivery code hand a filled capsule to a tank: inserting a capsule empties it
  * into the fluid handler and uses the capsule up. A capsule is taken whole or not at all, and the
@@ -14,9 +16,16 @@ import net.okkara.logicraft.item.FluidCapsuleItem;
 final class FluidCapsuleInventory implements IItemHandler {
 
     private final IFluidHandler tank;
+    private final Predicate<FluidStack> accepts;
 
     FluidCapsuleInventory(IFluidHandler tank) {
+        this(tank, fluid -> true);
+    }
+
+    /** {@code accepts} lets an outlet refuse fluids it isn't set to take; the capsule then goes elsewhere or back. */
+    FluidCapsuleInventory(IFluidHandler tank, Predicate<FluidStack> accepts) {
         this.tank = tank;
+        this.accepts = accepts;
     }
 
     @Override
@@ -32,7 +41,7 @@ final class FluidCapsuleInventory implements IItemHandler {
     @Override
     public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
         FluidStack fluid = FluidCapsuleItem.contents(stack);
-        if (fluid.isEmpty()) {
+        if (fluid.isEmpty() || !accepts.test(fluid)) {
             return stack;
         }
         int total = fluid.getAmount() * stack.getCount();
@@ -57,6 +66,7 @@ final class FluidCapsuleInventory implements IItemHandler {
 
     @Override
     public boolean isItemValid(int slot, ItemStack stack) {
-        return !FluidCapsuleItem.contents(stack).isEmpty();
+        FluidStack fluid = FluidCapsuleItem.contents(stack);
+        return !fluid.isEmpty() && accepts.test(fluid);
     }
 }

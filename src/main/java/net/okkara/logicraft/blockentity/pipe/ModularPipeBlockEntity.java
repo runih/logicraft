@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -440,9 +441,29 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         IItemHandler items = super.currentInventory();
         if (items == null && hasFluidModule()) {
             IFluidHandler tank = currentFluidHandler();
-            return tank == null ? null : new FluidCapsuleInventory(tank);
+            return tank == null ? null : new FluidCapsuleInventory(tank, this::acceptsFluid);
         }
         return items;
+    }
+
+    /** Whether the Fluid Outlet module (if any) is set to take {@code fluid}; a pipe without one takes anything. */
+    @Override
+    public boolean acceptsFluid(FluidStack fluid) {
+        return fluidModuleAllows(ModuleType.FLUID_OUTLET, fluid);
+    }
+
+    private boolean fluidModuleAllows(ModuleType type, FluidStack fluid) {
+        boolean present = false;
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            if (moduleTypeAt(i) != type) {
+                continue;
+            }
+            present = true;
+            if (level != null && ModuleConfig.fluidAllowed(moduleSlots.getStackInSlot(i), fluid, level.registryAccess())) {
+                return true;
+            }
+        }
+        return !present;
     }
 
     private boolean hasFluidModule() {
@@ -729,13 +750,13 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 case FLUID_EXTRACTOR -> {
                     IFluidHandler tank = currentFluidHandler();
                     if (tank != null) {
-                        PipeTransferLogic.tryExtractFluid(worldPosition, tank, network);
+                        PipeTransferLogic.tryExtractFluid(worldPosition, tank, network, fluid -> fluidModuleAllows(ModuleType.FLUID_EXTRACTOR, fluid));
                     }
                 }
                 case FLUID_OUTLET -> {
                     IFluidHandler tank = currentFluidHandler();
                     if (tank != null) {
-                        PipeTransferLogic.tryPullFluid(worldPosition, tank, network);
+                        PipeTransferLogic.tryPullFluid(worldPosition, tank, network, this::acceptsFluid);
                     }
                 }
                 case PROVIDER, BASIC, POWER, REDSTONE, LOGIC, FLUID_PROVIDER -> {

@@ -57,9 +57,9 @@ public class FluidPipeBlockEntity extends RoutingPipeBlockEntity {
         LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
         if (tank != null && network != null) {
             if (role == FluidPipeBlock.Role.EXTRACTOR) {
-                PipeTransferLogic.tryExtractFluid(worldPosition, tank, network);
+                PipeTransferLogic.tryExtractFluid(worldPosition, tank, network, fluid -> true);
             } else {
-                PipeTransferLogic.tryPullFluid(worldPosition, tank, network);
+                PipeTransferLogic.tryPullFluid(worldPosition, tank, network, fluid -> true);
             }
         }
     }

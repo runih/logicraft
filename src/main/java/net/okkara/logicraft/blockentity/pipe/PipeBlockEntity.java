@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemStackHandler;
@@ -667,6 +668,11 @@ public abstract class PipeBlockEntity extends BlockEntity {
     /** @see #actsAsSupplyEndpoint() */
     public boolean actsAsProviderEndpoint() {
         return false;
+    }
+
+    /** Whether this pipe's fluid outlet is set to take {@code fluid}; an outlet with no filter takes everything. */
+    public boolean acceptsFluid(FluidStack fluid) {
+        return true;
     }
 
     /** A tank Fluid Outlets may pull capsules from; kept apart from item providers so item scans never see it. */

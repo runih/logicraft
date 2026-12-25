@@ -276,11 +276,12 @@ public final class PipeTransferLogic {
      * touched unless a destination and a route exist and the network can pay for the trip. Returns
      * whether a capsule was sent.
      */
-    public static boolean tryExtractFluid(BlockPos extractorPos, IFluidHandler tank, LogisticsNetwork network) {
+    public static boolean tryExtractFluid(BlockPos extractorPos, IFluidHandler tank, LogisticsNetwork network,
+                                          Predicate<FluidStack> allowed) {
         if (!network.hasPowerAt(extractorPos)) {
             return false;
         }
-        FluidStack offered = tank.drain(FluidCapsuleItem.CAPACITY, IFluidHandler.FluidAction.SIMULATE);
+        FluidStack offered = firstAllowed(tank, allowed);
         if (offered.isEmpty()) {
             return false;
         }
@@ -289,7 +290,8 @@ public final class PipeTransferLogic {
                 continue;
             }
             IFluidHandler destination = outlet.currentFluidHandler();
-            if (destination == null || destination.fill(offered, IFluidHandler.FluidAction.SIMULATE) < offered.getAmount()) {
+            if (destination == null || !outlet.acceptsFluid(offered)
+                    || destination.fill(offered, IFluidHandler.FluidAction.SIMULATE) < offered.getAmount()) {
                 continue;
             }
             List<BlockPos> path = network.pathBetween(extractorPos, outletPos);
@@ -308,12 +310,28 @@ public final class PipeTransferLogic {
         return false;
     }
 
+    /** A full capsule's worth of the first fluid in {@code tank} that {@code allowed} accepts, or empty. */
+    private static FluidStack firstAllowed(IFluidHandler tank, Predicate<FluidStack> allowed) {
+        for (int i = 0; i < tank.getTanks(); i++) {
+            FluidStack inTank = tank.getFluidInTank(i);
+            if (inTank.isEmpty() || !allowed.test(inTank)) {
+                continue;
+            }
+            FluidStack offered = tank.drain(inTank.copyWithAmount(FluidCapsuleItem.CAPACITY), IFluidHandler.FluidAction.SIMULATE);
+            if (!offered.isEmpty()) {
+                return offered;
+            }
+        }
+        return FluidStack.EMPTY;
+    }
+
     /**
      * An outlet's pull: seals a bucket from a Fluid Provider tank into a capsule bound for {@code outletPos}. It
      * asks for the fluid already in its own tank, or any fluid while that tank is empty, and only when a whole
      * capsule fits.
      */
-    public static boolean tryPullFluid(BlockPos outletPos, IFluidHandler tank, LogisticsNetwork network) {
+    public static boolean tryPullFluid(BlockPos outletPos, IFluidHandler tank, LogisticsNetwork network,
+                                       Predicate<FluidStack> allowed) {
         if (!network.hasPowerAt(outletPos)) {
             return false;
         }
@@ -326,9 +344,8 @@ public final class PipeTransferLogic {
             if (source == null) {
                 continue;
             }
-            FluidStack offered = held.isEmpty()
-                    ? source.drain(FluidCapsuleItem.CAPACITY, IFluidHandler.FluidAction.SIMULATE)
-                    : source.drain(held.copyWithAmount(FluidCapsuleItem.CAPACITY), IFluidHandler.FluidAction.SIMULATE);
+            FluidStack offered = firstAllowed(source, fluid -> allowed.test(fluid)
+                    && (held.isEmpty() || FluidStack.isSameFluidSameComponents(held, fluid)));
             if (offered.getAmount() < FluidCapsuleItem.CAPACITY
                     || tank.fill(offered, IFluidHandler.FluidAction.SIMULATE) < offered.getAmount()) {
                 continue;

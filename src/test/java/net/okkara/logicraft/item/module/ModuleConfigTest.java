@@ -3,6 +3,8 @@ package net.okkara.logicraft.item.module;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.material.Fluids;
+import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.block.pipe.PipeTier;
 import net.okkara.logicraft.registry.ModItems;
@@ -82,9 +84,9 @@ class ModuleConfigTest {
     }
 
     @Test
-    void providerAndFluidModulesHaveNoConfigScreen() {
+    void providerModulesHaveNoConfigScreen() {
         for (ModuleType type : ModuleType.values()) {
-            boolean none = type == ModuleType.PROVIDER || type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_OUTLET || type == ModuleType.FLUID_PROVIDER;
+            boolean none = type == ModuleType.PROVIDER || type == ModuleType.FLUID_PROVIDER;
             assertEquals(!none, ModuleConfig.isConfigurable(type), type.name());
         }
     }
@@ -104,5 +106,22 @@ class ModuleConfigTest {
         assertEquals(Items.DIRT, saved.get(0).getItem());
         assertEquals(5, saved.get(0).getCount());
         assertTrue(saved.get(1).isEmpty());
+    }
+
+    @Test
+    void fluidModuleFilterPicksFluidsByTheirContainer() {
+        ItemStack module = module();
+        FluidStack water = new FluidStack(Fluids.WATER, 1000);
+        FluidStack lava = new FluidStack(Fluids.LAVA, 1000);
+        assertTrue(ModuleConfig.fluidAllowed(module, lava, RegistryAccess.EMPTY));
+
+        ModuleConfig.handler(module, ModuleConfig.FILTERS, ModuleConfig.FILTER_SLOTS, RegistryAccess.EMPTY, () -> { })
+                .setStackInSlot(0, new ItemStack(Items.WATER_BUCKET));
+
+        assertTrue(ModuleConfig.fluidAllowed(module, water, RegistryAccess.EMPTY));
+        assertFalse(ModuleConfig.fluidAllowed(module, lava, RegistryAccess.EMPTY));
+        ModuleConfig.setFlag(module, ModuleConfig.TOGGLE, true);
+        assertFalse(ModuleConfig.fluidAllowed(module, water, RegistryAccess.EMPTY));
+        assertTrue(ModuleConfig.fluidAllowed(module, lava, RegistryAccess.EMPTY));
     }
 }

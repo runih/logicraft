@@ -568,5 +568,9 @@
   "item.logicraft.fluid_capsule.amount": "%s / %s mB",
   "item.logicraft.fluid_extractor_module": "Fluid Extractor Module",
   "item.logicraft.fluid_outlet_module": "Fluid Outlet Module",
-  "item.logicraft.fluid_provider_module": "Fluid Provider Module"
+  "item.logicraft.fluid_provider_module": "Fluid Provider Module",
+  "gui.logicraft.modular_pipe.module.fluid_extractor": "Fluid Extractor",
+  "gui.logicraft.modular_pipe.module.fluid_outlet": "Fluid Outlet",
+  "gui.logicraft.modular_pipe.module.fluid_provider": "Fluid Provider",
+  "gui.logicraft.fluid_module.blacklist_tooltip": "Put a filled bucket (or any fluid container) in a slot to pick that fluid. OFF: only the listed fluids. ON: everything except the listed fluids. With nothing listed, every fluid passes."
 }

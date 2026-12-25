@@ -1,6 +1,8 @@
 package net.okkara.logicraft.item.module;
 
 import net.minecraft.core.HolderLookup;
+import net.neoforged.neoforge.fluids.FluidStack;
+import net.neoforged.neoforge.fluids.FluidUtil;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -56,9 +58,30 @@ public final class ModuleConfig {
     /** Whether a module of this type has a configuration screen. */
     public static boolean isConfigurable(ModuleType type) {
         return switch (type) {
-            case SUPPLY, EXTRACTOR, BASIC, SUPPLY_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE, LOGIC -> true;
-            case PROVIDER, FLUID_EXTRACTOR, FLUID_OUTLET, FLUID_PROVIDER -> false;
+            case SUPPLY, EXTRACTOR, BASIC, SUPPLY_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE, LOGIC, FLUID_EXTRACTOR, FLUID_OUTLET -> true;
+            case PROVIDER, FLUID_PROVIDER -> false;
         };
+    }
+
+    /**
+     * Whether a fluid module lets {@code fluid} through. Its filter slots hold containers (a bucket, a tank
+     * item...) standing for the fluid inside; same whitelist/blacklist rule as the Extractor, and an empty
+     * filter allows everything.
+     */
+    public static boolean fluidAllowed(ItemStack module, FluidStack fluid, HolderLookup.Provider registries) {
+        boolean blacklist = flag(module, TOGGLE);
+        boolean anySet = false;
+        for (ItemStack marker : read(module, FILTERS, FILTER_SLOTS, registries)) {
+            FluidStack marked = marker.isEmpty() ? FluidStack.EMPTY : FluidUtil.getFluidContained(marker).orElse(FluidStack.EMPTY);
+            if (marked.isEmpty()) {
+                continue;
+            }
+            anySet = true;
+            if (FluidStack.isSameFluidSameComponents(marked, fluid)) {
+                return !blacklist;
+            }
+        }
+        return !anySet || blacklist;
     }
 
     private static CompoundTag root(ItemStack module) {

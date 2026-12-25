@@ -137,7 +137,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
     private Component toggleLabel() {
         return Component.translatable(switch (menu.type()) {
             case SUPPLY -> "gui.logicraft.supply_pipe.drops_to_world";
-            case EXTRACTOR -> "gui.logicraft.extractor_pipe.blacklist";
+            case EXTRACTOR, FLUID_EXTRACTOR, FLUID_OUTLET -> "gui.logicraft.extractor_pipe.blacklist";
             case POLYMORPH -> "gui.logicraft.polymorph.allow_last";
             case SUPPLY_MOD -> "gui.logicraft.supply_mod.active";
             default -> "gui.logicraft.basic_pipe.default";
@@ -148,6 +148,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         return Component.translatable(switch (menu.type()) {
             case SUPPLY -> "gui.logicraft.supply_pipe.drops_to_world_tooltip";
             case EXTRACTOR -> "gui.logicraft.extractor_pipe.blacklist_tooltip";
+            case FLUID_EXTRACTOR, FLUID_OUTLET -> "gui.logicraft.fluid_module.blacklist_tooltip";
             case POLYMORPH -> "gui.logicraft.polymorph.allow_last_tooltip";
             case SUPPLY_MOD -> "gui.logicraft.supply_mod.active_tooltip";
             default -> "gui.logicraft.basic_pipe.accept_everything_tooltip";
