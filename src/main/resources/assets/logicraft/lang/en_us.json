@@ -572,5 +572,6 @@
   "gui.logicraft.modular_pipe.module.fluid_extractor": "Fluid Extractor",
   "gui.logicraft.modular_pipe.module.fluid_outlet": "Fluid Outlet",
   "gui.logicraft.modular_pipe.module.fluid_provider": "Fluid Provider",
-  "gui.logicraft.fluid_module.blacklist_tooltip": "Put a filled bucket (or any fluid container) in a slot to pick that fluid. OFF: only the listed fluids. ON: everything except the listed fluids. With nothing listed, every fluid passes."
+  "gui.logicraft.fluid_module.blacklist_tooltip": "Put a filled bucket (or any fluid container) in a slot to pick that fluid. OFF: only the listed fluids. ON: everything except the listed fluids. With nothing listed, every fluid passes.",
+  "item.logicraft.fluid_capsule.no_destination": "No Fluid Outlet on this network can take that capsule (or the network has no power)"
 }
