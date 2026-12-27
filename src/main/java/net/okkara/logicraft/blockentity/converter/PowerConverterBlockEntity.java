@@ -70,7 +70,7 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
     private static final String LINK_KEY = "ConverterLink";
     private static final String COLOR_KEY = "DyeColor";
     private static final int NO_DYE = -1;
-    private static final int NEUTRAL_COLOR = 0xD0D4DC;
+    private static final int DEFAULT_COLOR = 0x50EBD2;
 
     /** A machine a paired module delivers to: the machine, the face it's fed from, and the Modular pipe doing the feeding. */
     private record Target(BlockPos pos, Direction face, BlockPos pipePos) {
@@ -551,9 +551,9 @@ public class PowerConverterBlockEntity extends BlockEntity implements MenuProvid
         }
     }
 
-    /** This converter's RGB colour: the last dye it was given, or a neutral white until it's dyed. */
+    /** This converter's RGB colour: the last dye it was given, or the mod cyan until it is dyed. */
     public int colorRgb() {
-        return dyeColor == NO_DYE ? NEUTRAL_COLOR : dyeColor;
+        return dyeColor == NO_DYE ? DEFAULT_COLOR : dyeColor;
     }
 
     /** Stops every pipe this converter was driving from showing its line — called when it's broken. */
