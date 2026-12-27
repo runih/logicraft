@@ -16,6 +16,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.block.pipe.RoutingPipeBlock;
+import net.okkara.logicraft.block.pipe.PipeTier;
 import net.okkara.logicraft.item.PowerUpgradeItem;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
 import net.okkara.logicraft.logistics.LogisticsNetworkManager;
@@ -74,6 +75,11 @@ public class RoutingPipeBlockEntity extends ConnectionPipeBlockEntity implements
     @Override
     public int powerThroughputCap() {
         return upgradeSlot.getStackInSlot(0).getItem() instanceof PowerUpgradeItem upgrade ? upgrade.tier().routingRfPerTick() : 0;
+    }
+
+    /** Blocks per tick an item leaves this router at; faster Power Upgrades speed up the connection pipes after it. */
+    public double transitSpeedPerTick() {
+        return upgradeSlot.getStackInSlot(0).getItem() instanceof PowerUpgradeItem upgrade ? upgrade.tier().transitSpeedPerTick() : PipeTier.BASE_TRANSIT_SPEED;
     }
 
     @Override

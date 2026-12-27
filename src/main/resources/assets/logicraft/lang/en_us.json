@@ -395,6 +395,7 @@
   "item.logicraft.diamond_power_upgrade": "Diamond Power Upgrade",
   "item.logicraft.emerald_power_upgrade": "Emerald Power Upgrade",
   "item.logicraft.power_upgrade.tooltip": "Lets a Routing pipe carry RF",
+  "tooltip.logicraft.routing_upgrade_speed": "Items leave the router at %s blocks/s",
   "tooltip.logicraft.routing_upgrade_rate": "In a Routing pipe: up to %s RF/t",
   "tooltip.logicraft.power_upgrade_rate": "In a Power Converter or Power Module: +%s RF/t",
   "gui.logicraft.pipe_info.power_upgrade": "Power Upgrade",

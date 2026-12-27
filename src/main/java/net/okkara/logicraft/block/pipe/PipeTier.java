@@ -67,8 +67,25 @@ public enum PipeTier {
         };
     }
 
+    public static final double BASE_TRANSIT_SPEED = 0.05;
+
+    /** Blocks per tick items travel after a router with a Power Upgrade of this tier (1, 3, 6 and 12 blocks/s). */
+    public double transitSpeedPerTick() {
+        return switch (this) {
+            case IRON -> BASE_TRANSIT_SPEED;
+            case GOLD -> 0.15;
+            case DIAMOND -> 0.3;
+            case EMERALD -> 0.6;
+        };
+    }
+
     public Component routingTooltip() {
         return Component.translatable("tooltip.logicraft.routing_upgrade_rate", routingRfPerTick())
+                .withStyle(Style.EMPTY.withColor(color));
+    }
+
+    public Component transitSpeedTooltip() {
+        return Component.translatable("tooltip.logicraft.routing_upgrade_speed", Math.round(transitSpeedPerTick() * 20))
                 .withStyle(Style.EMPTY.withColor(color));
     }
 

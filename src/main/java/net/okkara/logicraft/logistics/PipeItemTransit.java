@@ -13,6 +13,7 @@ import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.block.pipe.PipeBlock;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logicraft.blockentity.pipe.RoutingPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.PipeTransferLogic;
 
 import javax.annotation.Nullable;
@@ -38,9 +39,7 @@ import java.util.concurrent.atomic.AtomicLong;
 final class PipeItemTransit {
 
     /** 0.05 blocks/tick = one block per second. */
-    private static final double MAX_SPEED_PER_TICK = 0.05;
-    private static final double START_SPEED_PER_TICK = 0.015;
-    private static final double ACCELERATION_PER_TICK = 0.004;
+    private static final double BASE_SPEED_PER_TICK = 0.05;
     private static final int MAX_HOPS_PER_TICK = 8;
     private static final double DEAD_END_EJECT_SPEED = 0.1;
     private static final int DEAD_END_PICKUP_DELAY_TICKS = 20;
@@ -60,7 +59,9 @@ final class PipeItemTransit {
     private BlockPos currentPos;
     private BlockPos nextPos;
     private boolean returning;
-    private double speed = START_SPEED_PER_TICK;
+    /** Set by the last router the item passed: its Power Upgrade tier decides how fast the stretch to the next one is. */
+    private double speed = BASE_SPEED_PER_TICK;
+    private boolean speedFromSource;
     /** Only set on a transit restored from disk: ticks to wait for the pipes around it to re-register their network before moving on. */
     private int networkGraceTicks;
     /** Set once a Connection pipe turns out to be a dead end: the item rides on out of the open end and drops there. */
@@ -94,7 +95,8 @@ final class PipeItemTransit {
         this.nextPos = BlockPos.of(tag.getLong("Next"));
         this.returning = tag.getBoolean("Returning");
         this.overflowed = tag.getBoolean("Overflowed");
-        this.speed = START_SPEED_PER_TICK;
+        this.speed = tag.contains("Speed") ? tag.getDouble("Speed") : BASE_SPEED_PER_TICK;
+        this.speedFromSource = true;
         this.exitDirection = tag.contains("Exit") ? Direction.byName(tag.getString("Exit")) : null;
         this.networkGraceTicks = NETWORK_GRACE_TICKS;
     }
@@ -117,6 +119,7 @@ final class PipeItemTransit {
         tag.putLong("Current", currentPos.asLong());
         tag.putLong("Next", nextPos.asLong());
         tag.putBoolean("Returning", returning);
+        tag.putDouble("Speed", speed);
         tag.putBoolean("Overflowed", overflowed);
         if (exitDirection != null) {
             tag.putString("Exit", exitDirection.getName());
@@ -211,7 +214,10 @@ final class PipeItemTransit {
             networkGraceTicks = 0;
         }
 
-        speed = Math.min(MAX_SPEED_PER_TICK, speed + ACCELERATION_PER_TICK);
+        if (!speedFromSource) {
+            speedFromSource = true;
+            applyRouterSpeed(level, currentPos);
+        }
         double remaining = speed;
         // Leftover movement carries through pipe centres so the item never pauses at a node.
         for (int hops = 0; hops < MAX_HOPS_PER_TICK; hops++) {
@@ -238,6 +244,7 @@ final class PipeItemTransit {
             if (level.getBlockEntity(currentPos) instanceof PipeBlockEntity pipeBE) {
                 pipeBE.recordItemsRouted(entity.getItem().getCount());
             }
+            applyRouterSpeed(level, currentPos);
 
             BlockPos deliveryTarget = returning ? sourcePipePos : destinationPipePos;
             if (currentPos.equals(deliveryTarget)) {
@@ -257,6 +264,13 @@ final class PipeItemTransit {
             }
         }
         return false;
+    }
+
+    /** Routers and function pipes set the pace; bare Connection pipes keep whatever speed the item arrived with. */
+    private void applyRouterSpeed(ServerLevel level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof RoutingPipeBlockEntity router) {
+            speed = router.transitSpeedPerTick();
+        }
     }
 
     /** Where the carrier stops at the pipe's open end before it spills out; the pipe centre if something solid blocks that end. */
@@ -393,7 +407,7 @@ final class PipeItemTransit {
         overflowed = true;
         destinationPipePos = overflow;
         nextPos = path.get(1);
-        speed = START_SPEED_PER_TICK;
+        speed = BASE_SPEED_PER_TICK;
         return true;
     }
 
@@ -439,7 +453,7 @@ final class PipeItemTransit {
         this.previousPos = currentPos;
         this.nextPos = retraceTo;
         this.returning = true;
-        this.speed = START_SPEED_PER_TICK;
+        this.speed = BASE_SPEED_PER_TICK;
     }
 
     private static void dropHere(ServerLevel level, BlockPos pos, ItemStack stack) {

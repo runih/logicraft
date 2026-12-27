@@ -32,6 +32,7 @@ public class PowerUpgradeItem extends Item {
         super.appendHoverText(stack, context, tooltip, flag);
         tooltip.add(Component.translatable("item.logicraft.power_upgrade.tooltip").withStyle(ChatFormatting.GRAY));
         tooltip.add(tier.routingTooltip());
+        tooltip.add(tier.transitSpeedTooltip());
         tooltip.add(tier.upgradeTooltip());
     }
 }
