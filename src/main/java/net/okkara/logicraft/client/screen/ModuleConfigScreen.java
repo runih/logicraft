@@ -128,9 +128,11 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             Component label = toggleLabel();
             int labelWidth = font.width(label);
             int width = labelWidth + LABEL_GAP + SWITCH_WIDTH;
-            addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - width, topPos + (menu.toggleOnly() ? MODE_Y : menu.modLayout() ? MOD_TOGGLE_Y : menu.faceLayout() ? FACE_Y + 2 : TOGGLE_Y), width, labelWidth, label,
-                    ModuleConfigMenu.BUTTON_TOGGLE, menu::toggleState))
-                    .setTooltip(Tooltip.create(toggleTooltip()));
+            if (!menu.faceLayout()) {
+                addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - width, topPos + (menu.toggleOnly() ? MODE_Y : menu.modLayout() ? MOD_TOGGLE_Y : TOGGLE_Y), width, labelWidth, label,
+                        ModuleConfigMenu.BUTTON_TOGGLE, menu::toggleState))
+                        .setTooltip(Tooltip.create(toggleTooltip()));
+            }
             if (menu.faceLayout()) {
                 searchBox = new EditBox(font, leftPos + LEFT_EDGE, topPos + 20, RIGHT_EDGE - LEFT_EDGE, 14, Component.translatable("gui.logicraft.fluid_filter.search"));
                 searchBox.setHint(Component.translatable("gui.logicraft.fluid_filter.search"));
@@ -171,7 +173,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
     private Component toggleLabel() {
         return Component.translatable(switch (menu.type()) {
             case SUPPLY -> "gui.logicraft.supply_pipe.drops_to_world";
-            case EXTRACTOR, FLUID_EXTRACTOR, FLUID_OUTLET -> "gui.logicraft.extractor_pipe.blacklist";
+            case EXTRACTOR -> "gui.logicraft.extractor_pipe.blacklist";
             case POLYMORPH -> "gui.logicraft.polymorph.allow_last";
             case SUPPLY_MOD -> "gui.logicraft.supply_mod.active";
             default -> "gui.logicraft.basic_pipe.default";
@@ -182,7 +184,6 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         return Component.translatable(switch (menu.type()) {
             case SUPPLY -> "gui.logicraft.supply_pipe.drops_to_world_tooltip";
             case EXTRACTOR -> "gui.logicraft.extractor_pipe.blacklist_tooltip";
-            case FLUID_EXTRACTOR, FLUID_OUTLET -> "gui.logicraft.fluid_module.blacklist_tooltip";
             case POLYMORPH -> "gui.logicraft.polymorph.allow_last_tooltip";
             case SUPPLY_MOD -> "gui.logicraft.supply_mod.active_tooltip";
             default -> "gui.logicraft.basic_pipe.accept_everything_tooltip";
@@ -192,6 +193,9 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
     @Override
     protected void containerTick() {
         super.containerTick();
+        if (menu.faceLayout()) {
+            refreshFluidRows();
+        }
         if (addButton != null) {
             boolean canAdd = menu.canAddMod();
             addButton.active = canAdd;
@@ -200,7 +204,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         }
     }
 
-    /** The entries matching the search box, as indexes into {@link FluidFilterEntries#all()} (already alphabetical by name). */
+    /** The entries matching the search box, as indexes into {@link FluidFilterEntries#all()}: selected ones first, then alphabetical. */
     private void refreshFluidRows() {
         List<FluidFilterEntries.Entry> all = FluidFilterEntries.all();
         String query = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
@@ -211,7 +215,8 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
                 rows.add(i);
             }
         }
-        rows.sort(java.util.Comparator.comparing(i -> all.get(i).name().getString()));
+        Set<String> selected = new HashSet<>(menu.fluidFilter());
+        rows.sort(java.util.Comparator.comparing((Integer i) -> !selected.contains(all.get(i).id())).thenComparing(i -> all.get(i).name().getString()));
         fluidRows = rows;
     }
 
@@ -249,11 +254,16 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             FluidFilterEntries.Entry entry = all.get(fluidRows.get(fluidScroll + row));
             boolean on = selected.contains(entry.id());
             int rowY = y + 1 + row * ROW_HEIGHT;
-            graphics.fill(x + 1, rowY, rowRight, rowY + ROW_HEIGHT, on ? 0xFF2E5A3C : row % 2 == 0 ? LIST_ROW_BG : LIST_BG);
+            graphics.fill(x + 1, rowY, rowRight, rowY + ROW_HEIGHT, on ? 0xFF2E7D4F : row % 2 == 0 ? LIST_ROW_BG : LIST_BG);
+            if (on) {
+                graphics.fill(x + 1, rowY, x + 3, rowY + ROW_HEIGHT, 0xFF7CFFB0);
+                graphics.fill(x + 6, rowY + 3, x + 12, rowY + 10, 0xFFFFFFFF);
+                graphics.fill(x + 8, rowY + 5, x + 10, rowY + 8, 0xFF2E7D4F);
+            }
             String hint = entry.gas() ? Component.translatable("gui.logicraft.fluid_filter.gas").getString() : entry.id().substring(0, entry.id().indexOf(':'));
             int hintWidth = font.width(hint);
-            graphics.drawString(font, font.plainSubstrByWidth(entry.name().getString(), rowRight - x - hintWidth - 12), x + 4, rowY + 3, on ? 0xFF7CFFB0 : 0xFFFFFFFF, false);
-            graphics.drawString(font, hint, rowRight - hintWidth - 3, rowY + 3, HINT_COLOR, false);
+            graphics.drawString(font, font.plainSubstrByWidth(entry.name().getString(), rowRight - x - hintWidth - 22), x + (on ? 16 : 4), rowY + 3, 0xFFFFFFFF, false);
+            graphics.drawString(font, hint, rowRight - hintWidth - 3, rowY + 3, on ? 0xFFC8F0D8 : HINT_COLOR, false);
         }
         if (fluidRows.isEmpty()) {
             graphics.drawCenteredString(font, Component.translatable("gui.logicraft.fluid_filter.none"), x + LIST_WIDTH / 2, y + height / 2 - 3, HINT_COLOR);
@@ -427,6 +437,8 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             graphics.drawString(font, Component.translatable("gui.logicraft.supply_mod.list"), LEFT_EDGE, LIST_Y - 10, LABEL_COLOR, false);
         }
         if (menu.faceLayout()) {
+            graphics.drawString(font, Component.translatable("gui.logicraft.fluid_filter.selected", menu.fluidFilter().size()),
+                    FACE_X + 3 * FACE_CELL + 6, FACE_Y + 2, 0xFF2E7D4F, false);
             graphics.drawString(font, Component.translatable("gui.logicraft.fluid_face.title"), FACE_X + 3 * FACE_CELL + 6, FACE_Y + 18, LABEL_COLOR, false);
             graphics.drawString(font, faceName(menu.faceState()).copy().withStyle(style -> style.withColor(0x2E9C8A)), FACE_X + 3 * FACE_CELL + 6, FACE_Y + 30, LABEL_COLOR, false);
         }

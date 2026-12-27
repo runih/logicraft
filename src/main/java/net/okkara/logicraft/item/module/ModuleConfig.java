@@ -71,7 +71,7 @@ public final class ModuleConfig {
 
     /**
      * Whether a fluid module lets {@code fluid} through. The module lists fluids and gases by registry id;
-     * the Extractor-style whitelist/blacklist rule applies and an empty list allows everything.
+     * it is a whitelist, and an empty list allows everything.
      */
     public static boolean fluidAllowed(ItemStack module, FluidStack fluid) {
         return idAllowed(module, BuiltInRegistries.FLUID.getKey(fluid.getFluid()));
@@ -84,7 +84,7 @@ public final class ModuleConfig {
 
     private static boolean idAllowed(ItemStack module, ResourceLocation id) {
         List<String> listed = fluidFilter(module);
-        return listed.isEmpty() || listed.contains(id.toString()) != flag(module, TOGGLE);
+        return listed.isEmpty() || listed.contains(id.toString());
     }
 
     /** The fluid and chemical ids a fluid module's filter lists. */

@@ -119,9 +119,6 @@ class ModuleConfigTest {
 
         assertTrue(ModuleConfig.fluidAllowed(module, water));
         assertFalse(ModuleConfig.fluidAllowed(module, lava));
-        ModuleConfig.setFlag(module, ModuleConfig.TOGGLE, true);
-        assertFalse(ModuleConfig.fluidAllowed(module, water));
-        assertTrue(ModuleConfig.fluidAllowed(module, lava));
 
         ModuleConfig.toggleFluidFilter(module, "minecraft:water");
         assertTrue(ModuleConfig.fluidFilter(module).isEmpty());
