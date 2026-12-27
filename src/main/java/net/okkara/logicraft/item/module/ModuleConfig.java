@@ -54,6 +54,8 @@ public final class ModuleConfig {
     public static final String MODS = "Mods";
     /** Supply Mod: the one phantom slot whose item's mod the Add button adds. */
     public static final String MOD_PICK = "ModPick";
+    /** Which face of the neighbouring block a fluid module works on: 0 = Auto, else a Direction's 3D data value + 1. */
+    public static final String FACE = "Face";
 
     private static final String ROOT = "ModuleConfig";
 
@@ -218,6 +220,13 @@ public final class ModuleConfig {
         return ModList.get().getModContainerById(namespace)
                 .map(container -> container.getModInfo().getDisplayName())
                 .orElse(namespace);
+    }
+
+    /** The face of the neighbouring block a fluid module is set to, or null for Auto. */
+    @Nullable
+    public static net.minecraft.core.Direction face(ItemStack module) {
+        int value = getInt(module, FACE, 0);
+        return value <= 0 || value > 6 ? null : net.minecraft.core.Direction.from3DDataValue(value - 1);
     }
 
     public static int getInt(ItemStack module, String key, int fallback) {

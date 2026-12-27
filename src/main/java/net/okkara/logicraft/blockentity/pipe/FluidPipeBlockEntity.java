@@ -92,8 +92,7 @@ public class FluidPipeBlockEntity extends RoutingPipeBlockEntity {
         if (blocksLink(dir) || level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
             return false;
         }
-        return level.getCapability(Capabilities.FluidHandler.BLOCK, neighborPos, dir.getOpposite()) != null
-                || ChemicalPorts.at(level, neighborPos, dir.getOpposite()) != null;
+        return hasTank(neighborPos, dir.getOpposite(), null);
     }
 
     @Override

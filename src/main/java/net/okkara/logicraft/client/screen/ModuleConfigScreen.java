@@ -69,6 +69,13 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
     private static final int REMOVE_BG = 0xFF962828;
     private static final int HINT_COLOR = 0xFF707070;
 
+    private static final int FACE_X = 8;
+    private static final int FACE_Y = 46;
+    private static final int FACE_CELL = 14;
+    // Cells by face value: Auto, Down, Up, North, South, West, East; laid out as an unfolded cube around Auto.
+    private static final int[] FACE_COLUMNS = {1, 1, 1, 0, 2, 0, 2};
+    private static final int[] FACE_ROWS = {1, 2, 0, 0, 2, 1, 1};
+
     private int listScroll;
     private Button addButton;
 
@@ -112,6 +119,11 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - width, topPos + (menu.toggleOnly() ? MODE_Y : menu.modLayout() ? MOD_TOGGLE_Y : TOGGLE_Y), width, labelWidth, label,
                     ModuleConfigMenu.BUTTON_TOGGLE, menu::toggleState))
                     .setTooltip(Tooltip.create(toggleTooltip()));
+            if (menu.faceLayout()) {
+                for (int value = 0; value <= 6; value++) {
+                    addRenderableWidget(new FaceCell(value));
+                }
+            }
             if (menu.modLayout()) {
                 addButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.supply_mod.add"), btn -> press(ModuleConfigMenu.BUTTON_ADD_MOD))
                         .bounds(leftPos + RIGHT_EDGE - ADD_WIDTH, topPos + ModuleConfigMenu.MOD_SLOT_Y, ADD_WIDTH, 16)
@@ -310,6 +322,10 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
                     MOD_NAME_X, ModuleConfigMenu.MOD_SLOT_Y + 5, picked == null ? HINT_COLOR : LABEL_COLOR, false);
             graphics.drawString(font, Component.translatable("gui.logicraft.supply_mod.list"), LEFT_EDGE, LIST_Y - 10, LABEL_COLOR, false);
         }
+        if (menu.faceLayout()) {
+            graphics.drawString(font, Component.translatable("gui.logicraft.fluid_face.title"), FACE_X + 3 * FACE_CELL + 6, FACE_Y + 18, LABEL_COLOR, false);
+            graphics.drawString(font, faceName(menu.faceState()).copy().withStyle(style -> style.withColor(0x2E9C8A)), FACE_X + 3 * FACE_CELL + 6, FACE_Y + 30, LABEL_COLOR, false);
+        }
         if (menu.powerLayout()) {
             graphics.drawString(font, Component.translatable("gui.logicraft.power_module.rate", menu.powerRate()),
                     ModuleConfigMenu.POWER_SLOT_X, ModuleConfigMenu.POWER_SLOT_Y + 24, LABEL_COLOR, false);
@@ -397,6 +413,41 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
     }
 
     /** One half of the mode selector: pressed in (dark, white text) while selected, a raised button otherwise. */
+    private static Component faceName(int value) {
+        return Component.translatable(value == 0 ? "gui.logicraft.fluid_face.auto" : "gui.logicraft.fluid_face." + net.minecraft.core.Direction.from3DDataValue(value - 1).getName());
+    }
+
+    /** One square of the unfolded-cube picker: Auto in the middle, the six faces around it. */
+    private final class FaceCell extends AbstractWidget {
+        private final int value;
+
+        FaceCell(int value) {
+            super(leftPos + FACE_X + FACE_COLUMNS[value] * FACE_CELL, topPos + FACE_Y + FACE_ROWS[value] * FACE_CELL, FACE_CELL, FACE_CELL, faceName(value));
+            this.value = value;
+            setTooltip(Tooltip.create(Component.translatable(value == 0 ? "gui.logicraft.fluid_face.auto_tooltip" : "gui.logicraft.fluid_face.tooltip", faceName(value))));
+        }
+
+        @Override
+        public void onClick(double mouseX, double mouseY) {
+            press(ModuleConfigMenu.BUTTON_FACE + value);
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            boolean selected = menu.faceState() == value;
+            graphics.fill(getX(), getY(), getX() + width, getY() + height, 0xFF000000);
+            graphics.fill(getX() + 1, getY() + 1, getX() + width - 1, getY() + height - 1,
+                    selected ? 0xFF2E9C8A : isHoveredOrFocused() ? 0xFF5A5A5A : SELECTED_COLOR);
+            String letter = value == 0 ? "A" : faceName(value).getString().substring(0, 1);
+            graphics.drawCenteredString(font, letter, getX() + width / 2, getY() + (height - 8) / 2 + 1, 0xFFFFFFFF);
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            defaultButtonNarrationText(output);
+        }
+    }
+
     private final class ModeButton extends AbstractWidget {
 
         private final boolean furnace;

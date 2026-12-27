@@ -442,8 +442,9 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
         if (hasFluidModule()) {
             // Fluid wins even when the block also has an item handler (Mekanism tanks and pumps have bucket slots).
-            IFluidHandler tank = currentFluidHandler();
-            ChemicalPort chemicals = currentChemicalPort();
+            Direction face = deliveryFace();
+            IFluidHandler tank = currentFluidHandler(face);
+            ChemicalPort chemicals = currentChemicalPort(face);
             return tank == null && chemicals == null ? null
                     : new FluidCapsuleInventory(tank, this::acceptsFluid, chemicals, this::acceptsChemical);
         }
@@ -497,9 +498,40 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             return false;
         }
         BlockPos neighborPos = worldPosition.relative(dir);
-        return !(level.getBlockState(neighborPos).getBlock() instanceof PipeBlock)
-                && (level.getCapability(Capabilities.FluidHandler.BLOCK, neighborPos, dir.getOpposite()) != null
-                || ChemicalPorts.at(level, neighborPos, dir.getOpposite()) != null);
+        if (level.getBlockState(neighborPos).getBlock() instanceof PipeBlock) {
+            return false;
+        }
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            ModuleType type = moduleTypeAt(i);
+            if ((type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_OUTLET || type == ModuleType.FLUID_PROVIDER)
+                    && hasTank(neighborPos, dir.getOpposite(), ModuleConfig.face(moduleSlots.getStackInSlot(i)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Nullable
+    private Direction faceAt(int slot) {
+        return ModuleConfig.face(moduleSlots.getStackInSlot(slot));
+    }
+
+    /** The face chosen on the Fluid Outlet module, else on any other fluid module; null means Auto. */
+    @Nullable
+    private Direction deliveryFace() {
+        Direction any = null;
+        boolean found = false;
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            ModuleType type = moduleTypeAt(i);
+            if (type == ModuleType.FLUID_OUTLET) {
+                return faceAt(i);
+            }
+            if (!found && (type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_PROVIDER)) {
+                any = faceAt(i);
+                found = true;
+            }
+        }
+        return any;
     }
 
     @Override
@@ -767,18 +799,18 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                     }
                 }
                 case FLUID_EXTRACTOR -> {
-                    IFluidHandler tank = currentFluidHandler();
+                    IFluidHandler tank = currentFluidHandler(faceAt(i));
                     boolean moved = tank != null
                             && PipeTransferLogic.tryExtractFluid(worldPosition, tank, network, fluid -> fluidModuleAllows(ModuleType.FLUID_EXTRACTOR, fluid));
-                    ChemicalPort chemicals = moved ? null : currentChemicalPort();
+                    ChemicalPort chemicals = moved ? null : currentChemicalPort(faceAt(i));
                     if (chemicals != null) {
                         PipeTransferLogic.tryExtractChemical(worldPosition, chemicals, network, id -> chemicalModuleAllows(ModuleType.FLUID_EXTRACTOR, id));
                     }
                 }
                 case FLUID_OUTLET -> {
-                    IFluidHandler tank = currentFluidHandler();
+                    IFluidHandler tank = currentFluidHandler(faceAt(i));
                     boolean moved = tank != null && PipeTransferLogic.tryPullFluid(worldPosition, tank, network, this::acceptsFluid);
-                    ChemicalPort chemicals = moved ? null : currentChemicalPort();
+                    ChemicalPort chemicals = moved ? null : currentChemicalPort(faceAt(i));
                     if (chemicals != null) {
                         PipeTransferLogic.tryPullChemical(worldPosition, chemicals, network, this::acceptsChemical);
                     }

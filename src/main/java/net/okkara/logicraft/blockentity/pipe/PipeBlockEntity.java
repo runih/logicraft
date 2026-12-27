@@ -517,19 +517,57 @@ public abstract class PipeBlockEntity extends BlockEntity {
     /** The tank this pipe is attached to, if any — only fluid pipes and Modular Pipes with a fluid module use it. */
     @Nullable
     public IFluidHandler currentFluidHandler() {
+        return currentFluidHandler(null);
+    }
+
+    /** Like {@link #currentFluidHandler()}, on a chosen face of the attached block; null means Auto. */
+    @Nullable
+    public IFluidHandler currentFluidHandler(@Nullable Direction face) {
         if (level == null || inventorySide == null) {
             return null;
         }
-        return level.getCapability(Capabilities.FluidHandler.BLOCK, worldPosition.relative(inventorySide), inventorySide.getOpposite());
+        BlockPos neighbor = worldPosition.relative(inventorySide);
+        return findOnFace(inventorySide.getOpposite(), face, side -> level.getCapability(Capabilities.FluidHandler.BLOCK, neighbor, side));
+    }
+
+    /**
+     * Looks a capability up on {@code face} of the attached block, or for Auto (null) on the side touching
+     * this pipe first and then on every other side, so a machine that only exposes its tank elsewhere still works.
+     */
+    @Nullable
+    protected static <T> T findOnFace(Direction touching, @Nullable Direction face, java.util.function.Function<Direction, T> lookup) {
+        if (face != null) {
+            return lookup.apply(face);
+        }
+        T found = lookup.apply(touching);
+        for (Direction side : Direction.values()) {
+            if (found != null) {
+                break;
+            }
+            found = side == touching ? null : lookup.apply(side);
+        }
+        return found;
+    }
+
+    /** Whether the block at {@code neighbor} (touching this pipe on its {@code touching} side) has a tank or chemical tank on {@code face} (null = Auto). */
+    protected boolean hasTank(BlockPos neighbor, Direction touching, @Nullable Direction face) {
+        return level != null && findOnFace(touching, face, side -> level.getCapability(Capabilities.FluidHandler.BLOCK, neighbor, side)) != null
+                || level != null && findOnFace(touching, face, side -> ChemicalPorts.at(level, neighbor, side)) != null;
     }
 
     /** The Mekanism chemical handler this pipe is attached to, if any (always null without Mekanism). */
     @Nullable
     public ChemicalPort currentChemicalPort() {
+        return currentChemicalPort(null);
+    }
+
+    @Nullable
+    public ChemicalPort currentChemicalPort(@Nullable Direction face) {
         if (level == null || inventorySide == null) {
             return null;
         }
-        return ChemicalPorts.at(level, worldPosition.relative(inventorySide), inventorySide.getOpposite());
+        BlockPos neighbor = worldPosition.relative(inventorySide);
+        return findOnFace(inventorySide.getOpposite(), face, side -> ChemicalPorts.at(level, neighbor, side));
     }
 
     /**

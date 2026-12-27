@@ -51,6 +51,8 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public static final int BUTTON_ADD_MOD = 6;
     /** Supply Mod: this id plus the list index removes that mod. */
     public static final int BUTTON_REMOVE_MOD = 100;
+    /** Fluid modules: pressing {@code BUTTON_FACE + n} selects face n (0 = Auto, else Direction data value + 1). */
+    public static final int BUTTON_FACE = 200;
 
     public static final int FILTER_X = 8;
     public static final int FILTER_Y = 25;
@@ -68,6 +70,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public static final int POWER_SLOT_X = 8;
     public static final int POWER_SLOT_Y = 25;
     public static final int POWER_INV_TOP = 72;
+    public static final int FLUID_INV_TOP = 112;
 
     /** Where the edited module stack lives: in a hand, or in a slot of a Modular Pipe. */
     public record Source(@Nullable InteractionHand hand, @Nullable BlockPos pipePos, int pipeSlot) {
@@ -143,6 +146,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     private final boolean toggleOnly;
     private final boolean powerLayout;
     private final boolean modLayout;
+    private final boolean faceLayout;
     private final int playerInvStart;
     private final int hotbarEnd;
     private final int phantomEnd;
@@ -164,6 +168,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         this.toggleOnly = type == ModuleType.POLYMORPH;
         this.powerLayout = type == ModuleType.POWER;
         this.modLayout = type == ModuleType.SUPPLY_MOD;
+        this.faceLayout = type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_OUTLET;
 
         var registries = player.level().registryAccess();
         Runnable onChange = this::moduleChanged;
@@ -193,7 +198,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             for (int i = 0; i < ModuleConfig.FILTER_SLOTS; i++) {
                 addSlot(new PhantomSlot(filters, i, FILTER_X + i * 18, FILTER_Y));
             }
-            invTop = type == ModuleType.SUPPLY ? REQUEST_INV_TOP : FILTER_INV_TOP;
+            invTop = inventoryTop();
         }
         this.playerInvStart = slots.size();
         addPlayerInventory(playerInventory, invTop);
@@ -204,6 +209,21 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         addDataSlot(flagSlot(ModuleConfig.FURNACE_MODE));
         addDataSlot(flagSlot(ModuleConfig.WAIT_FULL));
         addDataSlot(flagSlot(ModuleConfig.PER_SLOT));
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return ModuleConfig.getInt(source.resolve(player), ModuleConfig.FACE, 0);
+            }
+
+            @Override
+            public void set(int value) {
+                ItemStack module = source.resolve(player);
+                if (!module.isEmpty() && ModuleConfig.getInt(module, ModuleConfig.FACE, 0) != value) {
+                    ModuleConfig.setInt(module, ModuleConfig.FACE, value);
+                    moduleChanged();
+                }
+            }
+        });
     }
 
     private DataSlot flagSlot(String key) {
@@ -323,7 +343,17 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     }
 
     public int inventoryTop() {
-        return craftingLayout ? CRAFT_INV_TOP : powerLayout ? POWER_INV_TOP : modLayout ? MOD_INV_TOP : toggleOnly ? POLYMORPH_INV_TOP : type == ModuleType.SUPPLY ? REQUEST_INV_TOP : FILTER_INV_TOP;
+        return craftingLayout ? CRAFT_INV_TOP : powerLayout ? POWER_INV_TOP : modLayout ? MOD_INV_TOP : toggleOnly ? POLYMORPH_INV_TOP
+                : type == ModuleType.SUPPLY ? REQUEST_INV_TOP : faceLayout ? FLUID_INV_TOP : FILTER_INV_TOP;
+    }
+
+    public boolean faceLayout() {
+        return faceLayout;
+    }
+
+    /** 0 = Auto, else Direction's 3D data value + 1. */
+    public int faceState() {
+        return ModuleConfig.getInt(source.resolve(player), ModuleConfig.FACE, 0);
     }
 
     public boolean toggleState() {
@@ -370,6 +400,11 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             if (ModuleConfig.removeMod(module, id - BUTTON_REMOVE_MOD)) {
                 moduleChanged();
             }
+            return true;
+        }
+        if (faceLayout && id >= BUTTON_FACE && id <= BUTTON_FACE + 6) {
+            ModuleConfig.setInt(module, ModuleConfig.FACE, id - BUTTON_FACE);
+            moduleChanged();
             return true;
         }
         switch (id) {
