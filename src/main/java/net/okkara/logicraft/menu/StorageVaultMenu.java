@@ -563,8 +563,13 @@ public class StorageVaultMenu extends AbstractContainerMenu {
 
         @Override
         public boolean mayPlace(ItemStack stack) {
-            return isActive() && stack.getItem() instanceof StorageCardItem;
+            return isActive() && acceptsCard(stack);
         }
+    }
+
+    /** Whether the card slot takes {@code stack}; a Remote Vault window also takes a Key Card, which makes the vault a mirror. */
+    protected boolean acceptsCard(ItemStack stack) {
+        return stack.getItem() instanceof StorageCardItem;
     }
 
     /** Whether the card slot can be used at all; a Remote Chest window keeps it out of reach. */

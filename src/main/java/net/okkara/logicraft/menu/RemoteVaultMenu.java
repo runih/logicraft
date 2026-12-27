@@ -377,6 +377,22 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView,
     }
 
     /** A tablet stored in a vault it reaches through would be unreachable, so none may go in. */
+    /** A Key Card linked to another Remote Vault of the player's makes this one a mirror of it; the server checks the link. */
+    @Override
+    protected boolean acceptsCard(ItemStack stack) {
+        if (super.acceptsCard(stack)) {
+            return true;
+        }
+        if (mode != Mode.BLOCK || !(stack.getItem() instanceof RemoteKeyCardItem) || RemoteLink.get(stack) == null) {
+            return false;
+        }
+        if (player.level().isClientSide) {
+            return true;
+        }
+        RemoteVaultBlockEntity target = RemoteLink.resolve(((ServerPlayer) player).server, stack);
+        return target != null && target != remoteVault() && !target.isMirror() && target.linkAccess().canManage(player);
+    }
+
     @Override
     protected boolean acceptsItem(ItemStack stack) {
         return !(stack.getItem() instanceof LogisticsTabletItem);

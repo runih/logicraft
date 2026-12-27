@@ -70,6 +70,8 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
     private boolean cardStale;
     private boolean viewDirty;
     private int refreshCooldown;
+    /** For a mirror: the contentVersion of the vault it shows when its block last refreshed. */
+    private int mirroredVersion;
     private List<TopItem> topItems = List.of();
     /** Client side only: the card tier the server last reported. */
     private int clientTier;
@@ -82,8 +84,22 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
         super(type, pos, state);
     }
 
+    private static final IItemHandler OFFLINE_HANDLER = new ItemStackHandler(0);
+
+    /** Where the items really live: this vault, or for a mirror the vault it shows; null while that one is out of reach. */
+    @Nullable
+    protected StorageVaultBlockEntity content() {
+        return this;
+    }
+
+    /** The card as installed, without writing the items onto it first. */
+    protected ItemStack rawCard() {
+        return card;
+    }
+
     public IItemHandler itemHandler() {
-        return handler;
+        StorageVaultBlockEntity content = content();
+        return content == this ? handler : content == null ? OFFLINE_HANDLER : content.itemHandler();
     }
 
     /** The installed card, with its stored items up to date. */
@@ -93,7 +109,8 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
     }
 
     public int tier() {
-        return StorageCardItem.tierOf(card);
+        StorageVaultBlockEntity content = content();
+        return content == this ? StorageCardItem.tierOf(card) : content == null ? 0 : content.tier();
     }
 
     public int capacity() {
@@ -110,6 +127,10 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
      * absorbed; otherwise, if {@code slot} is free, it becomes that slot's infinite item. Returns whether the stack was taken.
      */
     public boolean creativeAccept(int slot, ItemStack stack) {
+        StorageVaultBlockEntity content = content();
+        if (content != this) {
+            return content != null && content.creativeAccept(slot, stack);
+        }
         if (!creative() || stack.isEmpty() || slot < 0 || slot >= capacity() || !handler.getStackInSlot(slot).isEmpty() && !sameKind(handler.getStackInSlot(slot), stack)) {
             return false;
         }
@@ -123,6 +144,10 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
 
     /** Creative card: takes {@code stack} into its own slot, the first free one if it is new. Returns whether the stack was taken. */
     public boolean creativeAccept(ItemStack stack) {
+        StorageVaultBlockEntity content = content();
+        if (content != this) {
+            return content != null && content.creativeAccept(stack);
+        }
         if (!creative() || stack.isEmpty()) {
             return false;
         }
@@ -139,6 +164,13 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
 
     /** Creative card: empties {@code slot}, so its item stops being endless. */
     public void creativeClear(int slot) {
+        StorageVaultBlockEntity content = content();
+        if (content != this) {
+            if (content != null) {
+                content.creativeClear(slot);
+            }
+            return;
+        }
         if (creative() && slot >= 0 && slot < capacity() && !handler.getStackInSlot(slot).isEmpty()) {
             handler.setRaw(slot, ItemStack.EMPTY);
             contentsChanged();
@@ -159,6 +191,10 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
     }
 
     public int usedSlots() {
+        StorageVaultBlockEntity content = content();
+        if (content != this) {
+            return content == null ? 0 : content.usedSlots();
+        }
         if (usedDirty) {
             int used = 0;
             for (int i = 0; i < MAX_SLOTS; i++) {
@@ -173,7 +209,8 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
     }
 
     public List<TopItem> topItems() {
-        return topItems;
+        StorageVaultBlockEntity content = content();
+        return content == this || content == null ? topItems : content.topItems();
     }
 
     /** Installs {@code newCard} (or removes the card when empty); the items on it become the vault's contents, and the old card keeps its own. */
@@ -232,11 +269,22 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
 
     /** Bumps on every change to the stored items, so cached views of them (a menu's search results) know when to refresh. */
     public int contentVersion() {
+        StorageVaultBlockEntity content = content();
+        if (content != this) {
+            return content == null ? -1 : content.contentVersion();
+        }
         return contentVersion;
     }
 
     /** Merges stacks of the same item together and lays them out in {@code mode} order from the first slot. */
     public void sort(VaultSort mode) {
+        StorageVaultBlockEntity content = content();
+        if (content != this) {
+            if (content != null) {
+                content.sort(mode);
+            }
+            return;
+        }
         if (level == null || level.isClientSide) {
             return;
         }
@@ -286,6 +334,11 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
     }
 
     public void serverTick() {
+        int version = contentVersion();
+        if (content() != this && version != mirroredVersion) {
+            mirroredVersion = version;
+            viewDirty = true;
+        }
         if (refreshCooldown > 0) {
             refreshCooldown--;
         }
@@ -297,7 +350,8 @@ public class StorageVaultBlockEntity extends BlockEntity implements MenuProvider
     }
 
     private void refreshView() {
-        List<TopItem> newTop = computeTopItems();
+        StorageVaultBlockEntity content = content();
+        List<TopItem> newTop = content == this ? computeTopItems() : content == null ? List.of() : content.topItems();
         boolean topChanged = !sameTop(newTop, topItems);
         topItems = newTop;
 

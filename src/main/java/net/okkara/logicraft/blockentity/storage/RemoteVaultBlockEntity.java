@@ -15,6 +15,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logicraft.item.LinkAccess;
+import net.okkara.logicraft.item.RemoteKeyCardItem;
 import net.okkara.logicraft.item.RemoteLink;
 import net.okkara.logicraft.item.RemoteLinkTarget;
 import net.okkara.logicraft.menu.RemoteVaultMenu;
@@ -56,6 +57,25 @@ public class RemoteVaultBlockEntity extends StorageVaultBlockEntity implements R
             RemoteLink.stamp(stampKey, linkAccess.id(), GlobalPos.of(level.dimension(), worldPosition));
         }
         setChanged();
+    }
+
+    /** Whether a Remote Key Card sits in the card slot: this vault then shows the items of the vault the card is linked to. */
+    public boolean isMirror() {
+        return rawCard().getItem() instanceof RemoteKeyCardItem;
+    }
+
+    /** One level only: a mirror never follows another mirror, and one out of reach (unloaded, removed, re-keyed) shows nothing. */
+    @Nullable
+    @Override
+    protected StorageVaultBlockEntity content() {
+        if (!isMirror()) {
+            return this;
+        }
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return null;
+        }
+        RemoteVaultBlockEntity target = RemoteLink.resolve(serverLevel.getServer(), rawCard());
+        return target != null && target != this && !target.isMirror() ? target : null;
     }
 
     public ItemStack stampKey() {

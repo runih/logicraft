@@ -41,6 +41,15 @@ The Logistics Tablet is an upgrade of the Mobile Crafting Grid. See [Logistics P
 
 You can link several Remote Vaults. Put one card for each in the tablet and choose which is active.
 
+### Mirroring a vault
+
+Put a **Key Card linked to another Remote Vault** in a Remote Vault's **Storage Card slot** instead of a Storage Card. That vault becomes a **mirror**: it shows and uses the **same inventory** as the main vault, so pipes, the screen and the sort button all work on the main vault's items, and it needs no Storage Card of its own.
+
+- Only the owner of the main vault can link a mirror to it.
+- A mirror is **one level deep**: a vault holding a mirror's card cannot itself be a mirror.
+- While the main vault is unloaded, removed or has its key regenerated, the mirror shows **empty** until it is reachable again.
+- Take the Key Card out and put in a Storage Card to make it a normal vault again.
+
 ### The screen
 
 Both the Remote Vault and the Logistics Tablet open the **full Storage Vault window**, with the same search box, `@mod` search and sort button. A **dock of card slots** sits beside it.
