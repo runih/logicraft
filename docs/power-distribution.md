@@ -51,6 +51,7 @@ Power doesn't pass through pipes forever:
 - Any pipe touching an RF source counts as powered.
 - Power spreads through up to **8 plain Connection pipes** in a row (`maxConnectionPipeRun` in the config).
 - Any **non-Connection pipe** (Routing, Request, Modular and so on) that is itself in range **resets the count**, like a redstone repeater. A chain of Routing pipes can extend power as far as you like.
+- A router with a **Power Upgrade** resets the count to a higher value: **8 / 16 / 32 / 64** Connection pipes for an Iron / Gold / Diamond / Emerald upgrade. See [Transit speed, RF cost and reach](logistics-pipes-and-modules.md#transit-speed-rf-cost-and-reach).
 
 If a far-away pipe is dark, add a Routing pipe along the run, or put another source nearer.
 
@@ -102,13 +103,13 @@ A Routing pipe with a Power Upgrade passes on up to **2,000 / 4,000 / 8,000 / 16
 | Buffer per upgrade | **+50 RF of buffer for each +1 RF/t** of rate |
 | Range | Up to 1,024 pipes are searched for paired modules |
 
-The converter's slot also takes a **dye**, which is used up to colour the converter. The power lines in your pipes take that colour.
+The converter's slot also takes a **dye**, which is used up to colour the converter. The power lines in your pipes take that colour. Without a dye, a converter is **cyan**.
 
 ---
 
 ## Power Upgrades
 
-Power Upgrades raise the rate of a **Power Converter** (4 slots) and of a **Power module** (4 slots). The same upgrades go in a **Routing pipe** to let it carry RF.
+Power Upgrades raise the rate of a **Power Converter** (4 slots) and of a **Power module** (4 slots). The same upgrades go in a **Routing pipe** or **Modular Pipe** to let it carry RF, and they also set that pipe's [transit speed, RF cost and reach](logistics-pipes-and-modules.md#transit-speed-rf-cost-and-reach).
 
 ![Power upgrades](images/power_upgrades.png)
 

@@ -77,9 +77,9 @@ While you are connected, the vault shows a snapshot of your surroundings inside 
 
 ## Security: the Link section
 
-Both linkable blocks have a **Link** section showing the **owner** and a short **key ID**.
+Both linkable blocks have a **Link** section showing the **owner** and a short **key ID**. Only the owner (or an operator) sees it.
 
-- The player who **places** the block is its owner. Only the owner (or an operator) can put a card in the Link slot, take it out, or regenerate the key. Anyone else can open the block but can't link a card to it.
+- The player who **places** the block is its owner. Only the owner (or an operator) can put a card in the Link slot, take it out, or regenerate the key. Anyone else can open the block, but the Link section stays hidden and they can't link a card to it.
 - **Regenerate key** (click twice to confirm) gives the block a new secret key. **Every card linked so far stops working** (they show *offline*). The card sitting in the Link slot is relinked right away.
 - Cards carry no owner. Whoever holds a linked card can use the block, so hand a card to a friend to share access, then regenerate the key to take it back.
 - Blocks placed before this feature have no owner. The first player to link or regenerate becomes the owner.
@@ -90,6 +90,8 @@ Both linkable blocks have a **Link** section showing the **owner** and a short *
 ## Remote signal toggle
 
 A **Remote Key Card** can carry a **Paired Signal Key**. Right-click the card in your hand: besides its **name** the screen has a slot for the key and **-** / **+** buttons for the **redstone strength (1-15)** it sends. A card with a key shows a **toggle under its name** in the Logistics Tablet that switches the signal **ON** or **OFF** (a red frame means it is on). While on, and while you carry the tablet, it sends that strength on the key's channel. An **Output Redstone Link** holding the other key of the pair then emits that signal. Taking the key out of the card, or the card out of the tablet, switches it off.
+
+**Reset link** (click twice to confirm) on the same screen unlinks the card from its vault or grid, so it is blank again and can be stamped elsewhere. It only unlinks this one card. Use **Regenerate key** to cut off every card at once.
 
 You can use it as a wireless lever, for example to open a door at home from anywhere.
 

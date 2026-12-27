@@ -54,7 +54,7 @@ The heart of the mod is in `logistics/` (the network and routing) and `blockenti
 
 ## Features
 
-- **Pipe network**: Connection and Routing pipes link inventories together. Routing tables, priorities and hop counts keep items flowing the right way.
+- **Pipe network**: Connection and Routing pipes link inventories together. Routing tables, priorities and hop counts keep items flowing the right way. **Power Upgrades** in routers set how fast items travel and how many Connection pipes they can bridge, and faster costs more RF.
 - **Tiered pipes**: Request, Supply, Request, Extractor and Crafting pipes come in **Iron, Gold, Diamond and Emerald** tiers. A better metal means a more capable pipe.
 - **Modular pipes (Mk. I–IV)**: Slot in modules and configure them with a right-click. Modules include Request, Supply, Extractor, Basic, Polymorph, Supply Mod, Crafting, Power and Redstone.
 - **Inventory terminal**: Request pipes give you a searchable view of the whole network, with Storage, Crafting and Requests tabs. You can sort by name, mod or amount, and request crafts on demand.

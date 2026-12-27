@@ -76,17 +76,17 @@ A Fabricator **holds no RF itself**. It draws power through an **adjacent pipe**
 1. Place the Fabricator **against a pipe** that belongs to a network.
 2. That network needs [power](power-distribution.md#1-powering-the-network), meaning a source or [Power Controller](power-distribution.md#power-controller) it can reach.
 
-Each recipe has its own **RF cost**. Higher tiers cost more, from 20 RF for a Connection Pipe up to 180 RF for a Modular Pipe Mk. IV. The cost is taken from the network when the craft starts. If the Fabricator isn't touching a pipe, or the network can't afford the cost, it won't start. The **Create** button tells you why (see below).
+Each recipe has its own **RF cost**. Higher tiers cost more, from 20 RF for a Connection Pipe up to 180 RF for a Modular Pipe Mk. IV. The cost is taken from the network when the craft starts. If the Fabricator isn't touching a pipe, or the network can't afford the cost, it won't start. The **Make** button tells you why (see below).
 
 ### Building something by hand
 
 1. Open the Fabricator and pick an item from its **build list**.
 2. Put the ingredients in the 3 slots. **Ghost icons** show what each slot still needs.
-3. Press **Create**. The ingredients and RF are spent at once and a **2-second build animation** plays. Then the item lands in the **output slot**.
+3. Press **Make**. The ingredients and RF are spent at once and a **2-second build animation** plays. Then the item lands in the **output slot**.
 
 A slot can hold a stack, so *"2 Iron Ingots"* fills **one** slot. That is how every recipe fits in three slots. A slot must hold **enough** of its ingredient, and **no other slot may hold anything extra**.
 
-The **Create** button shows why it can't start:
+The **Make** button shows why it can't start:
 
 | Message | Meaning |
 | --- | --- |
@@ -99,7 +99,7 @@ The **Create** button shows why it can't start:
 
 | Trigger | How |
 | --- | --- |
-| **Create button** | In the screen. |
+| **Make button** | In the screen. |
 | **Redstone pulse** | A rising edge (off to on), like a dispenser. Holding the signal high doesn't repeat. It crafts once if everything is in place. |
 | **Crafting Pipe or Module** | The network builds it for you (below). |
 

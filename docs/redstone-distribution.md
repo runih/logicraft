@@ -26,7 +26,7 @@ Signals travel through **conductive pipes**. Connection pipes, Routing pipes and
 
 ## Redstone Link
 
-One block, two modes. Open it to switch between **Input** and **Output**.
+One block, two modes. Open it and flip the **Input / Output** switch.
 
 ![Redstone Link recipe](images/recipe_redstone_link.png)
 
@@ -36,7 +36,7 @@ One block, two modes. Open it to switch between **Input** and **Output**.
 | **Output** | Holds a **stamped** key and emits the level of that channel as redstone, the way a lever or repeater would. |
 
 - The screen shows the current **signal level**, the **channel**, how many **Outputs** an Input drives, and whether an Output is **receiving**.
-- You **can't switch mode while a key is inside**. Take the key out first, since its channel wouldn't fit the other mode.
+- You **can't flip the switch while a key is inside**. Take the key out first, since its channel wouldn't fit the other mode.
 - Picking an Input up and placing it again keeps its channel, so keys you already made keep working.
 
 ---

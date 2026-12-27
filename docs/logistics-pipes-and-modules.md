@@ -44,7 +44,7 @@ Pipes link to the pipes around them automatically. A **Pipe Plug** stops a pipe 
 | Pipe | Role |
 | --- | --- |
 | **Connection Pipe** | The base pipe. It just links things and always relays power. |
-| **Routing Pipe** | Routes items through the network. It also has a slot for a Power Upgrade, and it is the base for every pipe below. |
+| **Routing Pipe** | Routes items through the network. It also has a slot for a [Power Upgrade](#transit-speed-rf-cost-and-reach), and it is the base for every pipe below. |
 | **Supply Pipe** | **Pulls** items from the network to keep the attached inventory stocked. Its filter slots hold the item and the target amount. |
 | **Provider Pipe** | **Offers** what its inventory holds to the rest of the network. It attaches to every inventory it touches, not just one. |
 | **Request Pipe** | A **terminal**. Browse everything on the network, search it, and request items (or order crafts) into the attached inventory. |
@@ -65,6 +65,22 @@ Pipes link to the pipes around them automatically. A **Pipe Plug** stops a pipe 
 ### Priority and routing tables
 
 Open a pipe and use **Routes** to view its **routing table**: every other pipe it can reach, in how many hops, and its priority. Priority decides which of several valid destinations is preferred. A pipe's priority also adds to every pipe behind it.
+
+### Transit speed, RF cost and reach
+
+Items travel visibly through the pipes. **Connection pipes** just carry an item onward at the speed it already has. Every **Routing pipe**, every pipe built on it and every **Modular Pipe** is a **router**. An item takes on the speed of the **Power Upgrade** in the router it passes, or the base speed if the router has none. Put a stronger upgrade in the routers along a route to speed it up.
+
+| Power Upgrade in the router | Item speed | RF per transfer | Connection pipes it can bridge |
+| --- | --- | --- | --- |
+| None or Iron | 1 block/s | ×1 | 8 |
+| Gold | 3 blocks/s | ×2 | 16 |
+| Diamond | 6 blocks/s | ×4 | 32 |
+| Emerald | 12 blocks/s | ×8 | 64 |
+
+- **Faster costs more RF.** The base cost per transfer (20 RF, `transferCostRF` in the config) is multiplied as shown, and it is paid by the pipe the item leaves.
+- **Reach.** A router powers the Connection pipes after it for as far as its tier bridges (`maxConnectionPipeRun` in the config, ×1, ×2, ×4, ×8). See [How far power reaches](power-distribution.md#how-far-power-reaches).
+- **The slowest router counts.** A router with a weaker upgrade in the middle of a route slows items back down, so plan which routers get the upgrades. A slow network with a fast router between two far-apart points is a good way to cover a long distance.
+- Hover a Power Upgrade to see its speed, RF multiplier and reach.
 
 ---
 
@@ -91,7 +107,7 @@ A **Modular Pipe** is one pipe with several **module slots**. Each module does t
 
 ![Modular pipes](images/modular_pipes.png)
 
-Right-click a Modular Pipe to open it. Right-click a module to configure it.
+Right-click a Modular Pipe to open it. Right-click a module to configure it. A Modular Pipe also has a **pipe Power Upgrade slot**, which sets how fast it passes items and how far it reaches, as described in [Transit speed, RF cost and reach](#transit-speed-rf-cost-and-reach). This is separate from the **Power module**, which supplies RF to the block the pipe touches.
 
 ### Modules
 
