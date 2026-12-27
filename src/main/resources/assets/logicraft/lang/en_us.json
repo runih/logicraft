@@ -340,7 +340,7 @@
   "gui.logicraft.redstone_link.outputs": "Outputs: %s",
   "gui.logicraft.redstone_link.receiving": "Receiving from an Input",
   "gui.logicraft.redstone_link.receiving_none": "Not receiving",
-  "gui.logicraft.redstone_link.hint": "Key: Input pairs it, Output follows it",
+  "gui.logicraft.redstone_link.hint": "Input pairs, Output follows",
   "gui.logicraft.redstone_link.hint_locked": "Remove the key to switch mode",
   "gui.logicraft.redstone_link.key_hint_input": "A blank Signal Key to pair; take it out and put it in an Output",
   "gui.logicraft.redstone_link.key_hint_output": "A paired Signal Key from an Input",

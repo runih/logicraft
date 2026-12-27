@@ -1,8 +1,10 @@
 package net.okkara.logicraft.client.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.util.Mth;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -25,12 +27,10 @@ public class RedstoneLinkScreen extends AbstractContainerScreen<RedstoneLinkMenu
     private static final int GAUGE_Y = 44;
     private static final int CELL_STEP = 10;
 
-    private static final int SELECTED_BORDER = 0xFFE0902A;
-    private static final int MODE_WIDTH = 79;
-    private static final int MODE_GAP = 2;
+    private static final int TRACK_WIDTH = 40;
+    private static final int TRACK_HEIGHT = 14;
 
-    private Button inputButton;
-    private Button outputButton;
+    private ModeSwitch modeSwitch;
 
     public RedstoneLinkScreen(RedstoneLinkMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -45,20 +45,7 @@ public class RedstoneLinkScreen extends AbstractContainerScreen<RedstoneLinkMenu
         this.titleLabelY = 6;
         this.inventoryLabelX = 8;
         this.inventoryLabelY = 100;
-        inputButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.redstone_link.mode_input"), button -> selectMode(false))
-                .bounds(leftPos + 8, topPos + 16, MODE_WIDTH, 16)
-                .tooltip(Tooltip.create(Component.translatable("gui.logicraft.redstone_link.mode_input_tooltip")))
-                .build());
-        outputButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.redstone_link.mode_output"), button -> selectMode(true))
-                .bounds(leftPos + 8 + MODE_WIDTH + MODE_GAP, topPos + 16, MODE_WIDTH, 16)
-                .tooltip(Tooltip.create(Component.translatable("gui.logicraft.redstone_link.mode_output_tooltip")))
-                .build());
-    }
-
-    private void selectMode(boolean output) {
-        if (menu.isOutput() != output) {
-            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, RedstoneLinkMenu.TOGGLE_MODE_BUTTON_ID);
-        }
+        modeSwitch = addRenderableWidget(new ModeSwitch(leftPos + 8, topPos + 16, imageWidth - 16, 16));
     }
 
     @Override
@@ -79,11 +66,8 @@ public class RedstoneLinkScreen extends AbstractContainerScreen<RedstoneLinkMenu
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         boolean output = menu.isOutput();
         boolean keyed = menu.slots.get(0).hasItem();
-        inputButton.active = !keyed;
-        outputButton.active = !keyed;
+        modeSwitch.active = !keyed;
         super.render(graphics, mouseX, mouseY, partialTick);
-        Button selected = output ? outputButton : inputButton;
-        graphics.renderOutline(selected.getX() - 1, selected.getY() - 1, selected.getWidth() + 2, selected.getHeight() + 2, SELECTED_BORDER);
 
         int power = menu.power();
         graphics.drawString(font, Component.translatable("gui.logicraft.redstone_link.signal", power), leftPos + GAUGE_X, topPos + 34, 0xFFE0E0E0, false);
@@ -112,5 +96,49 @@ public class RedstoneLinkScreen extends AbstractContainerScreen<RedstoneLinkMenu
                     mouseX, mouseY);
         }
         renderTooltip(graphics, mouseX, mouseY);
+    }
+
+    /** Input on the left, Output on the right, with a knob that slides to the active side. Clicking anywhere on it flips the mode. */
+    private final class ModeSwitch extends AbstractWidget {
+
+        private float knob = menu.isOutput() ? 1F : 0F;
+
+        ModeSwitch(int x, int y, int width, int height) {
+            super(x, y, width, height, Component.translatable("gui.logicraft.redstone_link.mode_input"));
+        }
+
+        @Override
+        public void onClick(double mouseX, double mouseY) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, RedstoneLinkMenu.TOGGLE_MODE_BUTTON_ID);
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+            boolean output = menu.isOutput();
+            knob = Mth.lerp(0.4F, knob, output ? 1F : 0F);
+            int trackX = getX() + (width - TRACK_WIDTH) / 2;
+            int trackY = getY() + (height - TRACK_HEIGHT) / 2;
+            int fade = active ? 0xFF000000 : 0x80000000;
+            int accent = output ? 0xE0902A : 0x4FA8E0;
+            graphics.fill(trackX - 1, trackY - 1, trackX + TRACK_WIDTH + 1, trackY + TRACK_HEIGHT + 1, fade | 0x8B8B8B);
+            graphics.fill(trackX, trackY, trackX + TRACK_WIDTH, trackY + TRACK_HEIGHT, fade | (isHoveredOrFocused() && active ? 0x2A2A2A : 0x1C1C1C));
+            int knobWidth = TRACK_WIDTH / 2 - 1;
+            int knobX = trackX + 1 + Math.round(knob * (TRACK_WIDTH - 2 - knobWidth));
+            graphics.fill(knobX, trackY + 1, knobX + knobWidth, trackY + TRACK_HEIGHT - 1, fade | accent);
+            int textY = getY() + (height - font.lineHeight) / 2;
+            int onColor = active ? 0xFFFFFFFF : 0xFF909090;
+            int offColor = active ? 0xFF707070 : 0xFF505050;
+            Component input = Component.translatable("gui.logicraft.redstone_link.mode_input");
+            Component outputText = Component.translatable("gui.logicraft.redstone_link.mode_output");
+            graphics.drawString(font, input, trackX - 6 - font.width(input), textY, output ? offColor : onColor, false);
+            graphics.drawString(font, outputText, trackX + TRACK_WIDTH + 6, textY, output ? onColor : offColor, false);
+            setTooltip(Tooltip.create(Component.translatable(output ? "gui.logicraft.redstone_link.mode_output_tooltip" : "gui.logicraft.redstone_link.mode_input_tooltip")));
+        }
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput narration) {
+            defaultButtonNarrationText(narration);
+        }
     }
 }
