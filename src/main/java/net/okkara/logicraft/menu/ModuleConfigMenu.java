@@ -18,6 +18,7 @@ import net.neoforged.neoforge.items.SlotItemHandler;
 import net.okkara.logicraft.item.PowerUpgradeItem;
 import net.okkara.logicraft.blockentity.pipe.ModularPipeBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logicraft.item.module.FluidFilterEntries;
 import net.okkara.logicraft.item.module.ModuleConfig;
 import net.okkara.logicraft.item.module.ModuleType;
 import net.okkara.logicraft.item.module.PipeModuleItem;
@@ -53,6 +54,8 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public static final int BUTTON_REMOVE_MOD = 100;
     /** Fluid modules: pressing {@code BUTTON_FACE + n} selects face n (0 = Auto, else Direction data value + 1). */
     public static final int BUTTON_FACE = 200;
+    /** Fluid modules: pressing {@code BUTTON_FILTER + n} toggles entry n of {@link FluidFilterEntries#all()}. */
+    public static final int BUTTON_FILTER = 1000;
 
     public static final int FILTER_X = 8;
     public static final int FILTER_Y = 25;
@@ -70,7 +73,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public static final int POWER_SLOT_X = 8;
     public static final int POWER_SLOT_Y = 25;
     public static final int POWER_INV_TOP = 72;
-    public static final int FLUID_INV_TOP = 112;
+    public static final int FLUID_INV_TOP = 156;
 
     /** Where the edited module stack lives: in a hand, or in a slot of a Modular Pipe. */
     public record Source(@Nullable InteractionHand hand, @Nullable BlockPos pipePos, int pipeSlot) {
@@ -193,6 +196,8 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             invTop = MOD_INV_TOP;
         } else if (toggleOnly) {
             invTop = POLYMORPH_INV_TOP;
+        } else if (faceLayout) {
+            invTop = FLUID_INV_TOP;
         } else {
             ItemStackHandler filters = ModuleConfig.handler(module, ModuleConfig.FILTERS, ModuleConfig.FILTER_SLOTS, registries, onChange);
             for (int i = 0; i < ModuleConfig.FILTER_SLOTS; i++) {
@@ -347,6 +352,11 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
                 : type == ModuleType.SUPPLY ? REQUEST_INV_TOP : faceLayout ? FLUID_INV_TOP : FILTER_INV_TOP;
     }
 
+    /** The fluid and gas ids listed on the edited fluid module. */
+    public List<String> fluidFilter() {
+        return ModuleConfig.fluidFilter(source.resolve(player));
+    }
+
     public boolean faceLayout() {
         return faceLayout;
     }
@@ -401,6 +411,15 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
                 moduleChanged();
             }
             return true;
+        }
+        if (faceLayout && id >= BUTTON_FILTER) {
+            List<FluidFilterEntries.Entry> entries = FluidFilterEntries.all();
+            if (id - BUTTON_FILTER < entries.size()) {
+                ModuleConfig.toggleFluidFilter(module, entries.get(id - BUTTON_FILTER).id());
+                moduleChanged();
+                return true;
+            }
+            return false;
         }
         if (faceLayout && id >= BUTTON_FACE && id <= BUTTON_FACE + 6) {
             ModuleConfig.setInt(module, ModuleConfig.FACE, id - BUTTON_FACE);
@@ -477,6 +496,9 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public ItemStack quickMoveStack(Player player, int index) {
         if (powerLayout) {
             return quickMoveUpgrade(index);
+        }
+        if (faceLayout) {
+            return ItemStack.EMPTY;
         }
         if (index < playerInvStart || index >= hotbarEnd) {
             return ItemStack.EMPTY;

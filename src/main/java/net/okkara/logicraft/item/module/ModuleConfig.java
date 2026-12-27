@@ -56,6 +56,8 @@ public final class ModuleConfig {
     public static final String MOD_PICK = "ModPick";
     /** Which face of the neighbouring block a fluid module works on: 0 = Auto, else a Direction's 3D data value + 1. */
     public static final String FACE = "Face";
+    /** Registry ids of the fluids and gases a fluid module lists. */
+    public static final String FLUID_FILTER = "FluidFilter";
 
     private static final String ROOT = "ModuleConfig";
 
@@ -68,42 +70,45 @@ public final class ModuleConfig {
     }
 
     /**
-     * Whether a fluid module lets {@code fluid} through. Its filter slots hold containers (a bucket, a tank
-     * item...) standing for the fluid inside; same whitelist/blacklist rule as the Extractor, and an empty
-     * filter allows everything.
+     * Whether a fluid module lets {@code fluid} through. The module lists fluids and gases by registry id;
+     * the Extractor-style whitelist/blacklist rule applies and an empty list allows everything.
      */
-    public static boolean fluidAllowed(ItemStack module, FluidStack fluid, HolderLookup.Provider registries) {
-        return markerAllows(module, fluid, null, registries);
+    public static boolean fluidAllowed(ItemStack module, FluidStack fluid) {
+        return idAllowed(module, BuiltInRegistries.FLUID.getKey(fluid.getFluid()));
     }
 
-    /** Like {@link #fluidAllowed}, for a Mekanism chemical; markers are Mekanism tanks (or similar) holding the chemical. */
-    public static boolean chemicalAllowed(ItemStack module, ResourceLocation chemical, HolderLookup.Provider registries) {
-        return markerAllows(module, FluidStack.EMPTY, chemical, registries);
+    /** Like {@link #fluidAllowed}, for a Mekanism chemical. */
+    public static boolean chemicalAllowed(ItemStack module, ResourceLocation chemical) {
+        return idAllowed(module, chemical);
     }
 
-    /** A marker of either kind counts as "a filter is set", so a water-only filter doesn't let every gas through. */
-    private static boolean markerAllows(ItemStack module, FluidStack fluid, @Nullable ResourceLocation chemical,
-                                        HolderLookup.Provider registries) {
-        boolean blacklist = flag(module, TOGGLE);
-        boolean anySet = false;
-        for (ItemStack marker : read(module, FILTERS, FILTER_SLOTS, registries)) {
-            if (marker.isEmpty()) {
-                continue;
-            }
-            FluidStack markedFluid = FluidUtil.getFluidContained(marker).orElse(FluidStack.EMPTY);
-            ResourceLocation markedChemical = markedFluid.isEmpty() ? ChemicalPorts.containedIn(marker) : null;
-            if (markedFluid.isEmpty() && markedChemical == null) {
-                continue;
-            }
-            anySet = true;
-            boolean same = chemical == null
-                    ? !markedFluid.isEmpty() && FluidStack.isSameFluidSameComponents(markedFluid, fluid)
-                    : chemical.equals(markedChemical);
-            if (same) {
-                return !blacklist;
-            }
+    private static boolean idAllowed(ItemStack module, ResourceLocation id) {
+        List<String> listed = fluidFilter(module);
+        return listed.isEmpty() || listed.contains(id.toString()) != flag(module, TOGGLE);
+    }
+
+    /** The fluid and chemical ids a fluid module's filter lists. */
+    public static List<String> fluidFilter(ItemStack module) {
+        ListTag list = root(module).getList(FLUID_FILTER, Tag.TAG_STRING);
+        List<String> ids = new ArrayList<>(list.size());
+        for (int i = 0; i < list.size(); i++) {
+            ids.add(list.getString(i));
         }
-        return !anySet || blacklist;
+        return ids;
+    }
+
+    /** Adds {@code id} to the fluid filter, or removes it if listed. */
+    public static void toggleFluidFilter(ItemStack module, String id) {
+        CustomData.update(DataComponents.CUSTOM_DATA, module, tag -> {
+            CompoundTag config = tag.getCompound(ROOT);
+            ListTag list = config.getList(FLUID_FILTER, Tag.TAG_STRING);
+            boolean removed = list.removeIf(entry -> entry.getAsString().equals(id));
+            if (!removed) {
+                list.add(StringTag.valueOf(id));
+            }
+            config.put(FLUID_FILTER, list);
+            tag.put(ROOT, config);
+        });
     }
 
     private static CompoundTag root(ItemStack module) {

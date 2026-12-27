@@ -30,6 +30,15 @@ public final class ChemicalPorts {
         return available() && !stack.isEmpty() ? MekanismChemicals.containedIn(stack) : null;
     }
 
+    /** Every Mekanism chemical id (empty without Mekanism). */
+    public static java.util.List<ResourceLocation> allIds() {
+        return available() ? MekanismChemicals.allIds() : java.util.List.of();
+    }
+
+    public static net.minecraft.network.chat.Component name(ResourceLocation id) {
+        return available() ? MekanismChemicals.name(id) : net.minecraft.network.chat.Component.literal(id.toString());
+    }
+
     /** The ARGB tint of a chemical, or white when unknown. */
     public static int tint(ResourceLocation id) {
         return available() ? MekanismChemicals.tint(id) : 0xFFFFFFFF;

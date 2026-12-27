@@ -459,15 +459,15 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     @Override
     public boolean acceptsChemical(ResourceLocation chemical) {
-        return moduleAllows(ModuleType.FLUID_OUTLET, module -> ModuleConfig.chemicalAllowed(module, chemical, level.registryAccess()));
+        return moduleAllows(ModuleType.FLUID_OUTLET, module -> ModuleConfig.chemicalAllowed(module, chemical));
     }
 
     private boolean fluidModuleAllows(ModuleType type, FluidStack fluid) {
-        return moduleAllows(type, module -> ModuleConfig.fluidAllowed(module, fluid, level.registryAccess()));
+        return moduleAllows(type, module -> ModuleConfig.fluidAllowed(module, fluid));
     }
 
     private boolean chemicalModuleAllows(ModuleType type, ResourceLocation chemical) {
-        return moduleAllows(type, module -> ModuleConfig.chemicalAllowed(module, chemical, level.registryAccess()));
+        return moduleAllows(type, module -> ModuleConfig.chemicalAllowed(module, chemical));
     }
 
     /** True when no module of {@code type} is installed, or when any installed one passes {@code check}. */

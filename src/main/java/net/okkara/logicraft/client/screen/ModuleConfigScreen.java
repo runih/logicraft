@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -13,11 +14,15 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logicraft.LogiCraftMod;
+import net.okkara.logicraft.item.module.FluidFilterEntries;
 import net.okkara.logicraft.item.module.ModuleConfig;
 import net.okkara.logicraft.item.module.ModuleType;
 import net.okkara.logicraft.menu.ModuleConfigMenu;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
@@ -70,13 +75,18 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
     private static final int HINT_COLOR = 0xFF707070;
 
     private static final int FACE_X = 8;
-    private static final int FACE_Y = 46;
+    private static final int FACE_Y = 100;
+    private static final int FLUID_LIST_Y = 38;
+    private static final int FLUID_ROWS = 4;
     private static final int FACE_CELL = 14;
     // Cells by face value: Auto, Down, Up, North, South, West, East; laid out as an unfolded cube around Auto.
     private static final int[] FACE_COLUMNS = {1, 1, 1, 0, 2, 0, 2};
     private static final int[] FACE_ROWS = {1, 2, 0, 0, 2, 1, 1};
 
     private int listScroll;
+    private int fluidScroll;
+    private EditBox searchBox;
+    private List<Integer> fluidRows = List.of();
     private Button addButton;
 
     private ItemStack previewResult = ItemStack.EMPTY;
@@ -96,6 +106,8 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
     protected void init() {
         super.init();
         setupWidgets.clear();
+        String previousSearch = searchBox == null ? "" : searchBox.getValue();
+        searchBox = null;
         if (menu.inPipe()) {
             addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.module.back"), btn -> press(ModuleConfigMenu.BUTTON_BACK))
                     .bounds(leftPos + RIGHT_EDGE - BACK_WIDTH, topPos + 4, BACK_WIDTH, 14)
@@ -116,10 +128,20 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             Component label = toggleLabel();
             int labelWidth = font.width(label);
             int width = labelWidth + LABEL_GAP + SWITCH_WIDTH;
-            addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - width, topPos + (menu.toggleOnly() ? MODE_Y : menu.modLayout() ? MOD_TOGGLE_Y : TOGGLE_Y), width, labelWidth, label,
+            addRenderableWidget(new ToggleSwitch(leftPos + RIGHT_EDGE - width, topPos + (menu.toggleOnly() ? MODE_Y : menu.modLayout() ? MOD_TOGGLE_Y : menu.faceLayout() ? FACE_Y + 2 : TOGGLE_Y), width, labelWidth, label,
                     ModuleConfigMenu.BUTTON_TOGGLE, menu::toggleState))
                     .setTooltip(Tooltip.create(toggleTooltip()));
             if (menu.faceLayout()) {
+                searchBox = new EditBox(font, leftPos + LEFT_EDGE, topPos + 20, RIGHT_EDGE - LEFT_EDGE, 14, Component.translatable("gui.logicraft.fluid_filter.search"));
+                searchBox.setHint(Component.translatable("gui.logicraft.fluid_filter.search"));
+                searchBox.setMaxLength(40);
+                searchBox.setValue(previousSearch);
+                searchBox.setResponder(value -> {
+                    fluidScroll = 0;
+                    refreshFluidRows();
+                });
+                addRenderableWidget(searchBox);
+                refreshFluidRows();
                 for (int value = 0; value <= 6; value++) {
                     addRenderableWidget(new FaceCell(value));
                 }
@@ -178,6 +200,73 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         }
     }
 
+    /** The entries matching the search box, as indexes into {@link FluidFilterEntries#all()} (already alphabetical by name). */
+    private void refreshFluidRows() {
+        List<FluidFilterEntries.Entry> all = FluidFilterEntries.all();
+        String query = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
+        List<Integer> rows = new ArrayList<>();
+        for (int i = 0; i < all.size(); i++) {
+            FluidFilterEntries.Entry entry = all.get(i);
+            if (query.isEmpty() || entry.name().getString().toLowerCase(Locale.ROOT).contains(query) || entry.id().contains(query)) {
+                rows.add(i);
+            }
+        }
+        rows.sort(java.util.Comparator.comparing(i -> all.get(i).name().getString()));
+        fluidRows = rows;
+    }
+
+    private int maxFluidScroll() {
+        return Math.max(0, fluidRows.size() - FLUID_ROWS);
+    }
+
+    private boolean overFluidList(double mouseX, double mouseY) {
+        return menu.faceLayout() && mouseX >= leftPos + LIST_X && mouseX < leftPos + LIST_X + LIST_WIDTH
+                && mouseY >= topPos + FLUID_LIST_Y && mouseY < topPos + FLUID_LIST_Y + FLUID_ROWS * ROW_HEIGHT + 2;
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (searchBox != null && searchBox.isFocused() && keyCode != 256) {
+            return searchBox.keyPressed(keyCode, scanCode, modifiers) || searchBox.canConsumeInput();
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    private void renderFluidList(GuiGraphics graphics) {
+        List<FluidFilterEntries.Entry> all = FluidFilterEntries.all();
+        Set<String> selected = new HashSet<>(menu.fluidFilter());
+        fluidScroll = Math.max(0, Math.min(maxFluidScroll(), fluidScroll));
+        boolean scrollbar = fluidRows.size() > FLUID_ROWS;
+        int x = leftPos + LIST_X;
+        int y = topPos + FLUID_LIST_Y;
+        int height = FLUID_ROWS * ROW_HEIGHT;
+        graphics.fill(x, y, x + LIST_WIDTH, y + height + 2, 0xFF373737);
+        graphics.fill(x + LIST_WIDTH - 1, y + 1, x + LIST_WIDTH, y + height + 2, 0xFFFFFFFF);
+        graphics.fill(x, y + height + 1, x + LIST_WIDTH, y + height + 2, 0xFFFFFFFF);
+        graphics.fill(x + 1, y + 1, x + LIST_WIDTH - 1, y + 1 + height, LIST_BG);
+        int rowRight = x + LIST_WIDTH - 1 - (scrollbar ? SCROLLBAR_WIDTH : 0);
+        for (int row = 0; row < FLUID_ROWS && fluidScroll + row < fluidRows.size(); row++) {
+            FluidFilterEntries.Entry entry = all.get(fluidRows.get(fluidScroll + row));
+            boolean on = selected.contains(entry.id());
+            int rowY = y + 1 + row * ROW_HEIGHT;
+            graphics.fill(x + 1, rowY, rowRight, rowY + ROW_HEIGHT, on ? 0xFF2E5A3C : row % 2 == 0 ? LIST_ROW_BG : LIST_BG);
+            String hint = entry.gas() ? Component.translatable("gui.logicraft.fluid_filter.gas").getString() : entry.id().substring(0, entry.id().indexOf(':'));
+            int hintWidth = font.width(hint);
+            graphics.drawString(font, font.plainSubstrByWidth(entry.name().getString(), rowRight - x - hintWidth - 12), x + 4, rowY + 3, on ? 0xFF7CFFB0 : 0xFFFFFFFF, false);
+            graphics.drawString(font, hint, rowRight - hintWidth - 3, rowY + 3, HINT_COLOR, false);
+        }
+        if (fluidRows.isEmpty()) {
+            graphics.drawCenteredString(font, Component.translatable("gui.logicraft.fluid_filter.none"), x + LIST_WIDTH / 2, y + height / 2 - 3, HINT_COLOR);
+        }
+        if (scrollbar) {
+            int barX = x + LIST_WIDTH - 1 - SCROLLBAR_WIDTH;
+            graphics.fill(barX, y + 1, barX + SCROLLBAR_WIDTH, y + 1 + height, 0xFF141414);
+            int thumb = Math.max(8, height * FLUID_ROWS / fluidRows.size());
+            int thumbY = y + 1 + (height - thumb) * fluidScroll / maxFluidScroll();
+            graphics.fill(barX + 1, thumbY, barX + SCROLLBAR_WIDTH - 1, thumbY + thumb, 0xFF8B8B8B);
+        }
+    }
+
     private int maxScroll() {
         return Math.max(0, menu.mods().size() - LIST_ROWS);
     }
@@ -207,6 +296,14 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && overFluidList(mouseX, mouseY)) {
+            int row = ((int) mouseY - (topPos + FLUID_LIST_Y + 1)) / ROW_HEIGHT;
+            int rowRight = leftPos + LIST_X + LIST_WIDTH - 1 - (fluidRows.size() > FLUID_ROWS ? SCROLLBAR_WIDTH : 0);
+            if (mouseX < rowRight && row >= 0 && fluidScroll + row < fluidRows.size()) {
+                press(ModuleConfigMenu.BUTTON_FILTER + fluidRows.get(fluidScroll + row));
+                return true;
+            }
+        }
         if (button == 0 && overList(mouseX, mouseY)) {
             int row = removeRowAt(mouseX, mouseY);
             if (row >= 0) {
@@ -219,6 +316,10 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (overFluidList(mouseX, mouseY) && maxFluidScroll() > 0) {
+            fluidScroll = Math.max(0, Math.min(maxFluidScroll(), fluidScroll - (int) Math.signum(scrollY)));
+            return true;
+        }
         if (overList(mouseX, mouseY) && maxScroll() > 0) {
             listScroll = Math.max(0, Math.min(maxScroll(), listScroll - (int) Math.signum(scrollY)));
             return true;
@@ -286,6 +387,9 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         }
         if (menu.modLayout()) {
             renderModList(graphics);
+        }
+        if (menu.faceLayout()) {
+            renderFluidList(graphics);
         }
         if (contentsView != null) {
             boolean showingContents = contentsView.showing();

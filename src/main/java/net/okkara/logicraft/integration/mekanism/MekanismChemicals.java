@@ -42,6 +42,21 @@ public final class MekanismChemicals {
         return null;
     }
 
+    public static List<ResourceLocation> allIds() {
+        List<ResourceLocation> ids = new ArrayList<>();
+        for (Chemical chemical : MekanismAPI.CHEMICAL_REGISTRY) {
+            if (!chemical.isEmptyType()) {
+                ids.add(MekanismAPI.CHEMICAL_REGISTRY.getKey(chemical));
+            }
+        }
+        return ids;
+    }
+
+    public static net.minecraft.network.chat.Component name(ResourceLocation id) {
+        Chemical chemical = chemical(id);
+        return chemical == null ? net.minecraft.network.chat.Component.literal(id.toString()) : chemical.getTextComponent();
+    }
+
     public static int tint(ResourceLocation id) {
         Chemical chemical = chemical(id);
         return chemical == null ? 0xFFFFFFFF : chemical.getTint() | 0xFF000000;

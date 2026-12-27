@@ -109,19 +109,21 @@ class ModuleConfigTest {
     }
 
     @Test
-    void fluidModuleFilterPicksFluidsByTheirContainer() {
+    void fluidModuleFilterListsFluidsById() {
         ItemStack module = module();
         FluidStack water = new FluidStack(Fluids.WATER, 1000);
         FluidStack lava = new FluidStack(Fluids.LAVA, 1000);
-        assertTrue(ModuleConfig.fluidAllowed(module, lava, RegistryAccess.EMPTY));
+        assertTrue(ModuleConfig.fluidAllowed(module, lava));
 
-        ModuleConfig.handler(module, ModuleConfig.FILTERS, ModuleConfig.FILTER_SLOTS, RegistryAccess.EMPTY, () -> { })
-                .setStackInSlot(0, new ItemStack(Items.WATER_BUCKET));
+        ModuleConfig.toggleFluidFilter(module, "minecraft:water");
 
-        assertTrue(ModuleConfig.fluidAllowed(module, water, RegistryAccess.EMPTY));
-        assertFalse(ModuleConfig.fluidAllowed(module, lava, RegistryAccess.EMPTY));
+        assertTrue(ModuleConfig.fluidAllowed(module, water));
+        assertFalse(ModuleConfig.fluidAllowed(module, lava));
         ModuleConfig.setFlag(module, ModuleConfig.TOGGLE, true);
-        assertFalse(ModuleConfig.fluidAllowed(module, water, RegistryAccess.EMPTY));
-        assertTrue(ModuleConfig.fluidAllowed(module, lava, RegistryAccess.EMPTY));
+        assertFalse(ModuleConfig.fluidAllowed(module, water));
+        assertTrue(ModuleConfig.fluidAllowed(module, lava));
+
+        ModuleConfig.toggleFluidFilter(module, "minecraft:water");
+        assertTrue(ModuleConfig.fluidFilter(module).isEmpty());
     }
 }
