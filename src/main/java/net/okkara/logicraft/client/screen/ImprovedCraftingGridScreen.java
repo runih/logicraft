@@ -264,7 +264,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     private Button settingsButton;
 
     private boolean settingsVisible() {
-        return !tabletTheme() && menu.hasRequestPipe() && menu.settingsOpen();
+        return !tabletTheme() && menu.hasRequestPipe() && menu.canManage() && menu.settingsOpen();
     }
 
     private int settingsX() {
@@ -349,7 +349,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     private void updateRegenerateButton() {
-        settingsButton.visible = !tabletTheme() && menu.hasRequestPipe();
+        settingsButton.visible = !tabletTheme() && menu.hasRequestPipe() && menu.canManage();
         regenerateButton.visible = settingsVisible();
         regenerateButton.active = menu.canManage();
         regenerateButton.setMessage(Component.translatable(confirmingRegenerate ? "gui.logicraft.link.confirm_short" : "gui.logicraft.link.regenerate"));
