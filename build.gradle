@@ -20,6 +20,10 @@ repositories {
         forRepository { maven { url = "https://api.modrinth.com/maven" } } // MezzConfig, a JEI dependency
         filter { includeGroup("maven.modrinth") }
     }
+    exclusiveContent {
+        forRepository { maven { url = "https://cursemaven.com" } } // Domum Ornamentum (not on Modrinth)
+        filter { includeGroup("curse.maven") }
+    }
 }
 
 base {
@@ -101,6 +105,9 @@ dependencies {
     compileOnly("mezz.jei:jei-${minecraft_version}-neoforge-api:${jei_version}")
     runtimeOnly("mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}")
     runtimeOnly("maven.modrinth:mezzconfig:${mezzconfig_version}")
+
+    // Domum Ornamentum is only present in the dev runtime, to reproduce Improved Crafting Grid issues with it.
+    runtimeOnly("curse.maven:domum-ornamentum-527361:${domum_ornamentum_file}")
 
     // Mekanism is only present in the dev runtime so LogiCraft can be tested alongside it.
     runtimeOnly("mekanism:Mekanism:${mekanism_version}")
