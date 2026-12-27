@@ -89,7 +89,7 @@ public class RequestPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.logicraft.request_pipe");
+        return Component.translatable(getBlockState().getBlock().getDescriptionId());
     }
 
     @Nullable

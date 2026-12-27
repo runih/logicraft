@@ -134,7 +134,7 @@ public class BasicPipeBlockEntity extends RoutingPipeBlockEntity implements Menu
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.logicraft.basic_pipe");
+        return Component.translatable(getBlockState().getBlock().getDescriptionId());
     }
 
     @Nullable

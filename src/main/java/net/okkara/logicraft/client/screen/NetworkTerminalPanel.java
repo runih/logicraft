@@ -270,8 +270,7 @@ final class NetworkTerminalPanel {
         gridWidgets.clear();
         requestWidgets.clear();
 
-        // Flush with the grid's right edge, except where the Request window's upgrade slot already holds that corner
-        int fitX = sortable ? WIDTH - 8 - 18 : 132;
+        int fitX = WIDTH - 8 - 18;
         TabButton fit = new TabButton(font, left + fitX, top + 4, 18, Component.literal("\u2195"),
                 LogiCraftClientConfig::autoTerminalHeight, () -> {
                     LogiCraftClientConfig.setAutoTerminalHeight(!LogiCraftClientConfig.autoTerminalHeight());

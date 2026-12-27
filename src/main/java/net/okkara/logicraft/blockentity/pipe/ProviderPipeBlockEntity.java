@@ -65,7 +65,7 @@ public class ProviderPipeBlockEntity extends RoutingPipeBlockEntity implements M
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.logicraft.provider_pipe");
+        return Component.translatable(getBlockState().getBlock().getDescriptionId());
     }
 
     @Nullable

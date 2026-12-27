@@ -263,7 +263,7 @@ public class RedstonePipeBlockEntity extends RoutingPipeBlockEntity implements S
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.logicraft.redstone_pipe");
+        return Component.translatable(getBlockState().getBlock().getDescriptionId());
     }
 
     @Nullable

@@ -128,7 +128,7 @@ public class RoutingPipeBlockEntity extends ConnectionPipeBlockEntity implements
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.logicraft.routing_pipe");
+        return Component.translatable(getBlockState().getBlock().getDescriptionId());
     }
 
     @Nullable

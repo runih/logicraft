@@ -43,7 +43,7 @@ public class TerminusPipeBlockEntity extends BasicPipeBlockEntity {
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.logicraft.terminus_pipe");
+        return Component.translatable(getBlockState().getBlock().getDescriptionId());
     }
 
     @Nullable

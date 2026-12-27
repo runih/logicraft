@@ -218,7 +218,7 @@ public class SupplyPipeBlockEntity extends RoutingPipeBlockEntity implements Men
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.logicraft.supply_pipe");
+        return Component.translatable(getBlockState().getBlock().getDescriptionId());
     }
 
     @Nullable

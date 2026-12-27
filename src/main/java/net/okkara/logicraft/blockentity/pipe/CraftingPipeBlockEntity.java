@@ -262,7 +262,7 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
 
     @Override
     public Component getDisplayName() {
-        return Component.translatable("block.logicraft.crafting_pipe");
+        return Component.translatable(getBlockState().getBlock().getDescriptionId());
     }
 
     @Nullable
