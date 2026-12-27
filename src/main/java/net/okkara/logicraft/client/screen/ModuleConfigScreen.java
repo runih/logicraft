@@ -209,9 +209,12 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         List<FluidFilterEntries.Entry> all = FluidFilterEntries.all();
         String query = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
         List<Integer> rows = new ArrayList<>();
+        Set<String> available = menu.supplyAmounts() ? menu.availableFluids() : null;
+        Set<String> listed = new HashSet<>(menu.fluidFilter());
         for (int i = 0; i < all.size(); i++) {
             FluidFilterEntries.Entry entry = all.get(i);
-            if (query.isEmpty() || entry.name().getString().toLowerCase(Locale.ROOT).contains(query) || entry.id().contains(query)) {
+            if ((available == null || available.contains(entry.id()) || listed.contains(entry.id()))
+                    && (query.isEmpty() || entry.name().getString().toLowerCase(Locale.ROOT).contains(query) || entry.id().contains(query))) {
                 rows.add(i);
             }
         }

@@ -27,14 +27,11 @@ public final class FluidFilterEntries {
                     entries.add(new Entry(id.toString(), fluid.getFluidType().getDescription(), false));
                 }
             }
-            // A fluid and a gas sharing an id (e.g. Mekanism hydrogen) are one entry: the filter matches both.
-            java.util.Set<String> seen = new java.util.HashSet<>();
-            entries.forEach(entry -> seen.add(entry.id()));
+            // A fluid and a gas sharing an id (e.g. Mekanism hydrogen) are one entry named after the gas: the filter matches both.
             for (ResourceLocation id : ChemicalPorts.allIds()) {
-                if (!seen.add(id.toString())) {
-                    continue;
-                }
-                entries.add(new Entry(id.toString(), ChemicalPorts.name(id), true));
+                String key = id.toString();
+                entries.removeIf(entry -> entry.id().equals(key));
+                entries.add(new Entry(key, ChemicalPorts.name(id), true));
             }
             entries.sort(Comparator.comparing(Entry::id));
             cache = List.copyOf(entries);

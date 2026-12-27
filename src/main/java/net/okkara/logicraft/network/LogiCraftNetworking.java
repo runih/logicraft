@@ -37,6 +37,7 @@ public final class LogiCraftNetworking {
         registrar.playToServer(CancelTransitPacket.TYPE, CancelTransitPacket.STREAM_CODEC, CancelTransitPacket::handle);
         registrar.playToServer(CancelPendingWantPacket.TYPE, CancelPendingWantPacket.STREAM_CODEC, CancelPendingWantPacket::handle);
         registrar.playToClient(RequestsPacket.TYPE, RequestsPacket.STREAM_CODEC, RequestsPacket::handle);
+        registrar.playToClient(AvailableFluidsPacket.TYPE, AvailableFluidsPacket.STREAM_CODEC, AvailableFluidsPacket::handle);
         registrar.playToClient(CraftingContentsPacket.TYPE, CraftingContentsPacket.STREAM_CODEC, CraftingContentsPacket::handle);
         registrar.playToServer(RequestCancelPacket.TYPE, RequestCancelPacket.STREAM_CODEC, RequestCancelPacket::handle);
         registrar.playToServer(ResetAllRequestsPacket.TYPE, ResetAllRequestsPacket.STREAM_CODEC, ResetAllRequestsPacket::handle);

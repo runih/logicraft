@@ -555,6 +555,75 @@ public abstract class PipeBlockEntity extends BlockEntity {
                 || level != null && findOnFace(touching, face, side -> ChemicalPorts.at(level, neighbor, side)) != null;
     }
 
+    /** The sorted ids of every fluid and gas the Fluid Providers on this pipe's network hold right now. */
+    public List<String> providedFluidIds() {
+        if (!(level instanceof net.minecraft.server.level.ServerLevel serverLevel)) {
+            return List.of();
+        }
+        LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
+        java.util.Set<String> ids = new java.util.TreeSet<>();
+        if (network != null) {
+            for (BlockPos providerPos : network.fluidProviderEndpointsNear(worldPosition)) {
+                if (!(network.blockEntityAt(providerPos) instanceof PipeBlockEntity provider)) {
+                    continue;
+                }
+                for (IFluidHandler handler : provider.fluidHandlersOnAllFaces()) {
+                    for (int i = 0; i < handler.getTanks(); i++) {
+                        FluidStack inTank = handler.getFluidInTank(i);
+                        if (!inTank.isEmpty()) {
+                            ids.add(net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(inTank.getFluid()).toString());
+                        }
+                    }
+                }
+                for (ChemicalPort port : provider.chemicalPortsOnAllFaces()) {
+                    port.contents().forEach(content -> ids.add(content.id().toString()));
+                }
+            }
+        }
+        return List.copyOf(ids);
+    }
+
+    /** Every distinct fluid handler on the attached block, the side touching this pipe first: a machine may only allow extraction on another side. */
+    public List<IFluidHandler> fluidHandlersOnAllFaces() {
+        List<IFluidHandler> result = new ArrayList<>();
+        if (level != null && inventorySide != null) {
+            BlockPos neighbor = worldPosition.relative(inventorySide);
+            for (Direction side : sidesTouchingFirst(inventorySide.getOpposite())) {
+                IFluidHandler handler = level.getCapability(Capabilities.FluidHandler.BLOCK, neighbor, side);
+                if (handler != null && !result.contains(handler)) {
+                    result.add(handler);
+                }
+            }
+        }
+        return result;
+    }
+
+    /** Chemical twin of {@link #fluidHandlersOnAllFaces}. */
+    public List<ChemicalPort> chemicalPortsOnAllFaces() {
+        List<ChemicalPort> result = new ArrayList<>();
+        if (level != null && inventorySide != null) {
+            BlockPos neighbor = worldPosition.relative(inventorySide);
+            for (Direction side : sidesTouchingFirst(inventorySide.getOpposite())) {
+                ChemicalPort port = ChemicalPorts.at(level, neighbor, side);
+                if (port != null) {
+                    result.add(port);
+                }
+            }
+        }
+        return result;
+    }
+
+    private static List<Direction> sidesTouchingFirst(Direction touching) {
+        List<Direction> sides = new ArrayList<>();
+        sides.add(touching);
+        for (Direction side : Direction.values()) {
+            if (side != touching) {
+                sides.add(side);
+            }
+        }
+        return sides;
+    }
+
     /** The Mekanism chemical handler this pipe is attached to, if any (always null without Mekanism). */
     @Nullable
     public ChemicalPort currentChemicalPort() {

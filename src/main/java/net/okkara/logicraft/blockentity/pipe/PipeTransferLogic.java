@@ -346,13 +346,18 @@ public final class PipeTransferLogic {
             if (!(network.blockEntityAt(providerPos) instanceof PipeBlockEntity provider)) {
                 continue;
             }
-            ChemicalPort source = provider.currentChemicalPort();
-            if (source == null) {
-                continue;
+            // The side touching the pipe may be input-only (Mekanism side config), so every side is tried.
+            ChemicalPort source = null;
+            ChemicalContent offered = null;
+            for (ChemicalPort candidate : provider.chemicalPortsOnAllFaces()) {
+                offered = firstAllowedChemical(candidate, id -> allowed.test(id)
+                        && (held.isEmpty() || held.get(0).id().equals(id)));
+                if (offered != null) {
+                    source = candidate;
+                    break;
+                }
             }
-            ChemicalContent offered = firstAllowedChemical(source, id -> allowed.test(id)
-                    && (held.isEmpty() || held.get(0).id().equals(id)));
-            if (offered == null || offered.amount() < FluidCapsuleItem.CAPACITY
+            if (source == null || offered.amount() < FluidCapsuleItem.CAPACITY
                     || !capsuleHasRoom(ChemicalCapsuleItem.filled(offered), network, outletPos, outletPipe)) {
                 continue;
             }
@@ -462,13 +467,17 @@ public final class PipeTransferLogic {
             if (!(network.blockEntityAt(providerPos) instanceof PipeBlockEntity provider)) {
                 continue;
             }
-            IFluidHandler source = provider.currentFluidHandler();
-            if (source == null) {
-                continue;
+            IFluidHandler source = null;
+            FluidStack offered = FluidStack.EMPTY;
+            for (IFluidHandler candidate : provider.fluidHandlersOnAllFaces()) {
+                offered = firstAllowed(candidate, fluid -> allowed.test(fluid)
+                        && (held.isEmpty() || FluidStack.isSameFluidSameComponents(held, fluid)));
+                if (!offered.isEmpty()) {
+                    source = candidate;
+                    break;
+                }
             }
-            FluidStack offered = firstAllowed(source, fluid -> allowed.test(fluid)
-                    && (held.isEmpty() || FluidStack.isSameFluidSameComponents(held, fluid)));
-            if (offered.getAmount() < FluidCapsuleItem.CAPACITY
+            if (source == null || offered.getAmount() < FluidCapsuleItem.CAPACITY
                     || !capsuleHasRoom(FluidCapsuleItem.filled(offered), network, outletPos, outletPipe)) {
                 continue;
             }

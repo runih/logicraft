@@ -26,7 +26,9 @@ import net.okkara.logicraft.registry.ModMenus;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The settings screen of one module (Request, Extractor, Basic, Crafting or Power; the Power module's is four Power Upgrade slots), edited in place on
@@ -302,6 +304,31 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public void broadcastChanges() {
         super.broadcastChanges();
         contents.tick(player);
+        if (type == ModuleType.FLUID_SUPPLY && player instanceof ServerPlayer serverPlayer && ++availableTimer % 10 == 1) {
+            PipeBlockEntity pipe = sourcePipe();
+            if (pipe != null) {
+                List<String> ids = pipe.providedFluidIds();
+                if (!ids.equals(sentAvailable)) {
+                    sentAvailable = ids;
+                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer, new net.okkara.logicraft.network.AvailableFluidsPacket(ids));
+                }
+            }
+        }
+    }
+
+    private int availableTimer;
+    private List<String> sentAvailable;
+    @Nullable
+    private Set<String> availableFluids;
+
+    public void setAvailableFluids(List<String> ids) {
+        availableFluids = new HashSet<>(ids);
+    }
+
+    /** Fluid Supply: the ids the network's providers hold, or null while unknown (then every entry is listed). */
+    @Nullable
+    public Set<String> availableFluids() {
+        return availableFluids;
     }
 
     public boolean craftingLayout() {
