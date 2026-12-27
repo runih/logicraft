@@ -11,6 +11,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logicraft.item.PairedSignalKeyItem;
+import net.okkara.logicraft.item.RemoteLink;
 import net.okkara.logicraft.menu.CardConfigMenu;
 import net.okkara.logicraft.network.RenameCardPacket;
 
@@ -20,6 +21,8 @@ public class CardConfigScreen extends AbstractContainerScreen<CardConfigMenu> {
     private final String originalName;
     private EditBox box;
     private boolean sent;
+    private Button reset;
+    private boolean confirmingReset;
 
     public CardConfigScreen(CardConfigMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -42,6 +45,22 @@ public class CardConfigScreen extends AbstractContainerScreen<CardConfigMenu> {
                 .bounds(leftPos + 110, topPos + 45, 16, 18).build());
         addRenderableWidget(Button.builder(Component.literal("+"), b -> press(CardConfigMenu.BUTTON_LEVEL_UP))
                 .bounds(leftPos + 152, topPos + 45, 16, 18).build());
+        reset = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.card_config.reset"), b -> resetLink())
+                .bounds(leftPos + 8, topPos + 66, imageWidth - 16, 14).build());
+        confirmingReset = false;
+    }
+
+    private ItemStack card() {
+        return menu.mainHand() ? minecraft.player.getMainHandItem() : minecraft.player.getOffhandItem();
+    }
+
+    private void resetLink() {
+        if (!confirmingReset) {
+            confirmingReset = true;
+            return;
+        }
+        confirmingReset = false;
+        minecraft.gameMode.handleInventoryButtonClick(menu.containerId, CardConfigMenu.BUTTON_RESET_LINK);
     }
 
     private void press(int id) {
@@ -84,6 +103,15 @@ public class CardConfigScreen extends AbstractContainerScreen<CardConfigMenu> {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
+        boolean linked = RemoteLink.get(card()) != null;
+        reset.active = linked;
+        if (!linked) {
+            confirmingReset = false;
+        }
+        reset.setMessage(Component.translatable(confirmingReset ? "gui.logicraft.card_config.reset_confirm" : "gui.logicraft.card_config.reset"));
+        if (confirmingReset) {
+            graphics.drawCenteredString(font, Component.translatable("gui.logicraft.card_config.reset_warning"), leftPos + imageWidth / 2, topPos + 36, 0xFFFF5555);
+        }
         ItemStack key = menu.key();
         graphics.drawString(font, Component.translatable("gui.logicraft.card_config.signal_key"), leftPos + 30, topPos + 40, TabletTheme.CYAN, false);
         graphics.drawString(font, key.isEmpty() ? Component.translatable("gui.logicraft.card_config.no_key").getString() : font.plainSubstrByWidth(key.getHoverName().getString(), 76),

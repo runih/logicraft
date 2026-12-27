@@ -10,6 +10,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logicraft.item.PairedSignalKeyItem;
 import net.okkara.logicraft.item.RemoteKeyCardItem;
+import net.okkara.logicraft.item.RemoteLink;
 import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.registry.ModMenus;
 
@@ -21,6 +22,7 @@ public class CardConfigMenu extends AbstractContainerMenu {
 
     public static final int BUTTON_LEVEL_DOWN = 0;
     public static final int BUTTON_LEVEL_UP = 1;
+    public static final int BUTTON_RESET_LINK = 2;
     public static final int KEY_X = 8;
     public static final int KEY_Y = 46;
     public static final int INVENTORY_Y = 84;
@@ -90,6 +92,14 @@ public class CardConfigMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player clicker, int id) {
+        if (id == BUTTON_RESET_LINK) {
+            ItemStack card = card();
+            if (RemoteLink.get(card) == null) {
+                return false;
+            }
+            RemoteLink.clear(card);
+            return true;
+        }
         ItemStack key = container.getItem(0);
         if (key.isEmpty() || id != BUTTON_LEVEL_DOWN && id != BUTTON_LEVEL_UP) {
             return false;

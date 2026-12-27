@@ -53,6 +53,11 @@ public final class RemoteLink {
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.put(KEY, link));
     }
 
+    /** Back to a blank card, ready to be linked to a block again. */
+    public static void clear(ItemStack stack) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.remove(KEY));
+    }
+
     /** The block {@code card} points at, or null when the card is blank, the place isn't loaded, or the block there no longer has the card's key. */
     @Nullable
     public static BlockEntity resolveTarget(MinecraftServer server, ItemStack card) {
