@@ -25,7 +25,7 @@ public class CardConfigMenu extends AbstractContainerMenu {
     public static final int BUTTON_RESET_LINK = 2;
     public static final int KEY_X = 8;
     public static final int KEY_Y = 46;
-    public static final int INVENTORY_Y = 84;
+    public static final int INVENTORY_Y = 98;
 
     private final Player player;
     private final InteractionHand hand;

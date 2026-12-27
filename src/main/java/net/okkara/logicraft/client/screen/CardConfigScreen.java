@@ -27,7 +27,7 @@ public class CardConfigScreen extends AbstractContainerScreen<CardConfigMenu> {
     public CardConfigScreen(CardConfigMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 166;
+        this.imageHeight = 180;
         ItemStack card = menu.mainHand() ? playerInventory.player.getMainHandItem() : playerInventory.player.getOffhandItem();
         this.originalName = card.has(DataComponents.CUSTOM_NAME) ? card.getHoverName().getString() : "";
     }
@@ -110,7 +110,7 @@ public class CardConfigScreen extends AbstractContainerScreen<CardConfigMenu> {
         }
         reset.setMessage(Component.translatable(confirmingReset ? "gui.logicraft.card_config.reset_confirm" : "gui.logicraft.card_config.reset"));
         if (confirmingReset) {
-            graphics.drawCenteredString(font, Component.translatable("gui.logicraft.card_config.reset_warning"), leftPos + imageWidth / 2, topPos + 36, 0xFFFF5555);
+            graphics.drawCenteredString(font, Component.translatable("gui.logicraft.card_config.reset_warning"), leftPos + imageWidth / 2, topPos + 83, 0xFFFF5555);
         }
         ItemStack key = menu.key();
         graphics.drawString(font, Component.translatable("gui.logicraft.card_config.signal_key"), leftPos + 30, topPos + 40, TabletTheme.CYAN, false);
