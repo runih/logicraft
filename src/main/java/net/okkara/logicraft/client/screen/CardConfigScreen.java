@@ -114,7 +114,7 @@ public class CardConfigScreen extends AbstractContainerScreen<CardConfigMenu> {
         }
         ItemStack key = menu.key();
         graphics.drawString(font, Component.translatable("gui.logicraft.card_config.signal_key"), leftPos + 30, topPos + 36, TabletTheme.CYAN, false);
-        graphics.drawString(font, key.isEmpty() ? Component.translatable("gui.logicraft.card_config.no_key").getString() : font.plainSubstrByWidth(key.getHoverName().getString(), 70),
+        graphics.drawString(font, key.isEmpty() ? font.plainSubstrByWidth(Component.translatable("gui.logicraft.card_config.no_key").getString(), 70) : font.plainSubstrByWidth(key.getHoverName().getString(), 70),
                 leftPos + 30, topPos + 51, key.isEmpty() ? TabletTheme.FAINT : TabletTheme.TEXT, false);
         if (!key.isEmpty()) {
             graphics.drawCenteredString(font, Integer.toString(PairedSignalKeyItem.level(key)), leftPos + 139, topPos + 50, TabletTheme.SIGNAL);

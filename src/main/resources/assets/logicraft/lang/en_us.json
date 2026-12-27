@@ -318,7 +318,7 @@
   "item.logicraft.remote_key_card.signal": "Redstone signal key, strength %s",
   "gui.logicraft.card_config.title": "Key Card",
   "gui.logicraft.card_config.signal_key": "Paired Signal Key",
-  "gui.logicraft.card_config.no_key": "Put a key in the slot",
+  "gui.logicraft.card_config.no_key": "Insert key",
   "item.logicraft.paired_signal_key.hint": "Put one in an Output Redstone Link and the other in a Remote Key Card's signal slot (right-click the card)",
   "item.logicraft.remote_chest.signal_on": "Sending a redstone signal",
   "gui.logicraft.redstone_pipe.mode_0": "Off",
