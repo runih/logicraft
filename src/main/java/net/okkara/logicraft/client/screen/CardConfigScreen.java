@@ -22,6 +22,8 @@ public class CardConfigScreen extends AbstractContainerScreen<CardConfigMenu> {
     private EditBox box;
     private boolean sent;
     private Button reset;
+    private Button levelDown;
+    private Button levelUp;
     private boolean confirmingReset;
 
     public CardConfigScreen(CardConfigMenu menu, Inventory playerInventory, Component title) {
@@ -41,9 +43,9 @@ public class CardConfigScreen extends AbstractContainerScreen<CardConfigMenu> {
         box.setMaxLength(RenameCardPacket.MAX_LENGTH);
         box.setValue(originalName);
         addRenderableWidget(box);
-        addRenderableWidget(Button.builder(Component.literal("-"), b -> press(CardConfigMenu.BUTTON_LEVEL_DOWN))
+        levelDown = addRenderableWidget(Button.builder(Component.literal("-"), b -> press(CardConfigMenu.BUTTON_LEVEL_DOWN))
                 .bounds(leftPos + 110, topPos + 45, 16, 18).build());
-        addRenderableWidget(Button.builder(Component.literal("+"), b -> press(CardConfigMenu.BUTTON_LEVEL_UP))
+        levelUp = addRenderableWidget(Button.builder(Component.literal("+"), b -> press(CardConfigMenu.BUTTON_LEVEL_UP))
                 .bounds(leftPos + 152, topPos + 45, 16, 18).build());
         reset = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.card_config.reset"), b -> resetLink())
                 .bounds(leftPos + 8, topPos + 66, imageWidth - 16, 14).build());
@@ -102,6 +104,7 @@ public class CardConfigScreen extends AbstractContainerScreen<CardConfigMenu> {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        levelDown.visible = levelUp.visible = !menu.key().isEmpty();
         super.render(graphics, mouseX, mouseY, partialTick);
         boolean linked = RemoteLink.get(card()) != null;
         reset.active = linked;
