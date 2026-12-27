@@ -849,10 +849,13 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements R
             return canManage();
         }
 
-        /** The tablet keeps linking to the block itself, and cards are only handed out where a Request pipe is attached, from the settings panel. */
+        /**
+         * The tablet keeps linking to the block itself, and cards are only handed out where a Request pipe is attached, from the settings panel.
+         * Only the client knows whether that panel is showing, so the server can't require it or it would refuse every card.
+         */
         @Override
         public boolean isActive() {
-            return !remote && requestPipePos != null && settingsOpen;
+            return !remote && requestPipePos != null && (settingsOpen || !player.level().isClientSide);
         }
 
         @Override
