@@ -134,7 +134,6 @@ public class RedstoneLinkScreen extends AbstractContainerScreen<RedstoneLinkMenu
             graphics.drawString(font, outputText, trackX + TRACK_WIDTH + 6, textY, output ? onColor : offColor, false);
             setTooltip(Tooltip.create(Component.translatable(output ? "gui.logicraft.redstone_link.mode_output_tooltip" : "gui.logicraft.redstone_link.mode_input_tooltip")));
         }
-        }
 
         @Override
         protected void updateWidgetNarration(NarrationElementOutput narration) {
