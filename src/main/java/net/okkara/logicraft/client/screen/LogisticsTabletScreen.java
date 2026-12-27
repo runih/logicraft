@@ -14,7 +14,7 @@ import net.okkara.logicraft.menu.LogisticsTabletMenu;
  */
 public class LogisticsTabletScreen extends AbstractContainerScreen<LogisticsTabletMenu> {
 
-    private static final int WINDOW_MARGIN = 2;
+    private static final int WINDOW_MARGIN = NetworkTerminalPanel.HUD_CLEARANCE;
     private static final int CELL = 18;
     /** Panel height with no grid rows at all: everything above the grid and the controls below it. */
     private static final int BASE_HEIGHT = 110;

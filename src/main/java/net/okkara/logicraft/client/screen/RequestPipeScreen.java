@@ -27,13 +27,13 @@ public class RequestPipeScreen extends RoutingPipeScreen<RequestPipeMenu> {
     private static final int MAIN_WIDTH = NetworkTerminalPanel.WIDTH;
     private static final int SIDE_GAP = 4;
     private static final int SIDE_WIDTH = 92;
-    private static final int SIDE_HEIGHT = 74;
-    private static final int WINDOW_MARGIN = 2;
+    private static final int SIDE_HEIGHT = 108;
+    private static final int WINDOW_MARGIN = NetworkTerminalPanel.HUD_CLEARANCE;
     /** Panel height with no grid rows at all: everything above the grid, the controls and the inventory below it. */
     private static final int BASE_HEIGHT = 204;
 
-    private static final int UPGRADE_SLOT_X = 152;
-    private static final int UPGRADE_SLOT_Y = 5;
+    private static final int UPGRADE_SLOT_X = RequestPipeMenu.UPGRADE_SLOT_X;
+    private static final int UPGRADE_SLOT_Y = RequestPipeMenu.UPGRADE_SLOT_Y;
     private static final int CELL = 18;
 
     private static final int GREY_TEXT = 0xFF707070;
@@ -114,6 +114,7 @@ public class RequestPipeScreen extends RoutingPipeScreen<RequestPipeMenu> {
         graphics.drawCenteredString(font, Integer.toString(menu.priority()), sideX + 29, 23, 0xFFFFFFFF);
         graphics.drawString(font, Component.translatable("gui.logicraft.pipe_routes.routed", menu.itemsRouted()),
                 sideX + 8, 42, GREY_TEXT, false);
+        graphics.drawString(font, Component.translatable("gui.logicraft.pipe_info.power_upgrade"), sideX + 8, 74, 0xFFE0A040, false);
     }
 
     @Override

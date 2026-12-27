@@ -24,6 +24,9 @@ import java.util.List;
 public class RequestPipeMenu extends RoutingPipeMenu implements RequestCapableMenu {
 
     public static final int UPGRADE_SLOT = 0;
+    /** In the side panel under the priority and routes controls, so it has room around it and a label. */
+    public static final int UPGRADE_SLOT_X = 188;
+    public static final int UPGRADE_SLOT_Y = 85;
     private static final int PLAYER_INV_START = 1;
     private static final int PLAYER_INV_END = PLAYER_INV_START + 27;
     private static final int HOTBAR_END = PLAYER_INV_END + 9;
@@ -46,7 +49,7 @@ public class RequestPipeMenu extends RoutingPipeMenu implements RequestCapableMe
         super(ModMenus.REQUEST_PIPE.get(), containerId, pipeBlockEntity);
         this.pipePos = pipeBlockEntity.getBlockPos();
         this.playerInventory = playerInventory;
-        addUpgradeSlot(152, 5);
+        addUpgradeSlot(UPGRADE_SLOT_X, UPGRADE_SLOT_Y);
         addPlayerInventory(playerInventory, DEFAULT_INVENTORY_TOP);
     }
 

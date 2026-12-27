@@ -47,7 +47,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     private static final int CELL = 18;
     /** Laid over a pattern item so it reads as a ghost rather than a real stack. */
     private static final int GHOST_ITEM_TINT = 0x70C6C6C6;
-    private static final int WINDOW_MARGIN = 2;
+    private static final int WINDOW_MARGIN = NetworkTerminalPanel.HUD_CLEARANCE;
     /** Window height with the network column and no grid rows at all. */
     private static final int NETWORK_BASE_HEIGHT = 113;
     /** The fewest rows that still make the network column as tall as the crafting section. */

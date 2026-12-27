@@ -69,6 +69,8 @@ final class NetworkTerminalPanel {
 
     static final int WIDTH = 176;
     static final int MIN_ROWS = 3;
+    /** Space kept free above and below a height-fitted panel, so it never covers the game's own hotbar at the bottom of the window. */
+    static final int HUD_CLEARANCE = 26;
     /** Where the grid starts, panel-relative. */
     static final int GRID_Y = 56;
 
