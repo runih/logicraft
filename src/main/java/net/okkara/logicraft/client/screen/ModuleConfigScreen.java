@@ -282,6 +282,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             }
             if (on && menu.supplyAmounts()) {
                 renderAmountControls(graphics, entry, rowRight, rowY);
+                graphics.drawString(font, font.plainSubstrByWidth(entry.name().getString(), amountMinusX(rowRight) - (x + 16) - 2), x + 16, rowY + 3, 0xFFFFFFFF, false);
                 continue;
             }
             String hint = entry.gas() ? Component.translatable("gui.logicraft.fluid_filter.gas").getString() : entry.id().substring(0, entry.id().indexOf(':'));
