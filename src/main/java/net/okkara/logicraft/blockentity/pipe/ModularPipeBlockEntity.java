@@ -580,7 +580,9 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         && PipeTransferLogic.tryPullFluid(worldPosition, tank != null ? tank : new FluidTank(0), network, stack -> stack.getFluid() == fluid)) {
                     return;
                 }
-            } else if (chemicals != null || chest != null) {
+            }
+            // An id can be both a fluid and a gas (Mekanism hydrogen), so the chemical side is tried as well.
+            if (chemicals != null || chest != null) {
                 long held = chest != null ? (long) FluidCapsuleItem.CAPACITY * capsulesIn(chest, stack -> {
                     ChemicalContent content = ChemicalCapsuleItem.chemical(stack);
                     return content != null && content.id().equals(key);
