@@ -156,6 +156,11 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return !anySet || blacklist;
     }
 
+    /** Capsules a fluid module may move per run: 1, 2, 4 or 8 for Mk. I to IV. */
+    private int fluidBatch() {
+        return 1 << Math.max(0, moduleSlots.getSlots() - 2);
+    }
+
     private void tickExtractorModule(int slot, @Nullable IItemHandler inventory, LogisticsNetwork network) {
         if (!(moduleSlots.getStackInSlot(slot).getItem() instanceof PipeModuleItem module) || module.extractorTier() == null) {
             return;
@@ -556,14 +561,14 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     }
 
     /** Keeps the attached tank, or the capsules in the attached inventory, at each target of a Fluid Supply module. */
-    private void tickFluidSupply(int slot, LogisticsNetwork network) {
+    private boolean tickFluidSupply(int slot, LogisticsNetwork network) {
         ItemStack module = moduleSlots.getStackInSlot(slot);
         Direction face = faceAt(slot);
         IFluidHandler tank = currentFluidHandler(face);
         ChemicalPort chemicals = currentChemicalPort(face);
         IItemHandler chest = tank == null && chemicals == null ? super.currentInventory() : null;
         if (tank == null && chemicals == null && chest == null) {
-            return;
+            return false;
         }
         for (String id : ModuleConfig.fluidFilter(module)) {
             ResourceLocation key = ResourceLocation.tryParse(id);
@@ -578,7 +583,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 ItemStack template = FluidCapsuleItem.filled(new FluidStack(fluid, FluidCapsuleItem.CAPACITY));
                 if (missingCapsules(target, held, network, template) > 0
                         && PipeTransferLogic.tryPullFluid(worldPosition, tank != null ? tank : new FluidTank(0), network, stack -> stack.getFluid() == fluid)) {
-                    return;
+                    return true;
                 }
             }
             // An id can be both a fluid and a gas (Mekanism hydrogen), so the chemical side is tried as well.
@@ -590,10 +595,11 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 ItemStack template = ChemicalCapsuleItem.filled(new ChemicalContent(key, FluidCapsuleItem.CAPACITY));
                 if (missingCapsules(target, (int) Math.min(held, Integer.MAX_VALUE), network, template) > 0
                         && PipeTransferLogic.tryPullChemical(worldPosition, chemicals != null ? chemicals : ChemicalPort.NONE, network, key::equals)) {
-                    return;
+                    return true;
                 }
             }
         }
+        return false;
     }
 
     /** Whole capsules still to order: what is short of {@code target} mB, less those already on their way. */
@@ -898,23 +904,32 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                     }
                 }
                 case FLUID_EXTRACTOR -> {
-                    IFluidHandler tank = currentFluidHandler(faceAt(i));
-                    boolean moved = tank != null
-                            && PipeTransferLogic.tryExtractFluid(worldPosition, tank, network, fluid -> fluidModuleAllows(ModuleType.FLUID_EXTRACTOR, fluid));
-                    ChemicalPort chemicals = moved ? null : currentChemicalPort(faceAt(i));
-                    if (chemicals != null) {
-                        PipeTransferLogic.tryExtractChemical(worldPosition, chemicals, network, id -> chemicalModuleAllows(ModuleType.FLUID_EXTRACTOR, id));
+                    for (int n = 0; n < fluidBatch(); n++) {
+                        IFluidHandler tank = currentFluidHandler(faceAt(i));
+                        boolean moved = tank != null
+                                && PipeTransferLogic.tryExtractFluid(worldPosition, tank, network, fluid -> fluidModuleAllows(ModuleType.FLUID_EXTRACTOR, fluid));
+                        ChemicalPort chemicals = moved ? null : currentChemicalPort(faceAt(i));
+                        if (!moved && (chemicals == null
+                                || !PipeTransferLogic.tryExtractChemical(worldPosition, chemicals, network, id -> chemicalModuleAllows(ModuleType.FLUID_EXTRACTOR, id)))) {
+                            break;
+                        }
                     }
                 }
                 case FLUID_OUTLET -> {
-                    IFluidHandler tank = currentFluidHandler(faceAt(i));
-                    boolean moved = tank != null && PipeTransferLogic.tryPullFluid(worldPosition, tank, network, this::acceptsFluid);
-                    ChemicalPort chemicals = moved ? null : currentChemicalPort(faceAt(i));
-                    if (chemicals != null) {
-                        PipeTransferLogic.tryPullChemical(worldPosition, chemicals, network, this::acceptsChemical);
+                    for (int n = 0; n < fluidBatch(); n++) {
+                        IFluidHandler tank = currentFluidHandler(faceAt(i));
+                        boolean moved = tank != null && PipeTransferLogic.tryPullFluid(worldPosition, tank, network, this::acceptsFluid);
+                        ChemicalPort chemicals = moved ? null : currentChemicalPort(faceAt(i));
+                        if (!moved && (chemicals == null || !PipeTransferLogic.tryPullChemical(worldPosition, chemicals, network, this::acceptsChemical))) {
+                            break;
+                        }
                     }
                 }
-                case FLUID_SUPPLY -> tickFluidSupply(i, network);
+                case FLUID_SUPPLY -> {
+                    for (int n = 0; n < fluidBatch() && tickFluidSupply(i, network); n++) {
+                        // One capsule ordered per round, up to the pipe's batch.
+                    }
+                }
                 case PROVIDER, BASIC, POWER, REDSTONE, LOGIC, FLUID_PROVIDER -> {
                     // Passive: handled by the endpoint-role flags, the paired Power Converter (Power), or every tick in tickRedstoneModules.
                 }

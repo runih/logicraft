@@ -25,7 +25,7 @@ Capsules only travel to Fluid Outlets, never to ordinary inventories. An empty c
 | **Fluid Provider** (module) | Offers a tank's contents to the network. Outlets and Supplies pull capsules from providers on demand. |
 | **Fluid Supply** (module) | Keeps a target amount of each selected fluid in a tank, or a target number of capsules in a chest. |
 
-The modules go in a Modular Pipe. Right-click a Modular Pipe, or use the module screen, to configure them.
+The modules go in a Modular Pipe. Each module moves 1, 2, 4 or 8 capsules per cycle in a Mk. I, II, III or IV pipe (the Fluid Extractor and Outlet pipes always move 1). Right-click a Modular Pipe, or use the module screen, to configure them.
 
 ## Choosing the tank side
 
