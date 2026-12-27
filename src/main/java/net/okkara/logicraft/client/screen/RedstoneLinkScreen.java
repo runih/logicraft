@@ -2,6 +2,7 @@ package net.okkara.logicraft.client.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
@@ -24,12 +25,17 @@ public class RedstoneLinkScreen extends AbstractContainerScreen<RedstoneLinkMenu
     private static final int GAUGE_Y = 44;
     private static final int CELL_STEP = 10;
 
-    private Button modeButton;
+    private static final int SELECTED_BORDER = 0xFFE0902A;
+    private static final int MODE_WIDTH = 79;
+    private static final int MODE_GAP = 2;
+
+    private Button inputButton;
+    private Button outputButton;
 
     public RedstoneLinkScreen(RedstoneLinkMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 188;
+        this.imageHeight = 194;
     }
 
     @Override
@@ -38,11 +44,21 @@ public class RedstoneLinkScreen extends AbstractContainerScreen<RedstoneLinkMenu
         this.titleLabelX = 8;
         this.titleLabelY = 6;
         this.inventoryLabelX = 8;
-        this.inventoryLabelY = 94;
-        modeButton = addRenderableWidget(Button.builder(Component.empty(),
-                        button -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, RedstoneLinkMenu.TOGGLE_MODE_BUTTON_ID))
-                .bounds(leftPos + 8, topPos + 16, 100, 16)
+        this.inventoryLabelY = 100;
+        inputButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.redstone_link.mode_input"), button -> selectMode(false))
+                .bounds(leftPos + 8, topPos + 16, MODE_WIDTH, 16)
+                .tooltip(Tooltip.create(Component.translatable("gui.logicraft.redstone_link.mode_input_tooltip")))
                 .build());
+        outputButton = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.redstone_link.mode_output"), button -> selectMode(true))
+                .bounds(leftPos + 8 + MODE_WIDTH + MODE_GAP, topPos + 16, MODE_WIDTH, 16)
+                .tooltip(Tooltip.create(Component.translatable("gui.logicraft.redstone_link.mode_output_tooltip")))
+                .build());
+    }
+
+    private void selectMode(boolean output) {
+        if (menu.isOutput() != output) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, RedstoneLinkMenu.TOGGLE_MODE_BUTTON_ID);
+        }
     }
 
     @Override
@@ -63,9 +79,11 @@ public class RedstoneLinkScreen extends AbstractContainerScreen<RedstoneLinkMenu
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         boolean output = menu.isOutput();
         boolean keyed = menu.slots.get(0).hasItem();
-        modeButton.setMessage(Component.translatable(output ? "gui.logicraft.redstone_link.mode_output" : "gui.logicraft.redstone_link.mode_input"));
-        modeButton.active = !keyed;
+        inputButton.active = !keyed;
+        outputButton.active = !keyed;
         super.render(graphics, mouseX, mouseY, partialTick);
+        Button selected = output ? outputButton : inputButton;
+        graphics.renderOutline(selected.getX() - 1, selected.getY() - 1, selected.getWidth() + 2, selected.getHeight() + 2, SELECTED_BORDER);
 
         int power = menu.power();
         graphics.drawString(font, Component.translatable("gui.logicraft.redstone_link.signal", power), leftPos + GAUGE_X, topPos + 34, 0xFFE0E0E0, false);
