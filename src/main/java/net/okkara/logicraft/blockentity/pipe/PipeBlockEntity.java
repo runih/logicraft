@@ -776,6 +776,12 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return false;
     }
 
+    /** The inventory a Fluid Supply module stocks with capsules, or null when this pipe has none (or fills a tank). */
+    @Nullable
+    public IItemHandler capsuleChest() {
+        return null;
+    }
+
     /**
      * Where items routed to this pipe get inserted. Same as {@link #currentInventory()} except for
      * a pipe that has somewhere else for them to go when nothing is attached (the Basic pipe drops

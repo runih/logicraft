@@ -58,13 +58,17 @@ public final class ModuleConfig {
     public static final String FACE = "Face";
     /** Registry ids of the fluids and gases a fluid module lists. */
     public static final String FLUID_FILTER = "FluidFilter";
+    /** A Fluid Supply module's target in mB per listed id. */
+    public static final String FLUID_AMOUNTS = "FluidAmounts";
+    public static final int FLUID_STEP = 1000;
+    public static final int FLUID_MAX_TARGET = 1_000_000;
 
     private static final String ROOT = "ModuleConfig";
 
     /** Whether a module of this type has a configuration screen. */
     public static boolean isConfigurable(ModuleType type) {
         return switch (type) {
-            case SUPPLY, EXTRACTOR, BASIC, SUPPLY_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE, LOGIC, FLUID_EXTRACTOR, FLUID_OUTLET -> true;
+            case SUPPLY, EXTRACTOR, BASIC, SUPPLY_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE, LOGIC, FLUID_EXTRACTOR, FLUID_OUTLET, FLUID_SUPPLY -> true;
             case PROVIDER, FLUID_PROVIDER -> false;
         };
     }
@@ -95,6 +99,24 @@ public final class ModuleConfig {
             ids.add(list.getString(i));
         }
         return ids;
+    }
+
+    /** The target in mB for {@code id} on a Fluid Supply module: one bucket unless changed. */
+    public static int fluidTarget(ItemStack module, String id) {
+        CompoundTag amounts = root(module).getCompound(FLUID_AMOUNTS);
+        return amounts.contains(id) ? amounts.getInt(id) : FLUID_STEP;
+    }
+
+    /** Moves {@code id}'s target by {@code delta} mB, staying between one bucket and {@link #FLUID_MAX_TARGET}. */
+    public static void adjustFluidTarget(ItemStack module, String id, int delta) {
+        int value = Math.max(FLUID_STEP, Math.min(FLUID_MAX_TARGET, fluidTarget(module, id) + delta));
+        CustomData.update(DataComponents.CUSTOM_DATA, module, tag -> {
+            CompoundTag config = tag.getCompound(ROOT);
+            CompoundTag amounts = config.getCompound(FLUID_AMOUNTS);
+            amounts.putInt(id, value);
+            config.put(FLUID_AMOUNTS, amounts);
+            tag.put(ROOT, config);
+        });
     }
 
     /** Adds {@code id} to the fluid filter, or removes it if listed. */

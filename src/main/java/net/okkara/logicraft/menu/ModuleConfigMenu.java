@@ -56,6 +56,9 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public static final int BUTTON_FACE = 200;
     /** Fluid modules: pressing {@code BUTTON_FILTER + n} toggles entry n of {@link FluidFilterEntries#all()}. */
     public static final int BUTTON_FILTER = 1000;
+    /** Fluid Supply: {@code BUTTON_AMOUNT + 4n + k} moves entry n's target by {@link #AMOUNT_DELTAS}[k]. */
+    public static final int BUTTON_AMOUNT = 10000;
+    public static final int[] AMOUNT_DELTAS = {1000, -1000, 10000, -10000};
 
     public static final int FILTER_X = 8;
     public static final int FILTER_Y = 25;
@@ -171,7 +174,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         this.toggleOnly = type == ModuleType.POLYMORPH;
         this.powerLayout = type == ModuleType.POWER;
         this.modLayout = type == ModuleType.SUPPLY_MOD;
-        this.faceLayout = type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_OUTLET;
+        this.faceLayout = type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_OUTLET || type == ModuleType.FLUID_SUPPLY;
 
         var registries = player.level().registryAccess();
         Runnable onChange = this::moduleChanged;
@@ -357,6 +360,15 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         return ModuleConfig.fluidFilter(source.resolve(player));
     }
 
+    public boolean supplyAmounts() {
+        return type == ModuleType.FLUID_SUPPLY;
+    }
+
+    /** The target in mB set for {@code id} on a Fluid Supply module. */
+    public int fluidTarget(String id) {
+        return ModuleConfig.fluidTarget(source.resolve(player), id);
+    }
+
     public boolean faceLayout() {
         return faceLayout;
     }
@@ -410,6 +422,16 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             if (ModuleConfig.removeMod(module, id - BUTTON_REMOVE_MOD)) {
                 moduleChanged();
             }
+            return true;
+        }
+        if (faceLayout && id >= BUTTON_AMOUNT) {
+            List<FluidFilterEntries.Entry> entries = FluidFilterEntries.all();
+            int index = (id - BUTTON_AMOUNT) / 4;
+            if (type != ModuleType.FLUID_SUPPLY || index >= entries.size() || !ModuleConfig.fluidFilter(module).contains(entries.get(index).id())) {
+                return false;
+            }
+            ModuleConfig.adjustFluidTarget(module, entries.get(index).id(), AMOUNT_DELTAS[(id - BUTTON_AMOUNT) % 4]);
+            moduleChanged();
             return true;
         }
         if (faceLayout && id >= BUTTON_FILTER) {

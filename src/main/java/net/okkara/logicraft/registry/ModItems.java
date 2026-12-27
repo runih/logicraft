@@ -123,6 +123,9 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> FLUID_OUTLET_MODULE = ITEMS.register("fluid_outlet_module",
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.FLUID_OUTLET));
 
+    public static final DeferredHolder<Item, Item> FLUID_SUPPLY_MODULE = ITEMS.register("fluid_supply_module",
+            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.FLUID_SUPPLY));
+
     public static final DeferredHolder<Item, Item> FLUID_PROVIDER_MODULE = ITEMS.register("fluid_provider_module",
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.FLUID_PROVIDER));
 

@@ -64,6 +64,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.FLUID_EXTRACTOR_MODULE.get());
                         output.accept(ModItems.FLUID_OUTLET_MODULE.get());
                         output.accept(ModItems.FLUID_PROVIDER_MODULE.get());
+                        output.accept(ModItems.FLUID_SUPPLY_MODULE.get());
                         output.accept(ModItems.REDSTONE_MODULE.get());
                         output.accept(ModItems.REDSTONE_LOGIC_CARD.get());
                         output.accept(ModItems.MASK_CARD.get());

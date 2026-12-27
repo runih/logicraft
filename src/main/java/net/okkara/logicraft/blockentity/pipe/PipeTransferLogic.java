@@ -398,6 +398,16 @@ public final class PipeTransferLogic {
      * the tank can hold and the surplus would have to turn back.
      */
     private static boolean capsuleHasRoom(ItemStack capsule, LogisticsNetwork network, BlockPos pipePos, PipeBlockEntity pipe) {
+        IItemHandler chest = pipe.capsuleChest();
+        if (chest != null) {
+            int free = 0;
+            for (int slot = 0; slot < chest.getSlots(); slot++) {
+                if (chest.insertItem(slot, capsule, true).isEmpty()) {
+                    free++;
+                }
+            }
+            return free > network.countInFlightTo(pipePos, capsule);
+        }
         ChemicalContent chemical = ChemicalCapsuleItem.chemical(capsule);
         if (chemical != null) {
             ChemicalPort port = pipe.currentChemicalPort();

@@ -570,6 +570,8 @@
   "item.logicraft.fluid_extractor_module": "Fluid Extractor Module",
   "item.logicraft.fluid_outlet_module": "Fluid Outlet Module",
   "item.logicraft.fluid_provider_module": "Fluid Provider Module",
+  "item.logicraft.fluid_supply_module": "Fluid Supply Module",
+  "gui.logicraft.modular_pipe.module.fluid_supply": "Fluid Supply",
   "gui.logicraft.modular_pipe.module.fluid_extractor": "Fluid Extractor",
   "gui.logicraft.modular_pipe.module.fluid_outlet": "Fluid Outlet",
   "gui.logicraft.modular_pipe.module.fluid_provider": "Fluid Provider",

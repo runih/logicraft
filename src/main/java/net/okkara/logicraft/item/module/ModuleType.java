@@ -52,5 +52,10 @@ public enum ModuleType {
     /** Empties arriving Fluid Capsules into the attached tank; the only destination a capsule is ever routed to. */
     FLUID_OUTLET,
     /** Marks the attached tank as a passive fluid source: Fluid Outlets with room pull capsules from it, it never pushes. */
-    FLUID_PROVIDER
+    FLUID_PROVIDER,
+    /**
+     * Keeps the attached tank stocked with each listed fluid or gas up to a target amount in mB, pulling capsules from
+     * Fluid Providers; attached to an inventory instead, it keeps that many capsules' worth stocked in it.
+     */
+    FLUID_SUPPLY
 }

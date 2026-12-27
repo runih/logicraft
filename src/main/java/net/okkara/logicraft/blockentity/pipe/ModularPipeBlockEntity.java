@@ -1,6 +1,12 @@
 package net.okkara.logicraft.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
+import net.okkara.logicraft.item.FluidCapsuleItem;
+import net.okkara.logicraft.item.ChemicalContent;
+import net.okkara.logicraft.item.ChemicalCapsuleItem;
+import net.neoforged.neoforge.fluids.capability.templates.FluidTank;
+import net.minecraft.world.level.material.Fluid;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -445,8 +451,10 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             Direction face = deliveryFace();
             IFluidHandler tank = currentFluidHandler(face);
             ChemicalPort chemicals = currentChemicalPort(face);
-            return tank == null && chemicals == null ? null
-                    : new FluidCapsuleInventory(tank, this::acceptsFluid, chemicals, this::acceptsChemical);
+            if (tank == null && chemicals == null) {
+                return hasModule(ModuleType.FLUID_SUPPLY) ? super.currentInventory() : null;
+            }
+            return new FluidCapsuleInventory(tank, this::acceptsFluid, chemicals, this::acceptsChemical);
         }
         return super.currentInventory();
     }
@@ -486,7 +494,8 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     }
 
     private boolean hasFluidModule() {
-        return hasModule(ModuleType.FLUID_EXTRACTOR) || hasModule(ModuleType.FLUID_OUTLET) || hasModule(ModuleType.FLUID_PROVIDER);
+        return hasModule(ModuleType.FLUID_EXTRACTOR) || hasModule(ModuleType.FLUID_OUTLET) || hasModule(ModuleType.FLUID_PROVIDER)
+                || hasModule(ModuleType.FLUID_SUPPLY);
     }
 
     @Override
@@ -503,8 +512,11 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
             ModuleType type = moduleTypeAt(i);
-            if ((type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_OUTLET || type == ModuleType.FLUID_PROVIDER)
+            if ((type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_OUTLET || type == ModuleType.FLUID_PROVIDER || type == ModuleType.FLUID_SUPPLY)
                     && hasTank(neighborPos, dir.getOpposite(), ModuleConfig.face(moduleSlots.getStackInSlot(i)))) {
+                return true;
+            }
+            if (type == ModuleType.FLUID_SUPPLY && level.getCapability(Capabilities.ItemHandler.BLOCK, neighborPos, dir.getOpposite()) != null) {
                 return true;
             }
         }
@@ -526,12 +538,97 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             if (type == ModuleType.FLUID_OUTLET) {
                 return faceAt(i);
             }
-            if (!found && (type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_PROVIDER)) {
+            if (!found && (type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_PROVIDER || type == ModuleType.FLUID_SUPPLY)) {
                 any = faceAt(i);
                 found = true;
             }
         }
         return any;
+    }
+
+    @Nullable
+    @Override
+    public IItemHandler capsuleChest() {
+        if (!hasModule(ModuleType.FLUID_SUPPLY)) {
+            return null;
+        }
+        return currentFluidHandler(deliveryFace()) == null && currentChemicalPort(deliveryFace()) == null ? super.currentInventory() : null;
+    }
+
+    /** Keeps the attached tank, or the capsules in the attached inventory, at each target of a Fluid Supply module. */
+    private void tickFluidSupply(int slot, LogisticsNetwork network) {
+        ItemStack module = moduleSlots.getStackInSlot(slot);
+        Direction face = faceAt(slot);
+        IFluidHandler tank = currentFluidHandler(face);
+        ChemicalPort chemicals = currentChemicalPort(face);
+        IItemHandler chest = tank == null && chemicals == null ? super.currentInventory() : null;
+        if (tank == null && chemicals == null && chest == null) {
+            return;
+        }
+        for (String id : ModuleConfig.fluidFilter(module)) {
+            ResourceLocation key = ResourceLocation.tryParse(id);
+            if (key == null) {
+                continue;
+            }
+            int target = ModuleConfig.fluidTarget(module, id);
+            if (BuiltInRegistries.FLUID.containsKey(key)) {
+                Fluid fluid = BuiltInRegistries.FLUID.get(key);
+                int held = chest != null ? FluidCapsuleItem.CAPACITY * capsulesIn(chest, stack -> FluidCapsuleItem.contents(stack).getFluid() == fluid)
+                        : tank == null ? Integer.MAX_VALUE : fluidIn(tank, fluid);
+                ItemStack template = FluidCapsuleItem.filled(new FluidStack(fluid, FluidCapsuleItem.CAPACITY));
+                if (missingCapsules(target, held, network, template) > 0
+                        && PipeTransferLogic.tryPullFluid(worldPosition, tank != null ? tank : new FluidTank(0), network, stack -> stack.getFluid() == fluid)) {
+                    return;
+                }
+            } else if (chemicals != null || chest != null) {
+                long held = chest != null ? (long) FluidCapsuleItem.CAPACITY * capsulesIn(chest, stack -> {
+                    ChemicalContent content = ChemicalCapsuleItem.chemical(stack);
+                    return content != null && content.id().equals(key);
+                }) : chemicalIn(chemicals, key);
+                ItemStack template = ChemicalCapsuleItem.filled(new ChemicalContent(key, FluidCapsuleItem.CAPACITY));
+                if (missingCapsules(target, (int) Math.min(held, Integer.MAX_VALUE), network, template) > 0
+                        && PipeTransferLogic.tryPullChemical(worldPosition, chemicals != null ? chemicals : ChemicalPort.NONE, network, key::equals)) {
+                    return;
+                }
+            }
+        }
+    }
+
+    /** Whole capsules still to order: what is short of {@code target} mB, less those already on their way. */
+    private int missingCapsules(int target, int heldMb, LogisticsNetwork network, ItemStack template) {
+        return (target - heldMb) / FluidCapsuleItem.CAPACITY - network.countInFlightTo(worldPosition, template);
+    }
+
+    private static int capsulesIn(IItemHandler inventory, Predicate<ItemStack> matches) {
+        int count = 0;
+        for (int i = 0; i < inventory.getSlots(); i++) {
+            ItemStack stack = inventory.getStackInSlot(i);
+            if (!stack.isEmpty() && matches.test(stack)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    private static int fluidIn(IFluidHandler tank, Fluid fluid) {
+        int total = 0;
+        for (int i = 0; i < tank.getTanks(); i++) {
+            FluidStack inTank = tank.getFluidInTank(i);
+            if (inTank.getFluid() == fluid) {
+                total += inTank.getAmount();
+            }
+        }
+        return total;
+    }
+
+    private static long chemicalIn(ChemicalPort port, ResourceLocation id) {
+        long total = 0;
+        for (ChemicalContent content : port.contents()) {
+            if (content.id().equals(id)) {
+                total += content.amount();
+            }
+        }
+        return total;
     }
 
     @Override
@@ -815,6 +912,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         PipeTransferLogic.tryPullChemical(worldPosition, chemicals, network, this::acceptsChemical);
                     }
                 }
+                case FLUID_SUPPLY -> tickFluidSupply(i, network);
                 case PROVIDER, BASIC, POWER, REDSTONE, LOGIC, FLUID_PROVIDER -> {
                     // Passive: handled by the endpoint-role flags, the paired Power Converter (Power), or every tick in tickRedstoneModules.
                 }

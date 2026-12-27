@@ -237,6 +237,26 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
+    private static final int AMOUNT_BTN = 9;
+    private static final int AMOUNT_TEXT_WIDTH = 44;
+
+    /** Left edge of the "-" button of a row's amount controls; the amount text follows, then "+". */
+    private int amountMinusX(int rowRight) {
+        return rowRight - 2 - AMOUNT_BTN - AMOUNT_TEXT_WIDTH - AMOUNT_BTN;
+    }
+
+    private void renderAmountControls(GuiGraphics graphics, FluidFilterEntries.Entry entry, int rowRight, int rowY) {
+        int minusX = amountMinusX(rowRight);
+        int plusX = rowRight - 2 - AMOUNT_BTN;
+        for (int x : new int[] {minusX, plusX}) {
+            graphics.fill(x, rowY + 2, x + AMOUNT_BTN, rowY + 2 + AMOUNT_BTN, 0xFF000000);
+            graphics.fill(x + 1, rowY + 3, x + AMOUNT_BTN - 1, rowY + 1 + AMOUNT_BTN, 0xFF5A5A5A);
+        }
+        graphics.drawCenteredString(font, "-", minusX + AMOUNT_BTN / 2 + 1, rowY + 3, 0xFFFFFFFF);
+        graphics.drawCenteredString(font, "+", plusX + AMOUNT_BTN / 2 + 1, rowY + 3, 0xFFFFFFFF);
+        graphics.drawCenteredString(font, menu.fluidTarget(entry.id()) + " mB", minusX + AMOUNT_BTN + AMOUNT_TEXT_WIDTH / 2, rowY + 3, 0xFFFFFFFF);
+    }
+
     private void renderFluidList(GuiGraphics graphics) {
         List<FluidFilterEntries.Entry> all = FluidFilterEntries.all();
         Set<String> selected = new HashSet<>(menu.fluidFilter());
@@ -259,6 +279,10 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
                 graphics.fill(x + 1, rowY, x + 3, rowY + ROW_HEIGHT, 0xFF7CFFB0);
                 graphics.fill(x + 6, rowY + 3, x + 12, rowY + 10, 0xFFFFFFFF);
                 graphics.fill(x + 8, rowY + 5, x + 10, rowY + 8, 0xFF2E7D4F);
+            }
+            if (on && menu.supplyAmounts()) {
+                renderAmountControls(graphics, entry, rowRight, rowY);
+                continue;
             }
             String hint = entry.gas() ? Component.translatable("gui.logicraft.fluid_filter.gas").getString() : entry.id().substring(0, entry.id().indexOf(':'));
             int hintWidth = font.width(hint);
@@ -310,7 +334,18 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             int row = ((int) mouseY - (topPos + FLUID_LIST_Y + 1)) / ROW_HEIGHT;
             int rowRight = leftPos + LIST_X + LIST_WIDTH - 1 - (fluidRows.size() > FLUID_ROWS ? SCROLLBAR_WIDTH : 0);
             if (mouseX < rowRight && row >= 0 && fluidScroll + row < fluidRows.size()) {
-                press(ModuleConfigMenu.BUTTON_FILTER + fluidRows.get(fluidScroll + row));
+                int index = fluidRows.get(fluidScroll + row);
+                String id = FluidFilterEntries.all().get(index).id();
+                if (menu.supplyAmounts() && menu.fluidFilter().contains(id)) {
+                    int minusX = amountMinusX(rowRight);
+                    int plusX = rowRight - 2 - AMOUNT_BTN;
+                    int kind = mouseX >= plusX && mouseX < plusX + AMOUNT_BTN ? 0 : mouseX >= minusX && mouseX < minusX + AMOUNT_BTN ? 1 : -1;
+                    if (kind >= 0) {
+                        press(ModuleConfigMenu.BUTTON_AMOUNT + index * 4 + kind + (hasShiftDown() ? 2 : 0));
+                        return true;
+                    }
+                }
+                press(ModuleConfigMenu.BUTTON_FILTER + index);
                 return true;
             }
         }
