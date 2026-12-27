@@ -8,8 +8,6 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -993,10 +991,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             if (stack.getCount() <= 0) {
                 continue;
             }
-            var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-            var customData = stack.get(DataComponents.CUSTOM_DATA);
-            PacketDistributor.sendToServer(
-                    new RequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), stack.getCount()));
+            PacketDistributor.sendToServer(new RequestPacket(pipePos, stack, stack.getCount()));
         }
     }
 }

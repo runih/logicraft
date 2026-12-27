@@ -1,9 +1,6 @@
 package net.okkara.logicraft.network;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
@@ -11,9 +8,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.blockentity.pipe.PipeTransferLogic;
@@ -24,7 +19,6 @@ import net.okkara.logicraft.logistics.RemoteOrdering;
 import net.okkara.logicraft.item.TabletPower;
 import net.okkara.logicraft.menu.RequestCapableMenu;
 
-import javax.annotation.Nullable;
 
 /**
  * Client -> server: "request up to {@code count} of this item." The server never trusts the
@@ -41,29 +35,25 @@ public class RequestPacket implements CustomPacketPayload {
             StreamCodec.of((buf, packet) -> packet.encode(buf), RequestPacket::new);
 
     private final BlockPos pipePos;
-    private final ResourceLocation itemId;
-    @Nullable
-    private final CompoundTag tag;
+    private final ItemStack wanted;
     private final int requestedCount;
 
-    public RequestPacket(BlockPos pipePos, ResourceLocation itemId, @Nullable CompoundTag tag, int requestedCount) {
+    /** {@code wanted} is matched on item and all components, so a block that keeps its look in a component is requested exactly. */
+    public RequestPacket(BlockPos pipePos, ItemStack wanted, int requestedCount) {
         this.pipePos = pipePos;
-        this.itemId = itemId;
-        this.tag = tag;
+        this.wanted = wanted.copyWithCount(1);
         this.requestedCount = requestedCount;
     }
 
     public RequestPacket(RegistryFriendlyByteBuf buf) {
         this.pipePos = buf.readBlockPos();
-        this.itemId = buf.readResourceLocation();
-        this.tag = buf.readNbt();
+        this.wanted = ItemStack.OPTIONAL_STREAM_CODEC.decode(buf);
         this.requestedCount = buf.readVarInt();
     }
 
     public void encode(RegistryFriendlyByteBuf buf) {
         buf.writeBlockPos(pipePos);
-        buf.writeResourceLocation(itemId);
-        buf.writeNbt(tag);
+        ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, wanted);
         buf.writeVarInt(requestedCount);
     }
 
@@ -85,14 +75,10 @@ public class RequestPacket implements CustomPacketPayload {
             if (network == null) {
                 return;
             }
-            Item item = BuiltInRegistries.ITEM.get(itemId);
-            if (item == null) {
+            if (wanted.isEmpty()) {
                 return;
             }
-            ItemStack template = new ItemStack(item);
-            if (tag != null) {
-                template.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-            }
+            ItemStack template = wanted;
 
             int available = 0;
             for (ItemStack entry : network.aggregatedInventory()) {

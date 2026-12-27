@@ -1,14 +1,11 @@
 package net.okkara.logicraft.network;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.blockentity.CraftActivity;
@@ -71,15 +68,11 @@ public class NetworkRecipesPacket implements CustomPacketPayload {
     }
 
     private static void writeItem(RegistryFriendlyByteBuf buf, ItemStack stack) {
-        buf.writeResourceLocation(BuiltInRegistries.ITEM.getKey(stack.getItem()));
-        buf.writeVarInt(Math.max(1, stack.getCount()));
+        PacketStacks.write(buf, stack.copyWithCount(Math.max(1, stack.getCount())));
     }
 
     private static ItemStack readItem(RegistryFriendlyByteBuf buf) {
-        ResourceLocation id = buf.readResourceLocation();
-        int count = buf.readVarInt();
-        Item item = BuiltInRegistries.ITEM.get(id);
-        return new ItemStack(item == null ? Items.AIR : item, Math.max(1, count));
+        return PacketStacks.read(buf);
     }
 
     @Override

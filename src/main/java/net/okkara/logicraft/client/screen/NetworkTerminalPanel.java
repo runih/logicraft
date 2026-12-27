@@ -10,7 +10,6 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -1056,11 +1055,6 @@ final class NetworkTerminalPanel {
         if (pipePos == null) {
             return;
         }
-        var itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if (itemId == null) {
-            return;
-        }
-        var customData = stack.get(DataComponents.CUSTOM_DATA);
-        PacketDistributor.sendToServer(new RequestPacket(pipePos, itemId, customData == null ? null : customData.copyTag(), count));
+        PacketDistributor.sendToServer(new RequestPacket(pipePos, stack, count));
     }
 }
