@@ -81,7 +81,7 @@
   "block.logicraft.facade_fabricator": "Facade Fabricator",
   "item.logicraft.facade_fabricator": "Facade Fabricator",
   "gui.logicraft.facade_fabricator.energy": "%s / %s RF",
-  "gui.logicraft.facade_fabricator.create": "Create",
+  "gui.logicraft.facade_fabricator.create": "Make",
   "gui.logicraft.facade_fabricator.create.tooltip": "Slice the block and a Pipe Plug into 6 facades (%s RF)",
   "gui.logicraft.facade_fabricator.preview_hint": "Drag to rotate, scroll to zoom",
   "facade_style.logicraft.plain": "Plain",
