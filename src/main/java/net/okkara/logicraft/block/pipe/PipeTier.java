@@ -67,6 +67,11 @@ public enum PipeTier {
         };
     }
 
+    /** Power Upgrade effect on a router: RF per transfer and Connection pipe reach both scale by this (1, 2, 4, 8). */
+    public int upgradeScale() {
+        return 1 << ordinal();
+    }
+
     public static final double BASE_TRANSIT_SPEED = 0.05;
 
     /** Blocks per tick items travel after a router with a Power Upgrade of this tier (1, 3, 6 and 12 blocks/s). */
@@ -85,7 +90,7 @@ public enum PipeTier {
     }
 
     public Component transitSpeedTooltip() {
-        return Component.translatable("tooltip.logicraft.routing_upgrade_speed", Math.round(transitSpeedPerTick() * 20))
+        return Component.translatable("tooltip.logicraft.routing_upgrade_speed", Math.round(transitSpeedPerTick() * 20), upgradeScale(), upgradeScale())
                 .withStyle(Style.EMPTY.withColor(color));
     }
 

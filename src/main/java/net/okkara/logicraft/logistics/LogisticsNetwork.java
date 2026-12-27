@@ -14,6 +14,7 @@ import net.okkara.logicraft.blockentity.CraftActivity;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.blockentity.crafting.ImprovedCraftingGridBlockEntity;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
+import net.okkara.logicraft.blockentity.pipe.RoutingPipeBlockEntity;
 import net.okkara.logicraft.registry.ModBlockEntities;
 import net.okkara.logicraft.config.LogiCraftConfig;
 
@@ -423,35 +424,48 @@ public final class LogisticsNetwork {
     void computePowerPropagation() {
         poweredPositions.clear();
         int maxRun = LogiCraftConfig.maxConnectionPipeRun();
+        // Remaining plain Connection pipes a position can still power onward; a relay refills it to its own reach.
         Map<BlockPos, Integer> hops = new HashMap<>();
         Deque<BlockPos> queue = new ArrayDeque<>();
         for (var entry : powerSources.entrySet()) {
             BlockPos entryPipe = entry.getKey().relative(entry.getValue());
             if (connections.containsKey(entryPipe) && !hops.containsKey(entryPipe)) {
-                hops.put(entryPipe, 0);
+                hops.put(entryPipe, isRelay(entryPipe) ? reachAt(entryPipe, maxRun) : maxRun);
                 queue.add(entryPipe);
             }
         }
         while (!queue.isEmpty()) {
             BlockPos current = queue.poll();
-            int currentHops = hops.get(current);
-            boolean relays = level.getBlockState(current).getBlock() instanceof PipeBlock pipeBlock && pipeBlock.routesDeterministically();
-            int relayHops = relays ? 0 : currentHops;
+            int budget = hops.get(current);
             for (Direction dir : connections.getOrDefault(current, Set.of())) {
                 BlockPos next = current.relative(dir);
-                boolean nextRelays = level.getBlockState(next).getBlock() instanceof PipeBlock nextPipeBlock && nextPipeBlock.routesDeterministically();
-                int candidate = nextRelays ? relayHops : relayHops + 1;
-                if (candidate > maxRun) {
+                int candidate = isRelay(next) ? reachAt(next, maxRun) : budget - 1;
+                if (candidate < 0) {
                     continue;
                 }
                 Integer existing = hops.get(next);
-                if (existing == null || candidate < existing) {
+                if (existing == null || candidate > existing) {
                     hops.put(next, candidate);
                     queue.add(next);
                 }
             }
         }
         poweredPositions.addAll(hops.keySet());
+    }
+
+    private boolean isRelay(BlockPos pos) {
+        return level.getBlockState(pos).getBlock() instanceof PipeBlock pipeBlock && pipeBlock.routesDeterministically();
+    }
+
+    /** How many plain Connection pipes in a row a relay at {@code pos} can power: the configured run, scaled by its Power Upgrade. */
+    private int reachAt(BlockPos pos, int baseRun) {
+        return level.getBlockEntity(pos) instanceof RoutingPipeBlockEntity router ? baseRun * router.upgradeScale() : baseRun;
+    }
+
+    /** RF one transfer starting at {@code sourcePipePos} costs: faster (upgraded) routers draw proportionally more. */
+    public int transferCostAt(BlockPos sourcePipePos) {
+        int scale = level.getBlockEntity(sourcePipePos) instanceof RoutingPipeBlockEntity router ? router.upgradeScale() : 1;
+        return LogiCraftConfig.transferCostRF() * scale;
     }
 
     /** True if any reachable power source currently has RF buffered. */

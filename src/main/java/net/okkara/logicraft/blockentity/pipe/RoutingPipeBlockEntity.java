@@ -46,6 +46,10 @@ public class RoutingPipeBlockEntity extends ConnectionPipeBlockEntity implements
         protected void onContentsChanged(int slot) {
             setChanged();
             setPowerUpgraded(!getStackInSlot(slot).isEmpty());
+            // The tier sets how far this router relays power, so the network's reach has to be recomputed.
+            if (level instanceof ServerLevel serverLevel) {
+                LogisticsNetworkManager.get(serverLevel).onTopologyChanged(worldPosition);
+            }
         }
     };
 
@@ -80,6 +84,11 @@ public class RoutingPipeBlockEntity extends ConnectionPipeBlockEntity implements
     /** Blocks per tick an item leaves this router at; faster Power Upgrades speed up the connection pipes after it. */
     public double transitSpeedPerTick() {
         return upgradeSlot.getStackInSlot(0).getItem() instanceof PowerUpgradeItem upgrade ? upgrade.tier().transitSpeedPerTick() : PipeTier.BASE_TRANSIT_SPEED;
+    }
+
+    /** 1 without a Power Upgrade, otherwise the upgrade tier's scale: multiplies the RF a transfer from here costs and the Connection pipe run this router can power. */
+    public int upgradeScale() {
+        return upgradeSlot.getStackInSlot(0).getItem() instanceof PowerUpgradeItem upgrade ? upgrade.tier().upgradeScale() : 1;
     }
 
     @Override

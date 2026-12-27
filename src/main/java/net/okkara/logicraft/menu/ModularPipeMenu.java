@@ -9,18 +9,20 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.SlotItemHandler;
 import net.okkara.logicraft.blockentity.pipe.ModularPipeBlockEntity;
+import net.okkara.logicraft.item.PowerUpgradeItem;
 import net.okkara.logicraft.registry.ModMenus;
 
 
 /**
  * One module slot per row, each with a cog button (see {@link #clickMenuButton}) that opens that
  * module's own settings screen ({@link ModuleConfigMenu}), then the standard player inventory.
- * There is no Power Upgrade slot — power comes from a Power module. Positions must match {@code
- * ModularPipeScreen}.
+ * The pipe's own Power Upgrade slot sits in the title row (the last slot, after the player
+ * inventory); it sets how the pipe itself transports, unrelated to what a Power module feeds the
+ * block it connects to. Positions must match {@code ModularPipeScreen}.
  */
 public class ModularPipeMenu extends RoutingPipeMenu {
 
-    public static final int ROWS_TOP = 18;
+    public static final int ROWS_TOP = 26;
     public static final int ROW_HEIGHT = 20;
 
     private final int moduleSlotCount;
@@ -37,6 +39,7 @@ public class ModularPipeMenu extends RoutingPipeMenu {
             addSlot(new SlotItemHandler(pipeBlockEntity.moduleSlots(), i, 8, ROWS_TOP + i * ROW_HEIGHT));
         }
         addPlayerInventory(playerInventory, inventoryTop(moduleSlotCount));
+        addUpgradeSlot(152, 5);
     }
 
     private static ModularPipeBlockEntity resolvePipe(Inventory inventory, BlockPos pos) {
@@ -83,15 +86,23 @@ public class ModularPipeMenu extends RoutingPipeMenu {
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         int invEnd = moduleSlotCount + 36;
+        int upgradeIndex = invEnd;
         Slot slot = slots.get(index);
         if (!slot.hasItem()) {
             return ItemStack.EMPTY;
         }
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
-        boolean moved = index < moduleSlotCount
-                ? moveItemStackTo(stack, moduleSlotCount, invEnd, true)
-                : moveItemStackTo(stack, 0, moduleSlotCount, false);
+        boolean moved;
+        if (index == upgradeIndex) {
+            moved = moveItemStackTo(stack, moduleSlotCount, invEnd, true);
+        } else if (index < moduleSlotCount) {
+            moved = moveItemStackTo(stack, moduleSlotCount, invEnd, true);
+        } else if (stack.getItem() instanceof PowerUpgradeItem) {
+            moved = moveItemStackTo(stack, upgradeIndex, upgradeIndex + 1, false);
+        } else {
+            moved = moveItemStackTo(stack, 0, moduleSlotCount, false);
+        }
         if (!moved) {
             return ItemStack.EMPTY;
         }

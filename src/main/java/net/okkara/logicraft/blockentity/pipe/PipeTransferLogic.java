@@ -9,7 +9,6 @@ import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
-import net.okkara.logicraft.config.LogiCraftConfig;
 import net.okkara.logicraft.logistics.CraftTrace;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
 
@@ -101,7 +100,7 @@ public final class PipeTransferLogic {
 
     private static int pullDeficit(ItemStack template, int deficit, IItemHandler requesterInventory,
                                    BlockPos requesterPipePos, LogisticsNetwork network) {
-        if (!network.hasPowerAt(requesterPipePos) || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
+        if (!network.hasPowerAt(requesterPipePos) || !network.tryConsumeEnergy(network.transferCostAt(requesterPipePos))) {
             return 0;
         }
         // Takes the whole shortfall in one go, drawing on further slots and provider pipes when a
@@ -186,7 +185,7 @@ public final class PipeTransferLogic {
                 if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, template)) {
                     continue;
                 }
-                if (!network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
+                if (!network.tryConsumeEnergy(network.transferCostAt(providerPos))) {
                     return amount - remaining;
                 }
                 List<BlockPos> path = network.pathBetween(providerPos, destinationPipePos);
@@ -259,7 +258,7 @@ public final class PipeTransferLogic {
             if (destinationInventory == null) {
                 continue;
             }
-            if (!network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
+            if (!network.tryConsumeEnergy(network.transferCostAt(sourcePos))) {
                 break;
             }
             moved += moveFromSlot(source, destinationInventory, slot, maxItems - moved, sourcePos, destinationPos, network);
@@ -373,7 +372,7 @@ public final class PipeTransferLogic {
                 if (take <= 0) {
                     continue;
                 }
-                if (!network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
+                if (!network.tryConsumeEnergy(network.transferCostAt(providerPos))) {
                     return moved;
                 }
                 moved += moveFromSlot(supply, target, slot, take, providerPos, pipePos, network);
@@ -496,7 +495,7 @@ public final class PipeTransferLogic {
         if (simulate) {
             return stack.copyWithCount(stack.getCount() - acceptable);
         }
-        if (!network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
+        if (!network.tryConsumeEnergy(network.transferCostAt(pipePos))) {
             return stack;
         }
         ItemStack moving = stack.copyWithCount(acceptable);
@@ -521,7 +520,7 @@ public final class PipeTransferLogic {
      * for the caller to drop into the world instead.
      */
     public static ItemStack tryDeliverCrafted(BlockPos pipePos, LogisticsNetwork network, ItemStack result) {
-        if (result.isEmpty() || !network.hasPowerAt(pipePos) || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
+        if (result.isEmpty() || !network.hasPowerAt(pipePos) || !network.tryConsumeEnergy(network.transferCostAt(pipePos))) {
             return result;
         }
         BlockPos destinationPos = findDestination(result, network, pipePos);
@@ -799,7 +798,7 @@ public final class PipeTransferLogic {
             }
             int deficit = supplyPipe.totalDeficitFor(product, network);
             IItemHandler destination = network.inventoryAt(requestPos);
-            if (deficit <= 0 || destination == null || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
+            if (deficit <= 0 || destination == null || !network.tryConsumeEnergy(network.transferCostAt(pipePos))) {
                 continue;
             }
             int sent = moveMatching(output, destination, product, deficit, pipePos, requestPos, network);
