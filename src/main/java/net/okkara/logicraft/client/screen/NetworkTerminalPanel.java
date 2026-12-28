@@ -741,6 +741,14 @@ final class NetworkTerminalPanel {
             }
             return true;
         }
+        if (button == 1) {
+            for (EditBox box : new EditBox[]{searchBox, amountBox}) {
+                if (box != null && box.visible && box.active && box.isMouseOver(mouseX, mouseY)) {
+                    box.setValue("");
+                    return true;
+                }
+            }
+        }
         if (button != 0) {
             return false;
         }
