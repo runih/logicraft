@@ -861,6 +861,12 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return false;
     }
 
+    /** The inventory an Energy Supply module fills with Energy Cells, or null when this pipe has none. */
+    @Nullable
+    public IItemHandler cellChest() {
+        return null;
+    }
+
     /** The inventory a Fluid Supply module stocks with capsules, or null when this pipe has none (or fills a tank). */
     @Nullable
     public IItemHandler capsuleChest() {

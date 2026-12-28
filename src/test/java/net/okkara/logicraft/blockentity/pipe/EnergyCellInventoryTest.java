@@ -1,7 +1,9 @@
 package net.okkara.logicraft.blockentity.pipe;
 
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.energy.EnergyStorage;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.item.EnergyCellItem;
 import org.junit.jupiter.api.Test;
 
@@ -36,5 +38,16 @@ class EnergyCellInventoryTest {
         assertEquals(3_800, EnergyCellItem.storedFrom(EnergyCellItem.drainFor(2)));
         assertEquals(EnergyCellItem.drainFor(2) * 4, EnergyCellItem.drainFor(3));
         assertEquals(256_000, EnergyCellItem.drainFor(5));
+    }
+
+    @Test
+    void supplyChestTakesChargedCellsOnly() {
+        ItemStackHandler chest = new ItemStackHandler(3);
+        EnergyCellOnlyInventory inventory = new EnergyCellOnlyInventory(chest);
+        ItemStack dirt = new ItemStack(Items.DIRT);
+
+        assertEquals(dirt, inventory.insertItem(0, dirt, false));
+        assertTrue(inventory.insertItem(0, EnergyCellItem.charged(3_800), false).isEmpty());
+        assertEquals(3_800, EnergyCellItem.energy(chest.getStackInSlot(0)));
     }
 }

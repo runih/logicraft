@@ -437,6 +437,16 @@ public final class PipeTransferLogic {
      */
     private static boolean capsuleHasRoom(ItemStack capsule, LogisticsNetwork network, BlockPos pipePos, PipeBlockEntity pipe) {
         if (EnergyCellItem.isCell(capsule)) {
+            IItemHandler cellChest = pipe.cellChest();
+            if (cellChest != null) {
+                int free = 0;
+                for (int slot = 0; slot < cellChest.getSlots(); slot++) {
+                    if (cellChest.insertItem(slot, capsule, true).isEmpty()) {
+                        free++;
+                    }
+                }
+                return free > network.countInFlightTo(pipePos, capsule);
+            }
             IEnergyStorage storage = pipe.currentEnergyStorage();
             long needed = (long) EnergyCellItem.energy(capsule) * (network.countInFlightTo(pipePos, capsule) + 1L);
             return storage != null && needed <= Integer.MAX_VALUE && storage.receiveEnergy((int) needed, true) >= needed;

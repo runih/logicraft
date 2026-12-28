@@ -580,6 +580,8 @@
   "item.logicraft.energy_cell.amount": "%s RF",
   "item.logicraft.energy_charger_module": "Energy Charger Module",
   "item.logicraft.energy_discharger_module": "Energy Discharger Module",
+  "item.logicraft.energy_supply_module": "Energy Supply Module",
+  "gui.logicraft.modular_pipe.module.energy_supply": "Energy Supply",
   "gui.logicraft.modular_pipe.module.energy_charger": "Energy Charger",
   "gui.logicraft.modular_pipe.module.energy_discharger": "Energy Discharger",
   "item.logicraft.fluid_capsule.no_destination": "No Fluid Outlet on this network can take that capsule (or the network has no power)",

@@ -64,5 +64,7 @@ public enum ModuleType {
      */
     ENERGY_CHARGER,
     /** Pours arriving Energy Cells into the attached RF block and uses them up; the only destination a cell is routed to. */
-    ENERGY_DISCHARGER
+    ENERGY_DISCHARGER,
+    /** Fills the attached inventory (a chest, a Remote Vault) with the Energy Cells that Energy Chargers send; it takes nothing else. */
+    ENERGY_SUPPLY
 }

@@ -467,6 +467,10 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             IEnergyStorage energy = currentEnergyStorage();
             return energy == null ? null : FluidCapsuleInventory.forEnergy(energy);
         }
+        if (hasModule(ModuleType.ENERGY_SUPPLY)) {
+            IItemHandler chest = super.currentInventory();
+            return chest == null ? null : new EnergyCellOnlyInventory(chest);
+        }
         return super.currentInventory();
     }
 
@@ -652,9 +656,15 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return total;
     }
 
+    @Nullable
+    @Override
+    public IItemHandler cellChest() {
+        return hasModule(ModuleType.ENERGY_SUPPLY) && !hasModule(ModuleType.ENERGY_DISCHARGER) ? currentInventory() : null;
+    }
+
     @Override
     public boolean handlesFluidCapsules() {
-        return hasModule(ModuleType.FLUID_OUTLET) || hasModule(ModuleType.ENERGY_DISCHARGER);
+        return hasModule(ModuleType.FLUID_OUTLET) || hasModule(ModuleType.ENERGY_DISCHARGER) || hasModule(ModuleType.ENERGY_SUPPLY);
     }
 
     private boolean craftingFurnaceMode() {
@@ -714,7 +724,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     @Override
     public boolean actsAsBasicEndpoint() {
         return hasModule(ModuleType.BASIC) || hasModule(ModuleType.POLYMORPH) || hasModule(ModuleType.SUPPLY_MOD)
-                || hasModule(ModuleType.FLUID_OUTLET) || hasModule(ModuleType.ENERGY_DISCHARGER);
+                || hasModule(ModuleType.FLUID_OUTLET) || hasModule(ModuleType.ENERGY_DISCHARGER) || hasModule(ModuleType.ENERGY_SUPPLY);
     }
 
     @Override
@@ -952,7 +962,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         }
                     }
                 }
-                case PROVIDER, BASIC, POWER, REDSTONE, LOGIC, FLUID_PROVIDER, ENERGY_DISCHARGER -> {
+                case PROVIDER, BASIC, POWER, REDSTONE, LOGIC, FLUID_PROVIDER, ENERGY_DISCHARGER, ENERGY_SUPPLY -> {
                     // Passive: handled by the endpoint-role flags, the paired Power Converter (Power), or every tick in tickRedstoneModules.
                 }
             }
