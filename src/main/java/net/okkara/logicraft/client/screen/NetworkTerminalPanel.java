@@ -804,7 +804,7 @@ final class NetworkTerminalPanel {
         return true;
     }
 
-    boolean keyPressed(int keyCode) {
+    boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (confirmStack != null) {
             if (keyCode == 257 || keyCode == 335) {
                 confirmCraft();
@@ -822,6 +822,12 @@ final class NetworkTerminalPanel {
         if ((keyCode == 257 || keyCode == 335) && amountBox.isFocused()) {
             doRequest();
             return true;
+        }
+        // A focused text box must keep every key except Escape, or the inventory key (E) closes the screen.
+        for (EditBox box : new EditBox[]{searchBox, amountBox}) {
+            if (box != null && box.isFocused() && keyCode != 256) {
+                return box.keyPressed(keyCode, scanCode, modifiers) || box.canConsumeInput();
+            }
         }
         return false;
     }

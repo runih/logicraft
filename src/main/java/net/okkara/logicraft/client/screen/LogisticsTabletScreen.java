@@ -100,6 +100,6 @@ public class LogisticsTabletScreen extends AbstractContainerScreen<LogisticsTabl
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        return network.keyPressed(keyCode) || super.keyPressed(keyCode, scanCode, modifiers);
+        return network.keyPressed(keyCode, scanCode, modifiers) || super.keyPressed(keyCode, scanCode, modifiers);
     }
 }

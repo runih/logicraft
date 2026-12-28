@@ -941,12 +941,15 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             return true;
         }
         if (network != null) {
-            if (network.keyPressed(keyCode)) {
+            if (network.keyPressed(keyCode, scanCode, modifiers)) {
                 return true;
             }
             if ((keyCode == 257 || keyCode == 335) && craftCountBox.isFocused()) {
                 doCraftBatch();
                 return true;
+            }
+            if (craftCountBox.isFocused() && keyCode != 256) {
+                return craftCountBox.keyPressed(keyCode, scanCode, modifiers) || craftCountBox.canConsumeInput();
             }
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
