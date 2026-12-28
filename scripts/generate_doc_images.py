@@ -348,14 +348,14 @@ def main():
     for r in ["mobile_chest", "storage_vault", "storage_card_mk1", "storage_card_mk2", "storage_card_mk3", "storage_card_mk4",
               "storage_card_mk5", "remote_vault", "remote_key_card", "power_controller", "power_converter",
               "power_upgrade", "redstone_link", "signal_key", "pipe_fabricator", "improved_crafting_grid",
-              "welcome_booklet", "recipe_memory_mk1", "recipe_memory_mk2", "recipe_memory_mk3", "recipe_memory_mk4", "mask_card", "chunk_rod", "redstone_upgrade", "pipe_plug"]:
+              "welcome_booklet", "recipe_memory_mk1", "recipe_memory_mk2", "recipe_memory_mk3", "recipe_memory_mk4", "mask_card", "chunk_rod", "pipe_plug"]:
         crafting_image(r)
     paired_key_image()
     for r in ["connection_pipe", "routing_pipe", "basic_pipe", "terminus_pipe", "iron_supply_pipe", "iron_provider_pipe",
               "iron_request_pipe", "iron_extractor_pipe", "iron_crafting_pipe", "modular_pipe_mk1", "modular_pipe_mk2",
               "modular_pipe_mk3", "modular_pipe_mk4", "module_fabricator", "autocrafter", "supply_module", "provider_module", "basic_module",
               "iron_extractor_module", "polymorph_module", "supply_mod_module", "crafting_module", "power_module",
-              "redstone_module", "redstone_logic_card", "redstone_pipe", "gold_power_upgrade", "logistics_tablet"]:
+              "redstone_module", "redstone_logic_card", "redstone_upgrade", "redstone_pipe", "gold_power_upgrade", "logistics_tablet"]:
         fabricator_image(r)
 
     # beginners

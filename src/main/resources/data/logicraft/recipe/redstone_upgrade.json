@@ -1,23 +1,28 @@
 {
-  "type": "minecraft:crafting_shaped",
-  "key": {
-    "I": {
-      "item": "minecraft:copper_ingot"
+  "type": "logicraft:module_fabricating",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:redstone"
+      },
+      "count": 2
     },
-    "R": {
-      "item": "minecraft:redstone"
+    {
+      "ingredient": {
+        "item": "minecraft:comparator"
+      },
+      "count": 1
     },
-    "C": {
-      "item": "minecraft:comparator"
+    {
+      "ingredient": {
+        "item": "minecraft:copper_ingot"
+      },
+      "count": 2
     }
-  },
-  "pattern": [
-    "IRI",
-    "RCR",
-    "IRI"
   ],
   "result": {
     "id": "logicraft:redstone_upgrade",
     "count": 1
-  }
+  },
+  "rf_cost": 60
 }
