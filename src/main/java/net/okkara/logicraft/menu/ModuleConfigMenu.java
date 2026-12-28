@@ -63,7 +63,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public static final int[] AMOUNT_DELTAS = {1000, -1000, 10000, -10000};
     /** Energy modules: {@code BUTTON_LEVEL + k} moves the level by the type's {@code levelDeltas()[k]}. */
     public static final int BUTTON_LEVEL = 300;
-    public static final int[] SUPPLY_LEVEL_DELTAS = {-100, -10, -1, 1, 10, 100};
+    public static final int[] SUPPLY_LEVEL_DELTAS = {-50, -10, -1, 1, 10, 50};
     public static final int[] CHARGER_LEVEL_DELTAS = {-10, -5, -1, 1, 5, 10};
     public static final int LEVEL_INV_TOP = 64;
 
