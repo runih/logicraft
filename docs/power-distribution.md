@@ -121,7 +121,12 @@ An **Energy Charger** turns RF into an **Energy Cell**, an item that travels thr
 | **Energy Discharger** | Pours arriving cells into the RF block it touches. The cell is used up. |
 | **Energy Supply** | Put it on a chest, a Remote Vault or any inventory and Chargers fill it with cells until it is full. It takes nothing but charged cells. |
 
-All three go in a Modular Pipe, are made in the Module Fabricator and need no configuration. The Charger and Discharger pick the side that has RF on their own.
+All three go in a Modular Pipe and are made in the Module Fabricator. The Charger and Discharger pick the side that has RF on their own.
+
+The Charger and the Supply have a settings screen (the cog in the pipe) with a limit:
+
+- **Charger:** only charges while the source stays at or above the chosen percent of its capacity, so it never drains a battery below that. 0 means no limit.
+- **Supply:** stops taking cells once the chest holds the chosen amount of RF (in steps of 1,000 RF, up to 32,000,000). It can end up one cell over the amount. 0 fills the chest.
 
 - **Cell size** depends on the Modular Pipe: a Charger in a Mk. I, II, III or IV pipe fills cells with 4,000 / 16,000 / 64,000 / 256,000 RF before the loss.
 - **Loss:** 5% of the RF is lost sealing it into the cell.

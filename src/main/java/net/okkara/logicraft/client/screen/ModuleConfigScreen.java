@@ -124,6 +124,16 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
                 contentsView = new CraftingContentsView(menu.contentsLink(), menu.containerId, font);
                 contentsView.widgets(leftPos, topPos).forEach(this::addRenderableWidget);
             }
+        } else if (menu.levelLayout()) {
+            int[] deltas = menu.levelDeltas();
+            int gap = 2;
+            int width = (RIGHT_EDGE - LEFT_EDGE - gap * (deltas.length - 1)) / deltas.length;
+            for (int k = 0; k < deltas.length; k++) {
+                int id = ModuleConfigMenu.BUTTON_LEVEL + k;
+                addRenderableWidget(Button.builder(Component.literal((deltas[k] > 0 ? "+" : "") + deltas[k]), btn -> press(id))
+                        .bounds(leftPos + LEFT_EDGE + k * (width + gap), topPos + 34, width, 14)
+                        .build());
+            }
         } else if (!menu.powerLayout()) {
             Component label = toggleLabel();
             int labelWidth = font.width(label);
@@ -474,6 +484,15 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             graphics.drawString(font, font.substrByWidth(slotText, RIGHT_EDGE - ADD_WIDTH - 4 - MOD_NAME_X).getString(),
                     MOD_NAME_X, ModuleConfigMenu.MOD_SLOT_Y + 5, picked == null ? HINT_COLOR : LABEL_COLOR, false);
             graphics.drawString(font, Component.translatable("gui.logicraft.supply_mod.list"), LEFT_EDGE, LIST_Y - 10, LABEL_COLOR, false);
+        }
+        if (menu.levelLayout()) {
+            int level = menu.level();
+            boolean supply = menu.type() == ModuleType.ENERGY_SUPPLY;
+            Component value = level == 0
+                    ? Component.translatable(supply ? "gui.logicraft.energy_level.supply_off" : "gui.logicraft.energy_level.charger_off")
+                    : supply ? Component.translatable("gui.logicraft.energy_level.supply", String.format(Locale.ROOT, "%,d", level * ModuleConfig.SUPPLY_LEVEL_UNIT_RF))
+                    : Component.translatable("gui.logicraft.energy_level.charger", level);
+            graphics.drawString(font, value, LEFT_EDGE, 22, LABEL_COLOR, false);
         }
         if (menu.faceLayout()) {
             graphics.drawString(font, Component.translatable("gui.logicraft.fluid_filter.selected", menu.fluidFilter().size()),

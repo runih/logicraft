@@ -50,4 +50,13 @@ class EnergyCellInventoryTest {
         assertTrue(inventory.insertItem(0, EnergyCellItem.charged(3_800), false).isEmpty());
         assertEquals(3_800, EnergyCellItem.energy(chest.getStackInSlot(0)));
     }
+
+    @Test
+    void chargerStopsAtTheKeepLevel() {
+        EnergyStorage source = new EnergyStorage(10_000, 10_000, 10_000, 6_000);
+
+        assertTrue(PipeTransferLogic.keepsLevel(source, 1_000, 50));
+        assertFalse(PipeTransferLogic.keepsLevel(source, 1_100, 50));
+        assertTrue(PipeTransferLogic.keepsLevel(source, 6_000, 0));
+    }
 }

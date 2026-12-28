@@ -861,6 +861,11 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return false;
     }
 
+    /** The RF of cells an Energy Supply module wants in its chest, or 0 for no limit. */
+    public int cellTargetRf() {
+        return 0;
+    }
+
     /** The inventory an Energy Supply module fills with Energy Cells, or null when this pipe has none. */
     @Nullable
     public IItemHandler cellChest() {

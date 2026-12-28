@@ -63,13 +63,24 @@ public final class ModuleConfig {
     public static final int FLUID_STEP = 1000;
     public static final int FLUID_MAX_TARGET = 1_000_000;
 
+    /** Energy Supply: stop taking cells once the chest holds this many thousand RF (0 = fill it). Energy Charger: only charge while the source stays at or above this percent (0 = no limit). */
+    public static final String LEVEL = "Level";
+    public static final int SUPPLY_LEVEL_UNIT_RF = 1000;
+    public static final int SUPPLY_LEVEL_MAX = 32000;
+    public static final int CHARGER_LEVEL_MAX = 100;
+
     private static final String ROOT = "ModuleConfig";
+
+    /** The upper bound of {@link #LEVEL} for {@code type}, or 0 when the module has no level. */
+    public static int levelMax(ModuleType type) {
+        return type == ModuleType.ENERGY_SUPPLY ? SUPPLY_LEVEL_MAX : type == ModuleType.ENERGY_CHARGER ? CHARGER_LEVEL_MAX : 0;
+    }
 
     /** Whether a module of this type has a configuration screen. */
     public static boolean isConfigurable(ModuleType type) {
         return switch (type) {
-            case SUPPLY, EXTRACTOR, BASIC, SUPPLY_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE, LOGIC, FLUID_EXTRACTOR, FLUID_OUTLET, FLUID_SUPPLY -> true;
-            case PROVIDER, FLUID_PROVIDER, ENERGY_CHARGER, ENERGY_DISCHARGER, ENERGY_SUPPLY -> false;
+            case SUPPLY, EXTRACTOR, BASIC, SUPPLY_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE, LOGIC, FLUID_EXTRACTOR, FLUID_OUTLET, FLUID_SUPPLY, ENERGY_CHARGER, ENERGY_SUPPLY -> true;
+            case PROVIDER, FLUID_PROVIDER, ENERGY_DISCHARGER -> false;
         };
     }
 

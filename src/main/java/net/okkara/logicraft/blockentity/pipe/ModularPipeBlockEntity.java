@@ -663,6 +663,16 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     }
 
     @Override
+    public int cellTargetRf() {
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            if (moduleTypeAt(i) == ModuleType.ENERGY_SUPPLY) {
+                return ModuleConfig.getInt(moduleSlots.getStackInSlot(i), ModuleConfig.LEVEL, 0) * ModuleConfig.SUPPLY_LEVEL_UNIT_RF;
+            }
+        }
+        return 0;
+    }
+
+    @Override
     public boolean handlesFluidCapsules() {
         return hasModule(ModuleType.FLUID_OUTLET) || hasModule(ModuleType.ENERGY_DISCHARGER) || hasModule(ModuleType.ENERGY_SUPPLY);
     }
@@ -955,9 +965,10 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 }
                 case ENERGY_CHARGER -> {
                     int drain = EnergyCellItem.drainFor(moduleSlots.getSlots());
+                    int keepPercent = ModuleConfig.getInt(moduleSlots.getStackInSlot(i), ModuleConfig.LEVEL, 0);
                     for (int n = 0; n < fluidBatch(); n++) {
                         IEnergyStorage source = currentEnergyStorage();
-                        if (source == null || !PipeTransferLogic.tryChargeCell(worldPosition, source, drain, network)) {
+                        if (source == null || !PipeTransferLogic.tryChargeCell(worldPosition, source, drain, keepPercent, network)) {
                             break;
                         }
                     }

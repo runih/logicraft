@@ -61,6 +61,11 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     /** Fluid Supply: {@code BUTTON_AMOUNT + 4n + k} moves entry n's target by {@link #AMOUNT_DELTAS}[k]. */
     public static final int BUTTON_AMOUNT = 10000;
     public static final int[] AMOUNT_DELTAS = {1000, -1000, 10000, -10000};
+    /** Energy modules: {@code BUTTON_LEVEL + k} moves the level by the type's {@code levelDeltas()[k]}. */
+    public static final int BUTTON_LEVEL = 300;
+    public static final int[] SUPPLY_LEVEL_DELTAS = {-100, -10, -1, 1, 10, 100};
+    public static final int[] CHARGER_LEVEL_DELTAS = {-10, -5, -1, 1, 5, 10};
+    public static final int LEVEL_INV_TOP = 64;
 
     public static final int FILTER_X = 8;
     public static final int FILTER_Y = 25;
@@ -155,6 +160,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     private final boolean powerLayout;
     private final boolean modLayout;
     private final boolean faceLayout;
+    private final boolean levelLayout;
     private final int playerInvStart;
     private final int hotbarEnd;
     private final int phantomEnd;
@@ -178,6 +184,8 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         this.modLayout = type == ModuleType.SUPPLY_MOD;
         this.faceLayout = type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_OUTLET || type == ModuleType.FLUID_SUPPLY;
 
+        this.levelLayout = ModuleConfig.levelMax(type) > 0;
+
         var registries = player.level().registryAccess();
         Runnable onChange = this::moduleChanged;
         int invTop;
@@ -199,6 +207,8 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             ItemStackHandler pick = ModuleConfig.handler(module, ModuleConfig.MOD_PICK, 1, registries, onChange);
             addSlot(new PhantomSlot(pick, 0, MOD_SLOT_X, MOD_SLOT_Y));
             invTop = MOD_INV_TOP;
+        } else if (levelLayout) {
+            invTop = LEVEL_INV_TOP;
         } else if (toggleOnly) {
             invTop = POLYMORPH_INV_TOP;
         } else if (faceLayout) {
@@ -219,6 +229,21 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         addDataSlot(flagSlot(ModuleConfig.FURNACE_MODE));
         addDataSlot(flagSlot(ModuleConfig.WAIT_FULL));
         addDataSlot(flagSlot(ModuleConfig.PER_SLOT));
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return ModuleConfig.getInt(source.resolve(player), ModuleConfig.LEVEL, 0);
+            }
+
+            @Override
+            public void set(int value) {
+                ItemStack module = source.resolve(player);
+                if (!module.isEmpty() && ModuleConfig.getInt(module, ModuleConfig.LEVEL, 0) != value) {
+                    ModuleConfig.setInt(module, ModuleConfig.LEVEL, value);
+                    moduleChanged();
+                }
+            }
+        });
         addDataSlot(new DataSlot() {
             @Override
             public int get() {
@@ -378,7 +403,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     }
 
     public int inventoryTop() {
-        return craftingLayout ? CRAFT_INV_TOP : powerLayout ? POWER_INV_TOP : modLayout ? MOD_INV_TOP : toggleOnly ? POLYMORPH_INV_TOP
+        return craftingLayout ? CRAFT_INV_TOP : levelLayout ? LEVEL_INV_TOP : powerLayout ? POWER_INV_TOP : modLayout ? MOD_INV_TOP : toggleOnly ? POLYMORPH_INV_TOP
                 : type == ModuleType.SUPPLY ? REQUEST_INV_TOP : faceLayout ? FLUID_INV_TOP : FILTER_INV_TOP;
     }
 
@@ -398,6 +423,18 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
 
     public boolean faceLayout() {
         return faceLayout;
+    }
+
+    public boolean levelLayout() {
+        return levelLayout;
+    }
+
+    public int level() {
+        return ModuleConfig.getInt(source.resolve(player), ModuleConfig.LEVEL, 0);
+    }
+
+    public int[] levelDeltas() {
+        return type == ModuleType.ENERGY_SUPPLY ? SUPPLY_LEVEL_DELTAS : CHARGER_LEVEL_DELTAS;
     }
 
     /** 0 = Auto, else Direction's 3D data value + 1. */
@@ -449,6 +486,12 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             if (ModuleConfig.removeMod(module, id - BUTTON_REMOVE_MOD)) {
                 moduleChanged();
             }
+            return true;
+        }
+        if (levelLayout && id >= BUTTON_LEVEL && id < BUTTON_LEVEL + levelDeltas().length) {
+            int level = ModuleConfig.getInt(module, ModuleConfig.LEVEL, 0) + levelDeltas()[id - BUTTON_LEVEL];
+            ModuleConfig.setInt(module, ModuleConfig.LEVEL, Math.max(0, Math.min(ModuleConfig.levelMax(type), level)));
+            moduleChanged();
             return true;
         }
         if (faceLayout && id >= BUTTON_AMOUNT) {

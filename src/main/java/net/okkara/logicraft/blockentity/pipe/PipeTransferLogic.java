@@ -318,8 +318,8 @@ public final class PipeTransferLogic {
      * the nearest Energy Discharger that has room for all of it. Nothing is touched unless a destination and a
      * route exist and the network can pay for the trip. Returns whether a cell was sent.
      */
-    public static boolean tryChargeCell(BlockPos chargerPos, IEnergyStorage source, int drain, LogisticsNetwork network) {
-        if (!network.hasPowerAt(chargerPos) || source.extractEnergy(drain, true) < drain) {
+    public static boolean tryChargeCell(BlockPos chargerPos, IEnergyStorage source, int drain, int keepPercent, LogisticsNetwork network) {
+        if (!network.hasPowerAt(chargerPos) || source.extractEnergy(drain, true) < drain || !keepsLevel(source, drain, keepPercent)) {
             return false;
         }
         ItemStack cell = EnergyCellItem.charged(EnergyCellItem.storedFrom(drain));
@@ -342,6 +342,11 @@ public final class PipeTransferLogic {
             return true;
         }
         return false;
+    }
+
+    /** Whether draining {@code drain} RF still leaves the source at or above {@code keepPercent} of its capacity. */
+    static boolean keepsLevel(IEnergyStorage source, int drain, int keepPercent) {
+        return keepPercent <= 0 || (source.getEnergyStored() - (long) drain) * 100 >= (long) keepPercent * source.getMaxEnergyStored();
     }
 
     /** Chemical twin of {@link #tryExtractFluid}. */
@@ -440,12 +445,16 @@ public final class PipeTransferLogic {
             IItemHandler cellChest = pipe.cellChest();
             if (cellChest != null) {
                 int free = 0;
+                long held = 0;
                 for (int slot = 0; slot < cellChest.getSlots(); slot++) {
                     if (cellChest.insertItem(slot, capsule, true).isEmpty()) {
                         free++;
                     }
+                    held += (long) EnergyCellItem.energy(cellChest.getStackInSlot(slot)) * cellChest.getStackInSlot(slot).getCount();
                 }
-                return free > network.countInFlightTo(pipePos, capsule);
+                int inFlight = network.countInFlightTo(pipePos, capsule);
+                int target = pipe.cellTargetRf();
+                return free > inFlight && (target <= 0 || held + (long) EnergyCellItem.energy(capsule) * inFlight < target);
             }
             IEnergyStorage storage = pipe.currentEnergyStorage();
             long needed = (long) EnergyCellItem.energy(capsule) * (network.countInFlightTo(pipePos, capsule) + 1L);
