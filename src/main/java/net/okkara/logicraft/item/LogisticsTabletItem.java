@@ -81,11 +81,11 @@ public class LogisticsTabletItem extends RemoteChestItem {
         if (!(stack.getItem() instanceof RemoteChestItem)) {
             return;
         }
-        if (stack.getItem() instanceof LogisticsTabletItem && !TabletPower.hasPower(stack)) {
-            refuse(player, "item.logicraft.logistics_tablet.no_power");
-            return;
+        boolean offline = stack.getItem() instanceof LogisticsTabletItem && !TabletPower.hasPower(stack);
+        if (offline) {
+            player.displayClientMessage(Component.translatable("item.logicraft.logistics_tablet.no_power").withStyle(ChatFormatting.RED), true);
         }
-        ImprovedCraftingGridBlockEntity grid = RemoteLink.resolveGrid(player.server, keys(stack).get(active(stack)));
+        ImprovedCraftingGridBlockEntity grid = offline ? null : RemoteLink.resolveGrid(player.server, keys(stack).get(active(stack)));
         if (grid != null) {
             player.openMenu(new SimpleMenuProvider(
                             (id, inventory, who) -> new ImprovedCraftingGridMenu(id, inventory, grid, hand),

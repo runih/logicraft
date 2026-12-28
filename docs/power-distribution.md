@@ -81,7 +81,7 @@ A converter can feed **many** machines. It splits power between everything that 
 
 The Power Converter has a **charging slot** below the module slot. Put a **Logistics Tablet** there and it charges from the converter's buffer, at the converter's rate. Any other charger that speaks RF works as well. The tablet holds 100,000 RF.
 
-Browsing is free: the tablet only spends power on items it moves, 10 RF per item, whether you order them from the network or put them back, so a full charge moves about ten thousand items. A tablet with no charge is offline: it won't open, and a window that is open closes when the charge runs out. Charge it in a Power Converter. A bar under the item and in the card dock shows the charge.
+Browsing is free: the tablet only spends power on items it moves, 10 RF per item, whether you order them from the network or put them back, so a full charge moves about ten thousand items. A tablet with no charge is offline: its window shows *No signal* and reaches no network, and a network or crafting grid window closes when the charge runs out. You can still open it to take out or swap key cards. Charge it in a Power Converter. A bar under the item and in the card dock shows the charge.
 
 ### Which pipes conduct power
 

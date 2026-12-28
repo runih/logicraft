@@ -182,8 +182,9 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView,
             return;
         }
         NonNullList<ItemStack> cards = RemoteChestItem.keys(chest);
-        RemoteVaultBlockEntity vault = RemoteLink.resolve(player.server, cards.get(RemoteChestItem.active(chest)));
-        for (int i = 0; vault == null && i < cards.size(); i++) {
+        boolean powered = hasChestPower(chest);
+        RemoteVaultBlockEntity vault = powered ? RemoteLink.resolve(player.server, cards.get(RemoteChestItem.active(chest))) : null;
+        for (int i = 0; powered && vault == null && i < cards.size(); i++) {
             vault = RemoteLink.resolve(player.server, cards.get(i));
             if (vault != null) {
                 RemoteChestItem.setActive(chest, i);
@@ -202,6 +203,15 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView,
         if (bound != null) {
             bound.pushView(player);
         }
+    }
+
+    /** A Logistics Tablet with no charge reaches nothing, so its window stays offline, though the cards can still be handled. */
+    private static boolean hasChestPower(ItemStack chest) {
+        return !(chest.getItem() instanceof LogisticsTabletItem) || TabletPower.hasPower(chest);
+    }
+
+    private boolean chestPowered() {
+        return mode != Mode.CHEST || hasChestPower(player.getItemInHand(hand));
     }
 
     public Mode mode() {
@@ -307,7 +317,7 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView,
             if (chest.getItem() instanceof RemoteChestItem) {
                 RemoteChestItem.setActive(chest, index);
             }
-            if (player instanceof ServerPlayer serverPlayer && RemoteLink.resolveGrid(serverPlayer.server, cards.getItem(index)) != null) {
+            if (player instanceof ServerPlayer serverPlayer && chestPowered() && RemoteLink.resolveGrid(serverPlayer.server, cards.getItem(index)) != null) {
                 LogisticsTabletItem.open(serverPlayer, hand);
             } else {
                 refreshVault();
@@ -332,7 +342,7 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView,
 
     /** Server side: tries the active card again; a grid that has become reachable replaces this window with the grid window. Returns whether it did. */
     private boolean reconnect() {
-        if (player instanceof ServerPlayer serverPlayer && RemoteLink.resolveGrid(serverPlayer.server, cards.getItem(activeKey)) != null) {
+        if (player instanceof ServerPlayer serverPlayer && chestPowered() && RemoteLink.resolveGrid(serverPlayer.server, cards.getItem(activeKey)) != null) {
             LogisticsTabletItem.open(serverPlayer, hand);
             return true;
         }
@@ -345,7 +355,7 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView,
         if (!(player instanceof ServerPlayer serverPlayer)) {
             return;
         }
-        RemoteVaultBlockEntity found = RemoteLink.resolve(serverPlayer.server, cards.getItem(activeKey));
+        RemoteVaultBlockEntity found = chestPowered() ? RemoteLink.resolve(serverPlayer.server, cards.getItem(activeKey)) : null;
         RemoteVaultBlockEntity current = remoteVault();
         if (found == current) {
             return;
@@ -416,8 +426,7 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView,
     @Override
     public boolean stillValid(Player who) {
         if (mode == Mode.CHEST) {
-            ItemStack held = who.getItemInHand(hand);
-            return held.getItem() instanceof RemoteChestItem && (!(held.getItem() instanceof LogisticsTabletItem) || TabletPower.online(who));
+            return who.getItemInHand(hand).getItem() instanceof RemoteChestItem;
         }
         return who.level().getBlockState(pos).getBlock() instanceof RemoteVaultBlock && who.distanceToSqr(pos.getCenter()) <= 64;
     }
