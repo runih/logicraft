@@ -43,6 +43,12 @@ public final class ModDataComponents {
                     .networkSynchronized(SimpleFluidContent.STREAM_CODEC)
                     .build());
 
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> CELL_ENERGY =
+            COMPONENTS.register("cell_energy", () -> DataComponentType.<Integer>builder()
+                    .persistent(ExtraCodecs.NON_NEGATIVE_INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT)
+                    .build());
+
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ChemicalContent>> CAPSULE_CHEMICAL =
             COMPONENTS.register("capsule_chemical", () -> DataComponentType.<ChemicalContent>builder()
                     .persistent(ChemicalContent.CODEC)

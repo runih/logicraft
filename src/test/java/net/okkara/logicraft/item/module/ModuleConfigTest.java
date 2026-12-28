@@ -84,9 +84,10 @@ class ModuleConfigTest {
     }
 
     @Test
-    void providerModulesHaveNoConfigScreen() {
+    void passiveModulesHaveNoConfigScreen() {
         for (ModuleType type : ModuleType.values()) {
-            boolean none = type == ModuleType.PROVIDER || type == ModuleType.FLUID_PROVIDER;
+            boolean none = type == ModuleType.PROVIDER || type == ModuleType.FLUID_PROVIDER
+                    || type == ModuleType.ENERGY_CHARGER || type == ModuleType.ENERGY_DISCHARGER;
             assertEquals(!none, ModuleConfig.isConfigurable(type), type.name());
         }
     }

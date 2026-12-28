@@ -355,7 +355,7 @@ def main():
               "iron_request_pipe", "iron_extractor_pipe", "iron_crafting_pipe", "modular_pipe_mk1", "modular_pipe_mk2",
               "modular_pipe_mk3", "modular_pipe_mk4", "module_fabricator", "autocrafter", "supply_module", "provider_module", "basic_module",
               "iron_extractor_module", "polymorph_module", "supply_mod_module", "crafting_module", "power_module",
-              "redstone_module", "redstone_logic_card", "redstone_upgrade", "redstone_pipe", "gold_power_upgrade", "logistics_tablet"]:
+              "redstone_module", "redstone_logic_card", "redstone_upgrade", "energy_charger_module", "energy_discharger_module", "redstone_pipe", "gold_power_upgrade", "logistics_tablet"]:
         fabricator_image(r)
 
     # beginners

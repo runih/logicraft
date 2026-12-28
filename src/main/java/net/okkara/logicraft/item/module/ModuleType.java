@@ -57,5 +57,12 @@ public enum ModuleType {
      * Keeps the attached tank stocked with each listed fluid or gas up to a target amount in mB, pulling capsules from
      * Fluid Providers; attached to an inventory instead, it keeps that many capsules' worth stocked in it.
      */
-    FLUID_SUPPLY
+    FLUID_SUPPLY,
+    /**
+     * Drains the attached RF block into an Energy Cell and sends it to an Energy Discharger — see
+     * {@code PipeTransferLogic#tryChargeCell}. The cell's size grows with the Modular Pipe's Mk level.
+     */
+    ENERGY_CHARGER,
+    /** Pours arriving Energy Cells into the attached RF block and uses them up; the only destination a cell is routed to. */
+    ENERGY_DISCHARGER
 }

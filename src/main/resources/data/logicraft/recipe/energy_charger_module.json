@@ -1,0 +1,28 @@
+{
+  "type": "logicraft:module_fabricating",
+  "ingredients": [
+    {
+      "ingredient": {
+        "item": "minecraft:redstone"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:copper_ingot"
+      },
+      "count": 2
+    },
+    {
+      "ingredient": {
+        "item": "minecraft:gold_ingot"
+      },
+      "count": 1
+    }
+  ],
+  "result": {
+    "id": "logicraft:energy_charger_module",
+    "count": 1
+  },
+  "rf_cost": 60
+}

@@ -79,7 +79,7 @@ Guides with recipes and diagrams for each part of the mod:
 | [Storage Vault](docs/storage-vault.md) | Storage Vault and Storage Cards |
 | [Remote Storage](docs/remote-storage.md) | Remote Vault, Key Cards and the Logistics Tablet |
 | [Fluids & Gases](docs/fluids.md) | Capsules, Fluid Extractor/Outlet/Provider/Supply modules and filters |
-| [Power Distribution](docs/power-distribution.md) | Power Controller, Power Converter, Power modules and upgrades |
+| [Power Distribution](docs/power-distribution.md) | Power Controller, Power Converter, Power modules, Energy Cells and upgrades |
 | [Redstone Distribution](docs/redstone-distribution.md) | Redstone Links, Signal Keys, Redstone Pipe and logic modules |
 
 The images in `docs/images/` are generated from the mod's textures and recipes by `scripts/generate_doc_images.py`.

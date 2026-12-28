@@ -6,6 +6,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -14,6 +15,7 @@ import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.config.LogiCraftConfig;
 import net.okkara.logicraft.item.ChemicalCapsuleItem;
+import net.okkara.logicraft.item.EnergyCellItem;
 import net.okkara.logicraft.item.ChemicalContent;
 import net.okkara.logicraft.item.FluidCapsuleItem;
 import net.okkara.logicraft.logistics.CraftTrace;
@@ -311,6 +313,37 @@ public final class PipeTransferLogic {
         return false;
     }
 
+    /**
+     * Drains {@code drain} RF from {@code source} into a new Energy Cell (minus the sealing loss) and sends it to
+     * the nearest Energy Discharger that has room for all of it. Nothing is touched unless a destination and a
+     * route exist and the network can pay for the trip. Returns whether a cell was sent.
+     */
+    public static boolean tryChargeCell(BlockPos chargerPos, IEnergyStorage source, int drain, LogisticsNetwork network) {
+        if (!network.hasPowerAt(chargerPos) || source.extractEnergy(drain, true) < drain) {
+            return false;
+        }
+        ItemStack cell = EnergyCellItem.charged(EnergyCellItem.storedFrom(drain));
+        for (BlockPos dischargerPos : network.basicEndpointsNear(chargerPos)) {
+            if (!(network.blockEntityAt(dischargerPos) instanceof PipeBlockEntity discharger) || !discharger.handlesFluidCapsules()
+                    || !capsuleHasRoom(cell, network, dischargerPos, discharger)) {
+                continue;
+            }
+            List<BlockPos> path = network.pathBetween(chargerPos, dischargerPos);
+            if (path.size() < 2 || !network.tryConsumeEnergy(LogiCraftConfig.transferCostRF())) {
+                continue;
+            }
+            int drained = source.extractEnergy(drain, false);
+            if (drained < drain) {
+                // The source changed between the simulation and the real drain: don't send a partial cell.
+                source.receiveEnergy(drained, false);
+                return false;
+            }
+            network.beginTransit(path, cell, dischargerPos, false);
+            return true;
+        }
+        return false;
+    }
+
     /** Chemical twin of {@link #tryExtractFluid}. */
     public static boolean tryExtractChemical(BlockPos extractorPos, ChemicalPort source, LogisticsNetwork network,
                                              Predicate<ResourceLocation> allowed) {
@@ -403,6 +436,11 @@ public final class PipeTransferLogic {
      * the tank can hold and the surplus would have to turn back.
      */
     private static boolean capsuleHasRoom(ItemStack capsule, LogisticsNetwork network, BlockPos pipePos, PipeBlockEntity pipe) {
+        if (EnergyCellItem.isCell(capsule)) {
+            IEnergyStorage storage = pipe.currentEnergyStorage();
+            long needed = (long) EnergyCellItem.energy(capsule) * (network.countInFlightTo(pipePos, capsule) + 1L);
+            return storage != null && needed <= Integer.MAX_VALUE && storage.receiveEnergy((int) needed, true) >= needed;
+        }
         IItemHandler chest = pipe.capsuleChest();
         if (chest != null) {
             int free = 0;

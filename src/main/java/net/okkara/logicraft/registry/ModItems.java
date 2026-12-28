@@ -18,6 +18,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.item.FacadeItem;
 import net.okkara.logicraft.item.ChemicalCapsuleItem;
+import net.okkara.logicraft.item.EnergyCellItem;
 import net.okkara.logicraft.item.FluidCapsuleItem;
 import net.okkara.logicraft.item.RemoteKeyCardItem;
 import net.okkara.logicraft.item.PairedSignalKeyItem;
@@ -74,6 +75,8 @@ public final class ModItems {
             () -> new FluidCapsuleItem(new Item.Properties().stacksTo(1)));
     public static final DeferredHolder<Item, Item> CHEMICAL_CAPSULE = ITEMS.register("chemical_capsule",
             () -> new ChemicalCapsuleItem(new Item.Properties().stacksTo(1)));
+    public static final DeferredHolder<Item, Item> ENERGY_CELL = ITEMS.register("energy_cell",
+            () -> new EnergyCellItem(new Item.Properties().stacksTo(1)));
     public static final DeferredHolder<Item, Item> FLUID_EXTRACTOR_PIPE = ITEMS.register("fluid_extractor_pipe",
             () -> new BlockItem(ModBlocks.FLUID_EXTRACTOR_PIPE.get(), new Item.Properties()));
     public static final DeferredHolder<Item, Item> FLUID_OUTLET_PIPE = ITEMS.register("fluid_outlet_pipe",
@@ -125,6 +128,12 @@ public final class ModItems {
 
     public static final DeferredHolder<Item, Item> FLUID_SUPPLY_MODULE = ITEMS.register("fluid_supply_module",
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.FLUID_SUPPLY));
+
+    public static final DeferredHolder<Item, Item> ENERGY_CHARGER_MODULE = ITEMS.register("energy_charger_module",
+            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.ENERGY_CHARGER));
+
+    public static final DeferredHolder<Item, Item> ENERGY_DISCHARGER_MODULE = ITEMS.register("energy_discharger_module",
+            () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.ENERGY_DISCHARGER));
 
     public static final DeferredHolder<Item, Item> FLUID_PROVIDER_MODULE = ITEMS.register("fluid_provider_module",
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.FLUID_PROVIDER));

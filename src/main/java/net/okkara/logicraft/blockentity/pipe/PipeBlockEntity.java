@@ -25,6 +25,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -528,6 +529,21 @@ public abstract class PipeBlockEntity extends BlockEntity {
         }
         BlockPos neighbor = worldPosition.relative(inventorySide);
         return findOnFace(inventorySide.getOpposite(), face, side -> level.getCapability(Capabilities.FluidHandler.BLOCK, neighbor, side));
+    }
+
+    /** The RF storage this pipe is attached to — only Modular Pipes with an Energy Charger or Discharger use it. */
+    @Nullable
+    public IEnergyStorage currentEnergyStorage() {
+        if (level == null || inventorySide == null) {
+            return null;
+        }
+        BlockPos neighbor = worldPosition.relative(inventorySide);
+        return findOnFace(inventorySide.getOpposite(), null, side -> level.getCapability(Capabilities.EnergyStorage.BLOCK, neighbor, side));
+    }
+
+    /** Whether the block at {@code neighbor} (touching this pipe on its {@code touching} side) stores RF on any side. */
+    protected boolean hasEnergyStorage(BlockPos neighbor, Direction touching) {
+        return level != null && findOnFace(touching, null, side -> level.getCapability(Capabilities.EnergyStorage.BLOCK, neighbor, side)) != null;
     }
 
     /**

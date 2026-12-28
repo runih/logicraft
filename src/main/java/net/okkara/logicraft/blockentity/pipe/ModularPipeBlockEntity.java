@@ -1,6 +1,7 @@
 package net.okkara.logicraft.blockentity.pipe;
 
 import net.minecraft.core.BlockPos;
+import net.okkara.logicraft.item.EnergyCellItem;
 import net.okkara.logicraft.item.FluidCapsuleItem;
 import net.okkara.logicraft.item.ChemicalContent;
 import net.okkara.logicraft.item.ChemicalCapsuleItem;
@@ -25,6 +26,7 @@ import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 import net.neoforged.neoforge.fluids.FluidStack;
 import net.neoforged.neoforge.fluids.capability.IFluidHandler;
 import net.neoforged.neoforge.items.IItemHandler;
@@ -156,7 +158,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return !anySet || blacklist;
     }
 
-    /** Capsules a fluid module may move per run: 1, 2, 4 or 8 for Mk. I to IV. */
+    /** Capsules or cells a fluid or energy module may move per run: 1, 2, 4 or 8 for Mk. I to IV. */
     private int fluidBatch() {
         return 1 << Math.max(0, moduleSlots.getSlots() - 2);
     }
@@ -461,6 +463,10 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             }
             return new FluidCapsuleInventory(tank, this::acceptsFluid, chemicals, this::acceptsChemical);
         }
+        if (hasModule(ModuleType.ENERGY_DISCHARGER)) {
+            IEnergyStorage energy = currentEnergyStorage();
+            return energy == null ? null : FluidCapsuleInventory.forEnergy(energy);
+        }
         return super.currentInventory();
     }
 
@@ -498,6 +504,10 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return !present;
     }
 
+    private boolean hasEnergyModule() {
+        return hasModule(ModuleType.ENERGY_CHARGER) || hasModule(ModuleType.ENERGY_DISCHARGER);
+    }
+
     private boolean hasFluidModule() {
         return hasModule(ModuleType.FLUID_EXTRACTOR) || hasModule(ModuleType.FLUID_OUTLET) || hasModule(ModuleType.FLUID_PROVIDER)
                 || hasModule(ModuleType.FLUID_SUPPLY);
@@ -505,7 +515,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     @Override
     protected boolean hasInventory(Direction dir) {
-        if (!hasFluidModule()) {
+        if (!hasFluidModule() && !hasEnergyModule()) {
             return super.hasInventory(dir);
         }
         if (level == null || blocksLink(dir)) {
@@ -517,6 +527,9 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
             ModuleType type = moduleTypeAt(i);
+            if ((type == ModuleType.ENERGY_CHARGER || type == ModuleType.ENERGY_DISCHARGER) && hasEnergyStorage(neighborPos, dir.getOpposite())) {
+                return true;
+            }
             if ((type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_OUTLET || type == ModuleType.FLUID_PROVIDER || type == ModuleType.FLUID_SUPPLY)
                     && hasTank(neighborPos, dir.getOpposite(), ModuleConfig.face(moduleSlots.getStackInSlot(i)))) {
                 return true;
@@ -641,7 +654,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
 
     @Override
     public boolean handlesFluidCapsules() {
-        return hasModule(ModuleType.FLUID_OUTLET);
+        return hasModule(ModuleType.FLUID_OUTLET) || hasModule(ModuleType.ENERGY_DISCHARGER);
     }
 
     private boolean craftingFurnaceMode() {
@@ -701,7 +714,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     @Override
     public boolean actsAsBasicEndpoint() {
         return hasModule(ModuleType.BASIC) || hasModule(ModuleType.POLYMORPH) || hasModule(ModuleType.SUPPLY_MOD)
-                || hasModule(ModuleType.FLUID_OUTLET);
+                || hasModule(ModuleType.FLUID_OUTLET) || hasModule(ModuleType.ENERGY_DISCHARGER);
     }
 
     @Override
@@ -930,7 +943,16 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         // One capsule ordered per round, up to the pipe's batch.
                     }
                 }
-                case PROVIDER, BASIC, POWER, REDSTONE, LOGIC, FLUID_PROVIDER -> {
+                case ENERGY_CHARGER -> {
+                    int drain = EnergyCellItem.drainFor(moduleSlots.getSlots());
+                    for (int n = 0; n < fluidBatch(); n++) {
+                        IEnergyStorage source = currentEnergyStorage();
+                        if (source == null || !PipeTransferLogic.tryChargeCell(worldPosition, source, drain, network)) {
+                            break;
+                        }
+                    }
+                }
+                case PROVIDER, BASIC, POWER, REDSTONE, LOGIC, FLUID_PROVIDER, ENERGY_DISCHARGER -> {
                     // Passive: handled by the endpoint-role flags, the paired Power Converter (Power), or every tick in tickRedstoneModules.
                 }
             }

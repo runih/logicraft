@@ -107,6 +107,29 @@ The converter's slot also takes a **dye**, which is used up to colour the conver
 
 ---
 
+## Energy Cells: RF as an item
+
+An **Energy Charger** turns RF into an **Energy Cell**, an item that travels through the network like any other, can sit in a chest or a Remote Vault, and is used up by an **Energy Discharger**. It works like [Fluid Capsules](fluids.md): carry power to another base by parking cells in a Remote Vault.
+
+![Energy Charger recipe](images/recipe_energy_charger_module.png)
+![Energy Discharger recipe](images/recipe_energy_discharger_module.png)
+
+| Module | What it does |
+| --- | --- |
+| **Energy Charger** | Drains RF from the block it touches (a battery, a generator, a Mekanism cube) into a new cell and sends it to an Energy Discharger with room. |
+| **Energy Discharger** | Pours arriving cells into the RF block it touches. The cell is used up. |
+
+Both go in a Modular Pipe, are made in the Module Fabricator and need no configuration. They pick the side that has RF on their own.
+
+- **Cell size** depends on the Modular Pipe: a Charger in a Mk. I, II, III or IV pipe fills cells with 4,000 / 16,000 / 64,000 / 256,000 RF before the loss.
+- **Loss:** 5% of the RF is lost sealing it into the cell.
+- **Throughput:** like the fluid modules, a Mk. I, II, III or IV pipe makes 1, 2, 4 or 8 cells per cycle.
+- **Cost:** moving a cell costs RF like any other item.
+- **Routing:** cells only go to Energy Dischargers, and only when the machine behind it can take the whole charge. A Charger only makes a cell when its source holds a full cell's worth.
+- **Breaking a pipe** that holds a cell drops the cell with its RF, and right-clicking a pipe with a cell puts it back into the network.
+
+---
+
 ## Power Upgrades
 
 Power Upgrades raise the rate of a **Power Converter** (4 slots) and of a **Power module** (4 slots). The same upgrades go in a **Routing pipe** or **Modular Pipe** to let it carry RF, and they also set that pipe's [transit speed, RF cost and reach](logistics-pipes-and-modules.md#transit-speed-rf-cost-and-reach).
