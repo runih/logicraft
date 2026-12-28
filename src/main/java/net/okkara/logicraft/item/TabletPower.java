@@ -33,6 +33,11 @@ public final class TabletPower {
         return stored(tablet) > 0;
     }
 
+    /** Whether the player's tablet is still running; a tablet window closes, and won't open, when it isn't. */
+    public static boolean online(Player player) {
+        return hasPower(find(player));
+    }
+
     /** Takes up to {@code amount} out of the tablet; returns how much it had. */
     public static int draw(ItemStack tablet, int amount) {
         int taken = Math.min(amount, stored(tablet));

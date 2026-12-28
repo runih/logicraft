@@ -9,6 +9,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
+import net.okkara.logicraft.item.TabletPower;
 import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.logistics.NetworkRecipe;
 import net.okkara.logicraft.logistics.PendingRequestInfo;
@@ -69,7 +70,7 @@ public class LogisticsTabletMenu extends AbstractContainerMenu implements Reques
     /** Valid while the player still carries a tablet and the pipe it points at is still there (and loaded). */
     @Override
     public boolean stillValid(Player player) {
-        return player.getInventory().contains(stack -> stack.is(ModItems.LOGISTICS_TABLET.get()))
+        return player.getInventory().contains(stack -> stack.is(ModItems.LOGISTICS_TABLET.get())) && TabletPower.online(player)
                 && player.level().getBlockEntity(pipePos) instanceof PipeBlockEntity;
     }
 

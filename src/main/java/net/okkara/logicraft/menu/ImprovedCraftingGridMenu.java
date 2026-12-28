@@ -875,7 +875,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements R
     @Override
     public boolean stillValid(Player player) {
         if (remote) {
-            return !terminal.isRemoved() && dock.stillHolding(player);
+            return !terminal.isRemoved() && dock.stillHolding(player) && TabletPower.online(player);
         }
         return stillValid(ContainerLevelAccess.create(terminal.getLevel(), terminal.getBlockPos()),
                 player, terminal.getBlockState().getBlock());

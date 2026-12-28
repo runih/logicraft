@@ -46,6 +46,9 @@ public class LogisticsTabletItem extends RemoteChestItem {
         if (!(context.getPlayer() instanceof ServerPlayer player)) {
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
+        if (!TabletPower.hasPower(stack)) {
+            return refuse(player, "item.logicraft.logistics_tablet.no_power");
+        }
         if (!(level instanceof ServerLevel serverLevel) || LogisticsNetworkManager.get(serverLevel).networkAt(pos) == null) {
             return refuse(player, "item.logicraft.logistics_tablet.no_network");
         }
@@ -76,6 +79,10 @@ public class LogisticsTabletItem extends RemoteChestItem {
     public static void open(ServerPlayer player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!(stack.getItem() instanceof RemoteChestItem)) {
+            return;
+        }
+        if (stack.getItem() instanceof LogisticsTabletItem && !TabletPower.hasPower(stack)) {
+            refuse(player, "item.logicraft.logistics_tablet.no_power");
             return;
         }
         ImprovedCraftingGridBlockEntity grid = RemoteLink.resolveGrid(player.server, keys(stack).get(active(stack)));

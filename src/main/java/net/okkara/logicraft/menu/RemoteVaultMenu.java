@@ -18,6 +18,7 @@ import net.okkara.logicraft.block.storage.RemoteVaultBlock;
 import net.okkara.logicraft.blockentity.redstone.RemoteSignals;
 import net.okkara.logicraft.blockentity.storage.RemoteVaultBlockEntity;
 import net.okkara.logicraft.item.LogisticsTabletItem;
+import net.okkara.logicraft.item.TabletPower;
 import net.okkara.logicraft.item.PairedSignalKeyItem;
 import net.okkara.logicraft.item.RemoteChestItem;
 import net.okkara.logicraft.item.RemoteKeyCardItem;
@@ -415,7 +416,8 @@ public class RemoteVaultMenu extends StorageVaultMenu implements TabletDockView,
     @Override
     public boolean stillValid(Player who) {
         if (mode == Mode.CHEST) {
-            return who.getItemInHand(hand).getItem() instanceof RemoteChestItem;
+            ItemStack held = who.getItemInHand(hand);
+            return held.getItem() instanceof RemoteChestItem && (!(held.getItem() instanceof LogisticsTabletItem) || TabletPower.online(who));
         }
         return who.level().getBlockState(pos).getBlock() instanceof RemoteVaultBlock && who.distanceToSqr(pos.getCenter()) <= 64;
     }
