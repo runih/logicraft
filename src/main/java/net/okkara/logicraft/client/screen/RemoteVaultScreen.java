@@ -230,9 +230,10 @@ public class RemoteVaultScreen extends StorageVaultScreen {
         }
 
         if (!remote.online()) {
-            Component none = Component.translatable("gui.logicraft.remote_vault.no_signal");
+            boolean noPower = dock != null && TabletDockPanel.outOfPower();
+            Component none = Component.translatable(noPower ? "gui.logicraft.remote_vault.out_of_power" : "gui.logicraft.remote_vault.no_signal");
             graphics.drawCenteredString(font, none, 8 + 81, 62, RED);
-            graphics.drawWordWrap(font, Component.translatable("gui.logicraft.remote_vault.offline_detail"), 20, 78, 150, DIM);
+            graphics.drawWordWrap(font, Component.translatable(noPower ? "gui.logicraft.remote_vault.out_of_power_detail" : "gui.logicraft.remote_vault.offline_detail"), 20, 78, 150, DIM);
         }
     }
 

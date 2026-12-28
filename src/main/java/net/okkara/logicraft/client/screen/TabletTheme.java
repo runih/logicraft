@@ -119,7 +119,7 @@ final class TabletTheme {
         header(graphics, font, x, y, width);
         graphics.drawString(font, Component.translatable("gui.logicraft.tablet.insert_card"), x + 8, y + 34, EMERALD, false);
         graphics.drawString(font, timeMillis / 500 % 2 == 0 ? "> _" : ">", x + 8, y + 48, AMBER, false);
-        graphics.drawWordWrap(font, Component.translatable("gui.logicraft.tablet.insert_card_hint"), x + 8, y + height - 44, width - 16, DIM);
+        graphics.drawWordWrap(font, Component.translatable("gui.logicraft.tablet.insert_card_hint"), x + 8, y + 68, width - 16, DIM);
     }
 
     private static void header(GuiGraphics graphics, Font font, int x, int y, int width) {

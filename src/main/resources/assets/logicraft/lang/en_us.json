@@ -533,6 +533,8 @@
   "gui.logicraft.remote_vault.empty_slot": "Empty",
   "gui.logicraft.remote_vault.stable": "STABLE",
   "gui.logicraft.remote_vault.no_signal": "NO SIGNAL",
+  "gui.logicraft.remote_vault.out_of_power": "OUT OF POWER",
+  "gui.logicraft.remote_vault.out_of_power_detail": "The tablet's battery is empty. Charge it in a Power Converter.",
   "gui.logicraft.remote_vault.offline_hint": "Vault not loaded or removed",
   "gui.logicraft.remote_vault.offline_detail": "The linked vault is out of reach. Its chunk must be loaded.",
   "item.logicraft.redstone_logic_card": "Redstone Logic Card",

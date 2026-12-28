@@ -99,6 +99,12 @@ final class TabletDockPanel {
         return ItemStack.EMPTY;
     }
 
+    /** Whether the player holds a tablet with no charge, which is why its window is offline. */
+    static boolean outOfPower() {
+        ItemStack tablet = heldTablet();
+        return !tablet.isEmpty() && !TabletPower.hasPower(tablet);
+    }
+
     private static int batteryColor(float fraction) {
         return fraction <= 0f ? TabletTheme.RED : fraction < 0.2f ? TabletTheme.AMBER : TabletTheme.CYAN;
     }
@@ -192,7 +198,8 @@ final class TabletDockPanel {
             graphics.drawString(font, percent, keyX, BATTERY_Y - 11, dark ? TabletTheme.FAINT : batteryColor(fraction), false);
         }
         boolean online = view.online();
-        Component status = Component.translatable(online ? "gui.logicraft.remote_vault.stable" : "gui.logicraft.remote_vault.no_signal");
+        Component status = Component.translatable(online ? "gui.logicraft.remote_vault.stable"
+                : outOfPower() ? "gui.logicraft.remote_vault.out_of_power" : "gui.logicraft.remote_vault.no_signal");
         graphics.drawString(font, status, width - 6 - font.width(status), 6, online ? TabletTheme.EMERALD : TabletTheme.RED, false);
         for (int i = 0; i < view.cardCount(); i++) {
             renderCardText(graphics, i);
