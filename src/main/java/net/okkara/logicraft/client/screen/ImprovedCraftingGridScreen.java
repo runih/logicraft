@@ -574,7 +574,6 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         renderInsertSlotTooltip(graphics, mouseX, mouseY);
         renderMemorySlotTooltip(graphics, mouseX, mouseY);
         renderStampSlotTooltip(graphics, mouseX, mouseY);
-        renderShortageTooltip(graphics, mouseX, mouseY);
     }
 
     /**
@@ -658,18 +657,21 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         }
     }
 
-    private void renderShortageTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+    /** Draws the shortage note under the item's name, as the cell's only tooltip so it doesn't overprint the vanilla one. */
+    private boolean renderShortageTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         for (Integer index : shortageSlotIndices) {
             Slot slot = menu.slots.get(index);
             if (isOverSlot(slot, mouseX, mouseY)) {
-                graphics.renderTooltip(font,
+                graphics.renderComponentTooltip(font, List.of(
+                        slot.getItem().getHoverName(),
                         Component.translatable(networkSlotIndices.contains(index)
                                 ? "gui.logicraft.improved_crafting_grid.shortage"
-                                : "gui.logicraft.improved_crafting_grid.missing", slot.getItem().getHoverName()),
+                                : "gui.logicraft.improved_crafting_grid.missing", slot.getItem().getHoverName()).withStyle(ChatFormatting.GRAY)),
                         mouseX, mouseY);
-                return;
+                return true;
             }
         }
+        return false;
     }
 
     private void renderInsertSlotTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -696,7 +698,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     @Override
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (renderPopoutTooltip(graphics, mouseX, mouseY)) {
+        if (renderPopoutTooltip(graphics, mouseX, mouseY) || renderShortageTooltip(graphics, mouseX, mouseY)) {
             return;
         }
         if (network == null || !network.renderTooltip(graphics, mouseX, mouseY)) {
