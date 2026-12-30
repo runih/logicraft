@@ -927,6 +927,12 @@ public abstract class PipeBlockEntity extends BlockEntity {
 
     /** Called once a transit has handed {@code count} of {@code stack}'s item over to this pipe, so a pipe tracking an order can count it. */
     public void onItemsDelivered(ItemStack stack, int count) {
+        if (level instanceof ServerLevel serverLevel && !net.okkara.logicraft.item.FluidCapsuleItem.isCapsule(stack)) {
+            LogisticsNetwork progressed = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
+            if (progressed != null) {
+                progressed.noteProgress();
+            }
+        }
         if (ingredientOrders.computeIfPresent(stack.getItem(), (item, left) -> left > count ? left - count : null) == null) {
             syncOrderTarget();
         }

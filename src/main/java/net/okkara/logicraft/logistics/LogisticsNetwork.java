@@ -611,6 +611,13 @@ public final class LogisticsNetwork {
      * {@link net.okkara.logicraft.blockentity.pipe.PipeTransferLogic#tryCraftOnDemand} is reacting
      * to on its own next tick, not something this has to trigger itself.
      */
+    private long lastProgressTick;
+
+    /** Marks that an item was delivered somewhere in the network; a request only counts as stale if nothing moves for a while. */
+    public void noteProgress() {
+        lastProgressTick = level.getGameTime();
+    }
+
     public List<PendingRequestInfo> pendingRequests() {
         List<PendingRequestInfo> result = new ArrayList<>();
         for (BlockPos pos : connections.keySet()) {
@@ -625,7 +632,7 @@ public final class LogisticsNetwork {
             if (outstanding <= 0) {
                 continue;
             }
-            result.add(new PendingRequestInfo(pos, wanted, outstanding, isAnyCraftingPipeProducing(wanted), orderedPipe.pendingWantAge()));
+            result.add(new PendingRequestInfo(pos, wanted, outstanding, isAnyCraftingPipeProducing(wanted), Math.min(orderedPipe.pendingWantAge(), (int) Math.min(Integer.MAX_VALUE, Math.max(0, level.getGameTime() - lastProgressTick)))));
         }
         return result;
     }
