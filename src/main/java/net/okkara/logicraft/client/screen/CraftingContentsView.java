@@ -52,15 +52,17 @@ final class CraftingContentsView {
     private int top;
 
     private final boolean withExtensions;
+    private final boolean withContents;
 
     private final java.util.function.BooleanSupplier cardSupplier;
 
-    CraftingContentsView(CraftingContentsLink link, int containerId, Font font, boolean withExtensions, java.util.function.BooleanSupplier cardSupplier) {
+    CraftingContentsView(CraftingContentsLink link, int containerId, Font font, boolean withContents, boolean withExtensions, java.util.function.BooleanSupplier cardSupplier) {
         this.cardSupplier = cardSupplier;
         this.link = link;
         this.containerId = containerId;
         this.font = font;
         this.withExtensions = withExtensions;
+        this.withContents = withContents;
     }
 
     boolean showing() {
@@ -74,11 +76,9 @@ final class CraftingContentsView {
         List<AbstractWidget> widgets = new ArrayList<>();
         widgets.add(new TabButton(leftPos - TAB_WIDTH + TAB_OVERLAP, topPos + TAB_Y, Tab.SETUP, Items.CRAFTING_TABLE,
                 Component.translatable("gui.logicraft.crafting_contents.tab_setup")));
-        widgets.add(new TabButton(leftPos - TAB_WIDTH + TAB_OVERLAP, topPos + TAB_Y + TAB_HEIGHT + 2, Tab.CONTENTS, Items.CHEST,
-                Component.translatable("gui.logicraft.crafting_contents.tab_contents")));
-        if (withExtensions) {
-            widgets.add(new TabButton(leftPos - TAB_WIDTH + TAB_OVERLAP, topPos + TAB_Y + 2 * (TAB_HEIGHT + 2), Tab.EXTENSIONS, ModItems.EXTENSION_MODULE.get(),
-                    Component.translatable("gui.logicraft.crafting_contents.tab_extensions")));
+        if (withContents) {
+            widgets.add(new TabButton(leftPos - TAB_WIDTH + TAB_OVERLAP, topPos + TAB_Y + TAB_HEIGHT + 2, Tab.CONTENTS, Items.CHEST,
+                    Component.translatable("gui.logicraft.crafting_contents.tab_contents")));
         }
         sendButton = Button.builder(Component.translatable("gui.logicraft.crafting_contents.send_all"), btn -> press(CraftingContentsLink.BUTTON_SEND_ALL))
                 .bounds(leftPos + LEFT_EDGE, topPos + SEND_Y, RIGHT_EDGE - LEFT_EDGE, 14)
@@ -131,8 +131,9 @@ final class CraftingContentsView {
         graphics.fill(x, y, x + RIGHT_EDGE - LEFT_EDGE, y + LIST_HEIGHT, LIST_BG);
         List<CraftingContentsLink.ExtensionEntry> entries = link.extensionEntries();
         boolean hasCard = cardSupplier.getAsBoolean();
-        graphics.drawString(font, Component.translatable(hasCard ? "gui.logicraft.extension.linked_count" : "gui.logicraft.extension.no_card",
-                entries.size()), x + 64, y + 9, hasCard ? 0xFFFFFFFF : HINT_COLOR, false);
+        graphics.drawString(font, !hasCard ? Component.translatable("gui.logicraft.extension.no_card")
+                        : withContents ? Component.translatable("gui.logicraft.extension.linked_count", entries.size())
+                        : Component.translatable("gui.logicraft.extension.linked_modules"), x + 64, y + 9, hasCard ? 0xFFFFFFFF : HINT_COLOR, false);
         int n = 0;
         for (CraftingContentsLink.ExtensionEntry entry : entries) {
             for (ItemStack stack : entry.items()) {
@@ -190,6 +191,10 @@ final class CraftingContentsView {
         if (minecraft.gameMode != null) {
             minecraft.gameMode.handleInventoryButtonClick(containerId, buttonId);
         }
+    }
+
+    void openExtensions() {
+        select(Tab.EXTENSIONS);
     }
 
     private enum Tab { SETUP, CONTENTS, EXTENSIONS }

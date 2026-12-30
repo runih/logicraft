@@ -244,6 +244,8 @@
   "gui.logicraft.crafting_contents.more": "+%s more",
   "gui.logicraft.modular_pipe.waiting": "%s (waiting for the craft)",
   "gui.logicraft.crafting_contents.tab_extensions": "Extensions",
+  "gui.logicraft.extension.button_tooltip": "Link Extension modules that add extra ingredients to each craft",
+  "gui.logicraft.extension.linked_modules": "Linked",
   "gui.logicraft.extension.linked_count": "Linked: %s",
   "gui.logicraft.extension.no_card": "Click with a module",
   "gui.logicraft.extension.hint": "Items per craft:",

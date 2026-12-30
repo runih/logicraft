@@ -211,17 +211,15 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             addSlot(new ModeSlot(ingredient, 0, CRAFT_FURNACE_X, CRAFT_FURNACE_Y, true));
             ItemStackHandler target = ModuleConfig.handler(module, ModuleConfig.TARGET, 1, registries, onChange);
             addSlot(new ModeSlot(target, 0, CRAFT_TARGET_X, CRAFT_TARGET_Y, false));
-            if (source.pipePos() != null) {
-                ItemStackHandler links = ModuleConfig.handler(module, ModuleConfig.EXTENSION_LINKS, ModuleConfig.EXTENSION_LINK_SLOTS, registries, onChange);
-                linkSlotStart = slots.size();
-                for (int i = 0; i < ModuleConfig.EXTENSION_LINK_SLOTS; i++) {
-                    addSlot(new PhantomSlot(links, i, CARD_TAB_X + i * 18, CARD_TAB_Y) {
-                        @Override
-                        public boolean isActive() {
-                            return contents.extensionsTab();
-                        }
-                    });
-                }
+            ItemStackHandler links = ModuleConfig.handler(module, ModuleConfig.EXTENSION_LINKS, ModuleConfig.EXTENSION_LINK_SLOTS, registries, onChange);
+            linkSlotStart = slots.size();
+            for (int i = 0; i < ModuleConfig.EXTENSION_LINK_SLOTS; i++) {
+                addSlot(new PhantomSlot(links, i, CARD_TAB_X + i * 18, CARD_TAB_Y) {
+                    @Override
+                    public boolean isActive() {
+                        return contents.extensionsTab();
+                    }
+                });
             }
             invTop = CRAFT_INV_TOP;
         } else if (powerLayout) {
@@ -593,8 +591,11 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
                 moduleChanged();
                 return true;
             }
-            case CraftingContentsLink.BUTTON_SHOW, CraftingContentsLink.BUTTON_HIDE, CraftingContentsLink.BUTTON_SEND_ALL, CraftingContentsLink.BUTTON_EXTENSIONS -> {
+            case CraftingContentsLink.BUTTON_SHOW, CraftingContentsLink.BUTTON_SEND_ALL -> {
                 return craftingLayout && inPipe() && contents.handleButton(player, id);
+            }
+            case CraftingContentsLink.BUTTON_HIDE, CraftingContentsLink.BUTTON_EXTENSIONS -> {
+                return craftingLayout && contents.handleButton(player, id);
             }
             case BUTTON_RESET_CRAFTING -> {
                 PipeBlockEntity pipe = craftingLayout ? sourcePipe() : null;

@@ -120,15 +120,20 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             setupWidgets.add(addRenderableWidget(new ModeButton(leftPos + LEFT_EDGE + half, topPos + MODE_Y, RIGHT_EDGE - LEFT_EDGE - half, Component.translatable("gui.logicraft.crafting_pipe.mode_furnace"), true)));
             setupWidgets.get(0).setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_crafting_tooltip")));
             setupWidgets.get(1).setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_furnace_tooltip")));
+            setupWidgets.add(addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.crafting_contents.tab_extensions"),
+                            btn -> contentsView.openExtensions())
+                    .bounds(leftPos + LEFT_EDGE, topPos + 88, 70, 14)
+                    .tooltip(Tooltip.create(Component.translatable("gui.logicraft.extension.button_tooltip")))
+                    .build()));
             if (menu.inPipe()) {
                 setupWidgets.add(addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.crafting_contents.reset_button"),
                                 btn -> press(ModuleConfigMenu.BUTTON_RESET_CRAFTING))
                         .bounds(leftPos + RIGHT_EDGE - 40, topPos + 88, 40, 14)
                         .tooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_contents.reset_tooltip")))
                         .build()));
-                contentsView = new CraftingContentsView(menu.contentsLink(), menu.containerId, font, true, menu::hasExtensionLinks);
-                contentsView.widgets(leftPos, topPos).forEach(this::addRenderableWidget);
             }
+            contentsView = new CraftingContentsView(menu.contentsLink(), menu.containerId, font, menu.inPipe(), true, menu::hasExtensionLinks);
+            contentsView.widgets(leftPos, topPos).forEach(this::addRenderableWidget);
         } else if (menu.levelLayout()) {
             int[] deltas = menu.levelDeltas();
             int gap = 2;
