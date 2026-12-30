@@ -348,9 +348,10 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
     }
 
     /**
-     * Removes one craft's worth of ingredients from the buffer, cell by cell, matching each
-     * pattern item exactly. All-or-nothing: with {@code simulate} it only reports whether
-     * everything is there.
+     * Removes one craft's worth of ingredients, cell by cell, matching each pattern item exactly.
+     * A real item in the grid is used first, but its last one is kept while the buffer has the same
+     * item, so the buffer is used up before the grid cell empties. All-or-nothing: with
+     * {@code simulate} it only reports whether everything is there.
      */
     public boolean takeIngredients(boolean simulate) {
         int[] left = new int[buffer.getSlots()];
@@ -360,12 +361,14 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         }
         boolean[] realUsed = new boolean[GRID_SIZE];
         for (int cell = 0; cell < GRID_SIZE; cell++) {
-            if (!realGrid.get(cell).isEmpty()) {
-                realUsed[cell] = true;
+            ItemStack real = realGrid.get(cell);
+            ItemStack wanted = real.isEmpty() ? craftingGrid.get(cell) : real;
+            if (wanted.isEmpty()) {
                 continue;
             }
-            ItemStack wanted = craftingGrid.get(cell);
-            if (wanted.isEmpty()) {
+            boolean lastReal = !real.isEmpty() && real.getCount() <= 1;
+            if (!real.isEmpty() && !lastReal) {
+                realUsed[cell] = true;
                 continue;
             }
             boolean found = false;
@@ -377,7 +380,10 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
                 }
             }
             if (!found) {
-                return false;
+                if (!lastReal) {
+                    return false;
+                }
+                realUsed[cell] = true;
             }
         }
         if (!simulate) {
