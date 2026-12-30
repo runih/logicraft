@@ -463,11 +463,7 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
             if (at == null || !wantsIngredient(stack)) {
                 return stack;
             }
-            ItemStack left = ((IItemHandler) at[0]).insertItem((Integer) at[1], stack, simulate);
-            if (!simulate && left.getCount() < stack.getCount()) {
-                orders.noteInserted(stack.getItem(), stack.getCount() - left.getCount());
-            }
-            return left;
+            return ((IItemHandler) at[0]).insertItem((Integer) at[1], stack, simulate);
         }
 
         @Override

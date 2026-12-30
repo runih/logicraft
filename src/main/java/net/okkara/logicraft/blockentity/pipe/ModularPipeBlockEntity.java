@@ -95,6 +95,15 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     private boolean redstoneDirty = true;
     private final FurnaceNetworkCraftable.Orders furnaceOrders = new FurnaceNetworkCraftable.Orders();
 
+    @Override
+    public void onItemsDelivered(ItemStack stack, int count) {
+        boolean ordered = ingredientOrder(stack.getItem()) > 0;
+        super.onItemsDelivered(stack, count);
+        if (ordered) {
+            furnaceOrders.noteInserted(stack.getItem(), count);
+        }
+    }
+
     public ModularPipeBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.MODULAR_PIPE.get(), pos, state);
         int slots = ((ModularPipeBlock) state.getBlock()).moduleSlotCount();
