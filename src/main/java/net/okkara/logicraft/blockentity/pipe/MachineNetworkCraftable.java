@@ -232,7 +232,15 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
         if (ingredients.isEmpty() || result.isEmpty()) {
             return Map.of();
         }
-        int crafts = (orders.remaining(level.getGameTime()) + result.getCount() - 1) / result.getCount();
+        // Finished product still in the output slots has already used up its ingredients but isn't off the orders yet.
+        int waiting = 0;
+        IItemHandler output = outputHandler();
+        for (int slot = 0; output != null && slot < output.getSlots(); slot++) {
+            if (isResult(output.getStackInSlot(slot))) {
+                waiting += output.getStackInSlot(slot).getCount();
+            }
+        }
+        int crafts = (Math.max(0, orders.remaining(level.getGameTime()) - waiting) + result.getCount() - 1) / result.getCount();
         Map<Item, Integer> needs = new HashMap<>();
         for (ItemStack ingredient : ingredients) {
             IItemHandler input = inputHandlerFor(ingredient);
