@@ -520,6 +520,24 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return ids;
     }
 
+    /** Draws a trail of sparks from this Crafting module to each linked Extension pipe, so the links can be seen. */
+    private void showExtensionLinks() {
+        if (!(level instanceof ServerLevel server) || server.getGameTime() % 10 != 0) {
+            return;
+        }
+        for (BlockPos other : linkedExtensions()) {
+            double t = (server.getGameTime() / 10 % 5) / 5.0;
+            for (int i = 0; i < 5; i++) {
+                double f = Math.min(1.0, (i + t) / 5.0);
+                server.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                        worldPosition.getX() + 0.5 + (other.getX() - worldPosition.getX()) * f,
+                        worldPosition.getY() + 0.5 + (other.getY() - worldPosition.getY()) * f,
+                        worldPosition.getZ() + 0.5 + (other.getZ() - worldPosition.getZ()) * f,
+                        1, 0, 0, 0, 0);
+            }
+        }
+    }
+
     /** Pipes touching this pipe's machine whose Extension module this pipe's Crafting module has linked. */
     public List<BlockPos> linkedExtensions() {
         BlockPos machine = machinePos();
@@ -1174,6 +1192,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 }
                 case EXTRACTOR -> tickExtractorModule(i, inventory, network);
                 case CRAFTING -> {
+                    showExtensionLinks();
                     if (!craftingHandled) {
                         NetworkCraftable craftable = networkCraftableFor(attachedCraftable());
                         if (craftable != null && !flagAt(i, ModuleConfig.FURNACE_MODE)) {
