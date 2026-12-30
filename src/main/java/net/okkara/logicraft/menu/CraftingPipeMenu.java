@@ -29,10 +29,15 @@ public class CraftingPipeMenu extends RoutingPipeMenu implements CraftingContent
     public static final int BUTTON_CRAFTING_MODE = 0;
     public static final int BUTTON_FURNACE_MODE = 1;
 
+    /** Where the target slot sits: the middle of the screen's 26px target cell (see CraftingPipeScreen). */
+    public static final int TARGET_SLOT_X = 110;
+    public static final int TARGET_SLOT_Y = 62;
+
     public static final int UPGRADE_SLOT = 0;
     public static final int PATTERN_SLOTS_START = 1;
     public static final int FURNACE_INPUT_SLOT = PATTERN_SLOTS_START + CraftingPipeBlockEntity.PATTERN_SIZE;
-    private static final int PLAYER_INV_START = FURNACE_INPUT_SLOT + 1;
+    public static final int TARGET_SLOT = FURNACE_INPUT_SLOT + 1;
+    private static final int PLAYER_INV_START = TARGET_SLOT + 1;
     private static final int HOTBAR_END = PLAYER_INV_START + 36;
 
     private final CraftingPipeBlockEntity pipe;
@@ -53,6 +58,7 @@ public class CraftingPipeMenu extends RoutingPipeMenu implements CraftingContent
             addSlot(new ModeSlot(pipeBlockEntity.craftingPattern(), i, 8 + (i % 3) * 18, 44 + (i / 3) * 18, false));
         }
         addSlot(new ModeSlot(pipeBlockEntity.ingredientFilter(), 0, 26, 62, true));
+        addSlot(new ModeSlot(pipeBlockEntity.craftingTarget(), 0, TARGET_SLOT_X, TARGET_SLOT_Y, false));
         addPlayerInventory(playerInventory, 150);
 
         addDataSlot(new DataSlot() {
@@ -86,6 +92,11 @@ public class CraftingPipeMenu extends RoutingPipeMenu implements CraftingContent
             stacks.add(slots.get(PATTERN_SLOTS_START + i).getItem());
         }
         return stacks;
+    }
+
+    /** The product the player marked for a machine, or empty. */
+    public ItemStack targetStack() {
+        return slots.get(TARGET_SLOT).getItem();
     }
 
     public ItemStack furnaceInput() {
@@ -126,7 +137,9 @@ public class CraftingPipeMenu extends RoutingPipeMenu implements CraftingContent
         if (!slot.isActive()) {
             return;
         }
-        if (clickType == ClickType.PICKUP || clickType == ClickType.QUICK_MOVE) {
+        if (slotId == TARGET_SLOT) {
+            PhantomSlot.clickCounted(slot, getCarried(), button, clickType);
+        } else if (clickType == ClickType.PICKUP || clickType == ClickType.QUICK_MOVE) {
             ItemStack carried = getCarried();
             if (clickType == ClickType.PICKUP && !carried.isEmpty()) {
                 slot.set(carried.copyWithCount(1));

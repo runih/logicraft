@@ -17,6 +17,7 @@ import net.okkara.logicraft.blockentity.NetworkCraftable;
 import javax.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -40,16 +41,20 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
     private final BlockPos machinePos;
     @Nullable
     private final Direction preferredSide;
-    private final ItemStack ingredient;
+    /** What one craft feeds in: one stack per distinct item, the count being how many a craft takes. */
+    private final List<ItemStack> ingredients;
+    /** The product the player marked, or empty to derive it from the single ingredient via smelting. */
+    private final ItemStack target;
     private final FurnaceNetworkCraftable.Orders orders;
     private final IItemHandler handler = new MachineHandler();
 
-    private MachineNetworkCraftable(Level level, BlockPos machinePos, @Nullable Direction preferredSide, ItemStack ingredient,
-                                    FurnaceNetworkCraftable.Orders orders) {
+    private MachineNetworkCraftable(Level level, BlockPos machinePos, @Nullable Direction preferredSide, List<ItemStack> ingredients,
+                                    ItemStack target, FurnaceNetworkCraftable.Orders orders) {
         this.level = level;
         this.machinePos = machinePos;
         this.preferredSide = preferredSide;
-        this.ingredient = ingredient;
+        this.ingredients = ingredients;
+        this.target = target;
         this.orders = orders;
     }
 
@@ -68,7 +73,40 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
         if (!isMachine(target) || target.getLevel() == null) {
             return null;
         }
-        return new MachineNetworkCraftable(target.getLevel(), target.getBlockPos(), faceTowardsPipe, ingredient, orders);
+        return new MachineNetworkCraftable(target.getLevel(), target.getBlockPos(), faceTowardsPipe,
+                ingredient.isEmpty() ? List.of() : List.of(ingredient.copyWithCount(1)), ItemStack.EMPTY, orders);
+    }
+
+    /**
+     * A machine whose recipe the player spelled out: the pattern's items go in (a repeated item
+     * means that many per craft) and {@code product} is what comes out. Empty when either is missing.
+     */
+    @Nullable
+    public static MachineNetworkCraftable ofRecipe(@Nullable BlockEntity machine, @Nullable Direction faceTowardsPipe,
+                                                   List<ItemStack> pattern, ItemStack product, FurnaceNetworkCraftable.Orders orders) {
+        if (!isMachine(machine) || machine.getLevel() == null || product.isEmpty()) {
+            return null;
+        }
+        List<ItemStack> ingredients = new ArrayList<>();
+        for (ItemStack stack : pattern) {
+            if (stack.isEmpty()) {
+                continue;
+            }
+            ItemStack same = ingredients.stream().filter(known -> ItemStack.isSameItemSameComponents(known, stack)).findFirst().orElse(null);
+            if (same == null) {
+                ingredients.add(stack.copyWithCount(1));
+            } else {
+                same.grow(1);
+            }
+        }
+        if (ingredients.isEmpty()) {
+            return null;
+        }
+        return new MachineNetworkCraftable(machine.getLevel(), machine.getBlockPos(), faceTowardsPipe, ingredients, product.copy(), orders);
+    }
+
+    private boolean wantsIngredient(ItemStack stack) {
+        return ingredients.stream().anyMatch(ingredient -> ItemStack.isSameItemSameComponents(ingredient, stack));
     }
 
     private List<IItemHandler> candidates() {
@@ -91,13 +129,15 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
         }
     }
 
-    /** The first face's handler that takes the ingredient right now, else the pipe's own face. */
+    /** The first face's handler that takes an ingredient right now, else the pipe's own face. */
     @Nullable
     private IItemHandler inputHandler() {
         List<IItemHandler> candidates = candidates();
         for (IItemHandler candidate : candidates) {
-            if (ItemHandlerHelper.insertItemStacked(candidate, ingredient.copyWithCount(1), true).isEmpty()) {
-                return candidate;
+            for (ItemStack ingredient : ingredients) {
+                if (ItemHandlerHelper.insertItemStacked(candidate, ingredient.copyWithCount(1), true).isEmpty()) {
+                    return candidate;
+                }
             }
         }
         return candidates.isEmpty() ? null : candidates.get(0);
@@ -123,9 +163,13 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
 
     @Override
     public ItemStack displayedResult() {
-        if (ingredient.isEmpty()) {
+        if (!target.isEmpty()) {
+            return target.copy();
+        }
+        if (ingredients.size() != 1) {
             return ItemStack.EMPTY;
         }
+        ItemStack ingredient = ingredients.get(0);
         SingleRecipeInput input = new SingleRecipeInput(ingredient);
         for (RecipeType<? extends net.minecraft.world.item.crafting.AbstractCookingRecipe> type
                 : List.of(RecipeType.SMELTING, RecipeType.BLASTING, RecipeType.SMOKING)) {
@@ -139,10 +183,10 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
 
     @Override
     public List<ItemStack> displayedIngredients() {
-        return ingredient.isEmpty() ? List.of() : List.of(ingredient.copyWithCount(1));
+        return ingredients.stream().map(stack -> stack.copyWithCount(1)).toList();
     }
 
-    private int loaded() {
+    private int loaded(ItemStack ingredient) {
         IItemHandler input = inputHandler();
         int total = 0;
         for (int slot = 0; input != null && slot < input.getSlots(); slot++) {
@@ -157,24 +201,44 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
     @Override
     public Map<Item, Integer> pendingIngredientNeed() {
         IItemHandler input = inputHandler();
-        if (input == null || ingredient.isEmpty() || displayedResult().isEmpty()) {
+        ItemStack result = displayedResult();
+        if (input == null || ingredients.isEmpty() || result.isEmpty()) {
             return Map.of();
         }
-        int loaded = loaded();
-        int room = ingredient.getMaxStackSize() - ItemHandlerHelper.insertItemStacked(input, ingredient.copyWithCount(ingredient.getMaxStackSize()), true).getCount();
-        int need = Math.min(orders.remaining(level.getGameTime()) - loaded, room);
-        return need > 0 ? Map.of(ingredient.getItem(), need) : Map.of();
+        int crafts = (orders.remaining(level.getGameTime()) + result.getCount() - 1) / result.getCount();
+        Map<Item, Integer> needs = new HashMap<>();
+        for (ItemStack ingredient : ingredients) {
+            int room = ingredient.getMaxStackSize() - ItemHandlerHelper.insertItemStacked(input, ingredient.copyWithCount(ingredient.getMaxStackSize()), true).getCount();
+            int need = Math.min(crafts * ingredient.getCount() - loaded(ingredient), room);
+            if (need > 0) {
+                needs.merge(ingredient.getItem(), need, Integer::sum);
+            }
+        }
+        return needs;
     }
 
     @Override
     public Map<Item, Integer> recipeIngredients() {
-        return displayedResult().isEmpty() ? Map.of() : Map.of(ingredient.getItem(), 1);
+        if (displayedResult().isEmpty()) {
+            return Map.of();
+        }
+        Map<Item, Integer> perCraft = new HashMap<>();
+        for (ItemStack ingredient : ingredients) {
+            perCraft.merge(ingredient.getItem(), ingredient.getCount(), Integer::sum);
+        }
+        return perCraft;
     }
 
     @Override
     public Map<Item, Integer> stagedIngredients() {
-        int loaded = loaded();
-        return loaded > 0 ? Map.of(ingredient.getItem(), loaded) : Map.of();
+        Map<Item, Integer> staged = new HashMap<>();
+        for (ItemStack ingredient : ingredients) {
+            int loaded = loaded(ingredient);
+            if (loaded > 0) {
+                staged.merge(ingredient.getItem(), loaded, Integer::sum);
+            }
+        }
+        return staged;
     }
 
     @Override
@@ -324,8 +388,7 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
             IItemHandler input = input();
-            return input != null && slot < input.getSlots() && !ingredient.isEmpty()
-                    && ItemStack.isSameItemSameComponents(ingredient, stack) && input.isItemValid(slot, stack);
+            return input != null && slot < input.getSlots() && wantsIngredient(stack) && input.isItemValid(slot, stack);
         }
     }
 }

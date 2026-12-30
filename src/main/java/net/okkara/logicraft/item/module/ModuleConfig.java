@@ -40,6 +40,7 @@ public final class ModuleConfig {
     public static final String FILTERS = "Filters";
     public static final String PATTERN = "Pattern";
     public static final String INGREDIENT = "Ingredient";
+    public static final String TARGET = "Target";
     /** Power: the Power Upgrades that raise its RF/t. */
     public static final String UPGRADES = "Upgrades";
     /** Request: drop to world. Extractor: blacklist. Basic: accept everything. Polymorph: allow taking the last item of a kind. Supply Mod: active (pull from the network) instead of passive. */

@@ -461,7 +461,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         if (menu.craftingLayout()) {
             graphics.blit(CRAFTING_SPRITES, leftPos + ARROW_X, topPos + ARROW_Y, 176, 48, 22, 15);
             graphics.blit(CRAFTING_SPRITES, leftPos + TARGET_X, topPos + TARGET_Y, 176, 20, 26, 26);
-            ItemStack result = previewResult();
+            ItemStack result = menu.furnaceMode() || menu.targetStack().isEmpty() ? previewResult() : ItemStack.EMPTY;
             if (!result.isEmpty()) {
                 graphics.renderItem(result, leftPos + TARGET_X + 5, topPos + TARGET_Y + 5);
                 graphics.renderItemDecorations(font, result, leftPos + TARGET_X + 5, topPos + TARGET_Y + 5);
@@ -518,9 +518,8 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             contentsView.renderTooltip(graphics, mouseX, mouseY);
         }
         if (menu.craftingLayout() && (contentsView == null || !contentsView.showing())) {
-            ItemStack result = previewResult();
-            if (!result.isEmpty() && isHovering(TARGET_X + 5, TARGET_Y + 5, 16, 16, mouseX, mouseY)) {
-                graphics.renderTooltip(font, result, mouseX, mouseY);
+            if ((menu.furnaceMode() || menu.targetStack().isEmpty()) && isHovering(TARGET_X + 5, TARGET_Y + 5, 16, 16, mouseX, mouseY)) {
+                CraftingPipeScreen.renderTargetTooltip(graphics, font, previewResult(), menu.furnaceMode(), mouseX, mouseY);
             }
         }
     }

@@ -73,6 +73,10 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public static final int CRAFT_GRID_X = 8;
     public static final int CRAFT_GRID_Y = 44;
     public static final int CRAFT_FURNACE_X = 26;
+    /** The product slot, in the middle of the screen's target cell. */
+    public static final int CRAFT_TARGET_X = 110;
+    public static final int CRAFT_TARGET_Y = 62;
+    private static final int TARGET_SLOT = ModuleConfig.PATTERN_SLOTS + 1;
     public static final int CRAFT_FURNACE_Y = 62;
     public static final int CRAFT_INV_TOP = 116;
     public static final int POLYMORPH_INV_TOP = 52;
@@ -196,6 +200,8 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
                 addSlot(new ModeSlot(pattern, i, CRAFT_GRID_X + (i % 3) * 18, CRAFT_GRID_Y + (i / 3) * 18, false));
             }
             addSlot(new ModeSlot(ingredient, 0, CRAFT_FURNACE_X, CRAFT_FURNACE_Y, true));
+            ItemStackHandler target = ModuleConfig.handler(module, ModuleConfig.TARGET, 1, registries, onChange);
+            addSlot(new ModeSlot(target, 0, CRAFT_TARGET_X, CRAFT_TARGET_Y, false));
             invTop = CRAFT_INV_TOP;
         } else if (powerLayout) {
             ItemStackHandler upgrades = ModuleConfig.handler(module, ModuleConfig.UPGRADES, ModuleConfig.POWER_UPGRADE_SLOTS, registries, onChange);
@@ -467,6 +473,11 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         return stacks;
     }
 
+    /** The product the player marked for a machine, or empty (crafting layout only). */
+    public ItemStack targetStack() {
+        return slots.get(TARGET_SLOT).getItem();
+    }
+
     public ItemStack furnaceInput() {
         return slots.get(ModuleConfig.PATTERN_SLOTS).getItem();
     }
@@ -573,7 +584,9 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         if (!slot.isActive()) {
             return;
         }
-        if (clickType == ClickType.PICKUP || clickType == ClickType.QUICK_MOVE) {
+        if (craftingLayout && slotId == TARGET_SLOT) {
+            PhantomSlot.clickCounted(slot, getCarried(), button, clickType);
+        } else if (clickType == ClickType.PICKUP || clickType == ClickType.QUICK_MOVE) {
             ItemStack carried = getCarried();
             if (clickType == ClickType.PICKUP && !carried.isEmpty()) {
                 slot.set(craftingLayout ? carried.copyWithCount(1) : markerFor(carried));

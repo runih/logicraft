@@ -309,7 +309,17 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             return null;
         }
         if (!flagAt(slot, ModuleConfig.FURNACE_MODE)) {
-            return target instanceof NetworkCraftable craftable && !craftable.isIdleAndEmpty() ? craftable : null;
+            if (target instanceof NetworkCraftable craftable) {
+                return craftable.isIdleAndEmpty() ? null : craftable;
+            }
+            Direction machineSide = inventorySide();
+            if (level == null || machineSide == null) {
+                return null;
+            }
+            ItemStack module = moduleSlots.getStackInSlot(slot);
+            List<ItemStack> pattern = ModuleConfig.read(module, ModuleConfig.PATTERN, ModuleConfig.PATTERN_SLOTS, level.registryAccess());
+            ItemStack product = ModuleConfig.read(module, ModuleConfig.TARGET, 1, level.registryAccess()).get(0);
+            return MachineNetworkCraftable.ofRecipe(target, machineSide.getOpposite(), pattern, product, furnaceOrders);
         }
         ItemStack ingredient = level == null ? ItemStack.EMPTY
                 : ModuleConfig.read(moduleSlots.getStackInSlot(slot), ModuleConfig.INGREDIENT, 1, level.registryAccess()).get(0);

@@ -76,6 +76,17 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
         }
     };
 
+    /**
+     * What a crafting-mode pipe attached to a plain machine (not one of our own crafters) expects it to
+     * produce from {@link #craftingPattern}; the count is how many one craft yields. Phantom like the pattern.
+     */
+    private final ItemStackHandler craftingTarget = new ItemStackHandler(1) {
+        @Override
+        protected void onContentsChanged(int slot) {
+            setChanged();
+        }
+    };
+
     private final PipeTier tier;
 
     private final FurnaceNetworkCraftable.Orders furnaceOrders = new FurnaceNetworkCraftable.Orders();
@@ -95,6 +106,10 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
 
     public ItemStackHandler craftingPattern() {
         return craftingPattern;
+    }
+
+    public ItemStackHandler craftingTarget() {
+        return craftingTarget;
     }
 
     /** True when this pipe drives a furnace-type block instead of a crafting grid. */
@@ -164,7 +179,18 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
         if (furnaceMode) {
             return cookingCraftable(target);
         }
-        return target instanceof NetworkCraftable craftable && !craftable.isIdleAndEmpty() ? craftable : null;
+        if (target instanceof NetworkCraftable craftable) {
+            return craftable.isIdleAndEmpty() ? null : craftable;
+        }
+        Direction side = inventorySide();
+        if (side == null) {
+            return null;
+        }
+        List<ItemStack> pattern = new ArrayList<>(PATTERN_SIZE);
+        for (int i = 0; i < PATTERN_SIZE; i++) {
+            pattern.add(craftingPattern.getStackInSlot(i));
+        }
+        return MachineNetworkCraftable.ofRecipe(target, side.getOpposite(), pattern, craftingTarget.getStackInSlot(0), furnaceOrders);
     }
 
     /**
@@ -240,6 +266,7 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
         super.saveAdditional(tag, registries);
         tag.put("IngredientFilter", ingredientFilter.serializeNBT(registries));
         tag.put("CraftingPattern", craftingPattern.serializeNBT(registries));
+        tag.put("CraftingTarget", craftingTarget.serializeNBT(registries));
         tag.putBoolean("FurnaceMode", furnaceMode);
     }
 
@@ -255,6 +282,9 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
             for (int i = 0; i < PATTERN_SIZE && i < saved.getSlots(); i++) {
                 craftingPattern.setStackInSlot(i, saved.getStackInSlot(i));
             }
+        }
+        if (tag.contains("CraftingTarget")) {
+            craftingTarget.deserializeNBT(registries, tag.getCompound("CraftingTarget"));
         }
         // Saves from before the mode existed: a configured furnace ingredient meant "drives a furnace".
         furnaceMode = tag.contains("FurnaceMode") ? tag.getBoolean("FurnaceMode") : !ingredientFilter.getStackInSlot(0).isEmpty();

@@ -107,7 +107,7 @@ public class CraftingPipeScreen extends RoutingPipeScreen<CraftingPipeMenu> {
         graphics.blit(TEXTURE, leftPos + ARROW_X, topPos + ARROW_Y, 176, 48, 22, 15);
         graphics.blit(TEXTURE, leftPos + TARGET_X, topPos + TARGET_Y, 176, 20, 26, 26);
 
-        ItemStack result = previewResult();
+        ItemStack result = menu.furnaceMode() || menu.targetStack().isEmpty() ? previewResult() : ItemStack.EMPTY;
         if (!result.isEmpty()) {
             graphics.renderItem(result, leftPos + TARGET_X + 5, topPos + TARGET_Y + 5);
             graphics.renderItemDecorations(font, result, leftPos + TARGET_X + 5, topPos + TARGET_Y + 5);
@@ -125,9 +125,23 @@ public class CraftingPipeScreen extends RoutingPipeScreen<CraftingPipeMenu> {
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
         super.renderTooltip(graphics, mouseX, mouseY);
         contentsView.renderTooltip(graphics, mouseX, mouseY);
-        ItemStack result = previewResult();
-        if (!contentsView.showing() && !result.isEmpty() && isHovering(TARGET_X + 5, TARGET_Y + 5, 16, 16, mouseX, mouseY)) {
-            graphics.renderTooltip(font, result, mouseX, mouseY);
+        if (!contentsView.showing() && (menu.furnaceMode() || menu.targetStack().isEmpty())
+                && isHovering(TARGET_X + 5, TARGET_Y + 5, 16, 16, mouseX, mouseY)) {
+            renderTargetTooltip(graphics, font, previewResult(), menu.furnaceMode(), mouseX, mouseY);
+        }
+    }
+
+    /** The recipe's result (when there is one) plus, in crafting mode, how to mark what an attached machine should make instead. */
+    static void renderTargetTooltip(GuiGraphics graphics, net.minecraft.client.gui.Font font, ItemStack preview, boolean furnaceMode, int mouseX, int mouseY) {
+        List<Component> lines = new ArrayList<>();
+        if (!preview.isEmpty()) {
+            lines.addAll(net.minecraft.client.gui.screens.Screen.getTooltipFromItem(Minecraft.getInstance(), preview));
+        }
+        if (!furnaceMode) {
+            lines.add(Component.translatable("gui.logicraft.crafting.target_hint").withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+        if (!lines.isEmpty()) {
+            graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
         }
     }
 
