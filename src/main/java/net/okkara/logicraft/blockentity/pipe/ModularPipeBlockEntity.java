@@ -527,13 +527,22 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return extensionLinks;
     }
 
+    private BlockPos extensionMachine;
+
+    /** The machine the link runs through on its way from this pipe to the Extension pipes; null when there is no link. */
+    public BlockPos extensionMachine() {
+        return extensionMachine;
+    }
+
     private void syncExtensionLinks(long gameTime) {
         if (gameTime % 20 != 0) {
             return;
         }
         List<BlockPos> now = hasModule(ModuleType.CRAFTING) ? linkedExtensions() : List.of();
-        if (!now.equals(extensionLinks)) {
+        BlockPos machine = now.isEmpty() ? null : machinePos();
+        if (!now.equals(extensionLinks) || !java.util.Objects.equals(machine, extensionMachine)) {
             extensionLinks = now;
+            extensionMachine = machine;
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
@@ -542,6 +551,9 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = super.getUpdateTag(registries);
         tag.putLongArray("ExtensionLinks", extensionLinks.stream().mapToLong(BlockPos::asLong).toArray());
+        if (extensionMachine != null) {
+            tag.putLong("ExtensionMachine", extensionMachine.asLong());
+        }
         return tag;
     }
 
@@ -1525,6 +1537,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             moduleSlots.deserializeNBT(registries, tag.getCompound("ModuleSlots"));
         }
         if (tag.contains("ExtensionLinks")) {
+            extensionMachine = tag.contains("ExtensionMachine") ? BlockPos.of(tag.getLong("ExtensionMachine")) : null;
             extensionLinks = java.util.Arrays.stream(tag.getLongArray("ExtensionLinks")).mapToObj(BlockPos::of).toList();
         }
         redstoneDirty = true;

@@ -371,31 +371,46 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
     }
 
     /** A box along {@code dir} down the pipe's centre line, spanning {@code from}..{@code to} blocks out from the centre. */
-    /** A faint line of tiny cubes with dots travelling along it, from a Crafting module's pipe to each linked Extension pipe. */
+    /** Small dots travelling along a path, from a Crafting module's pipe through its machine and out to each linked Extension pipe. */
     private static void renderExtensionLinks(ModularPipeBlockEntity pipe, float partialTick, Matrix4f pose, MultiBufferSource bufferSource) {
-        VertexConsumer line = bufferSource.getBuffer(RenderType.debugQuads());
+        net.minecraft.core.BlockPos self = pipe.getBlockPos();
+        net.minecraft.core.BlockPos machine = pipe.extensionMachine() != null ? pipe.extensionMachine() : self;
         VertexConsumer glow = null;
         float time = (pipe.getLevel().getGameTime() + partialTick) / 40F;
         for (net.minecraft.core.BlockPos other : pipe.extensionLinks()) {
-            float dx = other.getX() - pipe.getBlockPos().getX();
-            float dy = other.getY() - pipe.getBlockPos().getY();
-            float dz = other.getZ() - pipe.getBlockPos().getZ();
-            for (int i = 1; i < 24; i++) {
-                float f = i / 24F;
-                float r = 0.004F;
-                box(line, pose, 0.5F + dx * f - r, 0.5F + dy * f - r, 0.5F + dz * f - r,
-                        0.5F + dx * f + r, 0.5F + dy * f + r, 0.5F + dz * f + r, 0.2F, 0.6F, 0.7F, 1F);
+            float[][] path = {
+                    {0.5F, 0.5F, 0.5F},
+                    {0.5F + machine.getX() - self.getX(), 0.5F + machine.getY() - self.getY(), 0.5F + machine.getZ() - self.getZ()},
+                    {0.5F + other.getX() - self.getX(), 0.5F + other.getY() - self.getY(), 0.5F + other.getZ() - self.getZ()}};
+            float[] lengths = {dist(path[0], path[1]), dist(path[1], path[2])};
+            float total = lengths[0] + lengths[1];
+            if (total <= 0F) {
+                continue;
             }
             if (glow == null) {
                 glow = bufferSource.getBuffer(RenderType.lightning());
             }
             for (int k = 0; k < 3; k++) {
-                float f = (time + k / 3F) % 1F;
+                float[] at = along(path, lengths, total * ((time + k / 3F) % 1F));
                 float r = 0.02F;
-                box(glow, pose, 0.5F + dx * f - r, 0.5F + dy * f - r, 0.5F + dz * f - r,
-                        0.5F + dx * f + r, 0.5F + dy * f + r, 0.5F + dz * f + r, 0.4F, 0.95F, 1F, 0.9F);
+                box(glow, pose, at[0] - r, at[1] - r, at[2] - r, at[0] + r, at[1] + r, at[2] + r, 0.4F, 0.95F, 1F, 0.9F);
             }
         }
+    }
+
+    private static float dist(float[] a, float[] b) {
+        float dx = b[0] - a[0];
+        float dy = b[1] - a[1];
+        float dz = b[2] - a[2];
+        return (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    private static float[] along(float[][] path, float[] lengths, float distance) {
+        int seg = distance <= lengths[0] ? 0 : 1;
+        float f = lengths[seg] <= 0F ? 0F : (distance - (seg == 0 ? 0F : lengths[0])) / lengths[seg];
+        float[] a = path[seg];
+        float[] b = path[seg + 1];
+        return new float[]{a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f};
     }
 
     static void armBox(VertexConsumer consumer, Matrix4f pose, Direction dir, float from, float to,
