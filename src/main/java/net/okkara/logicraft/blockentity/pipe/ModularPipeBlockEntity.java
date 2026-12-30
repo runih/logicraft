@@ -447,6 +447,9 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     @Nullable
     @Override
     public IItemHandler currentInventory() {
+        if (hasModule(ModuleType.CRAFTING) && !craftingFurnaceMode() && networkCraftable() instanceof MachineNetworkCraftable machine) {
+            return machine.ingredientInputHandler();
+        }
         if (!providerSides.isEmpty() && level != null && !(hasModule(ModuleType.CRAFTING) && craftingFurnaceMode())) {
             List<IItemHandler> handlers = new ArrayList<>();
             for (Direction dir : providerSides) {

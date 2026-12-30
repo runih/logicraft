@@ -210,6 +210,9 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
             if (cooking != null) {
                 return cooking.ingredientInputHandler();
             }
+        } else if (networkCraftable() instanceof MachineNetworkCraftable machine) {
+            // A machine takes each ingredient through its own face, which the single attached face can't do.
+            return machine.ingredientInputHandler();
         }
         return super.currentInventory();
     }
