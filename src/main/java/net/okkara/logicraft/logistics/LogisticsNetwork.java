@@ -625,7 +625,7 @@ public final class LogisticsNetwork {
             if (outstanding <= 0) {
                 continue;
             }
-            result.add(new PendingRequestInfo(pos, wanted, outstanding, isAnyCraftingPipeProducing(wanted)));
+            result.add(new PendingRequestInfo(pos, wanted, outstanding, isAnyCraftingPipeProducing(wanted), orderedPipe.pendingWantAge()));
         }
         return result;
     }

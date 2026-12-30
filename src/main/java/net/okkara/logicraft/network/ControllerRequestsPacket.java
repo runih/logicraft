@@ -85,7 +85,8 @@ public class ControllerRequestsPacket implements CustomPacketPayload {
             ItemStack wanted = readItem(buf);
             int outstanding = buf.readVarInt();
             boolean crafting = buf.readBoolean();
-            result.add(new PendingRequestInfo(requestPipePos, wanted, outstanding, crafting));
+            int ageTicks = buf.readVarInt();
+            result.add(new PendingRequestInfo(requestPipePos, wanted, outstanding, crafting, ageTicks));
         }
         return result;
     }
@@ -97,6 +98,7 @@ public class ControllerRequestsPacket implements CustomPacketPayload {
             writeItem(buf, pending.wanted());
             buf.writeVarInt(pending.outstanding());
             buf.writeBoolean(pending.crafting());
+            buf.writeVarInt(pending.ageTicks());
         }
     }
 

@@ -948,7 +948,18 @@ public abstract class PipeBlockEntity extends BlockEntity {
         return pendingWant;
     }
 
+    /** Game time the standing order was placed; a partial delivery of the same item doesn't restart it. */
+    private long pendingWantSince;
+
+    /** Ticks the standing order has been open. */
+    public int pendingWantAge() {
+        return level == null || pendingWant.isEmpty() ? 0 : (int) Math.min(Integer.MAX_VALUE, Math.max(0, level.getGameTime() - pendingWantSince));
+    }
+
     public void setPendingWant(ItemStack wanted) {
+        if (level != null && (pendingWant.isEmpty() || !ItemStack.isSameItemSameComponents(pendingWant, wanted))) {
+            pendingWantSince = level.getGameTime();
+        }
         this.pendingWant = wanted;
         setChanged();
         if (level instanceof ServerLevel serverLevel) {

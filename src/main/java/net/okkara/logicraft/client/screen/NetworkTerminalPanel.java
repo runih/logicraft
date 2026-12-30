@@ -108,6 +108,8 @@ final class NetworkTerminalPanel {
     private static final int SELECTED_TINT = 0x8080FF80;
     private static final int HOVER_TINT = 0x80FFFFFF;
     private static final int CRAFTING_BAR = 0xFF3A7BD5;
+    private static final int BUSY_HIGHLIGHT = 0xFFFFAA00;
+    private static final int STALE_HIGHLIGHT = 0xFFFF3030;
     private static final int WAITING_BAR = 0xFFC8962A;
     private static final int STALLED_BAR = 0xFFB02020;
     private static final int DETAIL_HEADER = 38;
@@ -285,7 +287,7 @@ final class NetworkTerminalPanel {
                 Component.translatable("gui.logicraft.request_pipe.tab_crafting"), () -> tab == Tab.CRAFTING, () -> selectTab(Tab.CRAFTING)).themed(themed));
         add.accept(new TabButton(font, left + 112, top + TAB_Y, 56,
                 Component.translatable("gui.logicraft.request_pipe.tab_requests"), () -> tab == Tab.REQUESTS, () -> selectTab(Tab.REQUESTS))
-                .highlightWhen(() -> requestCount() > 0).themed(themed));
+                .highlightWith(this::requestHighlight).themed(themed));
 
         searchBox = editBox(left + 8, top + SEARCH_Y, sortable ? SORT_X - 12 : 160, 14,
                 Component.translatable("gui.logicraft.request_pipe.search"));
@@ -491,12 +493,25 @@ final class NetworkTerminalPanel {
                     color = activity == CraftActivity.OUTPUT_BLOCKED ? missing() : activity.isStalled() ? craftable() : grey();
                 }
             }
+            if (pending.stale()) {
+                color = missing();
+                List<Component> lines = new ArrayList<>(hint);
+                lines.add(0, Component.translatable("gui.logicraft.request_pipe.stale", pending.ageTicks() / 1200).withStyle(ChatFormatting.RED));
+                hint = lines;
+            }
             result.add(new RequestRow(pending.wanted(), pending.outstanding(), null, pending.crafting(), status,
                     RequestCancelPacket.PENDING_WANT, color, activity, hint));
         }
         // Crafting first, then deliveries, so what is still being made stays at the top.
         result.sort(Comparator.comparing((RequestRow row) -> !row.crafting() && row.progress() != null));
         return result;
+    }
+
+    private int requestHighlight() {
+        if (menu.requestPending().stream().anyMatch(PendingRequestInfo::stale)) {
+            return STALE_HIGHLIGHT;
+        }
+        return requestCount() > 0 ? BUSY_HIGHLIGHT : 0;
     }
 
     private int requestCount() {
@@ -670,9 +685,12 @@ final class NetworkTerminalPanel {
                     graphics.renderTooltip(font, Component.translatable("gui.logicraft.request_pipe.requests_cancel"), mouseX, mouseY);
                     return true;
                 }
-                if (rowsData.get(requestScroll + i).crafting() && isOverRow(mouseX, mouseY, y)) {
-                    List<Component> lines = new ArrayList<>(rowsData.get(requestScroll + i).hint());
-                    lines.add(Component.translatable("gui.logicraft.request_pipe.requests_recipe").withStyle(ChatFormatting.GRAY));
+                RequestRow hoveredRow = rowsData.get(requestScroll + i);
+                if ((hoveredRow.crafting() || !hoveredRow.hint().isEmpty()) && isOverRow(mouseX, mouseY, y)) {
+                    List<Component> lines = new ArrayList<>(hoveredRow.hint());
+                    if (hoveredRow.crafting()) {
+                        lines.add(Component.translatable("gui.logicraft.request_pipe.requests_recipe").withStyle(ChatFormatting.GRAY));
+                    }
                     graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
                     return true;
                 }

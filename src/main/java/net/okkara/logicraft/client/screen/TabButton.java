@@ -8,6 +8,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.function.BooleanSupplier;
+import java.util.function.IntSupplier;
 
 /** A toggle-style button: drawn pressed in (dark, white text) while {@code selected} says so, a raised button otherwise. */
 final class TabButton extends AbstractWidget {
@@ -16,14 +17,13 @@ final class TabButton extends AbstractWidget {
     private static final ResourceLocation BUTTON_HIGHLIGHTED_SPRITE =
             ResourceLocation.withDefaultNamespace("widget/button_highlighted");
     private static final int SELECTED_COLOR = 0xFF373737;
-    private static final int HIGHLIGHT_COLOR = 0xFFFFAA00;
     static final int HEIGHT = 14;
 
     private final Font font;
     private final BooleanSupplier selected;
     private final Runnable onPress;
     private boolean themed;
-    private BooleanSupplier highlight = () -> false;
+    private IntSupplier highlight = () -> 0;
 
     TabButton(Font font, int x, int y, int width, Component label, BooleanSupplier selected, Runnable onPress) {
         super(x, y, width, HEIGHT, label);
@@ -37,8 +37,8 @@ final class TabButton extends AbstractWidget {
         return this;
     }
 
-    /** Outlines the tab in gold while {@code highlight} is true and the tab isn't the one selected. */
-    TabButton highlightWhen(BooleanSupplier highlight) {
+    /** Outlines the tab in the ARGB colour {@code highlight} returns (0 for none) while the tab isn't the one selected. */
+    TabButton highlightWith(IntSupplier highlight) {
         this.highlight = highlight;
         return this;
     }
@@ -51,11 +51,10 @@ final class TabButton extends AbstractWidget {
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         renderBody(graphics);
-        if (active && !selected.getAsBoolean() && highlight.getAsBoolean()) {
-            int x = getX();
-            int y = getY();
-            graphics.renderOutline(x, y, width, height, HIGHLIGHT_COLOR);
-            graphics.renderOutline(x + 1, y + 1, width - 2, height - 2, HIGHLIGHT_COLOR & 0x80FFFFFF);
+        int color = highlight.getAsInt();
+        if (color != 0 && active && !selected.getAsBoolean()) {
+            graphics.renderOutline(getX(), getY(), width, height, color);
+            graphics.renderOutline(getX() + 1, getY() + 1, width - 2, height - 2, color & 0x80FFFFFF);
         }
     }
 

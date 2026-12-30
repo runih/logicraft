@@ -149,6 +149,7 @@
   "gui.logicraft.request_pipe.status_waiting": "Waiting",
   "gui.logicraft.request_pipe.craft_waiting_ingredients": "No ingredients",
   "gui.logicraft.request_pipe.craft_waiting_ingredients_hint": "Waiting: the crafter is missing ingredients the network has not delivered yet",
+  "gui.logicraft.request_pipe.stale": "Open for %s minutes — something is stuck",
   "gui.logicraft.request_pipe.craft_missing": "No %s",
   "gui.logicraft.request_pipe.craft_missing_line": "Missing: %s x%s",
   "gui.logicraft.request_pipe.craft_waiting_power": "No power",
