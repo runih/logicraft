@@ -16,12 +16,14 @@ final class TabButton extends AbstractWidget {
     private static final ResourceLocation BUTTON_HIGHLIGHTED_SPRITE =
             ResourceLocation.withDefaultNamespace("widget/button_highlighted");
     private static final int SELECTED_COLOR = 0xFF373737;
+    private static final int HIGHLIGHT_COLOR = 0xFFFFAA00;
     static final int HEIGHT = 14;
 
     private final Font font;
     private final BooleanSupplier selected;
     private final Runnable onPress;
     private boolean themed;
+    private BooleanSupplier highlight = () -> false;
 
     TabButton(Font font, int x, int y, int width, Component label, BooleanSupplier selected, Runnable onPress) {
         super(x, y, width, HEIGHT, label);
@@ -35,6 +37,12 @@ final class TabButton extends AbstractWidget {
         return this;
     }
 
+    /** Outlines the tab in gold while {@code highlight} is true and the tab isn't the one selected. */
+    TabButton highlightWhen(BooleanSupplier highlight) {
+        this.highlight = highlight;
+        return this;
+    }
+
     @Override
     public void onClick(double mouseX, double mouseY) {
         onPress.run();
@@ -42,6 +50,16 @@ final class TabButton extends AbstractWidget {
 
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        renderBody(graphics);
+        if (active && !selected.getAsBoolean() && highlight.getAsBoolean()) {
+            int x = getX();
+            int y = getY();
+            graphics.renderOutline(x, y, width, height, HIGHLIGHT_COLOR);
+            graphics.renderOutline(x + 1, y + 1, width - 2, height - 2, HIGHLIGHT_COLOR & 0x80FFFFFF);
+        }
+    }
+
+    private void renderBody(GuiGraphics graphics) {
         if (themed) {
             TabletTheme.button(graphics, font, getX(), getY(), width, height, getMessage(), isHoveredOrFocused(), active, selected.getAsBoolean());
             return;

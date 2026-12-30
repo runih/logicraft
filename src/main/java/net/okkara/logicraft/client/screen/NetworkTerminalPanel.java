@@ -284,7 +284,8 @@ final class NetworkTerminalPanel {
         add.accept(new TabButton(font, left + 58, top + TAB_Y, 52,
                 Component.translatable("gui.logicraft.request_pipe.tab_crafting"), () -> tab == Tab.CRAFTING, () -> selectTab(Tab.CRAFTING)).themed(themed));
         add.accept(new TabButton(font, left + 112, top + TAB_Y, 56,
-                Component.translatable("gui.logicraft.request_pipe.tab_requests"), () -> tab == Tab.REQUESTS, () -> selectTab(Tab.REQUESTS)).themed(themed));
+                Component.translatable("gui.logicraft.request_pipe.tab_requests"), () -> tab == Tab.REQUESTS, () -> selectTab(Tab.REQUESTS))
+                .highlightWhen(() -> requestCount() > 0).themed(themed));
 
         searchBox = editBox(left + 8, top + SEARCH_Y, sortable ? SORT_X - 12 : 160, 14,
                 Component.translatable("gui.logicraft.request_pipe.search"));
