@@ -330,6 +330,21 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return side == null ? null : MachineNetworkCraftable.of(target, side.getOpposite(), ingredient, furnaceOrders);
     }
 
+    /**
+     * True while the Crafting module has an order out on a machine that hasn't produced all of it yet. The
+     * pipe's other modules sit idle for that time so nothing else pulls the machine's output or feeds it
+     * something else mid-craft; the order ends when the target has come out, or on a reset.
+     */
+    public boolean machineCraftInProgress(long gameTime) {
+        return hasModule(ModuleType.CRAFTING) && networkCraftableFor(attachedCraftable()) instanceof MachineNetworkCraftable machine
+                && machine.plannedOutput(gameTime) > 0;
+    }
+
+    /** The module slot of the Crafting module while it is mid-craft on a machine, else -1; what the pipe's GUI highlights. */
+    public int craftInProgressSlot() {
+        return level != null && machineCraftInProgress(level.getGameTime()) ? craftingModuleSlot() : -1;
+    }
+
     @Nullable
     @Override
     public NetworkCraftable networkCraftable() {
@@ -913,9 +928,10 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         IItemHandler inventory = currentInventory();
 
         boolean craftingHandled = false;
+        boolean machineBusy = machineCraftInProgress(serverLevel.getGameTime());
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
             ModuleType type = moduleTypeAt(i);
-            if (type == null) {
+            if (type == null || machineBusy && type != ModuleType.CRAFTING) {
                 continue;
             }
             switch (type) {

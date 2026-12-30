@@ -12,6 +12,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.items.IItemHandler;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
+import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.blockentity.NetworkCraftable;
 
 import javax.annotation.Nullable;
@@ -234,11 +235,44 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
             }
             int room = ingredient.getMaxStackSize() - ItemHandlerHelper.insertItemStacked(input, ingredient.copyWithCount(ingredient.getMaxStackSize()), true).getCount();
             int need = Math.min(crafts * ingredient.getCount() - loaded(ingredient), room);
+            logIfStuck(ingredient, crafts, need, room);
             if (need > 0) {
                 needs.merge(ingredient.getItem(), need, Integer::sum);
             }
         }
         return needs;
+    }
+
+    private static final Map<BlockPos, Long> LAST_DIAGNOSTIC = new HashMap<>();
+
+    /** Says, at most every 10 seconds, why an ingredient isn't being asked for: which faces of the machine take it. */
+    private void logIfStuck(ItemStack ingredient, int crafts, int need, int room) {
+        if (need > 0 || crafts <= 0) {
+            return;
+        }
+        long now = level.getGameTime();
+        Long last = LAST_DIAGNOSTIC.get(machinePos);
+        if (last != null && now - last < 200) {
+            return;
+        }
+        LAST_DIAGNOSTIC.put(machinePos, now);
+        StringBuilder faces = new StringBuilder();
+        for (Direction side : SIDES) {
+            IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, machinePos, side);
+            boolean valid = false;
+            for (int slot = 0; handler != null && slot < handler.getSlots(); slot++) {
+                valid |= handler.isItemValid(slot, ingredient);
+            }
+            faces.append(side).append(handler == null ? "=none " : valid ? "=accepts " : "=refuses ");
+            for (int slot = 0; handler != null && slot < handler.getSlots(); slot++) {
+                faces.append("[slot ").append(slot).append(' ').append(handler.getStackInSlot(slot)).append(" valid=")
+                        .append(handler.isItemValid(slot, ingredient)).append(" leftover64=")
+                        .append(handler.insertItem(slot, ingredient.copyWithCount(64), true).getCount())
+                        .append(" limit=").append(handler.getSlotLimit(slot)).append("] ");
+            }
+        }
+        LogiCraftMod.LOGGER.info("[MachineCraft] {} at {}: needs {}x per craft, {} crafts, room {}, loaded {}; faces: {}",
+                ingredient.getItem(), machinePos, ingredient.getCount(), crafts, room, loaded(ingredient), faces);
     }
 
     @Override

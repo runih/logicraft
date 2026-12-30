@@ -2,6 +2,7 @@ package net.okkara.logicraft.menu;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleMenuProvider;
@@ -52,6 +53,8 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public static final int BUTTON_PARTIAL = 4;
     public static final int BUTTON_PER_SLOT = 5;
     public static final int BUTTON_ADD_MOD = 6;
+    /** Crafting module: drop the running order and send everything back into the network. */
+    public static final int BUTTON_RESET_CRAFTING = 7;
     /** Supply Mod: this id plus the list index removes that mod. */
     public static final int BUTTON_REMOVE_MOD = 100;
     /** Fluid modules: pressing {@code BUTTON_FACE + n} selects face n (0 = Auto, else Direction data value + 1). */
@@ -554,6 +557,15 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             }
             case CraftingContentsLink.BUTTON_SHOW, CraftingContentsLink.BUTTON_HIDE, CraftingContentsLink.BUTTON_SEND_ALL -> {
                 return craftingLayout && inPipe() && contents.handleButton(player, id);
+            }
+            case BUTTON_RESET_CRAFTING -> {
+                PipeBlockEntity pipe = craftingLayout ? sourcePipe() : null;
+                if (pipe == null) {
+                    return false;
+                }
+                int moved = net.okkara.logicraft.blockentity.pipe.CraftingContents.sendAllToNetwork(pipe);
+                player.displayClientMessage(Component.translatable("gui.logicraft.crafting_contents.reset", moved), true);
+                return true;
             }
             case BUTTON_CRAFTING_MODE, BUTTON_FURNACE_MODE -> {
                 ModuleConfig.setFlag(module, ModuleConfig.FURNACE_MODE, id == BUTTON_FURNACE_MODE);

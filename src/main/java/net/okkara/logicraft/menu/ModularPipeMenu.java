@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.DataSlot;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -40,6 +41,24 @@ public class ModularPipeMenu extends RoutingPipeMenu {
         }
         addPlayerInventory(playerInventory, inventoryTop(moduleSlotCount));
         addUpgradeSlot(152, 5);
+        addDataSlot(new DataSlot() {
+            @Override
+            public int get() {
+                return pipeBlockEntity.craftInProgressSlot() + 1;
+            }
+
+            @Override
+            public void set(int value) {
+                craftingSlot = value - 1;
+            }
+        });
+    }
+
+    /** Client copy of the Crafting module's slot while it is mid-craft (the other modules wait), else -1. */
+    private int craftingSlot = -1;
+
+    public int craftingSlot() {
+        return craftingSlot;
     }
 
     private static ModularPipeBlockEntity resolvePipe(Inventory inventory, BlockPos pos) {

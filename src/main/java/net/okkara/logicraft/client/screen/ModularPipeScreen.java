@@ -86,6 +86,14 @@ public class ModularPipeScreen extends RoutingPipeScreen<ModularPipeMenu> {
         for (Slot slot : menu.slots) {
             VanillaPanel.slot(graphics, leftPos + slot.x - 1, topPos + slot.y - 1);
         }
+        int crafting = menu.craftingSlot();
+        if (crafting >= 0 && crafting < menu.moduleSlotCount()) {
+            int y = topPos + ModularPipeMenu.ROWS_TOP + crafting * ModularPipeMenu.ROW_HEIGHT - 2;
+            int x0 = leftPos + 5;
+            int x1 = leftPos + imageWidth - 5;
+            graphics.fill(x0, y, x1, y + ModularPipeMenu.ROW_HEIGHT - 1, 0x40FFAA00);
+            graphics.renderOutline(x0, y, x1 - x0, ModularPipeMenu.ROW_HEIGHT - 1, 0xFFFFAA00);
+        }
     }
 
     @Override
@@ -97,8 +105,10 @@ public class ModularPipeScreen extends RoutingPipeScreen<ModularPipeMenu> {
             Component name = stack.isEmpty()
                     ? Component.translatable("gui.logicraft.modular_pipe.empty_slot")
                     : Component.translatable("gui.logicraft.modular_pipe.module." + moduleId(stack));
-            graphics.drawString(font, name, NAME_X, ModularPipeMenu.ROWS_TOP + i * ModularPipeMenu.ROW_HEIGHT + 4,
-                    stack.isEmpty() ? 0xFF707070 : LABEL_COLOR, false);
+            boolean waiting = menu.craftingSlot() >= 0 && menu.craftingSlot() != i && !stack.isEmpty();
+            graphics.drawString(font, waiting ? Component.translatable("gui.logicraft.modular_pipe.waiting", name) : name, NAME_X,
+                    ModularPipeMenu.ROWS_TOP + i * ModularPipeMenu.ROW_HEIGHT + 4,
+                    stack.isEmpty() || waiting ? 0xFF707070 : menu.craftingSlot() == i ? 0xFF9A5C00 : LABEL_COLOR, false);
         }
         int count = menu.moduleSlotCount();
         renderCompactRoutingLabels(graphics, ModularPipeMenu.priorityY(count), ModularPipeMenu.routedY(count));

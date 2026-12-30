@@ -121,6 +121,11 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
             setupWidgets.get(0).setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_crafting_tooltip")));
             setupWidgets.get(1).setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_furnace_tooltip")));
             if (menu.inPipe()) {
+                setupWidgets.add(addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.crafting_contents.reset_button"),
+                                btn -> press(ModuleConfigMenu.BUTTON_RESET_CRAFTING))
+                        .bounds(leftPos + RIGHT_EDGE - 40, topPos + 88, 40, 14)
+                        .tooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_contents.reset_tooltip")))
+                        .build()));
                 contentsView = new CraftingContentsView(menu.contentsLink(), menu.containerId, font);
                 contentsView.widgets(leftPos, topPos).forEach(this::addRenderableWidget);
             }
