@@ -520,40 +520,72 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return ids;
     }
 
-    /** Where the client draws this pipe's Crafting-to-Extension link: the linked pipes' positions, synced when they change. */
-    private List<BlockPos> extensionLinks = List.of();
+    /** For each linked Extension pipe, the chain of connected pipes leading to it; synced so the client can draw the link. */
+    private List<List<BlockPos>> extensionPaths = List.of();
 
-    public List<BlockPos> extensionLinks() {
-        return extensionLinks;
-    }
-
-    private BlockPos extensionMachine;
-
-    /** The machine the link runs through on its way from this pipe to the Extension pipes; null when there is no link. */
-    public BlockPos extensionMachine() {
-        return extensionMachine;
+    public List<List<BlockPos>> extensionPaths() {
+        return extensionPaths;
     }
 
     private void syncExtensionLinks(long gameTime) {
         if (gameTime % 20 != 0) {
             return;
         }
-        List<BlockPos> now = hasModule(ModuleType.CRAFTING) ? linkedExtensions() : List.of();
-        BlockPos machine = now.isEmpty() ? null : machinePos();
-        if (!now.equals(extensionLinks) || !java.util.Objects.equals(machine, extensionMachine)) {
-            extensionLinks = now;
-            extensionMachine = machine;
+        List<List<BlockPos>> now = new ArrayList<>();
+        if (hasModule(ModuleType.CRAFTING)) {
+            for (BlockPos other : linkedExtensions()) {
+                List<BlockPos> path = pipePathTo(other);
+                if (path.size() > 1) {
+                    now.add(path);
+                }
+            }
+        }
+        if (!now.equals(extensionPaths)) {
+            extensionPaths = now;
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
+    }
+
+    /** The shortest chain of directly connected pipes from this pipe to the target, or empty when they aren't connected. */
+    private List<BlockPos> pipePathTo(BlockPos target) {
+        java.util.Map<BlockPos, BlockPos> cameFrom = new java.util.HashMap<>();
+        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+        cameFrom.put(worldPosition, worldPosition);
+        queue.add(worldPosition);
+        while (!queue.isEmpty() && cameFrom.size() < 256) {
+            BlockPos at = queue.poll();
+            if (at.equals(target)) {
+                List<BlockPos> path = new ArrayList<>();
+                for (BlockPos step = at; !step.equals(worldPosition); step = cameFrom.get(step)) {
+                    path.add(0, step);
+                }
+                path.add(0, worldPosition);
+                return path;
+            }
+            BlockState state = level.getBlockState(at);
+            if (!(state.getBlock() instanceof net.okkara.logicraft.block.pipe.PipeBlock)) {
+                continue;
+            }
+            for (Direction dir : Direction.values()) {
+                BlockPos next = at.relative(dir);
+                if (!cameFrom.containsKey(next) && state.getValue(net.okkara.logicraft.block.pipe.PipeBlock.propertyFor(dir))
+                        && level.getBlockEntity(next) instanceof PipeBlockEntity) {
+                    cameFrom.put(next, at);
+                    queue.add(next);
+                }
+            }
+        }
+        return List.of();
     }
 
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = super.getUpdateTag(registries);
-        tag.putLongArray("ExtensionLinks", extensionLinks.stream().mapToLong(BlockPos::asLong).toArray());
-        if (extensionMachine != null) {
-            tag.putLong("ExtensionMachine", extensionMachine.asLong());
+        net.minecraft.nbt.ListTag paths = new net.minecraft.nbt.ListTag();
+        for (List<BlockPos> path : extensionPaths) {
+            paths.add(new net.minecraft.nbt.LongArrayTag(path.stream().mapToLong(BlockPos::asLong).toArray()));
         }
+        tag.put("ExtensionPaths", paths);
         return tag;
     }
 
@@ -1536,9 +1568,12 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         if (tag.contains("ModuleSlots")) {
             moduleSlots.deserializeNBT(registries, tag.getCompound("ModuleSlots"));
         }
-        if (tag.contains("ExtensionLinks")) {
-            extensionMachine = tag.contains("ExtensionMachine") ? BlockPos.of(tag.getLong("ExtensionMachine")) : null;
-            extensionLinks = java.util.Arrays.stream(tag.getLongArray("ExtensionLinks")).mapToObj(BlockPos::of).toList();
+        if (tag.contains("ExtensionPaths")) {
+            List<List<BlockPos>> paths = new ArrayList<>();
+            for (net.minecraft.nbt.Tag entry : tag.getList("ExtensionPaths", net.minecraft.nbt.Tag.TAG_LONG_ARRAY)) {
+                paths.add(java.util.Arrays.stream(((net.minecraft.nbt.LongArrayTag) entry).getAsLongArray()).mapToObj(BlockPos::of).toList());
+            }
+            extensionPaths = paths;
         }
         redstoneDirty = true;
         if (tag.contains("RequestFilters")) {

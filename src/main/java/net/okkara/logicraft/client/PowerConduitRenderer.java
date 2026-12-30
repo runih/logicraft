@@ -60,8 +60,10 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
     public net.minecraft.world.phys.AABB getRenderBoundingBox(PipeBlockEntity pipe) {
         net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(pipe.getBlockPos());
         if (pipe instanceof ModularPipeBlockEntity modular) {
-            for (net.minecraft.core.BlockPos other : modular.extensionLinks()) {
-                box = box.minmax(new net.minecraft.world.phys.AABB(other));
+            for (java.util.List<net.minecraft.core.BlockPos> path : modular.extensionPaths()) {
+                for (net.minecraft.core.BlockPos step : path) {
+                    box = box.minmax(new net.minecraft.world.phys.AABB(step));
+                }
             }
         }
         return box;
@@ -74,7 +76,7 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
             return;
         }
         Matrix4f pose = poseStack.last().pose();
-        if (pipe instanceof ModularPipeBlockEntity modular && !modular.extensionLinks().isEmpty()) {
+        if (pipe instanceof ModularPipeBlockEntity modular && !modular.extensionPaths().isEmpty()) {
             renderExtensionLinks(modular, partialTick, pose, bufferSource);
         }
         if (pipe.hasFacades()) {
@@ -371,27 +373,36 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
     }
 
     /** A box along {@code dir} down the pipe's centre line, spanning {@code from}..{@code to} blocks out from the centre. */
-    /** Small dots travelling along a path, from a Crafting module's pipe through its machine and out to each linked Extension pipe. */
+    /** A dotted line with brighter dots travelling along it, down the chain of pipes from a Crafting module to each linked Extension pipe. */
     private static void renderExtensionLinks(ModularPipeBlockEntity pipe, float partialTick, Matrix4f pose, MultiBufferSource bufferSource) {
         net.minecraft.core.BlockPos self = pipe.getBlockPos();
-        net.minecraft.core.BlockPos machine = pipe.extensionMachine() != null ? pipe.extensionMachine() : self;
+        VertexConsumer line = bufferSource.getBuffer(RenderType.debugQuads());
         VertexConsumer glow = null;
         float time = (pipe.getLevel().getGameTime() + partialTick) / 40F;
-        for (net.minecraft.core.BlockPos other : pipe.extensionLinks()) {
-            float[][] path = {
-                    {0.5F, 0.5F, 0.5F},
-                    {0.5F + machine.getX() - self.getX(), 0.5F + machine.getY() - self.getY(), 0.5F + machine.getZ() - self.getZ()},
-                    {0.5F + other.getX() - self.getX(), 0.5F + other.getY() - self.getY(), 0.5F + other.getZ() - self.getZ()}};
-            float[] lengths = {dist(path[0], path[1]), dist(path[1], path[2])};
-            float total = lengths[0] + lengths[1];
-            if (total <= 0F) {
-                continue;
+        for (java.util.List<net.minecraft.core.BlockPos> steps : pipe.extensionPaths()) {
+            float[][] path = new float[steps.size()][];
+            float[] lengths = new float[steps.size() - 1];
+            float total = 0F;
+            for (int i = 0; i < path.length; i++) {
+                net.minecraft.core.BlockPos step = steps.get(i);
+                path[i] = new float[]{0.5F + step.getX() - self.getX(), 0.5F + step.getY() - self.getY(), 0.5F + step.getZ() - self.getZ()};
+                if (i > 0) {
+                    lengths[i - 1] = dist(path[i - 1], path[i]);
+                    total += lengths[i - 1];
+                }
+            }
+            int dashes = Math.max(8, (int) (total * 10));
+            for (int i = 1; i < dashes; i++) {
+                float[] at = along(path, lengths, total * i / dashes);
+                float r = 0.004F;
+                box(line, pose, at[0] - r, at[1] - r, at[2] - r, at[0] + r, at[1] + r, at[2] + r, 0.2F, 0.6F, 0.7F, 1F);
             }
             if (glow == null) {
                 glow = bufferSource.getBuffer(RenderType.lightning());
             }
-            for (int k = 0; k < 3; k++) {
-                float[] at = along(path, lengths, total * ((time + k / 3F) % 1F));
+            int dots = Math.max(2, (int) total);
+            for (int k = 0; k < dots; k++) {
+                float[] at = along(path, lengths, total * ((time + (float) k / dots) % 1F));
                 float r = 0.02F;
                 box(glow, pose, at[0] - r, at[1] - r, at[2] - r, at[0] + r, at[1] + r, at[2] + r, 0.4F, 0.95F, 1F, 0.9F);
             }
@@ -406,8 +417,12 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
     }
 
     private static float[] along(float[][] path, float[] lengths, float distance) {
-        int seg = distance <= lengths[0] ? 0 : 1;
-        float f = lengths[seg] <= 0F ? 0F : (distance - (seg == 0 ? 0F : lengths[0])) / lengths[seg];
+        int seg = 0;
+        while (seg < lengths.length - 1 && distance > lengths[seg]) {
+            distance -= lengths[seg];
+            seg++;
+        }
+        float f = lengths[seg] <= 0F ? 0F : Math.min(1F, distance / lengths[seg]);
         float[] a = path[seg];
         float[] b = path[seg + 1];
         return new float[]{a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f};
