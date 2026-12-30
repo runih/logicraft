@@ -1160,6 +1160,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         tickInfoSnapshot(serverLevel);
         tickRedstoneModules(serverLevel.getGameTime());
 
+        showExtensionLinks();
         if (--tickCooldown > 0) {
             return;
         }
@@ -1192,7 +1193,6 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 }
                 case EXTRACTOR -> tickExtractorModule(i, inventory, network);
                 case CRAFTING -> {
-                    showExtensionLinks();
                     if (!craftingHandled) {
                         NetworkCraftable craftable = networkCraftableFor(attachedCraftable());
                         if (craftable != null && !flagAt(i, ModuleConfig.FURNACE_MODE)) {
