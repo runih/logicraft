@@ -1,7 +1,6 @@
 package net.okkara.logicraft.client.screen;
 
 import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -54,7 +53,7 @@ final class NetworkTerminalPanel {
     }
 
     private record RequestRow(ItemStack stack, int count, @Nullable Float progress, boolean crafting, Component status,
-                              long cancelTarget, int statusColor, @Nullable CraftActivity activity, @Nullable Component hint) {
+                              long cancelTarget, int statusColor, @Nullable CraftActivity activity, List<Component> hint) {
     }
 
     /** One ingredient line in the recipe window: what the crafts need, what the network holds, and whether it can make more itself. */
@@ -463,7 +462,7 @@ final class NetworkTerminalPanel {
                     ? "gui.logicraft.request_pipe.status_crafting" : "gui.logicraft.request_pipe.status_waiting");
             int color = grey();
             CraftActivity activity = null;
-            Component hint = null;
+            List<Component> hint = List.of();
             NetworkRecipe recipe = pending.crafting() ? recipeFor(pending.wanted()) : null;
             if (recipe != null) {
                 activity = recipe.activity();
@@ -476,14 +475,14 @@ final class NetworkTerminalPanel {
                 };
                 if (key != null) {
                     status = Component.translatable("gui.logicraft.request_pipe.craft_" + key);
-                    hint = Component.translatable("gui.logicraft.request_pipe.craft_" + key + "_hint");
+                    hint = List.of(Component.translatable("gui.logicraft.request_pipe.craft_" + key + "_hint"));
                     if (activity == CraftActivity.WAITING_INGREDIENTS) {
                         List<Need> lacking = needs(recipe, pending.outstanding()).stream().filter(Need::missing).toList();
                         if (!lacking.isEmpty()) {
                             status = Component.translatable("gui.logicraft.request_pipe.craft_missing", lacking.get(0).stack().getHoverName());
-                            MutableComponent lines = hint.copy();
+                            List<Component> lines = new ArrayList<>(hint);
                             for (Need need : lacking) {
-                                lines.append(Component.literal("\n")).append(Component.translatable("gui.logicraft.request_pipe.craft_missing_line",
+                                lines.add(Component.translatable("gui.logicraft.request_pipe.craft_missing_line",
                                         need.stack().getHoverName(), need.need() - need.have()).withStyle(ChatFormatting.RED));
                             }
                             hint = lines;
@@ -563,7 +562,6 @@ final class NetworkTerminalPanel {
         List<RequestRow> rowsData = requestRows();
         requestScroll = Math.min(requestScroll, maxRequestScroll(rowsData.size()));
         long time = Util.getMillis();
-        Component hoveredHint = null;
         for (int i = 0; i < requestCapacity(); i++) {
             int index = requestScroll + i;
             if (index >= rowsData.size()) {
@@ -593,17 +591,11 @@ final class NetworkTerminalPanel {
             }
             graphics.drawString(font, fit(row.status().getString(), CANCEL_X - REQUEST_STATUS_X - 2),
                     left + REQUEST_STATUS_X, y + 10, row.statusColor(), false);
-            if (row.hint() != null && isOverRow(mouseX, mouseY, y)) {
-                hoveredHint = row.hint();
-            }
 
             int cancelX = left + CANCEL_X;
             int cancelY = y + 1;
             boolean hovered = isOverCancel(mouseX, mouseY, cancelX, cancelY);
             drawButton(graphics, cancelX, cancelY, CANCEL_SIZE, CANCEL_SIZE, Component.literal("x"), hovered);
-        }
-        if (hoveredHint != null && detailStack == null && confirmStack == null) {
-            graphics.renderTooltip(font, hoveredHint, mouseX, mouseY);
         }
     }
 
@@ -679,7 +671,9 @@ final class NetworkTerminalPanel {
                     return true;
                 }
                 if (rowsData.get(requestScroll + i).crafting() && isOverRow(mouseX, mouseY, y)) {
-                    graphics.renderTooltip(font, Component.translatable("gui.logicraft.request_pipe.requests_recipe"), mouseX, mouseY);
+                    List<Component> lines = new ArrayList<>(rowsData.get(requestScroll + i).hint());
+                    lines.add(Component.translatable("gui.logicraft.request_pipe.requests_recipe").withStyle(ChatFormatting.GRAY));
+                    graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
                     return true;
                 }
             }

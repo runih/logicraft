@@ -149,7 +149,7 @@
   "gui.logicraft.request_pipe.status_waiting": "Waiting",
   "gui.logicraft.request_pipe.craft_waiting_ingredients": "No ingredients",
   "gui.logicraft.request_pipe.craft_waiting_ingredients_hint": "Waiting: the crafter is missing ingredients the network has not delivered yet",
-  "gui.logicraft.request_pipe.craft_missing": "Missing %s",
+  "gui.logicraft.request_pipe.craft_missing": "No %s",
   "gui.logicraft.request_pipe.craft_missing_line": "Missing: %s x%s",
   "gui.logicraft.request_pipe.craft_waiting_power": "No power",
   "gui.logicraft.request_pipe.craft_waiting_power_hint": "Waiting: the Fabricator has too little RF; feed it from a Power Converter",
