@@ -81,7 +81,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public static final int CRAFT_TARGET_Y = 62;
     private static final int TARGET_SLOT = ModuleConfig.PATTERN_SLOTS + 1;
     public static final int CRAFT_FURNACE_Y = 62;
-    public static final int CRAFT_INV_TOP = 116;
+    public static final int CRAFT_INV_TOP = 130;
     public static final int POLYMORPH_INV_TOP = 52;
     public static final int EXTENSION_INV_TOP = 68;
     public static final int CARD_TAB_X = 12;
