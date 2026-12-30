@@ -354,7 +354,7 @@ def main():
     for r in ["connection_pipe", "routing_pipe", "basic_pipe", "terminus_pipe", "iron_supply_pipe", "iron_provider_pipe",
               "iron_request_pipe", "iron_extractor_pipe", "iron_crafting_pipe", "modular_pipe_mk1", "modular_pipe_mk2",
               "modular_pipe_mk3", "modular_pipe_mk4", "module_fabricator", "autocrafter", "supply_module", "provider_module", "basic_module",
-              "iron_extractor_module", "polymorph_module", "supply_mod_module", "crafting_module", "power_module",
+              "iron_extractor_module", "polymorph_module", "supply_mod_module", "crafting_module", "extension_module", "power_module",
               "redstone_module", "redstone_logic_card", "redstone_upgrade", "energy_charger_module", "energy_discharger_module", "energy_supply_module", "redstone_pipe", "gold_power_upgrade", "logistics_tablet"]:
         fabricator_image(r)
 
@@ -400,8 +400,9 @@ def main():
         ("logicraft:supply_module", "Request", None), ("logicraft:provider_module", "Supply", None),
         ("logicraft:iron_extractor_module", "Extractor", "4 tiers"), ("logicraft:basic_module", "Basic", None),
         ("logicraft:polymorph_module", "Polymorph", None), ("logicraft:supply_mod_module", "Supply Mod", None),
-        ("logicraft:crafting_module", "Crafting", None), ("logicraft:power_module", "Power", None),
-        ("logicraft:redstone_module", "Redstone", None), ("logicraft:redstone_logic_card", "Logic Card", None)], cols=5)
+        ("logicraft:crafting_module", "Crafting", None), ("logicraft:extension_module", "Extension", None),
+        ("logicraft:power_module", "Power", None), ("logicraft:redstone_module", "Redstone", None),
+        ("logicraft:redstone_logic_card", "Logic Card", None)], cols=4)
     flow("pipe_network", [
         ("minecraft:chest", "Chest", "full of items"),
         ("logicraft:iron_extractor_pipe", "Extractor", "pushes items out"),

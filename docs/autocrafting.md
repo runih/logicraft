@@ -142,6 +142,14 @@ Every grid cell has **two layers**:
 
 A real item wins over the ghost. To set a ghost, **middle-click** (or use a number key) with an item. The original isn't touched. To clear it, click the empty-handed cell. This is what lets a Crafting pipe keep the grid stocked from the buffer while the pattern stays put.
 
+When a craft uses a real item from a cell, it uses the cell's items first, but **keeps the last one** while the buffer holds the same item. The buffer is used up before the cell empties.
+
+### Choosing between alternative items
+
+Some recipes accept several items in a cell, such as any planks or any glass pane. **Right-click** a ghost item (with an empty cursor) to open a **Use instead** picker. It lists every item that still makes the same recipe, with the current one highlighted in green. Click one to swap it in.
+
+The **All matching cells** checkbox is on by default. While it is on, every ghost cell holding the same item changes too, so a chest changes all eight planks at once. Untick it to change only the cell you clicked. Cells holding real items are never changed. The Autocrafter has the same picker (left-click an empty pattern slot).
+
 ### Buttons
 
 | Button | Meaning |
@@ -246,6 +254,19 @@ Use it if a recipe changed or something is stuck.
 
 ---
 
+## Extension module
+
+Some machine recipes need more than one input from the network, such as an alloy of copper **and** redstone in a Mekanism Infusing Factory. The **Crafting module** handles the main ingredient. An **Extension module** (in another Modular Pipe touching the same machine) adds the extra ingredients.
+
+1. Put the Crafting module in a Modular Pipe against the machine and set its recipe.
+2. Put an **Extension module** in a second Modular Pipe against the same machine. Open it and set the items it needs **per craft** (for example 1 redstone).
+3. Open the Crafting module's **Extensions** tab and click the Extension module to link them.
+4. If the machine has per-side settings (Mekanism's side configuration), set the face the Extension pipe touches to **Extra**.
+
+The Crafting module stays in control. It counts what it has delivered and only sends a new batch when the Extension pipe's items have arrived too, so both ingredients enter the machine together. It sends up to **32 crafts** at a time and checks the machine's free input slots, so the machine is not overloaded.
+
+---
+
 ## Furnaces and other machines
 
 Crafting isn't only for crafting tables:
@@ -278,5 +299,6 @@ The network pulls planks to the grid, crafts the sticks and delivers them to you
 | Crafting pipe seems idle | It only works when something wants the item. Ask for it through a Request pipe. |
 | Grid ignores the recipe | In the pipe's *Crafting* mode, an all-empty pipe recipe keeps the grid's own pattern. Fill the pipe's pattern to override it. |
 | Autocrafter does nothing | It must be **locked**. In *Collect* mode a pipe can't trigger it, and in *Drop* mode only feeds it. |
+| A request is shown in red | A request in the Requests tab turns red when nothing it depends on (the item or anything it is crafted from) has been delivered for **5 minutes**. A slow craft that is still making progress stays normal. Click it to see what is missing as a tree. |
 | An order is stuck | Open the crafter's **Contents** tab and press **Send all to network**. Or use **Reset Everything** on a [Power Controller](power-distribution.md#power-controller). |
 | Wrong recipe loaded | Use **Clear grid**, or **Reset** on an Autocrafter. |

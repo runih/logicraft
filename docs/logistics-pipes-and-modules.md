@@ -122,6 +122,7 @@ Right-click a Modular Pipe to open it. Right-click a module to configure it. A M
 | **Polymorph** | none | No filter. It keeps restocking whatever item types already sit in the attached inventory. The *Extract last item* option controls whether the final item of a kind can be taken. |
 | **Supply Mod** | none | Works on whole mods. Passive: accepts any item from the listed mods. Active: pulls every item from those mods into the inventory. |
 | **Crafting** | Crafting Pipe | Lets the attached block fetch its own ingredients and craft on demand. |
+| **Extension** | none | Adds extra ingredients to every craft of a linked Crafting module, such as the redstone for an alloy. See [Extension module](autocrafting.md#extension-module). |
 | **Power** | none | Delivers RF to the machine it touches. See [Power](power-distribution.md). |
 | **Redstone** | none | Combines up to four redstone channels. See [Redstone](redstone-distribution.md). |
 | **Redstone Logic Card** | none | Combines or splits channels by level, with Mask Cards. |
@@ -197,6 +198,7 @@ Gold, Diamond and Emerald **Extractor** pipes are made by upgrading the previous
 | Polymorph Module | ![](images/recipe_polymorph_module.png) |
 | Supply Mod Module | ![](images/recipe_supply_mod_module.png) |
 | Crafting Module | ![](images/recipe_crafting_module.png) |
+| Extension Module | ![](images/recipe_extension_module.png) |
 | Power Module | ![](images/recipe_power_module.png) |
 | Redstone Module | ![](images/recipe_redstone_module.png) |
 | Redstone Logic Card | ![](images/recipe_redstone_logic_card.png) |
