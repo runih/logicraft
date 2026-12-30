@@ -23,6 +23,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.okkara.logicraft.config.LogiCraftClientConfig;
 import net.okkara.logicraft.menu.ImprovedCraftingGridMenu;
 import net.okkara.logicraft.network.ApplyJeiRecipePacket;
+import net.okkara.logicraft.network.ChooseGridIngredientPacket;
 import net.okkara.logicraft.network.RequestPacket;
 
 import javax.annotation.Nullable;
@@ -574,6 +575,97 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         renderInsertSlotTooltip(graphics, mouseX, mouseY);
         renderMemorySlotTooltip(graphics, mouseX, mouseY);
         renderStampSlotTooltip(graphics, mouseX, mouseY);
+        renderPopup(graphics, mouseX, mouseY);
+    }
+
+    private static final int POPUP_COLS = 6;
+    private static final int POPUP_MAX_ROWS = 5;
+    private static final int POPUP_CELL = 18;
+    private static final int POPUP_PADDING = 4;
+
+    /** The pattern cell whose alternatives are open in the picker, or -1. */
+    private int popupCell = -1;
+    private List<ItemStack> popupItems = List.of();
+    private int popupScroll;
+    private int popupLeft;
+    private int popupTop;
+
+    /** A pattern-only cell (no real item in it) whose recipe takes several kinds of item, and nothing is on the cursor. */
+    private boolean choosable(@Nullable Slot slot) {
+        int start = ImprovedCraftingGridMenu.GRID_SLOT_START;
+        return slot != null && slot.index >= start && slot.index < start + ImprovedCraftingGridMenu.GRID_SLOT_COUNT
+                && !slot.hasItem() && menu.getCarried().isEmpty() && !menu.terminal().alternativesFor(slot.index - start).isEmpty();
+    }
+
+    private int popupRows() {
+        return Math.min(POPUP_MAX_ROWS, (popupItems.size() + POPUP_COLS - 1) / POPUP_COLS);
+    }
+
+    private int popupWidth() {
+        return POPUP_COLS * POPUP_CELL + 2 * POPUP_PADDING;
+    }
+
+    private int popupHeight() {
+        return popupRows() * POPUP_CELL + 2 * POPUP_PADDING + 10;
+    }
+
+    private void openPopup(Slot slot) {
+        popupCell = slot.index - ImprovedCraftingGridMenu.GRID_SLOT_START;
+        popupItems = menu.terminal().alternativesFor(popupCell);
+        popupScroll = 0;
+        popupLeft = Math.max(2, Math.min(width - popupWidth() - 2, leftPos + slot.x - popupWidth() / 2 + 8));
+        popupTop = Math.max(2, Math.min(height - popupHeight() - 2, topPos + slot.y + 20));
+    }
+
+    private void closePopup() {
+        popupCell = -1;
+        popupItems = List.of();
+    }
+
+    private int popupMaxScroll() {
+        return Math.max(0, (popupItems.size() + POPUP_COLS - 1) / POPUP_COLS - POPUP_MAX_ROWS);
+    }
+
+    /** The picker's item under the mouse, or -1. */
+    private int popupIndexAt(double mouseX, double mouseY) {
+        int col = (int) Math.floor((mouseX - popupLeft - POPUP_PADDING) / POPUP_CELL);
+        int row = (int) Math.floor((mouseY - popupTop - POPUP_PADDING - 10) / POPUP_CELL);
+        if (col < 0 || col >= POPUP_COLS || row < 0 || row >= popupRows()) {
+            return -1;
+        }
+        int index = (popupScroll + row) * POPUP_COLS + col;
+        return index < popupItems.size() ? index : -1;
+    }
+
+    private void renderPopup(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (popupCell < 0) {
+            return;
+        }
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 400);
+        int w = popupWidth();
+        int h = popupHeight();
+        graphics.fill(popupLeft - 1, popupTop - 1, popupLeft + w + 1, popupTop + h + 1, 0xFF3A6A66);
+        graphics.fill(popupLeft, popupTop, popupLeft + w, popupTop + h, 0xFF101010);
+        graphics.drawString(font, Component.translatable("gui.logicraft.autocrafter.choose_ingredient"), popupLeft + POPUP_PADDING, popupTop + 3, 0xFFE0E0E0, false);
+        int hovered = popupIndexAt(mouseX, mouseY);
+        for (int row = 0; row < popupRows(); row++) {
+            for (int col = 0; col < POPUP_COLS; col++) {
+                int index = (popupScroll + row) * POPUP_COLS + col;
+                if (index >= popupItems.size()) {
+                    break;
+                }
+                int x = popupLeft + POPUP_PADDING + col * POPUP_CELL;
+                int y = popupTop + POPUP_PADDING + 10 + row * POPUP_CELL;
+                graphics.fill(x, y, x + 17, y + 17, index == 0 ? 0xFF55AA55 : index == hovered ? 0xFFC0C0C0 : 0xFF555555);
+                graphics.fill(x + 1, y + 1, x + 16, y + 16, 0xFF2B2B2B);
+                graphics.renderItem(popupItems.get(index), x + 1, y + 1);
+            }
+        }
+        if (hovered >= 0) {
+            graphics.renderTooltip(font, popupItems.get(hovered), mouseX, mouseY);
+        }
+        graphics.pose().popPose();
     }
 
     /**
@@ -878,6 +970,18 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (popupCell >= 0) {
+            int index = button == 0 ? popupIndexAt(mouseX, mouseY) : -1;
+            if (index >= 0) {
+                PacketDistributor.sendToServer(new ChooseGridIngredientPacket(menu.terminal().getBlockPos(), popupCell, popupItems.get(index)));
+            }
+            closePopup();
+            return true;
+        }
+        if (button == 1 && uplinkEstablished() && choosable(hoveredSlot)) {
+            openPopup(hoveredSlot);
+            return true;
+        }
         if (dock != null && dock.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
@@ -934,11 +1038,19 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (popupCell >= 0) {
+            popupScroll = Math.max(0, Math.min(popupMaxScroll(), popupScroll - (int) Math.signum(scrollY)));
+            return true;
+        }
         return (network != null && network.mouseScrolled(mouseX, mouseY, scrollY)) || super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (popupCell >= 0 && keyCode == 256) {
+            closePopup();
+            return true;
+        }
         if (dock != null && dock.keyPressed(keyCode, scanCode, modifiers)) {
             return true;
         }

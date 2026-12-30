@@ -471,6 +471,58 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         }
     }
 
+    /**
+     * Every item that can stand in for pattern cell {@code cell} without changing which recipe the grid
+     * makes (any planks, any glass pane), the current one first. Empty unless there is a real choice, or
+     * the cell holds a real item. Works on either side, since both know the recipes.
+     */
+    public List<ItemStack> alternativesFor(int cell) {
+        if (level == null || cell < 0 || cell >= GRID_SIZE || craftingGrid.get(cell).isEmpty() || isRealCell(cell)) {
+            return List.of();
+        }
+        ItemStack current = craftingGrid.get(cell);
+        Optional<RecipeHolder<CraftingRecipe>> match = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, matchingView.asCraftInput(), level);
+        if (match.isEmpty()) {
+            return List.of();
+        }
+        List<ItemStack> result = new ArrayList<>();
+        result.add(current.copyWithCount(1));
+        try {
+            for (Ingredient ingredient : match.get().value().getIngredients()) {
+                if (!ingredient.test(current)) {
+                    continue;
+                }
+                for (ItemStack option : ingredient.getItems()) {
+                    ItemStack candidate = option.copyWithCount(1);
+                    if (result.stream().anyMatch(known -> ItemStack.isSameItemSameComponents(known, candidate))) {
+                        continue;
+                    }
+                    effectiveGrid.set(cell, candidate);
+                    Optional<RecipeHolder<CraftingRecipe>> still = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, matchingView.asCraftInput(), level);
+                    if (still.isPresent() && still.get().id().equals(match.get().id())) {
+                        result.add(candidate);
+                    }
+                }
+            }
+        } finally {
+            effectiveGrid.set(cell, current);
+        }
+        return result.size() > 1 ? result : List.of();
+    }
+
+    /** Swaps pattern cell {@code cell} for one of its {@link #alternativesFor}; returns whether {@code choice} was one. */
+    public boolean chooseAlternative(int cell, ItemStack choice) {
+        for (ItemStack option : alternativesFor(cell)) {
+            if (ItemStack.isSameItemSameComponents(option, choice)) {
+                craftingGrid.set(cell, option.copyWithCount(1));
+                refreshEffective();
+                syncToClients();
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Sets the pattern from a recipe, the way JEI's transfer button does; see {@link AutocrafterBlockEntity#slotIngredientsFor}. */
     public void applyRecipePattern(CraftingRecipe recipe) {
         Map<Integer, Ingredient> slotIngredients = AutocrafterBlockEntity.slotIngredientsFor(recipe);
