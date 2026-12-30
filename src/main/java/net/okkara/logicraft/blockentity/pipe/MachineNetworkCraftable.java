@@ -47,6 +47,58 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
     /** The product the player marked, or empty to derive it from the single ingredient via smelting. */
     private final ItemStack target;
     private final FurnaceNetworkCraftable.Orders orders;
+    /** Crafts' worth of ingredients the partner pipes (Extension modules) have in the machine, or null when there are none. */
+    @Nullable
+    private java.util.function.IntSupplier partnerHeldCrafts;
+    /**
+     * How many crafts of ingredients are sent to the machine at once. The plan already knows exactly what's needed, so
+     * a whole batch goes in together; the machine's room and the partner pipes' share still cap it.
+     */
+    public static final int BATCH_CRAFTS = 32;
+    /** How many crafts an ingredient may be ahead of its partner's, so the machine always gets matching sets. */
+    public static final int PARTNER_LEAD = BATCH_CRAFTS;
+
+    public MachineNetworkCraftable withPartner(@Nullable java.util.function.IntSupplier partnerHeldCrafts) {
+        this.partnerHeldCrafts = partnerHeldCrafts;
+        return this;
+    }
+
+    private int waitingProducts() {
+        int waiting = 0;
+        IItemHandler output = outputHandler();
+        for (int slot = 0; output != null && slot < output.getSlots(); slot++) {
+            if (isResult(output.getStackInSlot(slot))) {
+                waiting += output.getStackInSlot(slot).getCount();
+            }
+        }
+        return waiting;
+    }
+
+    /** The orders ledger this machine's Crafting module keeps; Extension pipes record their deliveries in it too. */
+    FurnaceNetworkCraftable.Orders orders() {
+        return orders;
+    }
+
+    /** Crafts that have used up their ingredients: made, or finished and waiting in the output. */
+    int consumedCrafts() {
+        ItemStack result = displayedResult();
+        return result.isEmpty() ? 0 : (int) Math.min(Integer.MAX_VALUE, (orders.producedSinceReset() + waitingProducts()) / result.getCount());
+    }
+
+    /** How many crafts' worth of every ingredient the machine has taken in and not yet turned into product. */
+    public int heldCrafts() {
+        ItemStack result = displayedResult();
+        if (ingredients.isEmpty() || result.isEmpty()) {
+            return 0;
+        }
+        int consumedCrafts = (int) Math.min(Integer.MAX_VALUE, (orders.producedSinceReset() + waitingProducts()) / result.getCount());
+        int crafts = Integer.MAX_VALUE;
+        for (ItemStack ingredient : ingredients) {
+            int held = Math.max(loaded(ingredient), orders.inserted(ingredient.getItem()) - consumedCrafts * ingredient.getCount());
+            crafts = Math.min(crafts, held / Math.max(1, ingredient.getCount()));
+        }
+        return crafts == Integer.MAX_VALUE ? 0 : crafts;
+    }
     private final IItemHandler handler = new MachineHandler();
 
     private MachineNetworkCraftable(Level level, BlockPos machinePos, @Nullable Direction preferredSide, List<ItemStack> ingredients,
@@ -241,12 +293,25 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
             }
         }
         int remainingProducts = orders.remaining(level.getGameTime());
-        if (remainingProducts <= 0) {
-            orders.resetLedger();
+        orders.updateLedger(level.getGameTime(), remainingProducts <= 0);
+        int contents = 0;
+        for (ItemStack ingredient : ingredients) {
+            contents = contents * 31 + loaded(ingredient);
         }
+        orders.healIfStalled(level.getGameTime(), remainingProducts > 0 && waiting == 0, contents);
         int crafts = (Math.max(0, remainingProducts - waiting) + result.getCount() - 1) / result.getCount();
         int consumedCrafts = (int) Math.min(Integer.MAX_VALUE, (orders.producedSinceReset() + waiting) / result.getCount());
         Map<Item, Integer> needs = new HashMap<>();
+        // One batch is as many crafts as every ingredient has room for in the machine, so a set goes in whole and nothing overfills.
+        int batch = Math.min(crafts, BATCH_CRAFTS);
+        for (ItemStack ingredient : ingredients) {
+            IItemHandler input = inputHandlerFor(ingredient);
+            if (input != null) {
+                int space = ingredient.getMaxStackSize() - ItemHandlerHelper.insertItemStacked(input, ingredient.copyWithCount(ingredient.getMaxStackSize()), true).getCount();
+                int held = Math.max(loaded(ingredient), orders.inserted(ingredient.getItem()) - consumedCrafts * ingredient.getCount());
+                batch = Math.min(batch, (held + space) / Math.max(1, ingredient.getCount()));
+            }
+        }
         for (ItemStack ingredient : ingredients) {
             IItemHandler input = inputHandlerFor(ingredient);
             if (input == null) {
@@ -255,56 +320,17 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
             int room = ingredient.getMaxStackSize() - ItemHandlerHelper.insertItemStacked(input, ingredient.copyWithCount(ingredient.getMaxStackSize()), true).getCount();
             // Mekanism takes an ingredient out of its slot when the operation starts, so what's inside a running one only shows in the ledger.
             int held = Math.max(loaded(ingredient), orders.inserted(ingredient.getItem()) - consumedCrafts * ingredient.getCount());
-            int need = Math.min(crafts * ingredient.getCount() - held, room);
-            logIfStuck(ingredient, crafts, need, room);
-            if (need > 0) {
-                StringBuilder slotsDump = new StringBuilder();
-                for (IItemHandler handler : candidates()) {
-                    slotsDump.append(" |");
-                    for (int slot = 0; slot < handler.getSlots(); slot++) {
-                        slotsDump.append(' ').append(handler.getStackInSlot(slot));
-                    }
-                }
-                LogiCraftMod.LOGGER.info("[MachineNeed] {} need={} crafts={} remaining={} waiting={} loaded={} candidates:{}", ingredient.getItem(), need, crafts,
-                        orders.remaining(level.getGameTime()), waiting, loaded(ingredient), slotsDump);
+            int need = Math.min(batch * ingredient.getCount() - held, room);
+            int partner = partnerHeldCrafts == null ? Integer.MAX_VALUE : partnerHeldCrafts.getAsInt();
+            if (partner != Integer.MAX_VALUE) {
+                // Hold back until the partner pipes have delivered their share, so both halves of a craft enter the machine together.
+                need = Math.min(need, (partner + PARTNER_LEAD) * ingredient.getCount() - held);
             }
             if (need > 0) {
                 needs.merge(ingredient.getItem(), need, Integer::sum);
             }
         }
         return needs;
-    }
-
-    private static final Map<String, Long> LAST_DIAGNOSTIC = new HashMap<>();
-
-    /** Says, at most every 10 seconds, why an ingredient isn't being asked for: which faces of the machine take it. */
-    private void logIfStuck(ItemStack ingredient, int crafts, int need, int room) {
-        if (need > 0 || crafts <= 0) {
-            return;
-        }
-        long now = level.getGameTime();
-        Long last = LAST_DIAGNOSTIC.get(machinePos + "/" + ingredient.getItem());
-        if (last != null && now - last < 200) {
-            return;
-        }
-        LAST_DIAGNOSTIC.put(machinePos + "/" + ingredient.getItem(), now);
-        StringBuilder faces = new StringBuilder();
-        for (Direction side : SIDES) {
-            IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, machinePos, side);
-            boolean valid = false;
-            for (int slot = 0; handler != null && slot < handler.getSlots(); slot++) {
-                valid |= handler.isItemValid(slot, ingredient);
-            }
-            faces.append(side).append(handler == null ? "=none " : valid ? "=accepts " : "=refuses ");
-            for (int slot = 0; handler != null && slot < handler.getSlots(); slot++) {
-                faces.append("[slot ").append(slot).append(' ').append(handler.getStackInSlot(slot)).append(" valid=")
-                        .append(handler.isItemValid(slot, ingredient)).append(" leftover64=")
-                        .append(handler.insertItem(slot, ingredient.copyWithCount(64), true).getCount())
-                        .append(" limit=").append(handler.getSlotLimit(slot)).append("] ");
-            }
-        }
-        LogiCraftMod.LOGGER.info("[MachineCraft] {} at {}: needs {}x per craft, {} crafts, room {}, loaded {}; faces: {}",
-                ingredient.getItem(), machinePos, ingredient.getCount(), crafts, room, loaded(ingredient), faces);
     }
 
     @Override
@@ -329,6 +355,68 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
             }
         }
         return staged;
+    }
+
+    /** Ingredients waiting in the machine's input slots, extractable so an idle crafter can send them back; anything already inside a running operation stays. */
+    @Override
+    @Nullable
+    public IItemHandler returnableIngredients() {
+        List<IItemHandler> inputs = inputHandlers();
+        if (inputs.isEmpty()) {
+            return null;
+        }
+        return new IItemHandler() {
+            private int[] locate(int slot) {
+                int offset = slot;
+                for (int i = 0; i < inputs.size(); i++) {
+                    if (offset < inputs.get(i).getSlots()) {
+                        return new int[] {i, offset};
+                    }
+                    offset -= inputs.get(i).getSlots();
+                }
+                return null;
+            }
+
+            @Override
+            public int getSlots() {
+                return inputs.stream().mapToInt(IItemHandler::getSlots).sum();
+            }
+
+            @Override
+            public ItemStack getStackInSlot(int slot) {
+                int[] at = locate(slot);
+                return at == null ? ItemStack.EMPTY : inputs.get(at[0]).getStackInSlot(at[1]);
+            }
+
+            @Override
+            public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
+                return stack;
+            }
+
+            @Override
+            public ItemStack extractItem(int slot, int amount, boolean simulate) {
+                int[] at = locate(slot);
+                if (at == null || !wantsIngredient(inputs.get(at[0]).getStackInSlot(at[1]))) {
+                    return ItemStack.EMPTY;
+                }
+                ItemStack taken = inputs.get(at[0]).extractItem(at[1], amount, simulate);
+                if (!simulate && !taken.isEmpty()) {
+                    orders.noteInserted(taken.getItem(), -taken.getCount());
+                }
+                return taken;
+            }
+
+            @Override
+            public int getSlotLimit(int slot) {
+                int[] at = locate(slot);
+                return at == null ? 0 : inputs.get(at[0]).getSlotLimit(at[1]);
+            }
+
+            @Override
+            public boolean isItemValid(int slot, ItemStack stack) {
+                return false;
+            }
+        };
     }
 
     @Override

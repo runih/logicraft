@@ -57,7 +57,12 @@ final class NetworkTerminalPanel {
     }
 
     /** One ingredient line in the recipe window: what the crafts need, what the network holds, and whether it can make more itself. */
-    private record Need(ItemStack stack, int need, int have, boolean craftable) {
+    /** {@code depth} is how many crafts down the ingredient sits under the requested item: 0 for its own ingredients. */
+    private record Need(ItemStack stack, int need, int have, boolean craftable, int depth) {
+        Need(ItemStack stack, int need, int have, boolean craftable) {
+            this(stack, need, have, craftable, 0);
+        }
+
         boolean missing() {
             return have < need;
         }
@@ -116,6 +121,8 @@ final class NetworkTerminalPanel {
     private static final int DETAIL_ROW = 18;
     private static final int DETAIL_FOOTER = 26;
     private static final int DETAIL_NOTE = 11;
+    private static final int DETAIL_MAX_DEPTH = 4;
+    private static final int DETAIL_MAX_ROWS = 12;
     private static final int OK_TEXT = 0xFF2E7D32;
     private static final int MISSING_TEXT = 0xFFB02020;
     private static final int CRAFTABLE_TEXT = 0xFFB8741A;
@@ -952,8 +959,60 @@ final class NetworkTerminalPanel {
         return result;
     }
 
+    /**
+     * The needs plus, under every short ingredient the network can craft, what that craft needs in turn, so a
+     * missing raw item shows up under the chain it holds up. Stock is handed out once down the tree, so an
+     * item shared by several recipes isn't counted as available to each of them.
+     */
+    private List<Need> needTree(@Nullable NetworkRecipe recipe) {
+        List<Need> top = needs(recipe);
+        List<Need> rows = new ArrayList<>();
+        java.util.Map<net.minecraft.world.item.Item, Integer> pool = new java.util.HashMap<>();
+        for (ItemStack stock : menu.networkInventory()) {
+            pool.merge(stock.getItem(), stock.getCount(), Integer::sum);
+        }
+        for (Need need : top) {
+            pool.merge(need.stack().getItem(), -Math.min(pool.getOrDefault(need.stack().getItem(), 0), need.need()), Integer::sum);
+        }
+        java.util.Set<net.minecraft.world.item.Item> path = new java.util.HashSet<>();
+        if (recipe != null) {
+            path.add(recipe.result().getItem());
+        }
+        for (Need need : top) {
+            rows.add(need);
+            if (need.missing() && need.craftable()) {
+                expandNeed(need, pool, rows, path);
+            }
+        }
+        return rows;
+    }
+
+    private void expandNeed(Need parent, java.util.Map<net.minecraft.world.item.Item, Integer> pool, List<Need> rows,
+                            java.util.Set<net.minecraft.world.item.Item> path) {
+        NetworkRecipe sub = recipeFor(parent.stack());
+        if (sub == null || parent.depth() >= DETAIL_MAX_DEPTH || rows.size() >= DETAIL_MAX_ROWS || !path.add(parent.stack().getItem())) {
+            return;
+        }
+        int crafts = (parent.need() - parent.have() + Math.max(1, sub.result().getCount()) - 1) / Math.max(1, sub.result().getCount());
+        for (ItemStack ingredient : sub.ingredients()) {
+            if (ingredient.isEmpty() || rows.size() >= DETAIL_MAX_ROWS) {
+                continue;
+            }
+            int available = pool.getOrDefault(ingredient.getItem(), 0);
+            int required = ingredient.getCount() * crafts;
+            pool.merge(ingredient.getItem(), -Math.min(available, required), Integer::sum);
+            boolean craftable = menu.networkRecipes().stream().anyMatch(other -> ItemStack.isSameItemSameComponents(other.result(), ingredient));
+            Need child = new Need(ingredient, required, available, craftable, parent.depth() + 1);
+            rows.add(child);
+            if (child.missing() && craftable) {
+                expandNeed(child, pool, rows, path);
+            }
+        }
+        path.remove(parent.stack().getItem());
+    }
+
     private int detailHeight() {
-        List<Need> needs = needs(recipeFor(detailStack));
+        List<Need> needs = needTree(recipeFor(detailStack));
         boolean note = needs.stream().anyMatch(need -> need.missing() && need.craftable());
         return DETAIL_HEADER + Math.max(1, needs.size()) * DETAIL_ROW + (note ? DETAIL_NOTE : 0) + DETAIL_FOOTER;
     }
@@ -975,7 +1034,7 @@ final class NetworkTerminalPanel {
         }
         int x = dialogLeft();
         int rowY = detailTop(detailHeight()) + DETAIL_HEADER;
-        for (Need need : needs(recipeFor(detailStack))) {
+        for (Need need : needTree(recipeFor(detailStack))) {
             if (need.missing() && mouseX >= x + 4 && mouseX < x + DIALOG_WIDTH - 4 && mouseY >= rowY && mouseY < rowY + DETAIL_ROW) {
                 return need.stack();
             }
@@ -993,7 +1052,7 @@ final class NetworkTerminalPanel {
 
     private void renderDetailDialog(GuiGraphics graphics, int mouseX, int mouseY) {
         NetworkRecipe recipe = recipeFor(detailStack);
-        List<Need> needs = needs(recipe);
+        List<Need> needs = needTree(recipe);
         boolean note = needs.stream().anyMatch(need -> need.missing() && need.craftable());
         int height = detailHeight();
         int x = dialogLeft();
@@ -1006,7 +1065,7 @@ final class NetworkTerminalPanel {
         graphics.renderItem(detailStack, x + 8, y + 8);
         Component title = Component.translatable("gui.logicraft.request_pipe.detail_title", detailWanted, detailStack.getHoverName());
         graphics.drawString(font, fit(title.getString(), DIALOG_WIDTH - 36), x + 28, y + 8, label(), false);
-        long missing = needs.stream().filter(Need::missing).count();
+        long missing = needs.stream().filter(need -> need.depth() == 0 && need.missing()).count();
         Component summary;
         int summaryColor;
         if (recipe == null) {
@@ -1026,12 +1085,16 @@ final class NetworkTerminalPanel {
             if (need.missing() && craftByHand != null && need.stack().equals(missingNeedAt(mouseX, mouseY))) {
                 graphics.fill(x + 4, rowY - 1, x + DIALOG_WIDTH - 4, rowY + DETAIL_ROW - 1, 0x40FFFFFF);
             }
-            graphics.renderItem(need.stack(), x + 8, rowY);
+            int indent = need.depth() * 8;
+            if (need.depth() > 0) {
+                graphics.drawString(font, "\u2514", x + 8 + indent - 7, rowY + 4, grey(), false);
+            }
+            graphics.renderItem(need.stack(), x + 8 + indent, rowY);
             int color = !need.missing() ? ok() : need.craftable() ? craftable() : missing();
             String amounts = RequestCapableMenu.compactCountLabel(need.have()) + "/" + RequestCapableMenu.compactCountLabel(need.need());
             int amountsWidth = font.width(amounts);
-            graphics.drawString(font, fit(need.stack().getHoverName().getString(), DIALOG_WIDTH - 36 - amountsWidth - 4),
-                    x + 28, rowY + 4, label(), false);
+            graphics.drawString(font, fit(need.stack().getHoverName().getString(), DIALOG_WIDTH - 36 - indent - amountsWidth - 4),
+                    x + 28 + indent, rowY + 4, label(), false);
             graphics.drawString(font, amounts, x + DIALOG_WIDTH - 8 - amountsWidth, rowY + 4, color, false);
             rowY += DETAIL_ROW;
         }

@@ -865,7 +865,7 @@ public final class PipeTransferLogic {
      * place, never pushing it anywhere itself.
      */
     /** Idle crafting passes (10 ticks each) before a crafter sends its leftover ingredients back — long enough to ride out gaps between orders. */
-    private static final int RETURN_AFTER_IDLE_PASSES = 20;
+    private static final int RETURN_AFTER_IDLE_PASSES = 10;
 
     public static boolean tryCraftOnDemand(BlockPos pipePos, @Nullable NetworkCraftable craftable, LogisticsNetwork network) {
         if (craftable == null) {

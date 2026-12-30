@@ -127,6 +127,11 @@ final class FabricatorRecipeView implements NetworkCraftable {
     }
 
     @Override
+    public int unitsInProgress() {
+        return fabricator.craftingCountOf(resultItem());
+    }
+
+    @Override
     public int plannedOutput(long gameTime) {
         return fabricator.plannedOutput(resultItem(), gameTime);
     }

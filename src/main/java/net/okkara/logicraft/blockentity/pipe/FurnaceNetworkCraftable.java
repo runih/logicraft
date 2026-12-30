@@ -53,13 +53,36 @@ public final class FurnaceNetworkCraftable implements NetworkCraftable {
 
         private final Map<BlockPos, Order> orders = new HashMap<>();
         private long produced;
+        /** Planning clears and re-sets orders every pass; the production already counted for a source has to outlive that. */
+        private final Map<BlockPos, Long> baselines = new HashMap<>();
+        private long episodeBase;
+        private final Map<BlockPos, Integer> lastUnits = new HashMap<>();
 
         void set(BlockPos source, int units, long expiresAt) {
             if (units <= 0) {
                 orders.remove(source);
-            } else {
-                orders.put(source, new Order(units, expiresAt, produced));
+                baselines.remove(source);
+                lastUnits.remove(source);
+                return;
             }
+            if (orders.isEmpty()) {
+                baselines.clear();
+                lastUnits.clear();
+                episodeBase = produced;
+            }
+            // A source re-sends its order every pass, and its figure only drops once finished product has reached stock; while it
+            // stays the same the products made since still count off it. A changed figure is the plan reacting, so start over from it.
+            Integer previous = lastUnits.put(source, units);
+            long baseline;
+            if (previous == null) {
+                baseline = orders.isEmpty() ? produced : episodeBase;
+            } else if (previous == units) {
+                baseline = baselines.getOrDefault(source, produced);
+            } else {
+                baseline = produced;
+            }
+            baselines.put(source, baseline);
+            orders.put(source, new Order(units, expiresAt, baseline));
         }
 
         void clear() {
@@ -71,20 +94,60 @@ public final class FurnaceNetworkCraftable implements NetworkCraftable {
         private long producedAtReset;
 
         void noteInserted(Item item, int count) {
-            inserted.merge(item, count, Integer::sum);
+            inserted.merge(item, count, (a, b) -> Math.max(0, a + b));
         }
 
         int inserted(Item item) {
             return inserted.getOrDefault(item, 0);
         }
 
+        long producedTotal() {
+            return produced;
+        }
+
         long producedSinceReset() {
             return produced - producedAtReset;
         }
 
-        void resetLedger() {
-            inserted.clear();
-            producedAtReset = produced;
+        private static final long LEDGER_IDLE_TICKS = 600;
+        private long idleSince = -1;
+        /** Longer than any operation of a plain machine, so one still running is never mistaken for a stall. */
+        private static final int STALL_HEAL_TICKS = 400;
+
+        /** Plans briefly drop to nothing between passes, so the ledger only resets after the orders have stayed empty for a good while. */
+        void updateLedger(long gameTime, boolean idle) {
+            if (!idle) {
+                idleSince = -1;
+            } else if (idleSince < 0) {
+                idleSince = gameTime;
+            } else if (gameTime - idleSince >= LEDGER_IDLE_TICKS) {
+                inserted.clear();
+                baselines.clear();
+                producedAtReset = produced;
+                idleSince = -1;
+            }
+        }
+
+        private long stalledSince = -1;
+        private long stalledAtProduced;
+        private int stalledContents;
+
+        /**
+         * The ledger believes ingredients are inside running operations, but nothing about the machine has changed and
+         * it has made nothing for a good while: whatever it took out of the ledger's sight (products leaving by another
+         * route, a slot emptied by hand) is gone, so start counting again from what's really there.
+         */
+        void healIfStalled(long gameTime, boolean quiet, int contents) {
+            if (!quiet || stalledSince < 0 || produced != stalledAtProduced || contents != stalledContents) {
+                stalledSince = quiet ? gameTime : -1;
+                stalledAtProduced = produced;
+                stalledContents = contents;
+            } else if (gameTime - stalledSince >= STALL_HEAL_TICKS) {
+                inserted.clear();
+                baselines.clear();
+                producedAtReset = produced;
+                stalledSince = gameTime;
+            }
         }
 
         void noteProduced(int count) {

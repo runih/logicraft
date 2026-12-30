@@ -153,7 +153,9 @@ public final class CraftingPlanner {
         entries.compute(producer.craftable(), (crafter, old) -> old == null
                 ? new Entry(producer.pos(), crafter, shortfall)
                 : new Entry(old.pos(), crafter, old.units() + shortfall));
-        int crafts = (amount + producer.resultCount() - 1) / producer.resultCount();
+        // A unit already being made has spent its ingredients, so it must not be planned (and its inputs bought) a second time.
+        int toStart = Math.max(0, amount - producer.craftable().unitsInProgress());
+        int crafts = (toStart + producer.resultCount() - 1) / producer.resultCount();
         path.add(item);
         needIngredients(producer.recipe(), producer.stagedLeft(), crafts, path);
         path.remove(item);

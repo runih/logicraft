@@ -166,6 +166,11 @@ public interface NetworkCraftable {
         return CraftActivity.UNKNOWN;
     }
 
+    /** How many of this crafter's result are being made right now: their ingredients are already spent, but the product hasn't come out yet. */
+    default int unitsInProgress() {
+        return 0;
+    }
+
     /** The most still left to make on any unexpired {@link #setPlannedOutput} order; 0 when nothing's asking. */
     default int plannedOutput(long gameTime) {
         return 0;

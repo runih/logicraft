@@ -995,7 +995,10 @@ public abstract class PipeBlockEntity extends BlockEntity {
 
     /** {@link #deficitFor} plus the standing order: everything this pipe currently wants of {@code template}. */
     public final int totalDeficitFor(ItemStack template, LogisticsNetwork network) {
-        return Math.max(0, deficitFor(template, network)) + orderDeficit(template, network);
+        int missing = Math.max(0, deficitFor(template, network));
+        int ordered = orderDeficit(template, network);
+        // A crafter's ingredient order was placed for the very ingredients it's missing, so adding the two would count them twice and overbuild.
+        return networkCraftable() != null ? Math.max(missing, ordered) : missing + ordered;
     }
 
     /** {@link #pushDeficitFor} plus the standing order. */
