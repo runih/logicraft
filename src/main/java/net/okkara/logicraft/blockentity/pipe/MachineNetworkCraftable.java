@@ -129,18 +129,39 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
         }
     }
 
-    /** The first face's handler that takes an ingredient right now, else the pipe's own face. */
+    /**
+     * The face to feed {@code ingredient} through: the first that takes it right now, else the first
+     * that would accept it into some slot, else the pipe's own face. Machines with several inputs
+     * (Mekanism's infuser) expose each on a different face, so this is chosen per ingredient.
+     */
     @Nullable
-    private IItemHandler inputHandler() {
+    private IItemHandler inputHandlerFor(ItemStack ingredient) {
         List<IItemHandler> candidates = candidates();
         for (IItemHandler candidate : candidates) {
-            for (ItemStack ingredient : ingredients) {
-                if (ItemHandlerHelper.insertItemStacked(candidate, ingredient.copyWithCount(1), true).isEmpty()) {
+            if (ItemHandlerHelper.insertItemStacked(candidate, ingredient.copyWithCount(1), true).isEmpty()) {
+                return candidate;
+            }
+        }
+        for (IItemHandler candidate : candidates) {
+            for (int slot = 0; slot < candidate.getSlots(); slot++) {
+                if (candidate.isItemValid(slot, ingredient)) {
                     return candidate;
                 }
             }
         }
         return candidates.isEmpty() ? null : candidates.get(0);
+    }
+
+    /** The distinct faces the ingredients are fed through, in ingredient order. */
+    private List<IItemHandler> inputHandlers() {
+        List<IItemHandler> handlers = new ArrayList<>();
+        for (ItemStack ingredient : ingredients) {
+            IItemHandler handler = inputHandlerFor(ingredient);
+            if (handler != null && !handlers.contains(handler)) {
+                handlers.add(handler);
+            }
+        }
+        return handlers;
     }
 
     /** The first face's handler that lets the finished product out right now, else the pipe's own face. */
@@ -187,7 +208,7 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
     }
 
     private int loaded(ItemStack ingredient) {
-        IItemHandler input = inputHandler();
+        IItemHandler input = inputHandlerFor(ingredient);
         int total = 0;
         for (int slot = 0; input != null && slot < input.getSlots(); slot++) {
             ItemStack stack = input.getStackInSlot(slot);
@@ -200,14 +221,17 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
 
     @Override
     public Map<Item, Integer> pendingIngredientNeed() {
-        IItemHandler input = inputHandler();
         ItemStack result = displayedResult();
-        if (input == null || ingredients.isEmpty() || result.isEmpty()) {
+        if (ingredients.isEmpty() || result.isEmpty()) {
             return Map.of();
         }
         int crafts = (orders.remaining(level.getGameTime()) + result.getCount() - 1) / result.getCount();
         Map<Item, Integer> needs = new HashMap<>();
         for (ItemStack ingredient : ingredients) {
+            IItemHandler input = inputHandlerFor(ingredient);
+            if (input == null) {
+                continue;
+            }
             int room = ingredient.getMaxStackSize() - ItemHandlerHelper.insertItemStacked(input, ingredient.copyWithCount(ingredient.getMaxStackSize()), true).getCount();
             int need = Math.min(crafts * ingredient.getCount() - loaded(ingredient), room);
             if (need > 0) {
@@ -325,28 +349,41 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
     }
 
     /**
-     * What the pipe sees: the feeding face's slots first (insert-only, only the configured
-     * ingredient, contents hidden since they're not finished stock), then the collecting face's
+     * What the pipe sees: the feeding faces' slots first (insert-only, only the configured
+     * ingredients, contents hidden since they're not finished stock), then the collecting face's
      * slots (extract-only, only the finished product).
      */
     private final class MachineHandler implements IItemHandler {
 
+        private static int slotsOf(@Nullable IItemHandler handler) {
+            return handler == null ? 0 : handler.getSlots();
+        }
+
+        /** Resolves a combined slot index to the handler and slot it stands for, or null past the inputs. */
         @Nullable
-        private IItemHandler input() {
-            return inputHandler();
+        private Object[] inputAt(List<IItemHandler> inputs, int slot) {
+            int offset = slot;
+            for (IItemHandler input : inputs) {
+                if (offset < input.getSlots()) {
+                    return new Object[]{input, offset};
+                }
+                offset -= input.getSlots();
+            }
+            return null;
+        }
+
+        private int inputSlots(List<IItemHandler> inputs) {
+            return inputs.stream().mapToInt(IItemHandler::getSlots).sum();
         }
 
         @Override
         public int getSlots() {
-            IItemHandler input = input();
-            IItemHandler output = outputHandler();
-            return (input == null ? 0 : input.getSlots()) + (output == null ? 0 : output.getSlots());
+            return inputSlots(inputHandlers()) + slotsOf(outputHandler());
         }
 
         @Override
         public ItemStack getStackInSlot(int slot) {
-            IItemHandler input = input();
-            int inputSlots = input == null ? 0 : input.getSlots();
+            int inputSlots = inputSlots(inputHandlers());
             if (slot < inputSlots) {
                 return ItemStack.EMPTY;
             }
@@ -356,18 +393,17 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
 
         @Override
         public ItemStack insertItem(int slot, ItemStack stack, boolean simulate) {
-            IItemHandler input = input();
-            if (input == null || slot >= input.getSlots() || !isItemValid(slot, stack)) {
+            Object[] at = inputAt(inputHandlers(), slot);
+            if (at == null || !wantsIngredient(stack)) {
                 return stack;
             }
-            return input.insertItem(slot, stack, simulate);
+            return ((IItemHandler) at[0]).insertItem((Integer) at[1], stack, simulate);
         }
 
         @Override
         public ItemStack extractItem(int slot, int amount, boolean simulate) {
-            IItemHandler input = input();
+            int inputSlots = inputSlots(inputHandlers());
             IItemHandler output = outputHandler();
-            int inputSlots = input == null ? 0 : input.getSlots();
             if (output == null || slot < inputSlots) {
                 return ItemStack.EMPTY;
             }
@@ -376,19 +412,19 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
 
         @Override
         public int getSlotLimit(int slot) {
-            IItemHandler input = input();
-            int inputSlots = input == null ? 0 : input.getSlots();
-            if (slot < inputSlots) {
-                return input.getSlotLimit(slot);
+            List<IItemHandler> inputs = inputHandlers();
+            Object[] at = inputAt(inputs, slot);
+            if (at != null) {
+                return ((IItemHandler) at[0]).getSlotLimit((Integer) at[1]);
             }
             IItemHandler output = outputHandler();
-            return output == null ? 0 : output.getSlotLimit(slot - inputSlots);
+            return output == null ? 0 : output.getSlotLimit(slot - inputSlots(inputs));
         }
 
         @Override
         public boolean isItemValid(int slot, ItemStack stack) {
-            IItemHandler input = input();
-            return input != null && slot < input.getSlots() && wantsIngredient(stack) && input.isItemValid(slot, stack);
+            Object[] at = inputAt(inputHandlers(), slot);
+            return at != null && wantsIngredient(stack) && ((IItemHandler) at[0]).isItemValid((Integer) at[1], stack);
         }
     }
 }
