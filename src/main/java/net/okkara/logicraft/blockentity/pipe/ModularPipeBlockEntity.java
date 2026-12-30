@@ -520,22 +520,29 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return ids;
     }
 
-    /** Draws a trail of sparks from this Crafting module to each linked Extension pipe, so the links can be seen. */
-    private void showExtensionLinks() {
-        if (!(level instanceof ServerLevel server) || server.getGameTime() % 10 != 0) {
+    /** Where the client draws this pipe's Crafting-to-Extension link: the linked pipes' positions, synced when they change. */
+    private List<BlockPos> extensionLinks = List.of();
+
+    public List<BlockPos> extensionLinks() {
+        return extensionLinks;
+    }
+
+    private void syncExtensionLinks(long gameTime) {
+        if (gameTime % 20 != 0) {
             return;
         }
-        for (BlockPos other : linkedExtensions()) {
-            double t = (server.getGameTime() / 10 % 5) / 5.0;
-            for (int i = 0; i < 5; i++) {
-                double f = Math.min(1.0, (i + t) / 5.0);
-                server.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
-                        worldPosition.getX() + 0.5 + (other.getX() - worldPosition.getX()) * f,
-                        worldPosition.getY() + 0.5 + (other.getY() - worldPosition.getY()) * f,
-                        worldPosition.getZ() + 0.5 + (other.getZ() - worldPosition.getZ()) * f,
-                        1, 0, 0, 0, 0);
-            }
+        List<BlockPos> now = hasModule(ModuleType.CRAFTING) ? linkedExtensions() : List.of();
+        if (!now.equals(extensionLinks)) {
+            extensionLinks = now;
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = super.getUpdateTag(registries);
+        tag.putLongArray("ExtensionLinks", extensionLinks.stream().mapToLong(BlockPos::asLong).toArray());
+        return tag;
     }
 
     /** Pipes touching this pipe's machine whose Extension module this pipe's Crafting module has linked. */
@@ -1152,6 +1159,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
+        syncExtensionLinks(serverLevel.getGameTime());
         migrateLegacyFilters();
         ensureNetworkMembership();
         recomputeInventoryAttachment();
@@ -1160,7 +1168,6 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         tickInfoSnapshot(serverLevel);
         tickRedstoneModules(serverLevel.getGameTime());
 
-        showExtensionLinks();
         if (--tickCooldown > 0) {
             return;
         }
@@ -1516,6 +1523,9 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         super.loadAdditional(tag, registries);
         if (tag.contains("ModuleSlots")) {
             moduleSlots.deserializeNBT(registries, tag.getCompound("ModuleSlots"));
+        }
+        if (tag.contains("ExtensionLinks")) {
+            extensionLinks = java.util.Arrays.stream(tag.getLongArray("ExtensionLinks")).mapToObj(BlockPos::of).toList();
         }
         redstoneDirty = true;
         if (tag.contains("RequestFilters")) {

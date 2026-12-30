@@ -57,12 +57,26 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
     }
 
     @Override
+    public net.minecraft.world.phys.AABB getRenderBoundingBox(PipeBlockEntity pipe) {
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(pipe.getBlockPos());
+        if (pipe instanceof ModularPipeBlockEntity modular) {
+            for (net.minecraft.core.BlockPos other : modular.extensionLinks()) {
+                box = box.minmax(new net.minecraft.world.phys.AABB(other));
+            }
+        }
+        return box;
+    }
+
+    @Override
     public void render(PipeBlockEntity pipe, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource,
                        int packedLight, int packedOverlay) {
         if (pipe.getLevel() == null) {
             return;
         }
         Matrix4f pose = poseStack.last().pose();
+        if (pipe instanceof ModularPipeBlockEntity modular && !modular.extensionLinks().isEmpty()) {
+            renderExtensionLinks(modular, partialTick, pose, bufferSource);
+        }
         if (pipe.hasFacades()) {
             for (Direction dir : Direction.values()) {
                 BlockState facade = pipe.facade(dir);
@@ -357,6 +371,33 @@ public class PowerConduitRenderer implements BlockEntityRenderer<PipeBlockEntity
     }
 
     /** A box along {@code dir} down the pipe's centre line, spanning {@code from}..{@code to} blocks out from the centre. */
+    /** A faint line of tiny cubes with dots travelling along it, from a Crafting module's pipe to each linked Extension pipe. */
+    private static void renderExtensionLinks(ModularPipeBlockEntity pipe, float partialTick, Matrix4f pose, MultiBufferSource bufferSource) {
+        VertexConsumer line = bufferSource.getBuffer(RenderType.debugQuads());
+        VertexConsumer glow = null;
+        float time = (pipe.getLevel().getGameTime() + partialTick) / 40F;
+        for (net.minecraft.core.BlockPos other : pipe.extensionLinks()) {
+            float dx = other.getX() - pipe.getBlockPos().getX();
+            float dy = other.getY() - pipe.getBlockPos().getY();
+            float dz = other.getZ() - pipe.getBlockPos().getZ();
+            for (int i = 1; i < 24; i++) {
+                float f = i / 24F;
+                float r = 0.004F;
+                box(line, pose, 0.5F + dx * f - r, 0.5F + dy * f - r, 0.5F + dz * f - r,
+                        0.5F + dx * f + r, 0.5F + dy * f + r, 0.5F + dz * f + r, 0.2F, 0.6F, 0.7F, 1F);
+            }
+            if (glow == null) {
+                glow = bufferSource.getBuffer(RenderType.lightning());
+            }
+            for (int k = 0; k < 3; k++) {
+                float f = (time + k / 3F) % 1F;
+                float r = 0.02F;
+                box(glow, pose, 0.5F + dx * f - r, 0.5F + dy * f - r, 0.5F + dz * f - r,
+                        0.5F + dx * f + r, 0.5F + dy * f + r, 0.5F + dz * f + r, 0.4F, 0.95F, 1F, 0.9F);
+            }
+        }
+    }
+
     static void armBox(VertexConsumer consumer, Matrix4f pose, Direction dir, float from, float to,
                                 float radius, float r, float g, float b, float a) {
         float lo = 0.5F + from;
