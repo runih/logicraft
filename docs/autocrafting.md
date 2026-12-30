@@ -263,6 +263,8 @@ Some machine recipes need more than one input from the network, such as an alloy
 3. Open the Crafting module's **Extensions** tab and click the Extension module to link them.
 4. If the machine has per-side settings (Mekanism's side configuration), set the face the Extension pipe touches to **Extra**.
 
+When the Crafting pipe and the Extension pipe are connected through other pipes, a faint **dotted line** runs along those pipes between the two, so you can see what is linked to what. The link only works for Extension pipes on the **same machine**; one moved to a pipe on another machine is not linked and shows no line.
+
 The Crafting module stays in control. It counts what it has delivered and only sends a new batch when the Extension pipe's items have arrived too, so both ingredients enter the machine together. It sends up to **32 crafts** at a time and checks the machine's free input slots, so the machine is not overloaded.
 
 ---
