@@ -927,7 +927,9 @@ public abstract class PipeBlockEntity extends BlockEntity {
 
     /** Called once a transit has handed {@code count} of {@code stack}'s item over to this pipe, so a pipe tracking an order can count it. */
     public void onItemsDelivered(ItemStack stack, int count) {
-        ingredientOrders.computeIfPresent(stack.getItem(), (item, left) -> left > count ? left - count : null);
+        if (ingredientOrders.computeIfPresent(stack.getItem(), (item, left) -> left > count ? left - count : null) == null) {
+            syncOrderTarget();
+        }
         if (!pendingWant.isEmpty() && ItemStack.isSameItemSameComponents(pendingWant, stack)) {
             int left = pendingWant.getCount() - count;
             setPendingWant(left > 0 ? pendingWant.copyWithCount(left) : ItemStack.EMPTY);
@@ -962,20 +964,33 @@ public abstract class PipeBlockEntity extends BlockEntity {
         }
         this.pendingWant = wanted;
         setChanged();
+        syncOrderTarget();
+    }
+
+    /** A pipe with a standing order or an open ingredient order is a request destination, so finished product is routed straight to it. */
+    private void syncOrderTarget() {
         if (level instanceof ServerLevel serverLevel) {
             LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
             if (network != null) {
-                network.setOrderTarget(worldPosition, !wanted.isEmpty());
+                network.setOrderTarget(worldPosition, !pendingWant.isEmpty() || !ingredientOrders.isEmpty());
             }
         }
     }
 
     /** How many of {@code template} the standing order still lacks, net of what's already on its way here. */
     public int orderDeficit(ItemStack template, LogisticsNetwork network) {
-        if (pendingWant.isEmpty() || !ItemStack.isSameItemSameComponents(pendingWant, template) || deliveryInventory() == null) {
+        if (deliveryInventory() == null) {
             return 0;
         }
-        return Math.max(0, pendingWant.getCount() - network.countInFlightTo(worldPosition, template));
+        int deficit = 0;
+        if (!pendingWant.isEmpty() && ItemStack.isSameItemSameComponents(pendingWant, template)) {
+            deficit += Math.max(0, pendingWant.getCount() - network.countInFlightTo(worldPosition, template));
+        }
+        int ordered = ingredientOrder(template.getItem());
+        if (ordered > 0) {
+            deficit += Math.max(0, ordered - network.countInFlightTo(worldPosition, template));
+        }
+        return deficit;
     }
 
     /** {@link #deficitFor} plus the standing order: everything this pipe currently wants of {@code template}. */
@@ -1009,16 +1024,21 @@ public abstract class PipeBlockEntity extends BlockEntity {
     }
 
     public void setIngredientOrder(Item item, int remaining) {
+        boolean wasEmpty = ingredientOrders.isEmpty();
         if (remaining > 0) {
             ingredientOrders.put(item, remaining);
         } else {
             ingredientOrders.remove(item);
+        }
+        if (wasEmpty != ingredientOrders.isEmpty()) {
+            syncOrderTarget();
         }
     }
 
     /** Drops every outstanding ingredient order, once nothing wants the crafter's product any more. */
     public void clearIngredientOrders() {
         ingredientOrders.clear();
+        syncOrderTarget();
     }
 
     /**
