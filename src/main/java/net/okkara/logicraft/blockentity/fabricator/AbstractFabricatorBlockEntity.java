@@ -372,7 +372,8 @@ public abstract class AbstractFabricatorBlockEntity extends BlockEntity implemen
      */
     boolean claimRecipe(ResourceLocation id, AbstractFabricatorRecipe recipe) {
         if (id.equals(selectedRecipeId)) {
-            return true;
+            // Leftovers from an earlier recipe would otherwise fill the grid and leave no slot for the missing ingredient.
+            return isCrafting() || sendBackWhatDoesNotFit(recipe);
         }
         if (isCrafting() || level == null) {
             return false;
