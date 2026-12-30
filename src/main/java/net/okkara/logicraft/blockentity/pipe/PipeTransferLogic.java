@@ -1242,7 +1242,7 @@ public final class PipeTransferLogic {
      * used, and never re-derives the amount from the grid. An order is trimmed when the crafter
      * no longer needs it in full.
      */
-    private static boolean pullOrdered(PipeBlockEntity pipe, Item item, int missing, IItemHandler sink,
+    public static boolean pullOrdered(PipeBlockEntity pipe, Item item, int missing, IItemHandler sink,
                                        BlockPos pipePos, LogisticsNetwork network) {
         ItemStack template = new ItemStack(item);
         int inFlight = network.countInFlightTo(pipePos, template);

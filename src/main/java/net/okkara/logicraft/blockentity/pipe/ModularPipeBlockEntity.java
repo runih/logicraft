@@ -20,6 +20,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.Containers;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
@@ -52,7 +53,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.UUID;
@@ -329,6 +332,67 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         Direction side = inventorySide();
         return side == null ? null : MachineNetworkCraftable.of(target, side.getOpposite(), ingredient, furnaceOrders);
     }
+
+    /** The machine this pipe feeds, or null when nothing is attached. */
+    @Nullable
+    public BlockPos machinePos() {
+        Direction side = inventorySide();
+        return side == null ? null : worldPosition.relative(side);
+    }
+
+    /** How many crafts this pipe's Crafting module still has to make on its machine; 0 for anything else. */
+    public int machineCraftsRemaining(long gameTime) {
+        return hasModule(ModuleType.CRAFTING) && networkCraftableFor(attachedCraftable()) instanceof MachineNetworkCraftable machine
+                ? machine.craftsRemaining(gameTime) : 0;
+    }
+
+    /** Crafts still to make by the Crafting modules of the other pipes touching the machine this pipe feeds. */
+    private int linkedCraftsRemaining(long gameTime) {
+        BlockPos machine = machinePos();
+        if (level == null || machine == null) {
+            return 0;
+        }
+        int crafts = 0;
+        for (Direction dir : Direction.values()) {
+            if (level.getBlockEntity(machine.relative(dir)) instanceof ModularPipeBlockEntity other && other != this && machine.equals(other.machinePos())) {
+                crafts += other.machineCraftsRemaining(gameTime);
+            }
+        }
+        return crafts;
+    }
+
+    /**
+     * An Extension module orders its items, times the crafts the linked Crafting module has coming, and feeds them to the
+     * machine through this pipe's own face. Only newly arrived crafts add to the standing order, so items the machine has
+     * already taken in aren't asked for twice.
+     */
+    private void tickExtensionModule(int slot) {
+        if (level == null || !(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
+        List<ItemStack> wanted = ModuleConfig.read(moduleSlots.getStackInSlot(slot), ModuleConfig.EXTENSION, ModuleConfig.EXTENSION_SLOTS, level.registryAccess());
+        Map<Item, Integer> perCraft = new LinkedHashMap<>();
+        for (ItemStack stack : wanted) {
+            if (!stack.isEmpty()) {
+                perCraft.merge(stack.getItem(), stack.getCount(), Integer::sum);
+            }
+        }
+        int crafts = linkedCraftsRemaining(serverLevel.getGameTime());
+        int added = Math.max(0, crafts - extensionCrafts);
+        extensionCrafts = crafts;
+        IItemHandler machine = currentInventory();
+        for (Map.Entry<Item, Integer> entry : perCraft.entrySet()) {
+            int order = crafts <= 0 ? 0 : ingredientOrder(entry.getKey()) + added * entry.getValue();
+            setIngredientOrder(entry.getKey(), order);
+            if (order > 0 && machine != null && network != null) {
+                PipeTransferLogic.pullOrdered(this, entry.getKey(), order, machine, worldPosition, network);
+            }
+        }
+    }
+
+    /** Crafts of the linked Crafting module the Extension module has already ordered for. */
+    private int extensionCrafts;
 
     /**
      * True while the Crafting module has an order out on a machine that hasn't produced all of it yet. The
@@ -957,6 +1021,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                         craftingHandled = true;
                     }
                 }
+                case EXTENSION -> tickExtensionModule(i);
                 case SUPPLY_MOD -> {
                     if (inventory != null && flagAt(i, ModuleConfig.TOGGLE)) {
                         Set<String> mods = new HashSet<>(ModuleConfig.mods(moduleSlots.getStackInSlot(i)));
@@ -1260,6 +1325,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         tag.put("ModuleSlots", moduleSlots.serializeNBT(registries));
+        tag.putInt("ExtensionCrafts", extensionCrafts);
         if (hasLegacyFilters()) {
             tag.put("RequestFilters", legacyFilters.serializeNBT(registries));
         }
@@ -1271,6 +1337,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         if (tag.contains("ModuleSlots")) {
             moduleSlots.deserializeNBT(registries, tag.getCompound("ModuleSlots"));
         }
+        extensionCrafts = tag.getInt("ExtensionCrafts");
         redstoneDirty = true;
         if (tag.contains("RequestFilters")) {
             legacyFilters.deserializeNBT(registries, tag.getCompound("RequestFilters"));

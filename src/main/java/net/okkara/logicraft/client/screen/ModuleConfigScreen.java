@@ -139,7 +139,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
                         .bounds(leftPos + LEFT_EDGE + k * (width + gap), topPos + 34, width, 14)
                         .build());
             }
-        } else if (!menu.powerLayout()) {
+        } else if (!menu.powerLayout() && !menu.extensionLayout()) {
             Component label = toggleLabel();
             int labelWidth = font.width(label);
             int width = labelWidth + LABEL_GAP + SWITCH_WIDTH;
@@ -504,6 +504,10 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
                     FACE_X + 3 * FACE_CELL + 6, FACE_Y + 2, 0xFF2E7D4F, false);
             graphics.drawString(font, Component.translatable("gui.logicraft.fluid_face.title"), FACE_X + 3 * FACE_CELL + 6, FACE_Y + 18, LABEL_COLOR, false);
             graphics.drawString(font, faceName(menu.faceState()).copy().withStyle(style -> style.withColor(0x2E9C8A)), FACE_X + 3 * FACE_CELL + 6, FACE_Y + 30, LABEL_COLOR, false);
+        }
+        if (menu.extensionLayout()) {
+            graphics.drawString(font, Component.translatable("gui.logicraft.extension.hint"), LEFT_EDGE, ModuleConfigMenu.FILTER_Y, LABEL_COLOR, false);
+            graphics.drawString(font, Component.translatable("gui.logicraft.extension.hint2"), ModuleConfigMenu.FILTER_X + 3 * 18 + 4, ModuleConfigMenu.FILTER_Y + 16, 0xFF707070, false);
         }
         if (menu.powerLayout()) {
             graphics.drawString(font, Component.translatable("gui.logicraft.power_module.rate", menu.powerRate()),

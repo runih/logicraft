@@ -66,5 +66,10 @@ public enum ModuleType {
     /** Pours arriving Energy Cells into the attached RF block and uses them up; the only destination a cell is routed to. */
     ENERGY_DISCHARGER,
     /** Fills the attached inventory (a chest, a Remote Vault) with the Energy Cells that Energy Chargers send; it takes nothing else. */
-    ENERGY_SUPPLY
+    ENERGY_SUPPLY,
+    /**
+     * Sits in a Modular Pipe on another face of the machine a Crafting module drives and feeds it extra ingredients (an
+     * Infusing Factory's redstone) through that face while the Crafting module has crafts to make. See {@link ModuleConfig#EXTENSION}.
+     */
+    EXTENSION
 }

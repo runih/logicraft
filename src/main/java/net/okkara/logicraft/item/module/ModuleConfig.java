@@ -32,6 +32,7 @@ public final class ModuleConfig {
 
     public static final int FILTER_SLOTS = 9;
     public static final int PATTERN_SLOTS = 9;
+    public static final int EXTENSION_SLOTS = 3;
     public static final int POWER_UPGRADE_SLOTS = 4;
     /** RF per tick a Power module delivers with no upgrades. */
     public static final int BASE_POWER_RATE = 500;
@@ -41,6 +42,8 @@ public final class ModuleConfig {
     public static final String PATTERN = "Pattern";
     public static final String INGREDIENT = "Ingredient";
     public static final String TARGET = "Target";
+    /** Extension: the items, and how many of each, to feed the machine per craft of the linked Crafting module. */
+    public static final String EXTENSION = "Extension";
     /** Power: the Power Upgrades that raise its RF/t. */
     public static final String UPGRADES = "Upgrades";
     /** Request: drop to world. Extractor: blacklist. Basic: accept everything. Polymorph: allow taking the last item of a kind. Supply Mod: active (pull from the network) instead of passive. */
@@ -80,7 +83,7 @@ public final class ModuleConfig {
     /** Whether a module of this type has a configuration screen. */
     public static boolean isConfigurable(ModuleType type) {
         return switch (type) {
-            case SUPPLY, EXTRACTOR, BASIC, SUPPLY_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE, LOGIC, FLUID_EXTRACTOR, FLUID_OUTLET, FLUID_SUPPLY, ENERGY_CHARGER, ENERGY_SUPPLY -> true;
+            case SUPPLY, EXTRACTOR, BASIC, SUPPLY_MOD, CRAFTING, POLYMORPH, POWER, REDSTONE, LOGIC, FLUID_EXTRACTOR, FLUID_OUTLET, FLUID_SUPPLY, ENERGY_CHARGER, ENERGY_SUPPLY, EXTENSION -> true;
             case PROVIDER, FLUID_PROVIDER, ENERGY_DISCHARGER -> false;
         };
     }

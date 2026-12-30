@@ -220,6 +220,12 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
         return total;
     }
 
+    /** How many crafts of the marked product are still to come out, by the build orders standing on this machine. */
+    public int craftsRemaining(long gameTime) {
+        ItemStack result = displayedResult();
+        return result.isEmpty() ? 0 : (orders.remaining(gameTime) + result.getCount() - 1) / result.getCount();
+    }
+
     @Override
     public Map<Item, Integer> pendingIngredientNeed() {
         ItemStack result = displayedResult();
@@ -243,7 +249,7 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
         return needs;
     }
 
-    private static final Map<BlockPos, Long> LAST_DIAGNOSTIC = new HashMap<>();
+    private static final Map<String, Long> LAST_DIAGNOSTIC = new HashMap<>();
 
     /** Says, at most every 10 seconds, why an ingredient isn't being asked for: which faces of the machine take it. */
     private void logIfStuck(ItemStack ingredient, int crafts, int need, int room) {
@@ -251,11 +257,11 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
             return;
         }
         long now = level.getGameTime();
-        Long last = LAST_DIAGNOSTIC.get(machinePos);
+        Long last = LAST_DIAGNOSTIC.get(machinePos + "/" + ingredient.getItem());
         if (last != null && now - last < 200) {
             return;
         }
-        LAST_DIAGNOSTIC.put(machinePos, now);
+        LAST_DIAGNOSTIC.put(machinePos + "/" + ingredient.getItem(), now);
         StringBuilder faces = new StringBuilder();
         for (Direction side : SIDES) {
             IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, machinePos, side);

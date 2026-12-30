@@ -83,6 +83,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public static final int CRAFT_FURNACE_Y = 62;
     public static final int CRAFT_INV_TOP = 116;
     public static final int POLYMORPH_INV_TOP = 52;
+    public static final int EXTENSION_INV_TOP = 68;
     public static final int REQUEST_INV_TOP = 112;
     public static final int MOD_SLOT_X = 8;
     public static final int MOD_SLOT_Y = 40;
@@ -168,6 +169,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     private final boolean modLayout;
     private final boolean faceLayout;
     private final boolean levelLayout;
+    private final boolean extensionLayout;
     private final int playerInvStart;
     private final int hotbarEnd;
     private final int phantomEnd;
@@ -192,6 +194,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         this.faceLayout = type == ModuleType.FLUID_EXTRACTOR || type == ModuleType.FLUID_OUTLET || type == ModuleType.FLUID_SUPPLY;
 
         this.levelLayout = ModuleConfig.levelMax(type) > 0;
+        this.extensionLayout = type == ModuleType.EXTENSION;
 
         var registries = player.level().registryAccess();
         Runnable onChange = this::moduleChanged;
@@ -216,6 +219,12 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             ItemStackHandler pick = ModuleConfig.handler(module, ModuleConfig.MOD_PICK, 1, registries, onChange);
             addSlot(new PhantomSlot(pick, 0, MOD_SLOT_X, MOD_SLOT_Y));
             invTop = MOD_INV_TOP;
+        } else if (extensionLayout) {
+            ItemStackHandler items = ModuleConfig.handler(module, ModuleConfig.EXTENSION, ModuleConfig.EXTENSION_SLOTS, registries, onChange);
+            for (int i = 0; i < ModuleConfig.EXTENSION_SLOTS; i++) {
+                addSlot(new PhantomSlot(items, i, FILTER_X + i * 18, FILTER_Y + 12));
+            }
+            invTop = EXTENSION_INV_TOP;
         } else if (levelLayout) {
             invTop = LEVEL_INV_TOP;
         } else if (toggleOnly) {
@@ -412,7 +421,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     }
 
     public int inventoryTop() {
-        return craftingLayout ? CRAFT_INV_TOP : levelLayout ? LEVEL_INV_TOP : powerLayout ? POWER_INV_TOP : modLayout ? MOD_INV_TOP : toggleOnly ? POLYMORPH_INV_TOP
+        return extensionLayout ? EXTENSION_INV_TOP : craftingLayout ? CRAFT_INV_TOP : levelLayout ? LEVEL_INV_TOP : powerLayout ? POWER_INV_TOP : modLayout ? MOD_INV_TOP : toggleOnly ? POLYMORPH_INV_TOP
                 : type == ModuleType.SUPPLY ? REQUEST_INV_TOP : faceLayout ? FLUID_INV_TOP : FILTER_INV_TOP;
     }
 
@@ -436,6 +445,10 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
 
     public boolean levelLayout() {
         return levelLayout;
+    }
+
+    public boolean extensionLayout() {
+        return extensionLayout;
     }
 
     public int level() {
@@ -596,7 +609,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         if (!slot.isActive()) {
             return;
         }
-        if (craftingLayout && slotId == TARGET_SLOT) {
+        if (craftingLayout && slotId == TARGET_SLOT || extensionLayout && slotId < ModuleConfig.EXTENSION_SLOTS) {
             PhantomSlot.clickCounted(slot, getCarried(), button, clickType);
         } else if (clickType == ClickType.PICKUP || clickType == ClickType.QUICK_MOVE) {
             ItemStack carried = getCarried();
@@ -632,7 +645,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             slots.get(0).set(stack.copyWithCount(1));
             return ItemStack.EMPTY;
         }
-        int count = craftingLayout ? ModuleConfig.PATTERN_SLOTS : ModuleConfig.FILTER_SLOTS;
+        int count = craftingLayout ? ModuleConfig.PATTERN_SLOTS : extensionLayout ? ModuleConfig.EXTENSION_SLOTS : ModuleConfig.FILTER_SLOTS;
         int firstFree = -1;
         for (int i = 0; i < count; i++) {
             ItemStack marked = slots.get(i).getItem();
