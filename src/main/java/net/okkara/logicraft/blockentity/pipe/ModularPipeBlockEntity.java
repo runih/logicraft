@@ -319,7 +319,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             ItemStack module = moduleSlots.getStackInSlot(slot);
             List<ItemStack> pattern = ModuleConfig.read(module, ModuleConfig.PATTERN, ModuleConfig.PATTERN_SLOTS, level.registryAccess());
             ItemStack product = ModuleConfig.read(module, ModuleConfig.TARGET, 1, level.registryAccess()).get(0);
-            return MachineNetworkCraftable.ofRecipe(target, machineSide.getOpposite(), pattern, ModuleConfig.patternFaces(module), product, furnaceOrders);
+            return MachineNetworkCraftable.ofRecipe(target, machineSide.getOpposite(), pattern, product, furnaceOrders);
         }
         ItemStack ingredient = level == null ? ItemStack.EMPTY
                 : ModuleConfig.read(moduleSlots.getStackInSlot(slot), ModuleConfig.INGREDIENT, 1, level.registryAccess()).get(0);

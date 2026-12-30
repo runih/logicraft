@@ -46,8 +46,6 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
     private final List<ItemStack> ingredients;
     /** The product the player marked, or empty to derive it from the single ingredient via smelting. */
     private final ItemStack target;
-    /** For each ingredient, the face the player pinned it to, or null to find one that takes it. */
-    private List<Direction> pinnedFaces = List.of();
     private final FurnaceNetworkCraftable.Orders orders;
     private final IItemHandler handler = new MachineHandler();
 
@@ -86,39 +84,26 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
      */
     @Nullable
     public static MachineNetworkCraftable ofRecipe(@Nullable BlockEntity machine, @Nullable Direction faceTowardsPipe,
-                                                   List<ItemStack> pattern, List<Direction> patternFaces, ItemStack product,
-                                                   FurnaceNetworkCraftable.Orders orders) {
+                                                   List<ItemStack> pattern, ItemStack product, FurnaceNetworkCraftable.Orders orders) {
         if (!isMachine(machine) || machine.getLevel() == null || product.isEmpty()) {
             return null;
         }
         List<ItemStack> ingredients = new ArrayList<>();
-        List<Direction> pinned = new ArrayList<>();
-        for (int i = 0; i < pattern.size(); i++) {
-            ItemStack stack = pattern.get(i);
+        for (ItemStack stack : pattern) {
             if (stack.isEmpty()) {
                 continue;
             }
-            Direction face = i < patternFaces.size() ? patternFaces.get(i) : null;
-            int known = -1;
-            for (int k = 0; k < ingredients.size() && known < 0; k++) {
-                known = ItemStack.isSameItemSameComponents(ingredients.get(k), stack) ? k : -1;
-            }
-            if (known < 0) {
+            ItemStack same = ingredients.stream().filter(known -> ItemStack.isSameItemSameComponents(known, stack)).findFirst().orElse(null);
+            if (same == null) {
                 ingredients.add(stack.copyWithCount(1));
-                pinned.add(face);
             } else {
-                ingredients.get(known).grow(1);
-                if (pinned.get(known) == null) {
-                    pinned.set(known, face);
-                }
+                same.grow(1);
             }
         }
         if (ingredients.isEmpty()) {
             return null;
         }
-        MachineNetworkCraftable craftable = new MachineNetworkCraftable(machine.getLevel(), machine.getBlockPos(), faceTowardsPipe, ingredients, product.copy(), orders);
-        craftable.pinnedFaces = pinned;
-        return craftable;
+        return new MachineNetworkCraftable(machine.getLevel(), machine.getBlockPos(), faceTowardsPipe, ingredients, product.copy(), orders);
     }
 
     private boolean wantsIngredient(ItemStack stack) {
@@ -135,12 +120,10 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
                 addHandler(found, side);
             }
         }
-        // Some machines (Mekanism's factories) show only part of their slots per face but all of them with no face given
-        addHandler(found, null);
         return found;
     }
 
-    private void addHandler(List<IItemHandler> into, @Nullable Direction side) {
+    private void addHandler(List<IItemHandler> into, Direction side) {
         IItemHandler candidate = level.getCapability(Capabilities.ItemHandler.BLOCK, machinePos, side);
         if (candidate != null) {
             into.add(candidate);
@@ -150,16 +133,10 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
     /**
      * The face to feed {@code ingredient} through: the first that takes it right now, else the first
      * that would accept it into some slot, else the pipe's own face. Machines with several inputs
-     * (Mekanism's infuser) expose each on a different face, so this is chosen per ingredient, unless the
-     * player pinned the ingredient to a face, which is then the only one used.
+     * (Mekanism's infuser) expose each on a different face, so this is chosen per ingredient.
      */
     @Nullable
     private IItemHandler inputHandlerFor(ItemStack ingredient) {
-        for (int i = 0; i < ingredients.size() && i < pinnedFaces.size(); i++) {
-            if (pinnedFaces.get(i) != null && ItemStack.isSameItemSameComponents(ingredients.get(i), ingredient)) {
-                return level.getCapability(Capabilities.ItemHandler.BLOCK, machinePos, pinnedFaces.get(i));
-            }
-        }
         List<IItemHandler> candidates = candidates();
         for (IItemHandler candidate : candidates) {
             if (ItemHandlerHelper.insertItemStacked(candidate, ingredient.copyWithCount(1), true).isEmpty()) {
@@ -280,9 +257,6 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
         }
         LAST_DIAGNOSTIC.put(machinePos, now);
         StringBuilder faces = new StringBuilder();
-        faces.append("block=").append(level.getBlockState(machinePos).getBlock()).append(" noSide=");
-        IItemHandler unsided = level.getCapability(Capabilities.ItemHandler.BLOCK, machinePos, null);
-        faces.append(unsided == null ? "none" : unsided.getSlots() + " slots").append(' ');
         for (Direction side : SIDES) {
             IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, machinePos, side);
             boolean valid = false;

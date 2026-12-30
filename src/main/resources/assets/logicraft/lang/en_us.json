@@ -241,8 +241,6 @@
   "gui.logicraft.crafting_contents.empty": "Nothing inside",
   "gui.logicraft.crafting_contents.more": "+%s more",
   "gui.logicraft.modular_pipe.waiting": "%s (waiting for the craft)",
-  "gui.logicraft.crafting.pattern_face": "Feeds the machine through: %s",
-  "gui.logicraft.crafting.pattern_face_hint": "Click: next side. Right-click: Auto.",
   "gui.logicraft.crafting_contents.reset": "Crafting reset: %s items sent back",
   "gui.logicraft.crafting_contents.reset_button": "Reset",
   "gui.logicraft.crafting_contents.reset_tooltip": "Stops waiting for the machine's product: drops the running order and sends loose ingredients and products back into the network. Use it if someone took the product out before this module did.",

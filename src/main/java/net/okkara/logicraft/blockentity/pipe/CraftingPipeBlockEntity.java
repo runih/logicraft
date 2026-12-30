@@ -190,7 +190,7 @@ public class CraftingPipeBlockEntity extends RoutingPipeBlockEntity implements M
         for (int i = 0; i < PATTERN_SIZE; i++) {
             pattern.add(craftingPattern.getStackInSlot(i));
         }
-        return MachineNetworkCraftable.ofRecipe(target, side.getOpposite(), pattern, List.of(), craftingTarget.getStackInSlot(0), furnaceOrders);
+        return MachineNetworkCraftable.ofRecipe(target, side.getOpposite(), pattern, craftingTarget.getStackInSlot(0), furnaceOrders);
     }
 
     /**
