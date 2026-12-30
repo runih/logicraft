@@ -303,6 +303,8 @@
   "gui.logicraft.fabricator.state.missing": "Missing: %s",
   "gui.logicraft.autocrafter.lock": "Lock",
   "gui.logicraft.autocrafter.unlock": "Unlock",
+  "gui.logicraft.autocrafter.choose_ingredient": "Use instead",
+  "gui.logicraft.autocrafter.choose_hint": "Click to choose another kind",
   "gui.logicraft.autocrafter.reset": "Reset",
   "gui.logicraft.autocrafter.rotate_layout.tooltip": "Rotate the recipe layout shown inside the block by a quarter turn, so it reads the right way up from wherever you look at it.",
   "gui.logicraft.autocrafter.status_locked": "Locked — crafting",

@@ -581,6 +581,60 @@ public class AutocrafterBlockEntity extends BlockEntity implements MenuProvider,
         syncToClients();
     }
 
+    /**
+     * Every item that can stand in for {@code slot}'s remembered item without changing which recipe
+     * the pattern makes (any glass pane for a pane slot, say), the current one first. Empty unless there
+     * is a real choice. Works on either side, since both know the recipes.
+     */
+    public List<ItemStack> alternativesFor(int slot) {
+        ItemStack current = slotTemplate.get(slot);
+        if (level == null || slot < 0 || slot >= GRID_SIZE || current.isEmpty()) {
+            return List.of();
+        }
+        Optional<RecipeHolder<CraftingRecipe>> match = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, templateView.asCraftInput(), level);
+        if (match.isEmpty()) {
+            return List.of();
+        }
+        List<ItemStack> result = new ArrayList<>();
+        result.add(current.copyWithCount(1));
+        try {
+            for (Ingredient ingredient : match.get().value().getIngredients()) {
+                if (!ingredient.test(current)) {
+                    continue;
+                }
+                for (ItemStack option : ingredient.getItems()) {
+                    ItemStack candidate = option.copyWithCount(1);
+                    if (result.stream().anyMatch(known -> ItemStack.isSameItemSameComponents(known, candidate))) {
+                        continue;
+                    }
+                    slotTemplate.set(slot, candidate);
+                    Optional<RecipeHolder<CraftingRecipe>> still = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, templateView.asCraftInput(), level);
+                    if (still.isPresent() && still.get().id().equals(match.get().id())) {
+                        result.add(candidate);
+                    }
+                }
+            }
+        } finally {
+            slotTemplate.set(slot, current);
+        }
+        return result.size() > 1 ? result : List.of();
+    }
+
+    /** Swaps the remembered item of an empty {@code slot} for one of its {@link #alternativesFor}; returns whether it was one. */
+    public boolean chooseAlternative(int slot, ItemStack choice) {
+        if (slot < 0 || slot >= GRID_SIZE || !grid.get(slot).isEmpty()) {
+            return false;
+        }
+        for (ItemStack option : alternativesFor(slot)) {
+            if (ItemStack.isSameItemSameComponents(option, choice)) {
+                slotTemplate.set(slot, option.copyWithCount(1));
+                syncToClients();
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static Map<Integer, Ingredient> slotIngredientsFor(CraftingRecipe recipe) {
         Map<Integer, Ingredient> map = new LinkedHashMap<>();
         if (recipe instanceof ShapedRecipe shaped) {

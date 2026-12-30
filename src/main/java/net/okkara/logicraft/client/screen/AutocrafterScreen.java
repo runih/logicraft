@@ -5,13 +5,20 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.List;
 import net.okkara.logicraft.blockentity.crafting.AutocrafterBlockEntity;
 import net.okkara.logicraft.item.SignalLink;
 import net.okkara.logicraft.menu.AutocrafterMenu;
+import net.okkara.logicraft.network.ChooseAutocrafterIngredientPacket;
 import net.okkara.logicraft.network.ResetAutocrafterPacket;
 import net.okkara.logicraft.network.RotateAutocrafterLayoutPacket;
 import net.okkara.logicraft.network.ToggleAutocrafterCollectPacket;
@@ -50,6 +57,22 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
     private static final int ROW_TOP = 20;
     private static final int ROW_HEIGHT = 22;
     private static final int STEP_BUTTON = 12;
+
+    private static final int POPUP_COLS = 6;
+    private static final int POPUP_MAX_ROWS = 5;
+    private static final int POPUP_CELL = 18;
+    private static final int POPUP_PADDING = 4;
+
+    /** The pattern slot whose alternatives are open in the picker, or -1. */
+    private int popupSlot = -1;
+    private List<ItemStack> popupItems = List.of();
+    private int popupScroll;
+    private int popupLeft;
+    private int popupTop;
+
+    private int altCacheSlot = -1;
+    private List<Item> altCacheKey = List.of();
+    private List<ItemStack> altCache = List.of();
 
     private Button lockButton;
     private final Button[] minusButtons = new Button[AutocrafterBlockEntity.STATE_COUNT];
@@ -164,10 +187,137 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
             renderRedstonePanel(graphics, mouseX, mouseY);
         }
         renderSlotHints(graphics, mouseX, mouseY);
+        renderPopup(graphics, mouseX, mouseY);
+    }
+
+    /** The alternatives for an empty pattern slot, cached until the pattern changes since working them out scans recipes. */
+    private List<ItemStack> alternatives(int slot) {
+        List<Item> key = new ArrayList<>();
+        for (ItemStack template : menu.autocrafter().slotTemplate()) {
+            key.add(template.getItem());
+        }
+        if (slot != altCacheSlot || !key.equals(altCacheKey)) {
+            altCacheSlot = slot;
+            altCacheKey = key;
+            altCache = menu.autocrafter().alternativesFor(slot);
+        }
+        return altCache;
+    }
+
+    private boolean choosable(Slot slot) {
+        return slot != null && slot.index < AutocrafterMenu.GRID_SLOT_COUNT && !slot.hasItem() && menu.getCarried().isEmpty()
+                && !menu.autocrafter().slotTemplate().get(slot.index).isEmpty() && !alternatives(slot.index).isEmpty();
+    }
+
+    private int popupRows() {
+        return Math.min(POPUP_MAX_ROWS, (popupItems.size() + POPUP_COLS - 1) / POPUP_COLS);
+    }
+
+    private int popupWidth() {
+        return POPUP_COLS * POPUP_CELL + 2 * POPUP_PADDING;
+    }
+
+    private int popupHeight() {
+        return popupRows() * POPUP_CELL + 2 * POPUP_PADDING + 10;
+    }
+
+    private void openPopup(Slot slot) {
+        popupSlot = slot.index;
+        popupItems = alternatives(slot.index);
+        popupScroll = 0;
+        popupLeft = Math.max(2, Math.min(width - popupWidth() - 2, leftPos + slot.x - popupWidth() / 2 + 8));
+        popupTop = Math.max(2, Math.min(height - popupHeight() - 2, topPos + slot.y + 20));
+    }
+
+    private void closePopup() {
+        popupSlot = -1;
+        popupItems = List.of();
+    }
+
+    private int popupMaxScroll() {
+        return Math.max(0, (popupItems.size() + POPUP_COLS - 1) / POPUP_COLS - POPUP_MAX_ROWS);
+    }
+
+    /** The picker's item under the mouse, or -1. */
+    private int popupIndexAt(double mouseX, double mouseY) {
+        int col = (int) Math.floor((mouseX - popupLeft - POPUP_PADDING) / POPUP_CELL);
+        int row = (int) Math.floor((mouseY - popupTop - POPUP_PADDING - 10) / POPUP_CELL);
+        if (col < 0 || col >= POPUP_COLS || row < 0 || row >= popupRows()) {
+            return -1;
+        }
+        int index = (popupScroll + row) * POPUP_COLS + col;
+        return index < popupItems.size() ? index : -1;
+    }
+
+    private void renderPopup(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (popupSlot < 0) {
+            return;
+        }
+        graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 400);
+        int w = popupWidth();
+        int h = popupHeight();
+        graphics.fill(popupLeft - 1, popupTop - 1, popupLeft + w + 1, popupTop + h + 1, PANEL_BORDER);
+        graphics.fill(popupLeft, popupTop, popupLeft + w, popupTop + h, 0xFF101010);
+        graphics.drawString(font, Component.translatable("gui.logicraft.autocrafter.choose_ingredient"), popupLeft + POPUP_PADDING, popupTop + 3, 0xFFE0E0E0, false);
+        int hovered = popupIndexAt(mouseX, mouseY);
+        for (int row = 0; row < popupRows(); row++) {
+            for (int col = 0; col < POPUP_COLS; col++) {
+                int index = (popupScroll + row) * POPUP_COLS + col;
+                if (index >= popupItems.size()) {
+                    break;
+                }
+                int x = popupLeft + POPUP_PADDING + col * POPUP_CELL;
+                int y = popupTop + POPUP_PADDING + 10 + row * POPUP_CELL;
+                boolean current = index == 0;
+                graphics.fill(x, y, x + 17, y + 17, current ? 0xFF55AA55 : index == hovered ? 0xFFC0C0C0 : 0xFF555555);
+                graphics.fill(x + 1, y + 1, x + 16, y + 16, 0xFF2B2B2B);
+                graphics.renderItem(popupItems.get(index), x + 1, y + 1);
+            }
+        }
+        if (hovered >= 0) {
+            graphics.renderTooltip(font, popupItems.get(hovered), mouseX, mouseY);
+        }
+        graphics.pose().popPose();
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (popupSlot >= 0) {
+            int index = button == 0 ? popupIndexAt(mouseX, mouseY) : -1;
+            if (index >= 0) {
+                PacketDistributor.sendToServer(new ChooseAutocrafterIngredientPacket(menu.autocrafter().getBlockPos(), popupSlot, popupItems.get(index)));
+            }
+            closePopup();
+            return true;
+        }
+        if (button == 0 && choosable(hoveredSlot)) {
+            openPopup(hoveredSlot);
+            return true;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (popupSlot >= 0) {
+            popupScroll = Math.max(0, Math.min(popupMaxScroll(), popupScroll - (int) Math.signum(scrollY)));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (popupSlot >= 0 && keyCode == 256) {
+            closePopup();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     private void renderSlotHints(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (hoveredSlot == null || hoveredSlot.hasItem()) {
+        if (popupSlot >= 0 || hoveredSlot == null || hoveredSlot.hasItem()) {
             return;
         }
         if (hoveredSlot.index == AutocrafterMenu.UPGRADE_SLOT_INDEX) {
@@ -242,8 +392,12 @@ public class AutocrafterScreen extends AbstractContainerScreen<AutocrafterMenu> 
                 hovered = template;
             }
         }
-        if (hovered != null) {
-            graphics.renderTooltip(font, hovered, mouseX, mouseY);
+        if (hovered != null && popupSlot < 0) {
+            List<Component> lines = new ArrayList<>(Screen.getTooltipFromItem(minecraft, hovered));
+            if (choosable(hoveredSlot)) {
+                lines.add(Component.translatable("gui.logicraft.autocrafter.choose_hint").withStyle(ChatFormatting.GRAY));
+            }
+            graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
         }
     }
 }
