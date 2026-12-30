@@ -41,6 +41,8 @@ public final class ModuleConfig {
     public static final String PATTERN = "Pattern";
     public static final String INGREDIENT = "Ingredient";
     public static final String TARGET = "Target";
+    /** Crafting: per pattern slot (this key plus the index), which face of the machine its item is fed through: 0 = Auto, else like {@link #FACE}. */
+    public static final String PATTERN_FACE = "PatternFace";
     /** Power: the Power Upgrades that raise its RF/t. */
     public static final String UPGRADES = "Upgrades";
     /** Request: drop to world. Extractor: blacklist. Basic: accept everything. Polymorph: allow taking the last item of a kind. Supply Mod: active (pull from the network) instead of passive. */
@@ -266,6 +268,16 @@ public final class ModuleConfig {
     public static net.minecraft.core.Direction face(ItemStack module) {
         int value = getInt(module, FACE, 0);
         return value <= 0 || value > 6 ? null : net.minecraft.core.Direction.from3DDataValue(value - 1);
+    }
+
+    /** The face each pattern slot's item is pinned to, null where it is Auto. */
+    public static List<net.minecraft.core.Direction> patternFaces(ItemStack module) {
+        List<net.minecraft.core.Direction> faces = new ArrayList<>(PATTERN_SLOTS);
+        for (int i = 0; i < PATTERN_SLOTS; i++) {
+            int value = getInt(module, PATTERN_FACE + i, 0);
+            faces.add(value <= 0 || value > 6 ? null : net.minecraft.core.Direction.from3DDataValue(value - 1));
+        }
+        return faces;
     }
 
     public static int getInt(ItemStack module, String key, int fallback) {

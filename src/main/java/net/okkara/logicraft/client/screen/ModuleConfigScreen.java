@@ -54,6 +54,9 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
     private static final int TARGET_X = 105;
     private static final int TARGET_Y = 57;
     private static final int LABEL_GAP = 4;
+    private static final int MARKER_SIZE = 7;
+    private static final String[] FACE_LETTERS = {"A", "D", "U", "N", "S", "W", "E"};
+    private static final String[] FACE_KEYS = {"auto", "down", "up", "north", "south", "west", "east"};
     private static final int SWITCH_WIDTH = 22;
     private static final int SWITCH_HEIGHT = 12;
     private static final int SWITCH_ON_COLOR = 0xFF3C9A3C;
@@ -347,8 +350,57 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         return -1;
     }
 
+    private boolean showFaceMarkers() {
+        return menu.craftingLayout() && !menu.furnaceMode() && (contentsView == null || !contentsView.showing());
+    }
+
+    private int markerX(int slot) {
+        return ModuleConfigMenu.CRAFT_GRID_X + (slot % 3) * 18 + 10;
+    }
+
+    private int markerY(int slot) {
+        return ModuleConfigMenu.CRAFT_GRID_Y + (slot / 3) * 18 + 10;
+    }
+
+    /** The pattern slot whose small face marker is under the mouse, or -1. */
+    private int markerAt(double mouseX, double mouseY) {
+        if (!showFaceMarkers()) {
+            return -1;
+        }
+        for (int i = 0; i < ModuleConfig.PATTERN_SLOTS; i++) {
+            if (!menu.getSlot(i).getItem().isEmpty() && isHovering(markerX(i), markerY(i), MARKER_SIZE, MARKER_SIZE, mouseX, mouseY)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void drawFaceMarkers(GuiGraphics graphics) {
+        if (!showFaceMarkers()) {
+            return;
+        }
+        for (int i = 0; i < ModuleConfig.PATTERN_SLOTS; i++) {
+            if (menu.getSlot(i).getItem().isEmpty()) {
+                continue;
+            }
+            int face = menu.patternFace(i);
+            int x = markerX(i);
+            int y = markerY(i);
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 200);
+            graphics.fill(x, y, x + MARKER_SIZE, y + MARKER_SIZE, face == 0 ? 0xC0373737 : 0xFFB36B00);
+            graphics.drawString(font, FACE_LETTERS[face], x + 1, y, face == 0 ? 0xFFA0A0A0 : 0xFFFFFFFF, false);
+            graphics.pose().popPose();
+        }
+    }
+
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        int marker = button <= 1 ? markerAt(mouseX, mouseY) : -1;
+        if (marker >= 0) {
+            press(ModuleConfigMenu.BUTTON_PATTERN_FACE + marker + (button == 1 ? 10 : 0));
+            return true;
+        }
         if (button == 0 && overFluidList(mouseX, mouseY)) {
             int row = ((int) mouseY - (topPos + FLUID_LIST_Y + 1)) / ROW_HEIGHT;
             int rowRight = leftPos + LIST_X + LIST_WIDTH - 1 - (fluidRows.size() > FLUID_ROWS ? SCROLLBAR_WIDTH : 0);
@@ -479,6 +531,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         int titleWidth = menu.inPipe() ? RIGHT_EDGE - BACK_WIDTH - 4 - titleLabelX : RIGHT_EDGE - titleLabelX;
         graphics.drawString(font, font.substrByWidth(title, titleWidth).getString(), titleLabelX, titleLabelY, LABEL_COLOR, false);
         graphics.drawString(font, playerInventoryTitle, inventoryLabelX, inventoryLabelY, LABEL_COLOR, false);
+        drawFaceMarkers(graphics);
         if (menu.modLayout()) {
             graphics.drawString(font, Component.translatable(menu.toggleState() ? "gui.logicraft.supply_mod.mode_active" : "gui.logicraft.supply_mod.mode_passive"),
                     LEFT_EDGE, MOD_TOGGLE_Y + 3, HINT_COLOR, false);
@@ -521,6 +574,12 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         }
         if (contentsView != null) {
             contentsView.renderTooltip(graphics, mouseX, mouseY);
+        }
+        int marker = markerAt(mouseX, mouseY);
+        if (marker >= 0) {
+            graphics.renderComponentTooltip(font, List.of(
+                    Component.translatable("gui.logicraft.crafting.pattern_face", Component.translatable("gui.logicraft.fluid_face." + FACE_KEYS[menu.patternFace(marker)])),
+                    Component.translatable("gui.logicraft.crafting.pattern_face_hint").withStyle(net.minecraft.ChatFormatting.GRAY)), mouseX, mouseY);
         }
         if (menu.craftingLayout() && (contentsView == null || !contentsView.showing())) {
             if ((menu.furnaceMode() || menu.targetStack().isEmpty()) && isHovering(TARGET_X + 5, TARGET_Y + 5, 16, 16, mouseX, mouseY)) {

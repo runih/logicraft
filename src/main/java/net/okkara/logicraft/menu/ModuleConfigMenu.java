@@ -55,6 +55,8 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public static final int BUTTON_ADD_MOD = 6;
     /** Crafting module: drop the running order and send everything back into the network. */
     public static final int BUTTON_RESET_CRAFTING = 7;
+    /** Crafting: {@code BUTTON_PATTERN_FACE + n} cycles pattern slot n's machine face; {@code + 10 + n} sets it back to Auto. */
+    public static final int BUTTON_PATTERN_FACE = 300;
     /** Supply Mod: this id plus the list index removes that mod. */
     public static final int BUTTON_REMOVE_MOD = 100;
     /** Fluid modules: pressing {@code BUTTON_FACE + n} selects face n (0 = Auto, else Direction data value + 1). */
@@ -160,6 +162,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
 
     private final Player player;
     private final Source source;
+    private final int[] patternFaces = new int[ModuleConfig.PATTERN_SLOTS];
     private final CraftingContentsLink contents = new CraftingContentsLink(this::sourcePipe);
     private final ModuleType type;
     private final boolean craftingLayout;
@@ -234,6 +237,20 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         this.hotbarEnd = slots.size();
         this.phantomEnd = powerLayout ? 0 : playerInvStart;
 
+        for (int i = 0; i < ModuleConfig.PATTERN_SLOTS; i++) {
+            int slot = i;
+            addDataSlot(new DataSlot() {
+                @Override
+                public int get() {
+                    return ModuleConfig.getInt(source.resolve(player), ModuleConfig.PATTERN_FACE + slot, 0);
+                }
+
+                @Override
+                public void set(int value) {
+                    patternFaces[slot] = value;
+                }
+            });
+        }
         addDataSlot(flagSlot(ModuleConfig.TOGGLE));
         addDataSlot(flagSlot(ModuleConfig.FURNACE_MODE));
         addDataSlot(flagSlot(ModuleConfig.WAIT_FULL));
@@ -463,6 +480,11 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         return ModuleConfig.flag(source.resolve(player), ModuleConfig.PER_SLOT);
     }
 
+    /** Pattern slot {@code slot}'s machine face: 0 = Auto, else a Direction's 3D data value + 1. */
+    public int patternFace(int slot) {
+        return patternFaces[slot];
+    }
+
     public boolean furnaceMode() {
         return ModuleConfig.flag(source.resolve(player), ModuleConfig.FURNACE_MODE);
     }
@@ -495,6 +517,17 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         ItemStack module = source.resolve(player);
         if (module.isEmpty()) {
             return false;
+        }
+        if (craftingLayout && id >= BUTTON_PATTERN_FACE && id < BUTTON_PATTERN_FACE + 2 * 10) {
+            int slot = (id - BUTTON_PATTERN_FACE) % 10;
+            if (slot >= ModuleConfig.PATTERN_SLOTS) {
+                return false;
+            }
+            String key = ModuleConfig.PATTERN_FACE + slot;
+            boolean reset = id >= BUTTON_PATTERN_FACE + 10;
+            ModuleConfig.setInt(module, key, reset ? 0 : (ModuleConfig.getInt(module, key, 0) + 1) % 7);
+            moduleChanged();
+            return true;
         }
         if (modLayout && id >= BUTTON_REMOVE_MOD) {
             if (ModuleConfig.removeMod(module, id - BUTTON_REMOVE_MOD)) {
