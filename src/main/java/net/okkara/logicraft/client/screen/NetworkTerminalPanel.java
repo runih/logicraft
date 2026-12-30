@@ -1,6 +1,7 @@
 package net.okkara.logicraft.client.screen;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.Util;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -476,6 +477,18 @@ final class NetworkTerminalPanel {
                 if (key != null) {
                     status = Component.translatable("gui.logicraft.request_pipe.craft_" + key);
                     hint = Component.translatable("gui.logicraft.request_pipe.craft_" + key + "_hint");
+                    if (activity == CraftActivity.WAITING_INGREDIENTS) {
+                        List<Need> lacking = needs(recipe, pending.outstanding()).stream().filter(Need::missing).toList();
+                        if (!lacking.isEmpty()) {
+                            status = Component.translatable("gui.logicraft.request_pipe.craft_missing", lacking.get(0).stack().getHoverName());
+                            MutableComponent lines = hint.copy();
+                            for (Need need : lacking) {
+                                lines.append(Component.literal("\n")).append(Component.translatable("gui.logicraft.request_pipe.craft_missing_line",
+                                        need.stack().getHoverName(), need.need() - need.have()).withStyle(ChatFormatting.RED));
+                            }
+                            hint = lines;
+                        }
+                    }
                     color = activity == CraftActivity.OUTPUT_BLOCKED ? missing() : activity.isStalled() ? craftable() : grey();
                 }
             }
@@ -901,11 +914,15 @@ final class NetworkTerminalPanel {
 
     /** What the crafts still to do need of each ingredient, against what the network holds right now. */
     private List<Need> needs(@Nullable NetworkRecipe recipe) {
+        return needs(recipe, detailWanted);
+    }
+
+    private List<Need> needs(@Nullable NetworkRecipe recipe, int wanted) {
         List<Need> result = new ArrayList<>();
         if (recipe == null) {
             return result;
         }
-        int crafts = (detailWanted + Math.max(1, recipe.result().getCount()) - 1) / Math.max(1, recipe.result().getCount());
+        int crafts = (wanted + Math.max(1, recipe.result().getCount()) - 1) / Math.max(1, recipe.result().getCount());
         for (ItemStack ingredient : recipe.ingredients()) {
             if (ingredient.isEmpty()) {
                 continue;
