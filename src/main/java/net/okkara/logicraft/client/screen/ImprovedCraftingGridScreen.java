@@ -843,7 +843,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         }
 
         renderCraftArea(graphics);
-        if (!menu.slots.get(ImprovedCraftingGridMenu.INSERT_SLOT_INDEX).hasItem()) {
+        if (menu.slots.get(ImprovedCraftingGridMenu.INSERT_SLOT_INDEX).isActive() && !menu.slots.get(ImprovedCraftingGridMenu.INSERT_SLOT_INDEX).hasItem()) {
             Slot insert = menu.slots.get(ImprovedCraftingGridMenu.INSERT_SLOT_INDEX);
             drawInsertGhost(graphics, leftPos + insert.x - 1, topPos + insert.y - 1);
         }
@@ -930,7 +930,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         TabletTheme.brackets(graphics, rx, ry, rx + 26, ry + 26, 6, TabletTheme.CYAN);
 
         Slot insert = menu.slots.get(ImprovedCraftingGridMenu.INSERT_SLOT_INDEX);
-        if (!insert.hasItem()) {
+        if (insert.isActive() && !insert.hasItem()) {
             drawInsertGhost(graphics, leftPos + insert.x - 1, topPos + insert.y - 1);
         }
     }

@@ -263,8 +263,13 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements R
         // instead of looking like a second crafting output next to the result slot.
         addSlot(new SlotItemHandler(terminal.insertSlot(), 0, craftOffsetX + INSERT_X, INSERT_Y) {
             @Override
+            public boolean isActive() {
+                return requestPipePos != null;
+            }
+
+            @Override
             public boolean mayPlace(ItemStack stack) {
-                return super.mayPlace(stack) && (!remote || TabletPower.stored(TabletPower.find(player)) >= TabletPower.ITEM_COST);
+                return requestPipePos != null && super.mayPlace(stack) && (!remote || TabletPower.stored(TabletPower.find(player)) >= TabletPower.ITEM_COST);
             }
         });
 
