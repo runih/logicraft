@@ -45,6 +45,7 @@ import net.okkara.logicraft.item.module.PowerLink;
 import net.okkara.logicraft.item.module.LogicCardConfig;
 import net.okkara.logicraft.item.module.RedstoneModuleConfig;
 import net.okkara.logicraft.logistics.LogisticsNetwork;
+import net.okkara.logicraft.logistics.CraftTrace;
 import net.okkara.logicraft.logistics.LogisticsNetworkManager;
 import net.okkara.logicraft.menu.ModularPipeMenu;
 import net.okkara.logicraft.registry.ModBlockEntities;
@@ -385,6 +386,10 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         int added = Math.max(0, crafts - extensionCrafts);
         extensionCrafts = crafts;
         IItemHandler machine = currentInventory();
+        UUID linkId = linkIdOf(ModuleType.EXTENSION);
+        CraftTrace.logOnChange(worldPosition + "/extension", linkId + ":" + crafts + ":" + (machine != null) + ":" + perCraft,
+                "extension pipe {}: link id {}, linked crafts to make {}, machine inventory {}, items per craft {}, network {}",
+                worldPosition, linkId, crafts, machine != null ? "reachable" : "NOT reachable", perCraft, network != null ? "ok" : "none");
         for (Map.Entry<Item, Integer> entry : perCraft.entrySet()) {
             int order = crafts <= 0 ? 0 : ingredientOrder(entry.getKey()) + added * entry.getValue();
             setIngredientOrder(entry.getKey(), order);
