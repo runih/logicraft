@@ -316,6 +316,7 @@
   "gui.logicraft.autocrafter.lock": "Lock",
   "gui.logicraft.autocrafter.unlock": "Unlock",
   "gui.logicraft.autocrafter.choose_ingredient": "Use instead",
+  "gui.logicraft.improved_crafting_grid.choose_all": "All matching cells",
   "gui.logicraft.crafting.target_hint": "Click with an item to set what an attached machine makes (click again for more, right-click for fewer)",
   "gui.logicraft.autocrafter.choose_hint": "Click to choose another kind",
   "gui.logicraft.autocrafter.reset": "Reset",

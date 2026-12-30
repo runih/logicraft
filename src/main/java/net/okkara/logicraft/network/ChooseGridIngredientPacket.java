@@ -26,23 +26,27 @@ public class ChooseGridIngredientPacket implements CustomPacketPayload {
     private final BlockPos gridPos;
     private final int slot;
     private final ItemStack choice;
+    private final boolean all;
 
-    public ChooseGridIngredientPacket(BlockPos gridPos, int slot, ItemStack choice) {
+    public ChooseGridIngredientPacket(BlockPos gridPos, int slot, ItemStack choice, boolean all) {
         this.gridPos = gridPos;
         this.slot = slot;
         this.choice = choice;
+        this.all = all;
     }
 
     public ChooseGridIngredientPacket(RegistryFriendlyByteBuf buf) {
         this.gridPos = buf.readBlockPos();
         this.slot = buf.readVarInt();
         this.choice = ItemStack.STREAM_CODEC.decode(buf);
+        this.all = buf.readBoolean();
     }
 
     public void encode(RegistryFriendlyByteBuf buf) {
         buf.writeBlockPos(gridPos);
         buf.writeVarInt(slot);
         ItemStack.STREAM_CODEC.encode(buf, choice);
+        buf.writeBoolean(all);
     }
 
     @Override
@@ -58,7 +62,7 @@ public class ChooseGridIngredientPacket implements CustomPacketPayload {
             if (!(player.containerMenu instanceof ImprovedCraftingGridMenu menu) || !gridPos.equals(menu.terminal().getBlockPos())) {
                 return;
             }
-            menu.terminal().chooseAlternative(slot, choice);
+            menu.terminal().chooseAlternative(slot, choice, all);
         });
     }
 }

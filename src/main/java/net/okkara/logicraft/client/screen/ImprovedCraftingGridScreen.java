@@ -582,6 +582,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     private static final int POPUP_MAX_ROWS = 5;
     private static final int POPUP_CELL = 18;
     private static final int POPUP_PADDING = 4;
+    private static final int POPUP_FOOTER = 12;
 
     /** The pattern cell whose alternatives are open in the picker, or -1. */
     private int popupCell = -1;
@@ -589,6 +590,8 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     private int popupScroll;
     private int popupLeft;
     private int popupTop;
+    /** Whether picking an item changes every cell holding the same item; on by default and remembered while the screen is open. */
+    private boolean popupAll = true;
 
     /** A pattern-only cell (no real item in it) whose recipe takes several kinds of item, and nothing is on the cursor. */
     private boolean choosable(@Nullable Slot slot) {
@@ -606,7 +609,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     }
 
     private int popupHeight() {
-        return popupRows() * POPUP_CELL + 2 * POPUP_PADDING + 10;
+        return popupRows() * POPUP_CELL + 2 * POPUP_PADDING + 10 + POPUP_FOOTER;
     }
 
     private void openPopup(Slot slot) {
@@ -624,6 +627,11 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
 
     private int popupMaxScroll() {
         return Math.max(0, (popupItems.size() + POPUP_COLS - 1) / POPUP_COLS - POPUP_MAX_ROWS);
+    }
+
+    private boolean overPopupCheckbox(double mouseX, double mouseY) {
+        int top = popupTop + POPUP_PADDING + 10 + popupRows() * POPUP_CELL;
+        return mouseX >= popupLeft && mouseX < popupLeft + popupWidth() && mouseY >= top && mouseY < top + POPUP_FOOTER;
     }
 
     /** The picker's item under the mouse, or -1. */
@@ -662,6 +670,14 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
                 graphics.renderItem(popupItems.get(index), x + 1, y + 1);
             }
         }
+        int boxX = popupLeft + POPUP_PADDING;
+        int boxY = popupTop + POPUP_PADDING + 10 + popupRows() * POPUP_CELL + 2;
+        graphics.fill(boxX, boxY, boxX + 9, boxY + 9, overPopupCheckbox(mouseX, mouseY) ? 0xFFC0C0C0 : 0xFF555555);
+        graphics.fill(boxX + 1, boxY + 1, boxX + 8, boxY + 8, 0xFF101010);
+        if (popupAll) {
+            graphics.fill(boxX + 2, boxY + 2, boxX + 7, boxY + 7, 0xFF55AA55);
+        }
+        graphics.drawString(font, Component.translatable("gui.logicraft.improved_crafting_grid.choose_all"), boxX + 13, boxY + 1, 0xFFE0E0E0, false);
         if (hovered >= 0) {
             graphics.renderTooltip(font, popupItems.get(hovered), mouseX, mouseY);
         }
@@ -971,9 +987,13 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (popupCell >= 0) {
+            if (button == 0 && overPopupCheckbox(mouseX, mouseY)) {
+                popupAll = !popupAll;
+                return true;
+            }
             int index = button == 0 ? popupIndexAt(mouseX, mouseY) : -1;
             if (index >= 0) {
-                PacketDistributor.sendToServer(new ChooseGridIngredientPacket(menu.terminal().getBlockPos(), popupCell, popupItems.get(index)));
+                PacketDistributor.sendToServer(new ChooseGridIngredientPacket(menu.terminal().getBlockPos(), popupCell, popupItems.get(index), popupAll));
             }
             closePopup();
             return true;

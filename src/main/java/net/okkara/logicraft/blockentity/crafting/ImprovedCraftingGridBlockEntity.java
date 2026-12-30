@@ -510,11 +510,34 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         return result.size() > 1 ? result : List.of();
     }
 
-    /** Swaps pattern cell {@code cell} for one of its {@link #alternativesFor}; returns whether {@code choice} was one. */
-    public boolean chooseAlternative(int cell, ItemStack choice) {
+    /**
+     * Swaps pattern cell {@code cell} for one of its {@link #alternativesFor}; returns whether {@code choice} was one.
+     * With {@code all}, every other pattern-only cell holding the same item as {@code cell} changes too, as long
+     * as the grid still makes the same recipe.
+     */
+    public boolean chooseAlternative(int cell, ItemStack choice, boolean all) {
         for (ItemStack option : alternativesFor(cell)) {
             if (ItemStack.isSameItemSameComponents(option, choice)) {
-                craftingGrid.set(cell, option.copyWithCount(1));
+                ItemStack previous = craftingGrid.get(cell);
+                List<Integer> cells = new ArrayList<>();
+                cells.add(cell);
+                for (int other = 0; all && other < GRID_SIZE; other++) {
+                    if (other != cell && !isRealCell(other) && ItemStack.isSameItemSameComponents(craftingGrid.get(other), previous)) {
+                        cells.add(other);
+                    }
+                }
+                Optional<RecipeHolder<CraftingRecipe>> before = level == null ? Optional.empty()
+                        : level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, matchingView.asCraftInput(), level);
+                for (int changed : cells) {
+                    craftingGrid.set(changed, option.copyWithCount(1));
+                }
+                refreshEffective();
+                if (cells.size() > 1 && !before.equals(level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, matchingView.asCraftInput(), level))) {
+                    for (int changed : cells) {
+                        craftingGrid.set(changed, previous);
+                    }
+                    craftingGrid.set(cell, option.copyWithCount(1));
+                }
                 refreshEffective();
                 syncToClients();
                 return true;
