@@ -240,7 +240,12 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
                 waiting += output.getStackInSlot(slot).getCount();
             }
         }
-        int crafts = (Math.max(0, orders.remaining(level.getGameTime()) - waiting) + result.getCount() - 1) / result.getCount();
+        int remainingProducts = orders.remaining(level.getGameTime());
+        if (remainingProducts <= 0) {
+            orders.resetLedger();
+        }
+        int crafts = (Math.max(0, remainingProducts - waiting) + result.getCount() - 1) / result.getCount();
+        int consumedCrafts = (int) Math.min(Integer.MAX_VALUE, (orders.producedSinceReset() + waiting) / result.getCount());
         Map<Item, Integer> needs = new HashMap<>();
         for (ItemStack ingredient : ingredients) {
             IItemHandler input = inputHandlerFor(ingredient);
@@ -248,8 +253,21 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
                 continue;
             }
             int room = ingredient.getMaxStackSize() - ItemHandlerHelper.insertItemStacked(input, ingredient.copyWithCount(ingredient.getMaxStackSize()), true).getCount();
-            int need = Math.min(crafts * ingredient.getCount() - loaded(ingredient), room);
+            // Mekanism takes an ingredient out of its slot when the operation starts, so what's inside a running one only shows in the ledger.
+            int held = Math.max(loaded(ingredient), orders.inserted(ingredient.getItem()) - consumedCrafts * ingredient.getCount());
+            int need = Math.min(crafts * ingredient.getCount() - held, room);
             logIfStuck(ingredient, crafts, need, room);
+            if (need > 0) {
+                StringBuilder slotsDump = new StringBuilder();
+                for (IItemHandler handler : candidates()) {
+                    slotsDump.append(" |");
+                    for (int slot = 0; slot < handler.getSlots(); slot++) {
+                        slotsDump.append(' ').append(handler.getStackInSlot(slot));
+                    }
+                }
+                LogiCraftMod.LOGGER.info("[MachineNeed] {} need={} crafts={} remaining={} waiting={} loaded={} candidates:{}", ingredient.getItem(), need, crafts,
+                        orders.remaining(level.getGameTime()), waiting, loaded(ingredient), slotsDump);
+            }
             if (need > 0) {
                 needs.merge(ingredient.getItem(), need, Integer::sum);
             }
@@ -445,7 +463,11 @@ public final class MachineNetworkCraftable implements NetworkCraftable {
             if (at == null || !wantsIngredient(stack)) {
                 return stack;
             }
-            return ((IItemHandler) at[0]).insertItem((Integer) at[1], stack, simulate);
+            ItemStack left = ((IItemHandler) at[0]).insertItem((Integer) at[1], stack, simulate);
+            if (!simulate && left.getCount() < stack.getCount()) {
+                orders.noteInserted(stack.getItem(), stack.getCount() - left.getCount());
+            }
+            return left;
         }
 
         @Override

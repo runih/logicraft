@@ -66,6 +66,27 @@ public final class FurnaceNetworkCraftable implements NetworkCraftable {
             orders.clear();
         }
 
+        /** Ingredients handed to the machine, and products taken out, since the orders last ran dry; lets a machine's in-progress ingredients be counted. */
+        private final Map<Item, Integer> inserted = new HashMap<>();
+        private long producedAtReset;
+
+        void noteInserted(Item item, int count) {
+            inserted.merge(item, count, Integer::sum);
+        }
+
+        int inserted(Item item) {
+            return inserted.getOrDefault(item, 0);
+        }
+
+        long producedSinceReset() {
+            return produced - producedAtReset;
+        }
+
+        void resetLedger() {
+            inserted.clear();
+            producedAtReset = produced;
+        }
+
         void noteProduced(int count) {
             produced += count;
         }
