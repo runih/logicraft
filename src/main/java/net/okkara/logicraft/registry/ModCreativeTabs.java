@@ -72,6 +72,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.REDSTONE_MODULE.get());
                         output.accept(ModItems.REDSTONE_LOGIC_CARD.get());
                         output.accept(ModItems.MASK_CARD.get());
+                        output.accept(ModItems.EXTENSION_CARD.get());
                         output.accept(ModItems.REDSTONE_UPGRADE.get());
                         for (PipeTier tier : PipeTier.values()) {
                             output.accept(ModItems.POWER_UPGRADES.get(tier).get());

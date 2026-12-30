@@ -34,13 +34,12 @@ public class ExtensionLinksPacket implements CustomPacketPayload {
         List<ExtensionEntry> read = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             BlockPos pos = buf.readBlockPos();
-            boolean linked = buf.readBoolean();
             int items = buf.readVarInt();
             List<ItemStack> stacks = new ArrayList<>(items);
             for (int n = 0; n < items; n++) {
                 stacks.add(ItemStack.OPTIONAL_STREAM_CODEC.decode(buf));
             }
-            read.add(new ExtensionEntry(pos, linked, stacks));
+            read.add(new ExtensionEntry(pos, stacks));
         }
         this.entries = read;
     }
@@ -49,7 +48,6 @@ public class ExtensionLinksPacket implements CustomPacketPayload {
         buf.writeVarInt(entries.size());
         for (ExtensionEntry entry : entries) {
             buf.writeBlockPos(entry.pos());
-            buf.writeBoolean(entry.linked());
             buf.writeVarInt(entry.items().size());
             for (ItemStack stack : entry.items()) {
                 ItemStack.OPTIONAL_STREAM_CODEC.encode(buf, stack);

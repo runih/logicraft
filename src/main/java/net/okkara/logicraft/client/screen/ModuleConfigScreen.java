@@ -126,7 +126,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
                         .bounds(leftPos + RIGHT_EDGE - 40, topPos + 88, 40, 14)
                         .tooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_contents.reset_tooltip")))
                         .build()));
-                contentsView = new CraftingContentsView(menu.contentsLink(), menu.containerId, font, true);
+                contentsView = new CraftingContentsView(menu.contentsLink(), menu.containerId, font, true, menu::cardStack);
                 contentsView.widgets(leftPos, topPos).forEach(this::addRenderableWidget);
             }
         } else if (menu.levelLayout()) {
@@ -507,7 +507,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
         }
         if (menu.extensionLayout()) {
             graphics.drawString(font, Component.translatable("gui.logicraft.extension.hint"), LEFT_EDGE, ModuleConfigMenu.FILTER_Y, LABEL_COLOR, false);
-            graphics.drawString(font, Component.translatable("gui.logicraft.extension.hint2"), ModuleConfigMenu.FILTER_X + 3 * 18 + 4, ModuleConfigMenu.FILTER_Y + 16, 0xFF707070, false);
+            graphics.drawString(font, Component.translatable("gui.logicraft.extension.card"), ModuleConfigMenu.EXTENSION_CARD_X - 6, ModuleConfigMenu.FILTER_Y, LABEL_COLOR, false);
         }
         if (menu.powerLayout()) {
             graphics.drawString(font, Component.translatable("gui.logicraft.power_module.rate", menu.powerRate()),

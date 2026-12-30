@@ -38,6 +38,7 @@ import net.okkara.logicraft.blockentity.NetworkCraftable;
 import net.okkara.logicraft.blockentity.redstone.SignalBroadcaster;
 import net.okkara.logicraft.blockentity.redstone.SignalReceiver;
 import net.okkara.logicraft.item.module.ModuleConfig;
+import net.okkara.logicraft.item.module.ExtensionLink;
 import net.okkara.logicraft.item.module.ModuleType;
 import net.okkara.logicraft.item.module.PipeModuleItem;
 import net.okkara.logicraft.item.module.PowerLink;
@@ -349,13 +350,14 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     /** Crafts still to make by the Crafting modules of the other pipes touching the machine this pipe feeds. */
     private int linkedCraftsRemaining(long gameTime) {
         BlockPos machine = machinePos();
-        if (level == null || machine == null) {
+        UUID id = linkIdOf(ModuleType.EXTENSION);
+        if (level == null || machine == null || id == null) {
             return 0;
         }
         int crafts = 0;
         for (Direction dir : Direction.values()) {
             if (level.getBlockEntity(machine.relative(dir)) instanceof ModularPipeBlockEntity other && other != this
-                    && machine.equals(other.machinePos()) && other.linkedExtensions.contains(worldPosition)) {
+                    && machine.equals(other.machinePos()) && id.equals(other.linkIdOf(ModuleType.CRAFTING))) {
                 crafts += other.machineCraftsRemaining(gameTime);
             }
         }
@@ -392,35 +394,40 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
     }
 
-    /** Extension pipes this pipe's Crafting module feeds through; only linked ones get ordered for. */
-    private final Set<BlockPos> linkedExtensions = new HashSet<>();
+    /** The link id on the card in this pipe's module of the given type, or null. */
+    @Nullable
+    private UUID linkIdOf(ModuleType type) {
+        if (level == null) {
+            return null;
+        }
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            if (moduleTypeAt(i) == type) {
+                List<ItemStack> card = ModuleConfig.read(moduleSlots.getStackInSlot(i), ModuleConfig.EXTENSION_CARD, 1, level.registryAccess());
+                UUID id = card.isEmpty() ? null : ExtensionLink.get(card.get(0));
+                if (id != null) {
+                    return id;
+                }
+            }
+        }
+        return null;
+    }
 
-    /** Pipes touching this pipe's machine that carry an Extension module, in a fixed order. */
-    public List<BlockPos> extensionCandidates() {
+    /** Pipes touching this pipe's machine whose Extension module holds a card with this Crafting module's link id. */
+    public List<BlockPos> linkedExtensions() {
         BlockPos machine = machinePos();
+        UUID id = linkIdOf(ModuleType.CRAFTING);
         List<BlockPos> found = new ArrayList<>();
-        if (level == null || machine == null) {
+        if (level == null || machine == null || id == null) {
             return found;
         }
         for (Direction dir : Direction.values()) {
             BlockPos pos = machine.relative(dir);
             if (!pos.equals(worldPosition) && level.getBlockEntity(pos) instanceof ModularPipeBlockEntity other
-                    && other.hasModule(ModuleType.EXTENSION) && machine.equals(other.machinePos())) {
+                    && machine.equals(other.machinePos()) && id.equals(other.linkIdOf(ModuleType.EXTENSION))) {
                 found.add(pos);
             }
         }
         return found;
-    }
-
-    public boolean isExtensionLinked(BlockPos pos) {
-        return linkedExtensions.contains(pos);
-    }
-
-    public void toggleExtensionLink(BlockPos pos) {
-        if (!linkedExtensions.remove(pos)) {
-            linkedExtensions.add(pos.immutable());
-        }
-        setChanged();
     }
 
     /** What this pipe's Extension module adds per craft, for showing on the Crafting module's Extensions tab. */
@@ -1373,7 +1380,6 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         super.saveAdditional(tag, registries);
         tag.put("ModuleSlots", moduleSlots.serializeNBT(registries));
         tag.putInt("ExtensionCrafts", extensionCrafts);
-        tag.putLongArray("LinkedExtensions", linkedExtensions.stream().mapToLong(BlockPos::asLong).toArray());
         if (hasLegacyFilters()) {
             tag.put("RequestFilters", legacyFilters.serializeNBT(registries));
         }
@@ -1386,10 +1392,6 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             moduleSlots.deserializeNBT(registries, tag.getCompound("ModuleSlots"));
         }
         extensionCrafts = tag.getInt("ExtensionCrafts");
-        linkedExtensions.clear();
-        for (long packed : tag.getLongArray("LinkedExtensions")) {
-            linkedExtensions.add(BlockPos.of(packed));
-        }
         redstoneDirty = true;
         if (tag.contains("RequestFilters")) {
             legacyFilters.deserializeNBT(registries, tag.getCompound("RequestFilters"));

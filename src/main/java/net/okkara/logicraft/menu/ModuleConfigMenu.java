@@ -84,6 +84,9 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     public static final int CRAFT_INV_TOP = 116;
     public static final int POLYMORPH_INV_TOP = 52;
     public static final int EXTENSION_INV_TOP = 68;
+    public static final int EXTENSION_CARD_X = 140;
+    public static final int CARD_TAB_X = 12;
+    public static final int CARD_TAB_Y = 28;
     public static final int REQUEST_INV_TOP = 112;
     public static final int MOD_SLOT_X = 8;
     public static final int MOD_SLOT_Y = 40;
@@ -170,6 +173,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
     private final boolean faceLayout;
     private final boolean levelLayout;
     private final boolean extensionLayout;
+    private int cardSlotIndex = -1;
     private final int playerInvStart;
     private final int hotbarEnd;
     private final int phantomEnd;
@@ -208,6 +212,16 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             addSlot(new ModeSlot(ingredient, 0, CRAFT_FURNACE_X, CRAFT_FURNACE_Y, true));
             ItemStackHandler target = ModuleConfig.handler(module, ModuleConfig.TARGET, 1, registries, onChange);
             addSlot(new ModeSlot(target, 0, CRAFT_TARGET_X, CRAFT_TARGET_Y, false));
+            if (source.pipePos() != null) {
+                ItemStackHandler card = ModuleConfig.handler(module, ModuleConfig.EXTENSION_CARD, 1, registries, onChange);
+                cardSlotIndex = slots.size();
+                addSlot(new PhantomSlot(card, 0, CARD_TAB_X, CARD_TAB_Y) {
+                    @Override
+                    public boolean isActive() {
+                        return contents.extensionsTab();
+                    }
+                });
+            }
             invTop = CRAFT_INV_TOP;
         } else if (powerLayout) {
             ItemStackHandler upgrades = ModuleConfig.handler(module, ModuleConfig.UPGRADES, ModuleConfig.POWER_UPGRADE_SLOTS, registries, onChange);
@@ -224,6 +238,9 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             for (int i = 0; i < ModuleConfig.EXTENSION_SLOTS; i++) {
                 addSlot(new PhantomSlot(items, i, FILTER_X + i * 18, FILTER_Y + 12));
             }
+            ItemStackHandler card = ModuleConfig.handler(module, ModuleConfig.EXTENSION_CARD, 1, registries, onChange);
+            cardSlotIndex = slots.size();
+            addSlot(new PhantomSlot(card, 0, EXTENSION_CARD_X, FILTER_Y + 12));
             invTop = EXTENSION_INV_TOP;
         } else if (levelLayout) {
             invTop = LEVEL_INV_TOP;
@@ -447,6 +464,11 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         return levelLayout;
     }
 
+    /** The link card as shown in the card slot, or empty. */
+    public ItemStack cardStack() {
+        return cardSlotIndex >= 0 ? slots.get(cardSlotIndex).getItem() : ItemStack.EMPTY;
+    }
+
     public boolean extensionLayout() {
         return extensionLayout;
     }
@@ -508,10 +530,6 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         ItemStack module = source.resolve(player);
         if (module.isEmpty()) {
             return false;
-        }
-        if (craftingLayout && inPipe() && id >= CraftingContentsLink.BUTTON_TOGGLE_BASE
-                && id < CraftingContentsLink.BUTTON_TOGGLE_BASE + CraftingContentsLink.MAX_EXTENSIONS) {
-            return contents.handleButton(player, id);
         }
         if (modLayout && id >= BUTTON_REMOVE_MOD) {
             if (ModuleConfig.removeMod(module, id - BUTTON_REMOVE_MOD)) {
@@ -613,7 +631,9 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         if (!slot.isActive()) {
             return;
         }
-        if (craftingLayout && slotId == TARGET_SLOT || extensionLayout && slotId < ModuleConfig.EXTENSION_SLOTS) {
+        if (slotId == cardSlotIndex) {
+            clickCard(slot, button, clickType);
+        } else if (craftingLayout && slotId == TARGET_SLOT || extensionLayout && slotId < ModuleConfig.EXTENSION_SLOTS) {
             PhantomSlot.clickCounted(slot, getCarried(), button, clickType);
         } else if (clickType == ClickType.PICKUP || clickType == ClickType.QUICK_MOVE) {
             ItemStack carried = getCarried();
@@ -622,6 +642,24 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
             } else {
                 slot.set(ItemStack.EMPTY);
             }
+        }
+    }
+
+    /**
+     * The link card slot only copies the card shown to it. A Crafting module gives a blank card its own
+     * link id first (the card in hand is stamped, so the player keeps it to show to Extension modules).
+     */
+    private void clickCard(Slot slot, int button, ClickType clickType) {
+        ItemStack carried = getCarried();
+        if (clickType != ClickType.PICKUP || carried.isEmpty() || !(carried.getItem() instanceof net.okkara.logicraft.item.ExtensionCardItem)) {
+            slot.set(ItemStack.EMPTY);
+            return;
+        }
+        if (craftingLayout && net.okkara.logicraft.item.module.ExtensionLink.get(carried) == null) {
+            net.okkara.logicraft.item.module.ExtensionLink.stamp(carried, java.util.UUID.randomUUID());
+        }
+        if (net.okkara.logicraft.item.module.ExtensionLink.get(carried) != null) {
+            slot.set(carried.copyWithCount(1));
         }
     }
 

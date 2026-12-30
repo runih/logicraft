@@ -28,12 +28,10 @@ public final class CraftingContentsLink {
     public static final int BUTTON_HIDE = 91;
     public static final int BUTTON_SEND_ALL = 92;
     public static final int BUTTON_EXTENSIONS = 93;
-    /** Toggles the n-th extension candidate: {@code BUTTON_TOGGLE_BASE + n}. */
-    public static final int BUTTON_TOGGLE_BASE = 94;
     public static final int MAX_EXTENSIONS = 6;
 
-    /** One Extension pipe next to the crafter's machine, as listed on the Extensions tab. */
-    public record ExtensionEntry(BlockPos pos, boolean linked, List<ItemStack> items) {
+    /** One Extension pipe linked to the crafter, as listed on the Extensions tab. */
+    public record ExtensionEntry(BlockPos pos, List<ItemStack> items) {
     }
 
     private static final int REFRESH_INTERVAL_TICKS = 10;
@@ -87,8 +85,7 @@ public final class CraftingContentsLink {
 
     /** Server side. */
     public boolean handleButton(Player player, int id) {
-        boolean toggle = id >= BUTTON_TOGGLE_BASE && id < BUTTON_TOGGLE_BASE + MAX_EXTENSIONS;
-        if (id != BUTTON_SHOW && id != BUTTON_HIDE && id != BUTTON_SEND_ALL && id != BUTTON_EXTENSIONS && !toggle) {
+        if (id != BUTTON_SHOW && id != BUTTON_HIDE && id != BUTTON_SEND_ALL && id != BUTTON_EXTENSIONS) {
             return false;
         }
         if (id == BUTTON_HIDE) {
@@ -97,16 +94,9 @@ public final class CraftingContentsLink {
             return true;
         }
         PipeBlockEntity target = pipe.get();
-        if (id == BUTTON_EXTENSIONS || toggle) {
+        if (id == BUTTON_EXTENSIONS) {
             showing = false;
             extensions = true;
-            if (toggle && target instanceof ModularPipeBlockEntity modular) {
-                List<BlockPos> candidates = modular.extensionCandidates();
-                int index = id - BUTTON_TOGGLE_BASE;
-                if (index < candidates.size()) {
-                    modular.toggleExtensionLink(candidates.get(index));
-                }
-            }
             cooldown = 0;
             tick(player);
             return true;
@@ -133,9 +123,9 @@ public final class CraftingContentsLink {
         if (extensions) {
             List<ExtensionEntry> entries = new ArrayList<>();
             if (target instanceof ModularPipeBlockEntity modular && modular.getLevel() != null) {
-                for (BlockPos pos : modular.extensionCandidates()) {
+                for (BlockPos pos : modular.linkedExtensions()) {
                     if (entries.size() < MAX_EXTENSIONS && modular.getLevel().getBlockEntity(pos) instanceof ModularPipeBlockEntity ext) {
-                        entries.add(new ExtensionEntry(pos, modular.isExtensionLinked(pos), ext.extensionItems()));
+                        entries.add(new ExtensionEntry(pos, ext.extensionItems()));
                     }
                 }
             }
