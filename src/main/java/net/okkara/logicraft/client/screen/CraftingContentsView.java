@@ -53,9 +53,9 @@ final class CraftingContentsView {
 
     private final boolean withExtensions;
 
-    private final java.util.function.Supplier<ItemStack> cardSupplier;
+    private final java.util.function.BooleanSupplier cardSupplier;
 
-    CraftingContentsView(CraftingContentsLink link, int containerId, Font font, boolean withExtensions, java.util.function.Supplier<ItemStack> cardSupplier) {
+    CraftingContentsView(CraftingContentsLink link, int containerId, Font font, boolean withExtensions, java.util.function.BooleanSupplier cardSupplier) {
         this.cardSupplier = cardSupplier;
         this.link = link;
         this.containerId = containerId;
@@ -130,9 +130,9 @@ final class CraftingContentsView {
         VanillaPanel.panel(graphics, x - 3, y - 3, RIGHT_EDGE - LEFT_EDGE + 6, LIST_HEIGHT + 6);
         graphics.fill(x, y, x + RIGHT_EDGE - LEFT_EDGE, y + LIST_HEIGHT, LIST_BG);
         List<CraftingContentsLink.ExtensionEntry> entries = link.extensionEntries();
-        boolean hasCard = !cardSupplier.get().isEmpty();
+        boolean hasCard = cardSupplier.getAsBoolean();
         graphics.drawString(font, Component.translatable(hasCard ? "gui.logicraft.extension.linked_count" : "gui.logicraft.extension.no_card",
-                entries.size()), x + 26, y + 9, hasCard ? 0xFFFFFFFF : HINT_COLOR, false);
+                entries.size()), x + 64, y + 9, hasCard ? 0xFFFFFFFF : HINT_COLOR, false);
         int n = 0;
         for (CraftingContentsLink.ExtensionEntry entry : entries) {
             for (ItemStack stack : entry.items()) {

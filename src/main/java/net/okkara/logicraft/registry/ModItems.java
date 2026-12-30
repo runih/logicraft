@@ -150,9 +150,6 @@ public final class ModItems {
     public static final DeferredHolder<Item, Item> REDSTONE_LOGIC_CARD = ITEMS.register("redstone_logic_card",
             () -> new PipeModuleItem(new Item.Properties().stacksTo(1), ModuleType.LOGIC));
 
-    public static final DeferredHolder<Item, Item> EXTENSION_CARD = ITEMS.register("extension_card",
-            () -> new net.okkara.logicraft.item.ExtensionCardItem(new Item.Properties().stacksTo(1)));
-
     public static final DeferredHolder<Item, Item> MASK_CARD = ITEMS.register("mask_card",
             () -> new MaskCardItem(new Item.Properties().stacksTo(1)));
 

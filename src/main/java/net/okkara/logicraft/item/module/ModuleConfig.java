@@ -44,7 +44,9 @@ public final class ModuleConfig {
     public static final String TARGET = "Target";
     /** Extension: the items, and how many of each, to feed the machine per craft of the linked Crafting module. */
     public static final String EXTENSION = "Extension";
-    public static final String EXTENSION_CARD = "ExtensionCard";
+    /** The Extension modules a Crafting module feeds from; each holds a copy of the module, whose link id is what counts. */
+    public static final String EXTENSION_LINKS = "ExtensionLinks";
+    public static final int EXTENSION_LINK_SLOTS = 3;
     /** Power: the Power Upgrades that raise its RF/t. */
     public static final String UPGRADES = "Upgrades";
     /** Request: drop to world. Extractor: blacklist. Basic: accept everything. Polymorph: allow taking the last item of a kind. Supply Mod: active (pull from the network) instead of passive. */

@@ -9,9 +9,8 @@ import javax.annotation.Nullable;
 import java.util.UUID;
 
 /**
- * The pairing between a Crafting module and its Extension modules: a card stamped with a UUID in the
- * Crafting module's Extensions tab, and any Extension module holding a card with that same UUID is
- * fed by that Crafting module's crafts.
+ * The pairing between a Crafting module and its Extension modules: every Extension module carries its own
+ * UUID, stamped when a Crafting module first links it, and any number of Crafting modules can link the same one.
  */
 public final class ExtensionLink {
 

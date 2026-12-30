@@ -351,14 +351,14 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     /** Crafts still to make by the Crafting modules of the other pipes touching the machine this pipe feeds. */
     private int linkedCraftsRemaining(long gameTime) {
         BlockPos machine = machinePos();
-        UUID id = linkIdOf(ModuleType.EXTENSION);
+        UUID id = extensionId();
         if (level == null || machine == null || id == null) {
             return 0;
         }
         int crafts = 0;
         for (Direction dir : Direction.values()) {
             if (level.getBlockEntity(machine.relative(dir)) instanceof ModularPipeBlockEntity other && other != this
-                    && machine.equals(other.machinePos()) && id.equals(other.linkIdOf(ModuleType.CRAFTING))) {
+                    && machine.equals(other.machinePos()) && other.linkedIds().contains(id)) {
                 crafts += other.machineCraftsRemaining(gameTime);
             }
         }
@@ -386,7 +386,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         int added = Math.max(0, crafts - extensionCrafts);
         extensionCrafts = crafts;
         IItemHandler machine = currentInventory();
-        UUID linkId = linkIdOf(ModuleType.EXTENSION);
+        UUID linkId = extensionId();
         CraftTrace.logOnChange(worldPosition + "/extension", linkId + ":" + crafts + ":" + (machine != null) + ":" + perCraft,
                 "extension pipe {}: link id {}, linked crafts to make {}, machine inventory {}, items per craft {}, network {}",
                 worldPosition, linkId, crafts, machine != null ? "reachable" : "NOT reachable", perCraft, network != null ? "ok" : "none");
@@ -399,16 +399,12 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
     }
 
-    /** The link id on the card in this pipe's module of the given type, or null. */
+    /** The id carried by this pipe's Extension module, or null when it has none or isn't one. */
     @Nullable
-    private UUID linkIdOf(ModuleType type) {
-        if (level == null) {
-            return null;
-        }
+    private UUID extensionId() {
         for (int i = 0; i < moduleSlots.getSlots(); i++) {
-            if (moduleTypeAt(i) == type) {
-                List<ItemStack> card = ModuleConfig.read(moduleSlots.getStackInSlot(i), ModuleConfig.EXTENSION_CARD, 1, level.registryAccess());
-                UUID id = card.isEmpty() ? null : ExtensionLink.get(card.get(0));
+            if (moduleTypeAt(i) == ModuleType.EXTENSION) {
+                UUID id = ExtensionLink.get(moduleSlots.getStackInSlot(i));
                 if (id != null) {
                     return id;
                 }
@@ -417,18 +413,34 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         return null;
     }
 
-    /** Pipes touching this pipe's machine whose Extension module holds a card with this Crafting module's link id. */
+    /** The ids of the Extension modules this pipe's Crafting module has linked. */
+    private Set<UUID> linkedIds() {
+        Set<UUID> ids = new HashSet<>();
+        int slot = craftingModuleSlot();
+        if (level == null || slot < 0) {
+            return ids;
+        }
+        for (ItemStack linked : ModuleConfig.read(moduleSlots.getStackInSlot(slot), ModuleConfig.EXTENSION_LINKS, ModuleConfig.EXTENSION_LINK_SLOTS, level.registryAccess())) {
+            UUID id = linked.isEmpty() ? null : ExtensionLink.get(linked);
+            if (id != null) {
+                ids.add(id);
+            }
+        }
+        return ids;
+    }
+
+    /** Pipes touching this pipe's machine whose Extension module this pipe's Crafting module has linked. */
     public List<BlockPos> linkedExtensions() {
         BlockPos machine = machinePos();
-        UUID id = linkIdOf(ModuleType.CRAFTING);
+        Set<UUID> ids = linkedIds();
         List<BlockPos> found = new ArrayList<>();
-        if (level == null || machine == null || id == null) {
+        if (level == null || machine == null || ids.isEmpty()) {
             return found;
         }
         for (Direction dir : Direction.values()) {
             BlockPos pos = machine.relative(dir);
             if (!pos.equals(worldPosition) && level.getBlockEntity(pos) instanceof ModularPipeBlockEntity other
-                    && machine.equals(other.machinePos()) && id.equals(other.linkIdOf(ModuleType.EXTENSION))) {
+                    && machine.equals(other.machinePos()) && ids.contains(other.extensionId())) {
                 found.add(pos);
             }
         }
