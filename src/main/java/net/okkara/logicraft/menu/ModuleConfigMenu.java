@@ -509,6 +509,10 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
         if (module.isEmpty()) {
             return false;
         }
+        if (craftingLayout && inPipe() && id >= CraftingContentsLink.BUTTON_TOGGLE_BASE
+                && id < CraftingContentsLink.BUTTON_TOGGLE_BASE + CraftingContentsLink.MAX_EXTENSIONS) {
+            return contents.handleButton(player, id);
+        }
         if (modLayout && id >= BUTTON_REMOVE_MOD) {
             if (ModuleConfig.removeMod(module, id - BUTTON_REMOVE_MOD)) {
                 moduleChanged();
@@ -568,7 +572,7 @@ public class ModuleConfigMenu extends AbstractContainerMenu implements CraftingC
                 moduleChanged();
                 return true;
             }
-            case CraftingContentsLink.BUTTON_SHOW, CraftingContentsLink.BUTTON_HIDE, CraftingContentsLink.BUTTON_SEND_ALL -> {
+            case CraftingContentsLink.BUTTON_SHOW, CraftingContentsLink.BUTTON_HIDE, CraftingContentsLink.BUTTON_SEND_ALL, CraftingContentsLink.BUTTON_EXTENSIONS -> {
                 return craftingLayout && inPipe() && contents.handleButton(player, id);
             }
             case BUTTON_RESET_CRAFTING -> {

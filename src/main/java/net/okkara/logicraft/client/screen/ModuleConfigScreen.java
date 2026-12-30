@@ -126,7 +126,7 @@ public class ModuleConfigScreen extends AbstractContainerScreen<ModuleConfigMenu
                         .bounds(leftPos + RIGHT_EDGE - 40, topPos + 88, 40, 14)
                         .tooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_contents.reset_tooltip")))
                         .build()));
-                contentsView = new CraftingContentsView(menu.contentsLink(), menu.containerId, font);
+                contentsView = new CraftingContentsView(menu.contentsLink(), menu.containerId, font, true);
                 contentsView.widgets(leftPos, topPos).forEach(this::addRenderableWidget);
             }
         } else if (menu.levelLayout()) {

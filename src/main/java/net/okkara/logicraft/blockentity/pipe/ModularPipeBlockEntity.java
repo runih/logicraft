@@ -354,7 +354,8 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         }
         int crafts = 0;
         for (Direction dir : Direction.values()) {
-            if (level.getBlockEntity(machine.relative(dir)) instanceof ModularPipeBlockEntity other && other != this && machine.equals(other.machinePos())) {
+            if (level.getBlockEntity(machine.relative(dir)) instanceof ModularPipeBlockEntity other && other != this
+                    && machine.equals(other.machinePos()) && other.linkedExtensions.contains(worldPosition)) {
                 crafts += other.machineCraftsRemaining(gameTime);
             }
         }
@@ -389,6 +390,52 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 PipeTransferLogic.pullOrdered(this, entry.getKey(), order, machine, worldPosition, network);
             }
         }
+    }
+
+    /** Extension pipes this pipe's Crafting module feeds through; only linked ones get ordered for. */
+    private final Set<BlockPos> linkedExtensions = new HashSet<>();
+
+    /** Pipes touching this pipe's machine that carry an Extension module, in a fixed order. */
+    public List<BlockPos> extensionCandidates() {
+        BlockPos machine = machinePos();
+        List<BlockPos> found = new ArrayList<>();
+        if (level == null || machine == null) {
+            return found;
+        }
+        for (Direction dir : Direction.values()) {
+            BlockPos pos = machine.relative(dir);
+            if (!pos.equals(worldPosition) && level.getBlockEntity(pos) instanceof ModularPipeBlockEntity other
+                    && other.hasModule(ModuleType.EXTENSION) && machine.equals(other.machinePos())) {
+                found.add(pos);
+            }
+        }
+        return found;
+    }
+
+    public boolean isExtensionLinked(BlockPos pos) {
+        return linkedExtensions.contains(pos);
+    }
+
+    public void toggleExtensionLink(BlockPos pos) {
+        if (!linkedExtensions.remove(pos)) {
+            linkedExtensions.add(pos.immutable());
+        }
+        setChanged();
+    }
+
+    /** What this pipe's Extension module adds per craft, for showing on the Crafting module's Extensions tab. */
+    public List<ItemStack> extensionItems() {
+        List<ItemStack> items = new ArrayList<>();
+        for (int i = 0; i < moduleSlots.getSlots(); i++) {
+            if (moduleTypeAt(i) == ModuleType.EXTENSION && level != null) {
+                for (ItemStack stack : ModuleConfig.read(moduleSlots.getStackInSlot(i), ModuleConfig.EXTENSION, ModuleConfig.EXTENSION_SLOTS, level.registryAccess())) {
+                    if (!stack.isEmpty()) {
+                        items.add(stack);
+                    }
+                }
+            }
+        }
+        return items;
     }
 
     /** Crafts of the linked Crafting module the Extension module has already ordered for. */
@@ -1326,6 +1373,7 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         super.saveAdditional(tag, registries);
         tag.put("ModuleSlots", moduleSlots.serializeNBT(registries));
         tag.putInt("ExtensionCrafts", extensionCrafts);
+        tag.putLongArray("LinkedExtensions", linkedExtensions.stream().mapToLong(BlockPos::asLong).toArray());
         if (hasLegacyFilters()) {
             tag.put("RequestFilters", legacyFilters.serializeNBT(registries));
         }
@@ -1338,6 +1386,10 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             moduleSlots.deserializeNBT(registries, tag.getCompound("ModuleSlots"));
         }
         extensionCrafts = tag.getInt("ExtensionCrafts");
+        linkedExtensions.clear();
+        for (long packed : tag.getLongArray("LinkedExtensions")) {
+            linkedExtensions.add(BlockPos.of(packed));
+        }
         redstoneDirty = true;
         if (tag.contains("RequestFilters")) {
             legacyFilters.deserializeNBT(registries, tag.getCompound("RequestFilters"));

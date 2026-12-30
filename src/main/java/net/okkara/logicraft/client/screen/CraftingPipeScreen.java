@@ -78,7 +78,7 @@ public class CraftingPipeScreen extends RoutingPipeScreen<CraftingPipeMenu> {
         setupWidgets.add(addRenderableWidget(new ModeButton(leftPos + LEFT_EDGE + half, topPos + MODE_Y, RIGHT_EDGE - LEFT_EDGE - half, Component.translatable("gui.logicraft.crafting_pipe.mode_furnace"), true)));
         setupWidgets.get(0).setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_crafting_tooltip")));
         setupWidgets.get(1).setTooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_pipe.mode_furnace_tooltip")));
-        contentsView = new CraftingContentsView(menu.contentsLink(), menu.containerId, font);
+        contentsView = new CraftingContentsView(menu.contentsLink(), menu.containerId, font, false);
         contentsView.widgets(leftPos, topPos).forEach(this::addRenderableWidget);
         addCompactRoutingControls(PRIORITY_Y, ROUTED_Y);
     }

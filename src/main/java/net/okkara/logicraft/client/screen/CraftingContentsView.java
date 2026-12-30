@@ -40,6 +40,7 @@ final class CraftingContentsView {
     private static final int TAB_OVERLAP = 2;
     private static final int TAB_Y = 6;
     private static final int SEND_Y = 84;
+    private static final int ROW_HEIGHT = 18;
     private static final int LIST_BG = 0xFF202020;
     private static final int HINT_COLOR = 0xFF909090;
 
@@ -50,10 +51,14 @@ final class CraftingContentsView {
     private int left;
     private int top;
 
-    CraftingContentsView(CraftingContentsLink link, int containerId, Font font) {
+    private final boolean withExtensions;
+    private final List<Button> linkButtons = new ArrayList<>();
+
+    CraftingContentsView(CraftingContentsLink link, int containerId, Font font, boolean withExtensions) {
         this.link = link;
         this.containerId = containerId;
         this.font = font;
+        this.withExtensions = withExtensions;
     }
 
     boolean showing() {
@@ -65,10 +70,22 @@ final class CraftingContentsView {
         this.left = leftPos;
         this.top = topPos;
         List<AbstractWidget> widgets = new ArrayList<>();
-        widgets.add(new TabButton(leftPos - TAB_WIDTH + TAB_OVERLAP, topPos + TAB_Y, false, Items.CRAFTING_TABLE,
+        widgets.add(new TabButton(leftPos - TAB_WIDTH + TAB_OVERLAP, topPos + TAB_Y, Tab.SETUP, Items.CRAFTING_TABLE,
                 Component.translatable("gui.logicraft.crafting_contents.tab_setup")));
-        widgets.add(new TabButton(leftPos - TAB_WIDTH + TAB_OVERLAP, topPos + TAB_Y + TAB_HEIGHT + 2, true, Items.CHEST,
+        widgets.add(new TabButton(leftPos - TAB_WIDTH + TAB_OVERLAP, topPos + TAB_Y + TAB_HEIGHT + 2, Tab.CONTENTS, Items.CHEST,
                 Component.translatable("gui.logicraft.crafting_contents.tab_contents")));
+        if (withExtensions) {
+            widgets.add(new TabButton(leftPos - TAB_WIDTH + TAB_OVERLAP, topPos + TAB_Y + 2 * (TAB_HEIGHT + 2), Tab.EXTENSIONS, Items.HOPPER,
+                    Component.translatable("gui.logicraft.crafting_contents.tab_extensions")));
+            for (int i = 0; i < CraftingContentsLink.MAX_EXTENSIONS; i++) {
+                int index = i;
+                Button button = Button.builder(Component.empty(), btn -> press(CraftingContentsLink.BUTTON_TOGGLE_BASE + index))
+                        .bounds(leftPos + RIGHT_EDGE - 44, topPos + LIST_Y + 1 + i * ROW_HEIGHT, 44, ROW_HEIGHT - 2).build();
+                button.visible = false;
+                linkButtons.add(button);
+                widgets.add(button);
+            }
+        }
         sendButton = Button.builder(Component.translatable("gui.logicraft.crafting_contents.send_all"), btn -> press(CraftingContentsLink.BUTTON_SEND_ALL))
                 .bounds(leftPos + LEFT_EDGE, topPos + SEND_Y, RIGHT_EDGE - LEFT_EDGE, 14)
                 .tooltip(Tooltip.create(Component.translatable("gui.logicraft.crafting_contents.send_all_tooltip")))
@@ -79,8 +96,9 @@ final class CraftingContentsView {
 
     /** Draws the list over the setup area; call after the screen's own background and only the send button's visibility is kept in step here. */
     void renderBg(GuiGraphics graphics) {
-        sendButton.visible = link.showing();
-        if (!link.showing()) {
+        sendButton.visible = link.contentsTab();
+        renderExtensions(graphics);
+        if (!link.contentsTab()) {
             return;
         }
         int x = left + LEFT_EDGE;
@@ -109,8 +127,44 @@ final class CraftingContentsView {
         }
     }
 
+    private void renderExtensions(GuiGraphics graphics) {
+        List<CraftingContentsLink.ExtensionEntry> entries = link.extensionEntries();
+        for (int i = 0; i < linkButtons.size(); i++) {
+            boolean row = link.extensionsTab() && i < entries.size();
+            linkButtons.get(i).visible = row;
+            if (row) {
+                linkButtons.get(i).setMessage(Component.translatable(entries.get(i).linked()
+                        ? "gui.logicraft.extension.unlink" : "gui.logicraft.extension.link"));
+            }
+        }
+        if (!link.extensionsTab()) {
+            return;
+        }
+        int x = left + LEFT_EDGE;
+        int y = top + LIST_Y;
+        VanillaPanel.panel(graphics, x - 3, y - 3, RIGHT_EDGE - LEFT_EDGE + 6, LIST_HEIGHT + 6);
+        graphics.fill(x, y, x + RIGHT_EDGE - LEFT_EDGE, y + LIST_HEIGHT, LIST_BG);
+        if (entries.isEmpty()) {
+            graphics.drawCenteredString(font, Component.translatable("gui.logicraft.extension.none"), x + (RIGHT_EDGE - LEFT_EDGE) / 2, y + (LIST_HEIGHT - 8) / 2, HINT_COLOR);
+            return;
+        }
+        for (int i = 0; i < entries.size(); i++) {
+            CraftingContentsLink.ExtensionEntry entry = entries.get(i);
+            int rowY = y + 1 + i * ROW_HEIGHT;
+            graphics.fill(x, rowY + ROW_HEIGHT - 2, x + 3, rowY, entry.linked() ? 0xFF3C9A3C : 0xFF9A3C3C);
+            for (int n = 0; n < Math.min(entry.items().size(), 4); n++) {
+                ItemStack stack = entry.items().get(n);
+                graphics.renderItem(stack, x + 5 + n * 17, rowY);
+                graphics.renderItemDecorations(font, stack, x + 5 + n * 17, rowY);
+            }
+            if (entry.items().isEmpty()) {
+                graphics.drawString(font, Component.translatable("gui.logicraft.extension.empty"), x + 6, rowY + 5, HINT_COLOR, false);
+            }
+        }
+    }
+
     void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (!link.showing()) {
+        if (!link.contentsTab()) {
             return;
         }
         List<CraftingContents.Entry> entries = link.contents();
@@ -155,34 +209,48 @@ final class CraftingContentsView {
         }
     }
 
-    private void select(boolean contents) {
-        if (link.showing() == contents) {
+    private enum Tab { SETUP, CONTENTS, EXTENSIONS }
+
+    private boolean isSelected(Tab tab) {
+        return switch (tab) {
+            case SETUP -> !link.showing();
+            case CONTENTS -> link.contentsTab();
+            case EXTENSIONS -> link.extensionsTab();
+        };
+    }
+
+    private void select(Tab tab) {
+        if (isSelected(tab)) {
             return;
         }
-        link.setShowing(contents);
-        press(contents ? CraftingContentsLink.BUTTON_SHOW : CraftingContentsLink.BUTTON_HIDE);
+        link.setTab(tab == Tab.CONTENTS, tab == Tab.EXTENSIONS);
+        press(switch (tab) {
+            case SETUP -> CraftingContentsLink.BUTTON_HIDE;
+            case CONTENTS -> CraftingContentsLink.BUTTON_SHOW;
+            case EXTENSIONS -> CraftingContentsLink.BUTTON_EXTENSIONS;
+        });
     }
 
     private final class TabButton extends AbstractWidget {
 
-        private final boolean contents;
+        private final Tab tab;
         private final Item icon;
 
-        TabButton(int x, int y, boolean contents, Item icon, Component label) {
+        TabButton(int x, int y, Tab tab, Item icon, Component label) {
             super(x, y, TAB_WIDTH, TAB_HEIGHT, label);
-            this.contents = contents;
+            this.tab = tab;
             this.icon = icon;
             setTooltip(Tooltip.create(label));
         }
 
         @Override
         public void onClick(double mouseX, double mouseY) {
-            select(contents);
+            select(tab);
         }
 
         @Override
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            boolean selected = link.showing() == contents;
+            boolean selected = isSelected(tab);
             VanillaPanel.panel(graphics, getX(), getY(), width, height);
             if (!selected) {
                 graphics.fill(getX() + 2, getY() + 2, getX() + width - 2, getY() + height - 2, isHoveredOrFocused() ? 0x30000000 : 0x60000000);
