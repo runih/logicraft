@@ -3,6 +3,7 @@ package net.okkara.logicraft.logistics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.neoforged.neoforge.capabilities.Capabilities;
@@ -611,11 +612,36 @@ public final class LogisticsNetwork {
      * {@link net.okkara.logicraft.blockentity.pipe.PipeTransferLogic#tryCraftOnDemand} is reacting
      * to on its own next tick, not something this has to trigger itself.
      */
-    private long lastProgressTick;
+    private final Map<Item, Long> lastDelivery = new HashMap<>();
 
-    /** Marks that an item was delivered somewhere in the network; a request only counts as stale if nothing moves for a while. */
-    public void noteProgress() {
-        lastProgressTick = level.getGameTime();
+    /** Marks that this item was delivered to a pipe; a request only counts as stale if nothing it depends on has moved for a while. */
+    public void noteProgress(Item item) {
+        lastDelivery.put(item, level.getGameTime());
+    }
+
+    /** Ticks since anything the wanted item is made from (or the item itself) last arrived somewhere. */
+    private int ticksSinceProgress(Item wanted) {
+        long latest = 0;
+        Set<Item> seen = new HashSet<>();
+        Deque<Item> todo = new ArrayDeque<>();
+        todo.add(wanted);
+        while (!todo.isEmpty() && seen.size() < 64) {
+            Item item = todo.poll();
+            if (!seen.add(item)) {
+                continue;
+            }
+            latest = Math.max(latest, lastDelivery.getOrDefault(item, 0L));
+            for (BlockPos pos : connections.keySet()) {
+                if (level.getBlockEntity(pos) instanceof PipeBlockEntity pipeBE) {
+                    for (NetworkCraftable craftable : pipeBE.networkCraftables()) {
+                        if (craftable.displayedResult().is(item)) {
+                            todo.addAll(craftable.recipeIngredients().keySet());
+                        }
+                    }
+                }
+            }
+        }
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(0, level.getGameTime() - latest));
     }
 
     public List<PendingRequestInfo> pendingRequests() {
@@ -632,7 +658,7 @@ public final class LogisticsNetwork {
             if (outstanding <= 0) {
                 continue;
             }
-            result.add(new PendingRequestInfo(pos, wanted, outstanding, isAnyCraftingPipeProducing(wanted), Math.min(orderedPipe.pendingWantAge(), (int) Math.min(Integer.MAX_VALUE, Math.max(0, level.getGameTime() - lastProgressTick)))));
+            result.add(new PendingRequestInfo(pos, wanted, outstanding, isAnyCraftingPipeProducing(wanted), Math.min(orderedPipe.pendingWantAge(), ticksSinceProgress(wanted.getItem()))));
         }
         return result;
     }

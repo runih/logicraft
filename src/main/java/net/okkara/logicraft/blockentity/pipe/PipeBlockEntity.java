@@ -930,7 +930,7 @@ public abstract class PipeBlockEntity extends BlockEntity {
         if (level instanceof ServerLevel serverLevel && !net.okkara.logicraft.item.FluidCapsuleItem.isCapsule(stack)) {
             LogisticsNetwork progressed = LogisticsNetworkManager.get(serverLevel).networkAt(worldPosition);
             if (progressed != null) {
-                progressed.noteProgress();
+                progressed.noteProgress(stack.getItem());
             }
         }
         if (ingredientOrders.computeIfPresent(stack.getItem(), (item, left) -> left > count ? left - count : null) == null) {
