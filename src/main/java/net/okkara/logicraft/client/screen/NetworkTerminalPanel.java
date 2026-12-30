@@ -457,7 +457,7 @@ final class NetworkTerminalPanel {
                 status = Component.translatable("gui.logicraft.request_pipe.status_hops", transit.hopsDone(), transit.totalHops());
             }
             result.add(new RequestRow(transit.item(), transit.item().getCount(), transit.progress(), false, status, transit.id(),
-                    grey(), null, null));
+                    grey(), null, List.of()));
         }
         for (PendingRequestInfo pending : menu.requestPending()) {
             Component status = Component.translatable(pending.crafting()
