@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/Minecraft-1.21.1-62B47A?logo=minecraft&logoColor=white" alt="Minecraft 1.21.1">
   <img src="https://img.shields.io/badge/NeoForge-21.1.267-E68C37" alt="NeoForge 21.1.267">
   <img src="https://img.shields.io/badge/Java-21-007396?logo=openjdk&logoColor=white" alt="Java 21">
-  <img src="https://img.shields.io/badge/version-0.5.1-blue" alt="Version 0.5.1">
+  <img src="https://img.shields.io/badge/version-0.6.0-blue" alt="Version 0.6.0">
   <img src="https://img.shields.io/badge/license-All%20Rights%20Reserved-lightgrey" alt="License">
 </p>
 
@@ -59,13 +59,13 @@ The heart of the mod is in `logistics/` (the network and routing) and `blockenti
 - **Modular pipes (Mk. I–IV)**: Slot in modules and configure them with a right-click. Modules include Request, Supply, Extractor, Basic, Polymorph, Supply Mod, Crafting, Power and Redstone.
 - **Inventory terminal**: Request pipes give you a searchable view of the whole network, with Storage, Crafting and Requests tabs. You can sort by name, mod or amount, and request crafts on demand.
 - **Autocrafting**: Crafting pipes drive an **Improved Crafting Grid**, furnaces, smokers, blast furnaces or the **Autocrafter**. Recipe Memory cards save patterns.
-- **Storage**: The **Storage Vault** holds its items on upgradeable **Storage Cards (Mk. I–V)**. The **Remote Vault** with **Key Cards** and the **Logistics Tablet** give you access from anywhere.
+- **Storage**: The **Storage Vault** holds its items on upgradeable **Storage Cards (Mk. I–V)**. The **Remote Vault** with **Key Cards** and the **Logistics Tablet** give you access from anywhere, even from another dimension through a powered **Chunk Rod** dimension link.
 - **Power**: The network runs on RF. Use a **LogiDynamo** or **Power Converter** to supply it, and **Power Upgrades** to raise throughput. A **Power Controller** shows energy, storage and in-flight requests.
-- **Redstone over pipes**: **Redstone Links**, **Signal Keys**, the **Redstone Pipe**, and **Redstone / Logic / Mask cards** carry and combine signals (AND, OR, XOR, NOT) across the network.
+- **Redstone over pipes**: **Redstone Links**, **Signal Keys**, the **Redstone Pipe**, and **Redstone / Logic / Mask cards** carry and combine signals (AND, OR, XOR, NOT) across the network. A Redstone module can also simply pass a signal on to chosen sides of its pipe.
 - **Fabricators**: The **Pipe Fabricator** and **Module Fabricator** build pipes and modules from RF and ingredients.
 - **Portable tools**: The **Mobile Chest**, **Mobile Crafting Grid** and **Logistics Tablet** put the network in your pocket.
 - **Facades**: The **Facade Fabricator** slices any solid block into facades for your pipes, with Cover and Open modes, socket styles and trim. Torches, levers and buttons can be mounted on them.
-- **Quality of life**: Pipe Plugs, Debug Goggles, a **Chunk Rod** chunk loader with border display, and an in-game Welcome Booklet.
+- **Quality of life**: Pipe Plugs, Debug Goggles, a **Chunk Rod** chunk loader with border display and a window for its settings, and an in-game Welcome Booklet.
 
 ## Documentation
 
