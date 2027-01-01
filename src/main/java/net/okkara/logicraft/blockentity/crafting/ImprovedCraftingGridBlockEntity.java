@@ -6,6 +6,9 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -87,6 +90,8 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         }
     };
     private final LinkAccess linkAccess = new LinkAccess();
+    /** Names of the players who have this grid open from afar (a Logistics Tablet). Never saved; it rides along in the update tag. */
+    private final List<String> remoteViewers = new ArrayList<>();
     /** Holds a Remote Key Card: a blank one is stamped with this grid's key on the way in. */
     private final ItemStackHandler stampSlot = new ItemStackHandler(1) {
         @Override
@@ -573,9 +578,29 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
         }
     }
 
+    public List<String> remoteViewers() {
+        return remoteViewers;
+    }
+
+    public void addRemoteViewer(String name) {
+        if (!remoteViewers.contains(name)) {
+            remoteViewers.add(name);
+            syncToClients();
+        }
+    }
+
+    public void removeRemoteViewer(String name) {
+        if (remoteViewers.remove(name)) {
+            syncToClients();
+        }
+    }
+
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = saveWithoutMetadata(registries);
+        ListTag viewers = new ListTag();
+        remoteViewers.forEach(name -> viewers.add(StringTag.valueOf(name)));
+        tag.put("RemoteViewers", viewers);
         // Clients nearby don't need the key (nor a card stamped with it), and anyone who read it could forge a card.
         LinkAccess.strip(tag);
         tag.remove("StampKey");
@@ -650,6 +675,14 @@ public class ImprovedCraftingGridBlockEntity extends BlockEntity implements Menu
             stampSlot.deserializeNBT(registries, tag.getCompound("StampKey"));
         }
         linkAccess.load(tag);
+        // Only update tags carry this; a client copy takes whatever the server sent, a server one is never loaded with it.
+        if (tag.contains("RemoteViewers")) {
+            remoteViewers.clear();
+            ListTag viewers = tag.getList("RemoteViewers", Tag.TAG_STRING);
+            for (int i = 0; i < viewers.size(); i++) {
+                remoteViewers.add(viewers.getString(i));
+            }
+        }
         linkGameTime = tag.contains("LinkGameTime") ? tag.getLong("LinkGameTime") : -1;
         unlinkGameTime = tag.contains("UnlinkGameTime") ? tag.getLong("UnlinkGameTime") : -1;
         if (tag.contains("SlotTemplate")) {

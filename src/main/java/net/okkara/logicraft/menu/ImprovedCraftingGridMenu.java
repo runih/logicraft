@@ -241,6 +241,9 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements R
         this.playerInventory = playerInventory;
         this.requestPipePos = requestPipePos;
         this.craftingContainer = new PersistentCraftingContainer(this::onCraftingGridChanged, 3, 3, terminal.effectiveGrid());
+        if (remote && player instanceof ServerPlayer) {
+            terminal.addRemoteViewer(player.getGameProfile().getName());
+        }
 
         this.craftOffsetX = requestPipePos != null ? NETWORK_WIDTH : 0;
         int gridLeft = craftOffsetX + GRID_X;
@@ -684,6 +687,20 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements R
             }
         }
         return false;
+    }
+
+    @Override
+    public void removed(Player player) {
+        super.removed(player);
+        if (remote && player instanceof ServerPlayer) {
+            terminal.removeRemoteViewer(player.getGameProfile().getName());
+        }
+    }
+
+    /** The players with this grid open from afar, apart from this window's own player. */
+    public List<String> otherRemoteViewers() {
+        String self = player.getGameProfile().getName();
+        return terminal.remoteViewers().stream().filter(name -> !name.equals(self)).toList();
     }
 
     /** Recomputes the result first when the grid was changed behind the menu's back, so it never lags until the screen is reopened. */

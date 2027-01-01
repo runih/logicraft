@@ -453,6 +453,7 @@
   "book.logicraft.welcome.page6": "§lUsing it§r\n\nRight-click to open it anywhere. Put spare items in the 3 buffers: they stay on the item and refill the grid after each craft.\n\nShift-click the result to craft up to one stack.",
   "book.logicraft.welcome.page7": "§lSaved recipes§r\n\nThe drawer holds 3 recipes. Click the padlock to unlock it, then click a slot to save the grid there, or right-click to delete.\n\nLocked, a click fills the grid from the buffers and your inventory.",
   "book.logicraft.welcome.page8": "§lGood luck!§r\n\nPlace a Connection pipe next to a chest to get started, and browse the LogiCraft creative tab to see everything.\n\nHappy building!",
+  "gui.logicraft.improved_crafting_grid.watching": "Connected: %s",
   "item.logicraft.mobile_chest": "Mobile Chest",
   "item.logicraft.large_mobile_chest": "Large Mobile Chest",
   "item.logicraft.large_mobile_chest.tooltip": "Right-click to open. Holds 54 stacks. Dyeable like the Mobile Chest",

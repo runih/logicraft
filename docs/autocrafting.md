@@ -161,6 +161,10 @@ The **All matching cells** checkbox is on by default. While it is on, every ghos
 
 If you use **JEI**, its recipe transfer (the **+** button) fills the pattern directly.
 
+### Remote viewers
+
+When someone opens the grid from afar with a Logistics Tablet and a Remote Key Card, a bar with a pulsing red dot appears above the window: **Connected: name1, name2**. Everyone using the grid sees it, in the grid itself and on the Tablet, so you can tell when someone is watching you craft. Your own name is never listed.
+
 ---
 
 ## Recipe Memory

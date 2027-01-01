@@ -884,6 +884,7 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
         } else {
             super.renderLabels(graphics, mouseX, mouseY);
         }
+        renderWatchers(graphics);
         if (dock != null) {
             dock.renderLabels(graphics);
         }
@@ -891,6 +892,23 @@ public class ImprovedCraftingGridScreen extends AbstractContainerScreen<Improved
             network.renderLabels(graphics);
             graphics.drawString(font, Component.translatable("gui.logicraft.improved_crafting_grid.network"), 8, 6, 0xFF404040, false);
         }
+    }
+
+    /** A pulsing red dot and the names of whoever else has this grid open from afar, in a pill just above the window. */
+    private void renderWatchers(GuiGraphics graphics) {
+        List<String> watchers = menu.otherRemoteViewers();
+        if (watchers.isEmpty()) {
+            return;
+        }
+        Component text = Component.translatable("gui.logicraft.improved_crafting_grid.watching", String.join(", ", watchers));
+        int width = Math.min(font.width(text), imageWidth - 22);
+        int x = 0;
+        int y = -16;
+        graphics.fill(x, y, x + width + 18, y + 14, 0xE0101418);
+        graphics.fill(x, y, x + width + 18, y + 1, 0xFF7A2020);
+        int pulse = 0x80 + (int) (0x7F * (0.5 + 0.5 * Math.sin(System.currentTimeMillis() / 250.0)));
+        graphics.fill(x + 5, y + 4, x + 11, y + 10, 0xFF000000 | pulse << 16 | 0x2020);
+        graphics.drawString(font, font.plainSubstrByWidth(text.getString(), width), x + 14, y + 3, 0xFFFFD0D0, false);
     }
 
     /** The tablet's own rendering of the grid, buffer and result: hologram glass on the left, the card dock on the right. */
