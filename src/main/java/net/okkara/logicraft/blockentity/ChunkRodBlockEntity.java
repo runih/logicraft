@@ -49,8 +49,6 @@ public class ChunkRodBlockEntity extends BlockEntity {
     public static final int ROLE_MASTER = 1;
     public static final int ROLE_SATELLITE = 2;
     public static final int ENERGY_CAPACITY = 20_000;
-    /** RF per second a rod draws while it has a role, to keep the link up. */
-    public static final int IDLE_DRAIN = 80;
     /** How many one-second load samples the client keeps for the graph. */
     public static final int HISTORY = 60;
 
@@ -309,9 +307,6 @@ public class ChunkRodBlockEntity extends BlockEntity {
             return;
         }
         updateForceLoading();
-        if (role != ROLE_OFF && energy.take(IDLE_DRAIN) > 0) {
-            setChanged();
-        }
         ChunkPos chunk = chunkPos();
         if (mode == MODE_OFF) {
             ChunkProfiler.unwatch(serverLevel, chunk);

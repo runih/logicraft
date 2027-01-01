@@ -90,7 +90,7 @@ Using the tablet across dimensions needs a link made of **Chunk Rods**. The rods
 
 1. **Master.** Right-click a Chunk Rod in your home dimension to open its window. There, press **Master** and put a blank card in the slot. It is stamped with the master's key. You can only be the master's owner once you use it, and only you can take cards out.
 2. **Satellites.** Take the stamped card to a Chunk Rod in another dimension, open it the same way, press **Satellite** and put the card in the slot. Do the same in each other dimension.
-3. **Power.** Every rod needs its own RF in its own dimension, for example from a Power Converter or any cable that carries RF. A rod uses **80 RF per second** while it is a master or satellite (20,000 RF buffer). Every item moved across dimensions costs another **4 RF** from the rod at each end.
+3. **Power.** Every rod needs its own RF in its own dimension, for example from a Power Converter or any cable that carries RF. A rod holds 20,000 RF and uses none while you are not using the tablet. The link only needs some RF in the rod to be up. Every item a tablet moves **between dimensions** costs **4 RF** from the rod at each end. Using the tablet in the same dimension as the grid costs the link nothing.
 4. **Using it.** While the master and the rods at both ends are loaded and powered, your tablet opens any linked vault or grid in those dimensions, just as if you stood there. Nether to Twilight goes through the master, so all three must be powered. If something is missing, the tablet says what.
 
 Good to know:
