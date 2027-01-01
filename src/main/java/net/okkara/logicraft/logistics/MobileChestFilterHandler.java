@@ -34,7 +34,9 @@ public final class MobileChestFilterHandler {
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % INTERVAL != 0
-                || player.containerMenu != player.inventoryMenu) {
+                || player.containerMenu != player.inventoryMenu
+                // A stack held on the cursor is not in the inventory; balancing now would refill its slot and swallow the stack when it is put down.
+                || !player.containerMenu.getCarried().isEmpty()) {
             return;
         }
         Inventory inventory = player.getInventory();
