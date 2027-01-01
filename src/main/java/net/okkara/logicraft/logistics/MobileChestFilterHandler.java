@@ -72,7 +72,7 @@ public final class MobileChestFilterHandler {
             if (surplus <= 0) {
                 return;
             }
-            SimpleContainer contents = new SimpleContainer(MobileChestMenu.SIZE);
+            SimpleContainer contents = new SimpleContainer(((MobileChestItem) chest.getItem()).size());
             chest.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(contents.getItems());
             ItemStack rest = contents.addItem(stack.copyWithCount(surplus));
             int stored = surplus - rest.getCount();
@@ -93,7 +93,7 @@ public final class MobileChestFilterHandler {
         if (filters.stream().allMatch(ItemStack::isEmpty)) {
             return;
         }
-        SimpleContainer contents = new SimpleContainer(MobileChestMenu.SIZE);
+        SimpleContainer contents = new SimpleContainer(((MobileChestItem) chest.getItem()).size());
         chest.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(contents.getItems());
         boolean changed = false;
         for (ItemStack filter : filters) {

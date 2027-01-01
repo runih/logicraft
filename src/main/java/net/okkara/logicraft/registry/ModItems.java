@@ -166,7 +166,9 @@ public final class ModItems {
             () -> new FacadeItem(new Item.Properties()));
 
     public static final DeferredHolder<Item, Item> MOBILE_CHEST = ITEMS.register("mobile_chest",
-            () -> new MobileChestItem(new Item.Properties().stacksTo(1)));
+            () -> new MobileChestItem(new Item.Properties().stacksTo(1), 3));
+    public static final DeferredHolder<Item, Item> LARGE_MOBILE_CHEST = ITEMS.register("large_mobile_chest",
+            () -> new MobileChestItem(new Item.Properties().stacksTo(1), 6));
 
     public static final DeferredHolder<Item, Item> MOBILE_CRAFTING_GRID = ITEMS.register("mobile_crafting_grid",
             () -> new MobileCraftingGridItem(new Item.Properties().stacksTo(1)));

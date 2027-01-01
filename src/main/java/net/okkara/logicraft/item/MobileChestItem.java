@@ -14,24 +14,32 @@ import net.okkara.logicraft.menu.MobileChestMenu;
 
 import java.util.List;
 
-/** A portable single chest. Sneak + right-click a Crafting Table with it to make a Mobile Crafting Grid ({@code MobileChestHandler}). */
+/** A portable chest: 3 rows, or 6 rows for the Large Mobile Chest. Sneak + right-click a Crafting Table with it to make a Mobile Crafting Grid ({@code MobileChestHandler}). */
 public class MobileChestItem extends Item {
 
-    public MobileChestItem(Properties properties) {
+    private final int rows;
+
+    public MobileChestItem(Properties properties, int rows) {
         super(properties);
+        this.rows = rows;
+    }
+
+    public int size() {
+        return rows * 9;
     }
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (!level.isClientSide) {
-            player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new MobileChestMenu(id, inventory, hand), stack.getHoverName()));
+            player.openMenu(new SimpleMenuProvider((id, inventory, p) -> new MobileChestMenu(id, inventory, rows, hand), stack.getHoverName()),
+                    buf -> buf.writeVarInt(rows));
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("item.logicraft.mobile_chest.tooltip").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable(getDescriptionId() + ".tooltip").withStyle(ChatFormatting.GRAY));
     }
 }

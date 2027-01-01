@@ -9,6 +9,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.recipe.FabricatorRecipeSerializer;
 import net.okkara.logicraft.recipe.ModuleFabricatorRecipe;
+import net.okkara.logicraft.recipe.LargeMobileChestRecipe;
 import net.okkara.logicraft.recipe.PairedSignalKeyRecipe;
 import net.okkara.logicraft.recipe.PipeFabricatorRecipe;
 
@@ -44,6 +45,8 @@ public final class ModRecipes {
 
     public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<PairedSignalKeyRecipe>> PAIRED_SIGNAL_KEY_SERIALIZER =
             SERIALIZERS.register("paired_signal_key", () -> new SimpleCraftingRecipeSerializer<>(PairedSignalKeyRecipe::new));
+    public static final DeferredHolder<RecipeSerializer<?>, SimpleCraftingRecipeSerializer<LargeMobileChestRecipe>> LARGE_MOBILE_CHEST_SERIALIZER =
+            SERIALIZERS.register("large_mobile_chest", () -> new SimpleCraftingRecipeSerializer<>(LargeMobileChestRecipe::new));
 
     private ModRecipes() {
     }

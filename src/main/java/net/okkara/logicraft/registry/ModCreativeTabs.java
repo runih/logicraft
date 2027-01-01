@@ -97,6 +97,7 @@ public final class ModCreativeTabs {
                         output.accept(ModItems.CREATIVE_STORAGE_CARD.get());
                         output.accept(ModItems.IMPROVED_CRAFTING_GRID.get());
                         output.accept(ModItems.MOBILE_CHEST.get());
+                        output.accept(ModItems.LARGE_MOBILE_CHEST.get());
                         output.accept(ModItems.MOBILE_CRAFTING_GRID.get());
                         output.accept(ModItems.LOGISTICS_TABLET.get());
                         ItemStack chargedTablet = new ItemStack(ModItems.LOGISTICS_TABLET.get());

@@ -74,7 +74,7 @@ public final class LogiCraftClientSetup {
         event.register((stack, tintIndex) -> {
             DyedItemColor dyed = stack.get(DataComponents.DYED_COLOR);
             return tintIndex != 0 ? -1 : 0xFF000000 | (dyed == null ? 0x966E3C : dyed.rgb() & 0xFFFFFF);
-        }, ModItems.MOBILE_CHEST.get());
+        }, ModItems.MOBILE_CHEST.get(), ModItems.LARGE_MOBILE_CHEST.get());
         // The capsule's fluid layer (layer 1) takes the fluid's own colour.
         event.register((stack, tintIndex) -> {
             if (tintIndex != 1) {
@@ -180,15 +180,16 @@ public final class LogiCraftClientSetup {
                     ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "linked"),
                     (stack, level, entity, seed) -> RemoteLink.get(stack) != null ? 1F : 0F);
             // The window is open on the chest the player holds, so only that stack shows its lid open.
-            ItemProperties.register(ModItems.MOBILE_CHEST.get(),
-                    ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "open"),
-                    (stack, level, entity, seed) -> {
-                        var mc = net.minecraft.client.Minecraft.getInstance();
-                        if (!(mc.screen instanceof net.okkara.logicraft.client.screen.MobileChestScreen) || mc.player == null) {
-                            return 0F;
-                        }
-                        return stack == mc.player.getMainHandItem() || stack == mc.player.getOffhandItem() ? 1F : 0F;
-                    });
+            for (var chest : java.util.List.of(ModItems.MOBILE_CHEST.get(), ModItems.LARGE_MOBILE_CHEST.get())) {
+                ItemProperties.register(chest, ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "open"),
+                        (stack, level, entity, seed) -> {
+                            var mc = net.minecraft.client.Minecraft.getInstance();
+                            if (!(mc.screen instanceof net.okkara.logicraft.client.screen.MobileChestScreen) || mc.player == null) {
+                                return 0F;
+                            }
+                            return stack == mc.player.getMainHandItem() || stack == mc.player.getOffhandItem() ? 1F : 0F;
+                        });
+            }
         });
     }
 

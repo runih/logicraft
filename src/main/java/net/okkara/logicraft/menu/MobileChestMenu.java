@@ -19,13 +19,9 @@ import net.okkara.logicraft.registry.ModMenus;
 import javax.annotation.Nullable;
 import java.util.List;
 
-/** A single-chest sized inventory stored on the Mobile Chest item. */
+/** An inventory of 3 rows (Mobile Chest) or 6 rows (Large Mobile Chest) stored on the chest item. */
 public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu {
 
-    public static final int ROWS = 3;
-    public static final int SIZE = ROWS * 9;
-    public static final int INVENTORY_END = SIZE + 36;
-    public static final int FILTER_SLOT_START = INVENTORY_END;
     public static final int FILTER_X = 182;
     public static final int FILTER_Y = 18;
     public static final int LOCK_X = 182;
@@ -34,13 +30,15 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
     public static final int BUTTON_TOGGLE_DRAWER = 1;
     public static final int BUTTON_TOGGLE_ENABLED = 2;
 
+    private final int rows;
+    private final int size;
     private final Player player;
     @Nullable
     private final InteractionHand hand;
     /** The chest stack this menu was opened on. Everything is saved to it directly, so moving it between slots can't send items to the wrong stack. */
     @Nullable
     private final ItemStack chest;
-    private final SimpleContainer container = new SimpleContainer(SIZE);
+    private final SimpleContainer container;
     private final SimpleContainer filters = new SimpleContainer(MobileChestFilters.COUNT);
     /** While locked (the default each time the window opens) the filters can't be changed. */
     private final DataSlot unlocked = DataSlot.standalone();
@@ -49,12 +47,15 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
     private boolean drawerSlotsVisible = true;
 
     /** Client-side constructor; the server sends the slot contents. */
-    public MobileChestMenu(int containerId, Inventory inventory) {
-        this(containerId, inventory, null);
+    public MobileChestMenu(int containerId, Inventory inventory, int rows) {
+        this(containerId, inventory, rows, null);
     }
 
-    public MobileChestMenu(int containerId, Inventory inventory, @Nullable InteractionHand hand) {
+    public MobileChestMenu(int containerId, Inventory inventory, int rows, @Nullable InteractionHand hand) {
         super(ModMenus.MOBILE_CHEST.get(), containerId);
+        this.rows = rows;
+        this.size = rows * 9;
+        this.container = new SimpleContainer(size);
         this.player = inventory.player;
         this.hand = hand;
         this.chest = hand == null ? null : player.getItemInHand(hand);
@@ -62,9 +63,9 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
         drawerOpen.set(chest == null || DrawerMenu.readOpen(chest) ? 1 : 0);
         enabled.set(chest == null || MobileChestFilters.isEnabled(chest) ? 1 : 0);
         if (chest != null) {
-            NonNullList<ItemStack> saved = NonNullList.withSize(SIZE, ItemStack.EMPTY);
+            NonNullList<ItemStack> saved = NonNullList.withSize(size, ItemStack.EMPTY);
             chest.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(saved);
-            for (int i = 0; i < SIZE; i++) {
+            for (int i = 0; i < size; i++) {
                 container.setItem(i, saved.get(i));
             }
             List<ItemStack> savedFilters = MobileChestFilters.read(chest, player.level().registryAccess());
@@ -73,7 +74,7 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
             }
         }
 
-        for (int row = 0; row < ROWS; row++) {
+        for (int row = 0; row < rows; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(container, col + row * 9, 8 + col * 18, 18 + row * 18) {
                     @Override
@@ -84,13 +85,14 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
             }
         }
         int selected = inventory.selected;
+        int inventoryY = 30 + rows * 18;
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
-                addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, 84 + row * 18));
+                addSlot(new Slot(inventory, col + row * 9 + 9, 8 + col * 18, inventoryY + row * 18));
             }
         }
         for (int col = 0; col < 9; col++) {
-            addSlot(new HeldAwareSlot(inventory, col, 8 + col * 18, 142, hand == InteractionHand.MAIN_HAND && col == selected));
+            addSlot(new HeldAwareSlot(inventory, col, 8 + col * 18, inventoryY + 58, hand == InteractionHand.MAIN_HAND && col == selected));
         }
 
         for (int i = 0; i < MobileChestFilters.COUNT; i++) {
@@ -116,6 +118,14 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
         addDataSlot(drawerOpen);
         addDataSlot(enabled);
         container.addListener(c -> save());
+    }
+
+    public int rows() {
+        return rows;
+    }
+
+    public int filterSlotStart() {
+        return size + 36;
     }
 
     private void save() {
@@ -174,9 +184,9 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
     /** Filter slots are ghost slots: an item on the cursor sets the filter, an empty cursor clears it. */
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (slotId >= FILTER_SLOT_START && slotId < FILTER_SLOT_START + MobileChestFilters.COUNT) {
+        if (slotId >= filterSlotStart() && slotId < filterSlotStart() + MobileChestFilters.COUNT) {
             if (clickType == ClickType.PICKUP && isUnlocked()) {
-                setFilter(slotId - FILTER_SLOT_START, getCarried());
+                setFilter(slotId - filterSlotStart(), getCarried());
             }
             return;
         }
@@ -216,18 +226,18 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
         ItemStack copy = ItemStack.EMPTY;
-        if (index >= INVENTORY_END) {
+        if (index >= size + 36) {
             return ItemStack.EMPTY;
         }
         Slot slot = slots.get(index);
         if (slot.hasItem()) {
             ItemStack stack = slot.getItem();
             copy = stack.copy();
-            if (index < SIZE) {
-                if (!moveItemStackTo(stack, SIZE, INVENTORY_END, true)) {
+            if (index < size) {
+                if (!moveItemStackTo(stack, size, size + 36, true)) {
                     return ItemStack.EMPTY;
                 }
-            } else if (!moveItemStackTo(stack, 0, SIZE, false)) {
+            } else if (!moveItemStackTo(stack, 0, size, false)) {
                 return ItemStack.EMPTY;
             }
             if (stack.isEmpty()) {

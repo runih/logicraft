@@ -10,7 +10,7 @@ You don't need a pipe network to get something out of LogiCraft. Two portable it
 
 | Item | What it does |
 | --- | --- |
-| **Mobile Chest** | A 27-slot chest that lives on an item. It can also keep your most-used items stocked. |
+| **Mobile Chest** | A 27-slot chest that lives on an item. It can also keep your most-used items stocked. Two of them make a 54-slot Large Mobile Chest. |
 | **Mobile Crafting Grid** | A 3×3 crafting table with its own ingredient buffers and saved recipes. |
 
 > **Tip:** the in-game **Welcome Booklet** (Book + Iron Ingot) covers the same ground. Right-click it to read it.
@@ -48,6 +48,14 @@ When you pick up a filtered item, the chest takes its share first: your inventor
 The square button in the top-right corner of the chest's screen **enables or disables** all of this (green is on, red is off). While it is off the chest is passive: it doesn't collect items or balance your inventory, so you can sort things yourself.
 
 > The filters can only be changed while the padlock in the chest's screen is **unlocked**. Locking them stops a stray click from clearing a filter.
+
+### Dyeing
+
+Dye a Mobile Chest like leather armour (chest + dye in any crafting grid). The contents are kept, so you can tell several chests apart. While you have a chest open, the one in your hand shows its lid open.
+
+### Large Mobile Chest
+
+Put **two Mobile Chests of the same colour** (or both undyed) anywhere in a crafting grid, including your 2×2 inventory grid, to make a **Large Mobile Chest** with **54 slots**. Both contents are kept (nothing is lost), the colour is kept, and the filters of both chests are combined (up to 3). If the colours differ, dye one first so they match. The Large Mobile Chest works like the Mobile Chest: filters, the on/off button and dyeing.
 
 ---
 

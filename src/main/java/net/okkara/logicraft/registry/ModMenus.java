@@ -121,7 +121,7 @@ public final class ModMenus {
             () -> IMenuTypeExtension.create(LogisticsTabletMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<MobileChestMenu>> MOBILE_CHEST = MENU_TYPES.register("mobile_chest",
-            () -> IMenuTypeExtension.create((id, inventory, buf) -> new MobileChestMenu(id, inventory)));
+            () -> IMenuTypeExtension.create((id, inventory, buf) -> new MobileChestMenu(id, inventory, buf.readVarInt())));
 
     private ModMenus() {
     }

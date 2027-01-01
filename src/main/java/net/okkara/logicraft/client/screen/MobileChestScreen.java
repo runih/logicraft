@@ -21,6 +21,7 @@ import java.util.List;
 public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> {
 
     private static final ResourceLocation PANEL = ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "textures/gui/container/mobile_chest.png");
+    private static final ResourceLocation PANEL_LARGE = ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "textures/gui/container/mobile_chest_large.png");
     private static final ResourceLocation SLOT = ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "textures/gui/container/mobile_crafting_grid_slot.png");
     private static final ResourceLocation DRAWER = ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "textures/gui/container/mobile_chest_drawer.png");
     private static final int DRAWER_X = 168;
@@ -36,8 +37,8 @@ public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> 
     public MobileChestScreen(MobileChestMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 166;
-        this.inventoryLabelY = 72;
+        this.imageHeight = 166 + (menu.rows() - 3) * 18;
+        this.inventoryLabelY = 18 + menu.rows() * 18;
         this.drawer = new DrawerSlide(menu, MobileChestMenu.BUTTON_TOGGLE_DRAWER, DRAWER, DRAWER_X, DRAWER_Y, DRAWER_WIDTH, DRAWER_HEIGHT, 36, 37);
     }
 
@@ -106,7 +107,7 @@ public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> 
         Component hint = drawer.hint(leftPos, topPos, mouseX, mouseY);
         if (hint != null) {
             graphics.renderTooltip(font, hint, mouseX, mouseY);
-        } else if (hoveredSlot != null && hoveredSlot.index >= MobileChestMenu.FILTER_SLOT_START) {
+        } else if (hoveredSlot != null && hoveredSlot.index >= menu.filterSlotStart()) {
             renderFilterTooltip(graphics, hoveredSlot.getItem(), mouseX, mouseY);
         } else {
             renderTooltip(graphics, mouseX, mouseY);
@@ -134,7 +135,7 @@ public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> 
     @Override
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         drawer.render(graphics, leftPos, topPos, partialTick);
-        graphics.blit(PANEL, leftPos, topPos, 0, 0, imageWidth, imageHeight, imageWidth, imageHeight);
+        graphics.blit(menu.rows() > 3 ? PANEL_LARGE : PANEL, leftPos, topPos, 0, 0, imageWidth, imageHeight, imageWidth, imageHeight);
         for (Slot slot : menu.slots) {
             if (slot.isActive()) {
                 graphics.blit(SLOT, leftPos + slot.x - 1, topPos + slot.y - 1, 0, 0, 18, 18, 18, 18);
