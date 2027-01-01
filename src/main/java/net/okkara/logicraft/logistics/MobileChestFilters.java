@@ -46,7 +46,8 @@ public final class MobileChestFilters {
             }
         }
         for (int i = 0; i < COUNT; i++) {
-            filters.add(handler.getStackInSlot(i).copy());
+            // Chests saved before the Large Mobile Chest only stored 3 filters.
+            filters.add(i < handler.getSlots() ? handler.getStackInSlot(i).copy() : ItemStack.EMPTY);
         }
         return filters;
     }
