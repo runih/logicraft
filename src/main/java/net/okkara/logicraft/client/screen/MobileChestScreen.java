@@ -26,7 +26,7 @@ public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> 
     private static final int DRAWER_X = 168;
     private static final int DRAWER_Y = 10;
     private static final int DRAWER_WIDTH = 44;
-    private static final int DRAWER_HEIGHT = 84;
+    private static final int DRAWER_HEIGHT = 96;
     private static final int LABEL_COLOR = 0xFF3B2810;
 
     private final DrawerSlide drawer;
@@ -71,7 +71,7 @@ public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> 
                 .append(Component.translatable("gui.logicraft.mobile_chest.lock_tooltip").withStyle(ChatFormatting.GRAY))));
         lockButton = lock;
         addRenderableWidget(lock);
-        Button power = new Button(leftPos + 185, topPos + 2, 20, 8, Component.translatable("gui.logicraft.mobile_chest.power"),
+        Button power = new Button(leftPos + 180, topPos + 93, 20, 8, Component.translatable("gui.logicraft.mobile_chest.power"),
                 btn -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MobileChestMenu.BUTTON_TOGGLE_ENABLED), java.util.function.Supplier::get) {
             private float knob = menu.isEnabled() ? 1F : 0F;
 
