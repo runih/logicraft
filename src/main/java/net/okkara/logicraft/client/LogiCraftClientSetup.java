@@ -179,6 +179,16 @@ public final class LogiCraftClientSetup {
             ItemProperties.register(ModItems.REMOTE_KEY_CARD.get(),
                     ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "linked"),
                     (stack, level, entity, seed) -> RemoteLink.get(stack) != null ? 1F : 0F);
+            // The window is open on the chest the player holds, so only that stack shows its lid open.
+            ItemProperties.register(ModItems.MOBILE_CHEST.get(),
+                    ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "open"),
+                    (stack, level, entity, seed) -> {
+                        var mc = net.minecraft.client.Minecraft.getInstance();
+                        if (!(mc.screen instanceof net.okkara.logicraft.client.screen.MobileChestScreen) || mc.player == null) {
+                            return 0F;
+                        }
+                        return stack == mc.player.getMainHandItem() || stack == mc.player.getOffhandItem() ? 1F : 0F;
+                    });
         });
     }
 
