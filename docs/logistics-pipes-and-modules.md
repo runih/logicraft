@@ -146,7 +146,7 @@ The full guide is in **[Improved Crafting Grid & Autocrafting](autocrafting.md)*
 | **Logistics Tablet** | Right-click a pipe to order items from the network to it. |
 | **Pipe Plug** | Stops a pipe linking on one side. |
 | **Debug Goggles** | Show debug information about the pipes and machines you look at. |
-| **Chunk Rod** | Outlines chunk borders. When powered by redstone it keeps its chunk loaded. |
+| **Chunk Rod** | Outlines chunk borders. When powered by redstone it keeps its chunk loaded. Right-click it to open its window: display mode, info side and the dimension link. |
 
 The Logistics Tablet is made in the Module Fabricator from an empty Mobile Crafting Grid, a Power Module and an Iron Request Pipe. A grid that still holds items in its buffers is not accepted, so empty it first. It costs 2000 RF, far more than anything else the fabricator makes, and it takes a while to build: the more RF a craft costs, the disproportionately longer it takes (at least 2 seconds), so the tablet takes about 10 minutes.
 

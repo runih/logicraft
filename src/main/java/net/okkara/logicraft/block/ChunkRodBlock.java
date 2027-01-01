@@ -96,29 +96,11 @@ public class ChunkRodBlock extends Block implements EntityBlock {
         super.onRemove(state, level, pos, newState, isMoving);
     }
 
-    /** A Remote Key Card in hand opens the dimension link window; plain clicks keep cycling the display. */
     @Override
-    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        if (!(stack.getItem() instanceof RemoteKeyCardItem)) {
-            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-        }
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof ChunkRodBlockEntity rod) {
             serverPlayer.openMenu(new SimpleMenuProvider((id, inventory, who) -> new ChunkRodMenu(id, inventory, rod),
                     Component.translatable("block.logicraft.chunk_rod")), buf -> buf.writeBlockPos(pos));
-        }
-        return ItemInteractionResult.sidedSuccess(level.isClientSide);
-    }
-
-    @Override
-    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide && level.getBlockEntity(pos) instanceof ChunkRodBlockEntity rod) {
-            if (player.isShiftKeyDown()) {
-                rod.cyclePanelSide();
-                player.displayClientMessage(Component.translatable("message.logicraft.chunk_rod.side." + rod.panelSide()), true);
-            } else {
-                rod.cycleMode();
-                player.displayClientMessage(Component.translatable("message.logicraft.chunk_rod.mode." + rod.mode()), true);
-            }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

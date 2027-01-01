@@ -16,12 +16,14 @@ public class ChunkRodScreen extends AbstractContainerScreen<ChunkRodMenu> {
     private static final int BUTTON_WIDTH = 52;
     private final Button[] roleButtons = new Button[3];
     private Button newKey;
+    private Button modeButton;
+    private Button sideButton;
     private boolean confirmingKey;
 
     public ChunkRodScreen(ChunkRodMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
         this.imageWidth = 176;
-        this.imageHeight = 180;
+        this.imageHeight = 206;
     }
 
     @Override
@@ -36,6 +38,11 @@ public class ChunkRodScreen extends AbstractContainerScreen<ChunkRodMenu> {
         }
         newKey = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.chunk_rod.new_key"), b -> newKey())
                 .bounds(leftPos + 8, topPos + 70, imageWidth - 16, 14).build());
+        int half = (imageWidth - 18) / 2;
+        modeButton = addRenderableWidget(Button.builder(Component.empty(), b -> press(ChunkRodMenu.BUTTON_MODE))
+                .bounds(leftPos + 8, topPos + 102, half, 16).build());
+        sideButton = addRenderableWidget(Button.builder(Component.empty(), b -> press(ChunkRodMenu.BUTTON_SIDE))
+                .bounds(leftPos + 10 + half, topPos + 102, half, 16).build());
         confirmingKey = false;
     }
 
@@ -82,7 +89,10 @@ public class ChunkRodScreen extends AbstractContainerScreen<ChunkRodMenu> {
             confirmingKey = false;
         }
         newKey.setMessage(Component.translatable(confirmingKey ? "gui.logicraft.chunk_rod.new_key_confirm" : "gui.logicraft.chunk_rod.new_key"));
+        modeButton.setMessage(Component.translatable("gui.logicraft.chunk_rod.mode." + menu.mode()));
+        sideButton.setMessage(Component.translatable("gui.logicraft.chunk_rod.side." + menu.panelSide()));
         super.render(graphics, mouseX, mouseY, partialTick);
+        graphics.drawString(font, Component.translatable("gui.logicraft.chunk_rod.display"), leftPos + 8, topPos + 92, TabletTheme.CYAN, false);
         graphics.drawString(font, Component.translatable("gui.logicraft.chunk_rod.card"), leftPos + 8, topPos + 38, TabletTheme.CYAN, false);
         graphics.drawString(font, Component.translatable("gui.logicraft.chunk_rod.energy", menu.energy(), ChunkRodBlockEntity.ENERGY_CAPACITY),
                 leftPos + 34, topPos + 53, 0xFFFFFFFF, true);

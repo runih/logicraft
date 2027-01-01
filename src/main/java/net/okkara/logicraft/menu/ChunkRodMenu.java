@@ -22,15 +22,19 @@ public class ChunkRodMenu extends AbstractContainerMenu {
     public static final int BUTTON_ROLE_MASTER = 1;
     public static final int BUTTON_ROLE_SATELLITE = 2;
     public static final int BUTTON_NEW_KEY = 3;
+    public static final int BUTTON_MODE = 4;
+    public static final int BUTTON_SIDE = 5;
     public static final int CARD_X = 8;
     public static final int CARD_Y = 48;
-    public static final int INVENTORY_Y = 98;
+    public static final int INVENTORY_Y = 124;
 
     private static final int DATA_ROLE = 0;
     private static final int DATA_ENERGY = 1;
     private static final int DATA_MANAGE = 2;
     private static final int DATA_KEY = 3;
-    private static final int DATA_COUNT = 4;
+    private static final int DATA_MODE = 4;
+    private static final int DATA_SIDE = 5;
+    private static final int DATA_COUNT = 6;
 
     private final ChunkRodBlockEntity rod;
     private final ContainerData data;
@@ -48,6 +52,8 @@ public class ChunkRodMenu extends AbstractContainerMenu {
                     case DATA_ENERGY -> rod.energy();
                     case DATA_MANAGE -> rod.linkAccess().canManage(playerInventory.player) ? 1 : 0;
                     case DATA_KEY -> rod.linkAccess().shortId();
+                    case DATA_MODE -> rod.mode();
+                    case DATA_SIDE -> rod.panelSide();
                     default -> 0;
                 };
             }
@@ -132,12 +138,28 @@ public class ChunkRodMenu extends AbstractContainerMenu {
         return data.get(DATA_KEY);
     }
 
+    public int mode() {
+        return data.get(DATA_MODE);
+    }
+
+    public int panelSide() {
+        return data.get(DATA_SIDE);
+    }
+
     public boolean hasCard() {
         return slots.get(0).hasItem();
     }
 
     @Override
     public boolean clickMenuButton(Player clicker, int id) {
+        if (id == BUTTON_MODE) {
+            rod.cycleMode();
+            return true;
+        }
+        if (id == BUTTON_SIDE) {
+            rod.cyclePanelSide();
+            return true;
+        }
         if (!rod.linkAccess().canManage(clicker)) {
             return false;
         }
