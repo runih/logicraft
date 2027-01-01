@@ -1,6 +1,7 @@
 {
   "values": [
     "logicraft:signal_key",
-    "logicraft:paired_signal_key"
+    "logicraft:paired_signal_key",
+    "logicraft:mobile_chest"
   ]
 }

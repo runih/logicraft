@@ -2,6 +2,8 @@ package net.okkara.logicraft.client;
 
 import net.neoforged.api.distmarker.Dist;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.DyedItemColor;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.okkara.logicraft.item.RemoteLink;
 import net.minecraft.client.renderer.RenderType;
@@ -68,6 +70,11 @@ public final class LogiCraftClientSetup {
         // Only the key's light (layer 1) takes the dye colour.
         event.register((stack, tintIndex) -> tintIndex == 1 ? 0xFF000000 | SignalKeyItem.colorOf(stack) : -1,
                 ModItems.SIGNAL_KEY.get(), ModItems.PAIRED_SIGNAL_KEY.get());
+        // The Mobile Chest's body, lid and handle take the dye colour; undyed it keeps a wooden brown.
+        event.register((stack, tintIndex) -> {
+            DyedItemColor dyed = stack.get(DataComponents.DYED_COLOR);
+            return tintIndex != 0 ? -1 : 0xFF000000 | (dyed == null ? 0x966E3C : dyed.rgb() & 0xFFFFFF);
+        }, ModItems.MOBILE_CHEST.get());
         // The capsule's fluid layer (layer 1) takes the fluid's own colour.
         event.register((stack, tintIndex) -> {
             if (tintIndex != 1) {
