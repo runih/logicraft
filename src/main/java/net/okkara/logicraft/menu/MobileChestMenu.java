@@ -25,13 +25,13 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
     public static final int FILTER_X = 182;
     public static final int FILTER_Y = 18;
     public static final int LOCK_X = 182;
-    public static final int LOCK_Y = 74;
     public static final int BUTTON_TOGGLE_LOCK = 0;
     public static final int BUTTON_TOGGLE_DRAWER = 1;
     public static final int BUTTON_TOGGLE_ENABLED = 2;
 
     private final int rows;
     private final int size;
+    private final int filterCount;
     private final Player player;
     @Nullable
     private final InteractionHand hand;
@@ -55,6 +55,7 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
         super(ModMenus.MOBILE_CHEST.get(), containerId);
         this.rows = rows;
         this.size = rows * 9;
+        this.filterCount = rows > 3 ? MobileChestFilters.COUNT : MobileChestFilters.SMALL_COUNT;
         this.container = new SimpleContainer(size);
         this.player = inventory.player;
         this.hand = hand;
@@ -95,7 +96,7 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
             addSlot(new HeldAwareSlot(inventory, col, 8 + col * 18, inventoryY + 58, hand == InteractionHand.MAIN_HAND && col == selected));
         }
 
-        for (int i = 0; i < MobileChestFilters.COUNT; i++) {
+        for (int i = 0; i < filterCount; i++) {
             addSlot(new Slot(filters, i, FILTER_X, FILTER_Y + i * 18) {
                 @Override
                 public boolean isActive() {
@@ -122,6 +123,14 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
 
     public int rows() {
         return rows;
+    }
+
+    public int filterCount() {
+        return filterCount;
+    }
+
+    public int lockY() {
+        return FILTER_Y + filterCount * 18 + 2;
     }
 
     public int filterSlotStart() {
@@ -184,7 +193,7 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
     /** Filter slots are ghost slots: an item on the cursor sets the filter, an empty cursor clears it. */
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (slotId >= filterSlotStart() && slotId < filterSlotStart() + MobileChestFilters.COUNT) {
+        if (slotId >= filterSlotStart() && slotId < filterSlotStart() + filterCount) {
             if (clickType == ClickType.PICKUP && isUnlocked()) {
                 setFilter(slotId - filterSlotStart(), getCarried());
             }

@@ -55,7 +55,7 @@ Dye a Mobile Chest like leather armour (chest + dye in any crafting grid). The c
 
 ### Large Mobile Chest
 
-Put **two Mobile Chests of the same colour** (or both undyed) anywhere in a crafting grid, including your 2×2 inventory grid, to make a **Large Mobile Chest** with **54 slots**. Both contents are kept (nothing is lost), the colour is kept, and the filters of both chests are combined (up to 3). If the colours differ, dye one first so they match. The Large Mobile Chest works like the Mobile Chest: filters, the on/off button and dyeing.
+Put **two Mobile Chests of the same colour** (or both undyed) anywhere in a crafting grid, including your 2×2 inventory grid, to make a **Large Mobile Chest** with **54 slots**. Both contents are kept (nothing is lost), the colour is kept, and the filters of both chests are combined (the Large Mobile Chest has **5 filter slots**, two more than the Mobile Chest). If the colours differ, dye one first so they match. The Large Mobile Chest works like the Mobile Chest: filters, the on/off button and dyeing.
 
 ---
 

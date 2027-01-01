@@ -24,6 +24,7 @@ public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> 
     private static final ResourceLocation PANEL_LARGE = ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "textures/gui/container/mobile_chest_large.png");
     private static final ResourceLocation SLOT = ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "textures/gui/container/mobile_crafting_grid_slot.png");
     private static final ResourceLocation DRAWER = ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "textures/gui/container/mobile_chest_drawer.png");
+    private static final ResourceLocation DRAWER_LARGE = ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "textures/gui/container/mobile_chest_drawer_large.png");
     private static final int DRAWER_X = 168;
     private static final int DRAWER_Y = 10;
     private static final int DRAWER_WIDTH = 44;
@@ -39,7 +40,9 @@ public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> 
         this.imageWidth = 176;
         this.imageHeight = 166 + (menu.rows() - 3) * 18;
         this.inventoryLabelY = 18 + menu.rows() * 18;
-        this.drawer = new DrawerSlide(menu, MobileChestMenu.BUTTON_TOGGLE_DRAWER, DRAWER, DRAWER_X, DRAWER_Y, DRAWER_WIDTH, DRAWER_HEIGHT, 36, 37);
+        boolean large = menu.rows() > 3;
+        this.drawer = new DrawerSlide(menu, MobileChestMenu.BUTTON_TOGGLE_DRAWER, large ? DRAWER_LARGE : DRAWER, DRAWER_X, DRAWER_Y, DRAWER_WIDTH,
+                large ? DRAWER_HEIGHT + 36 : DRAWER_HEIGHT, 36, 37);
     }
 
     @Override
@@ -64,7 +67,7 @@ public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> 
         super.init();
         titleLabelX = 8;
         titleLabelY = 6;
-        Button lock = new PadlockButton(leftPos + MobileChestMenu.LOCK_X, topPos + MobileChestMenu.LOCK_Y,
+        Button lock = new PadlockButton(leftPos + MobileChestMenu.LOCK_X, topPos + menu.lockY(),
                 Component.translatable("gui.logicraft.mobile_chest.lock"), menu::isUnlocked,
                 btn -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MobileChestMenu.BUTTON_TOGGLE_LOCK));
         lock.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.mobile_chest.lock")
@@ -72,7 +75,7 @@ public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> 
                 .append(Component.translatable("gui.logicraft.mobile_chest.lock_tooltip").withStyle(ChatFormatting.GRAY))));
         lockButton = lock;
         addRenderableWidget(lock);
-        Button power = new Button(leftPos + 180, topPos + 93, 20, 8, Component.translatable("gui.logicraft.mobile_chest.power"),
+        Button power = new Button(leftPos + 180, topPos + menu.lockY() + 19, 20, 8, Component.translatable("gui.logicraft.mobile_chest.power"),
                 btn -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MobileChestMenu.BUTTON_TOGGLE_ENABLED), java.util.function.Supplier::get) {
             private float knob = menu.isEnabled() ? 1F : 0F;
 

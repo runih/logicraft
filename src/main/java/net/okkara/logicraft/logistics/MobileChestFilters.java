@@ -13,7 +13,9 @@ import java.util.List;
 /** The filter items of a Mobile Chest, stored in the item's custom data. */
 public final class MobileChestFilters {
 
-    public static final int COUNT = 3;
+    /** Filters a chest can store; the window of a Mobile Chest shows {@value #SMALL_COUNT}, a Large Mobile Chest all of them. */
+    public static final int COUNT = 5;
+    public static final int SMALL_COUNT = 3;
     /** The number of a filtered item the inventory is kept at. */
     public static final int TARGET = 64;
 
