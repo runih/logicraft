@@ -31,6 +31,7 @@ public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> 
 
     private final DrawerSlide drawer;
     private Button lockButton;
+    private Button powerButton;
 
     public MobileChestScreen(MobileChestMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -46,6 +47,9 @@ public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> 
         drawer.tick();
         if (lockButton != null) {
             lockButton.visible = drawer.isSettledOpen();
+        }
+        if (powerButton != null) {
+            powerButton.visible = drawer.isSettledOpen();
         }
     }
 
@@ -67,22 +71,29 @@ public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> 
                 .append(Component.translatable("gui.logicraft.mobile_chest.lock_tooltip").withStyle(ChatFormatting.GRAY))));
         lockButton = lock;
         addRenderableWidget(lock);
-        Button power = new Button(leftPos + 152, topPos + 1, 16, 16, Component.translatable("gui.logicraft.mobile_chest.power"),
+        Button power = new Button(leftPos + 185, topPos + 2, 20, 8, Component.translatable("gui.logicraft.mobile_chest.power"),
                 btn -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MobileChestMenu.BUTTON_TOGGLE_ENABLED), java.util.function.Supplier::get) {
+            private float knob = menu.isEnabled() ? 1F : 0F;
+
             @Override
             public void renderString(GuiGraphics graphics, net.minecraft.client.gui.Font font, int color) {
             }
 
             @Override
             protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+                boolean on = menu.isEnabled();
+                knob += ((on ? 1F : 0F) - knob) * Math.min(1F, 0.4F * partialTick + 0.25F);
                 int x = getX();
                 int y = getY();
-                graphics.fill(x, y, x + 16, y + 16, 0xFF5C4122);
-                graphics.fill(x + 1, y + 1, x + 15, y + 15, isHoveredOrFocused() ? 0xFFDDBB80 : 0xFFC9A468);
-                graphics.fill(x + 4, y + 4, x + 12, y + 12, menu.isEnabled() ? 0xFF3C9A3C : 0xFFB03030);
-                graphics.fill(x + 4, y + 4, x + 12, y + 5, menu.isEnabled() ? 0xFF60C860 : 0xFFD86060);
+                graphics.fill(x, y, x + 20, y + 8, 0xFF5C4122);
+                graphics.fill(x + 1, y + 1, x + 19, y + 7, on ? 0xFF3C9A3C : 0xFF8C3030);
+                int kx = x + 1 + Math.round(knob * 9);
+                graphics.fill(kx, y + 1, kx + 9, y + 7, isHoveredOrFocused() ? 0xFFDDBB80 : 0xFFC9A468);
+                graphics.fill(kx, y + 1, kx + 9, y + 2, 0xFFE8D4A0);
+                graphics.fill(kx, y + 7, kx + 9, y + 7, 0xFFA88450);
             }
         };
+        powerButton = power;
         power.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.mobile_chest.power")
                 .append("\n")
                 .append(Component.translatable("gui.logicraft.mobile_chest.power_tooltip").withStyle(ChatFormatting.GRAY))));
