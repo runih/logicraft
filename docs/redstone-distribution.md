@@ -77,6 +77,12 @@ For a [Modular Pipe](logistics-pipes-and-modules.md#modular-pipes-and-modules). 
 
 ![Redstone Module recipe](images/recipe_redstone_module.png)
 
+The screen has two tabs.
+
+**Simple** passes a signal on. Put a Signal Key in the slot, then choose which sides of the pipe to power (Down, Up, North, South, West, East). The blocks touching those sides get the same redstone level the module hears on the key (0–15), with no gate and no threshold. Like a Redstone Pipe output, but from a module. A silent key counts as 0.
+
+**Advanced** is the logic:
+
 | Setting | Meaning |
 | --- | --- |
 | **Inputs** (4) | A Signal Key for each channel to listen to. Each has a **threshold** (the level at which it counts as on) and a **NOT** flag. |

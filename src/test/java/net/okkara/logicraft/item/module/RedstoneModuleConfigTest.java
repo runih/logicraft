@@ -1,7 +1,10 @@
 package net.okkara.logicraft.item.module;
 
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -39,5 +42,16 @@ class RedstoneModuleConfigTest {
         assertTrue(RedstoneModuleConfig.isSatisfied(8, 8, false));
         assertFalse(RedstoneModuleConfig.isSatisfied(7, 8, false));
         assertTrue(RedstoneModuleConfig.isSatisfied(0, 1, true));
+    }
+
+    @Test
+    void passSidesToggleIndependentlyPerSide() {
+        ItemStack module = new ItemStack(Items.STICK);
+        assertEquals(0, RedstoneModuleConfig.passSides(module));
+        RedstoneModuleConfig.togglePassSide(module, 1);
+        RedstoneModuleConfig.togglePassSide(module, 5);
+        assertEquals(0b100010, RedstoneModuleConfig.passSides(module));
+        RedstoneModuleConfig.togglePassSide(module, 1);
+        assertEquals(0b100000, RedstoneModuleConfig.passSides(module));
     }
 }

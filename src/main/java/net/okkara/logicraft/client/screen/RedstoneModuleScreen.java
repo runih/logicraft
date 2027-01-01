@@ -9,6 +9,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.okkara.logicraft.item.SignalLink;
+import net.okkara.logicraft.item.module.RedstoneModuleConfig;
 import net.okkara.logicraft.menu.RedstoneModuleMenu;
 
 import java.util.UUID;
@@ -38,6 +39,12 @@ public class RedstoneModuleScreen extends AbstractContainerScreen<RedstoneModule
     private final Button[] notButtons = new Button[INPUTS];
     private final Button[] lowerButtons = new Button[INPUTS];
     private final Button[] raiseButtons = new Button[INPUTS];
+    private final Button[] sideButtons = new Button[RedstoneModuleConfig.SIDES];
+    private Button simpleTab;
+    private Button advancedTab;
+    private Button levelDown;
+    private Button levelUp;
+    private boolean tabChosen;
 
     public RedstoneModuleScreen(RedstoneModuleMenu menu, Inventory playerInventory, Component title) {
         super(menu, playerInventory, title);
@@ -75,8 +82,20 @@ public class RedstoneModuleScreen extends AbstractContainerScreen<RedstoneModule
         if (menu.inPipe()) {
             add(imageWidth - 40, 3, 34, 12, Component.translatable("gui.logicraft.module.back"), RedstoneModuleMenu.BUTTON_BACK);
         }
-        add(30, OUTPUT_PANEL_Y + 24, 12, 11, Component.literal("-"), RedstoneModuleMenu.BUTTON_LEVEL_DOWN);
-        add(100, OUTPUT_PANEL_Y + 24, 12, 11, Component.literal("+"), RedstoneModuleMenu.BUTTON_LEVEL_UP);
+        levelDown = add(30, OUTPUT_PANEL_Y + 24, 12, 11, Component.literal("-"), RedstoneModuleMenu.BUTTON_LEVEL_DOWN);
+        levelUp = add(100, OUTPUT_PANEL_Y + 24, 12, 11, Component.literal("+"), RedstoneModuleMenu.BUTTON_LEVEL_UP);
+        for (int side = 0; side < sideButtons.length; side++) {
+            sideButtons[side] = add(8 + side % 3 * 70, 88 + side / 3 * 20, 66, 16, Component.empty(), RedstoneModuleMenu.BUTTON_SIDE_BASE + side);
+        }
+        simpleTab = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.redstone_module.tab_simple"), b -> selectTab(false))
+                .bounds(leftPos, topPos - 15, 60, 14).build());
+        advancedTab = addRenderableWidget(Button.builder(Component.translatable("gui.logicraft.redstone_module.tab_advanced"), b -> selectTab(true))
+                .bounds(leftPos + 62, topPos - 15, 60, 14).build());
+    }
+
+    private void selectTab(boolean advanced) {
+        menu.showAdvanced(advanced);
+        press(advanced ? RedstoneModuleMenu.BUTTON_TAB_ADVANCED : RedstoneModuleMenu.BUTTON_TAB_SIMPLE);
     }
 
     private Slot inputSlot(int index) {
@@ -95,13 +114,20 @@ public class RedstoneModuleScreen extends AbstractContainerScreen<RedstoneModule
         graphics.fill(leftPos, topPos, leftPos + 1, topPos + imageHeight, PANEL_BORDER);
         graphics.fill(leftPos + imageWidth - 1, topPos, leftPos + imageWidth, topPos + imageHeight, PANEL_BORDER);
 
-        for (int i = 0; i < INPUTS; i++) {
-            int y = RedstoneModuleMenu.INPUT_SLOT_Y + i * RedstoneModuleMenu.INPUT_ROW_PITCH;
-            graphics.fill(leftPos + ROW_X, topPos + y - 2, leftPos + imageWidth - ROW_X, topPos + y + 18, ROW_BG);
+        if (menu.advanced()) {
+            for (int i = 0; i < INPUTS; i++) {
+                int y = RedstoneModuleMenu.INPUT_SLOT_Y + i * RedstoneModuleMenu.INPUT_ROW_PITCH;
+                graphics.fill(leftPos + ROW_X, topPos + y - 2, leftPos + imageWidth - ROW_X, topPos + y + 18, ROW_BG);
+            }
+            graphics.fill(leftPos + ROW_X, topPos + OUTPUT_PANEL_Y, leftPos + imageWidth - ROW_X, topPos + OUTPUT_PANEL_Y + 38, ROW_BG);
+        } else {
+            graphics.fill(leftPos + ROW_X, topPos + RedstoneModuleMenu.PASS_SLOT_Y - 3, leftPos + imageWidth - ROW_X, topPos + RedstoneModuleMenu.PASS_SLOT_Y + 19, ROW_BG);
         }
-        graphics.fill(leftPos + ROW_X, topPos + OUTPUT_PANEL_Y, leftPos + imageWidth - ROW_X, topPos + OUTPUT_PANEL_Y + 38, ROW_BG);
 
         for (Slot slot : menu.slots) {
+            if (!slot.isActive()) {
+                continue;
+            }
             graphics.fill(leftPos + slot.x - 1, topPos + slot.y - 1, leftPos + slot.x + 17, topPos + slot.y + 17, 0xFF8B8B8B);
             graphics.fill(leftPos + slot.x, topPos + slot.y, leftPos + slot.x + 16, topPos + slot.y + 16, 0xFF373737);
         }
@@ -123,6 +149,39 @@ public class RedstoneModuleScreen extends AbstractContainerScreen<RedstoneModule
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        if (!tabChosen) {
+            tabChosen = true;
+            boolean configured = false;
+            for (int i = 0; i < INPUTS; i++) {
+                configured |= keyed(i);
+            }
+            selectTab(configured);
+        }
+        boolean advanced = menu.advanced();
+        simpleTab.active = advanced;
+        advancedTab.active = !advanced;
+        for (Button button : gateButtons) {
+            button.visible = advanced;
+        }
+        notOutButton.visible = advanced;
+        levelDown.visible = advanced;
+        levelUp.visible = advanced;
+        for (int side = 0; side < sideButtons.length; side++) {
+            sideButtons[side].visible = !advanced;
+            sideButtons[side].setMessage(Component.translatable("gui.logicraft.redstone_module.side_" + side)
+                    .withStyle(menu.passesTo(side) ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+        }
+        if (!advanced) {
+            for (int i = 0; i < INPUTS; i++) {
+                notButtons[i].visible = false;
+                lowerButtons[i].visible = false;
+                raiseButtons[i].visible = false;
+            }
+            super.render(graphics, mouseX, mouseY, partialTick);
+            renderSimple(graphics);
+            renderTooltip(graphics, mouseX, mouseY);
+            return;
+        }
         int gate = menu.gate();
         for (int i = 0; i < 3; i++) {
             gateButtons[i].active = i != gate;
@@ -175,6 +234,26 @@ public class RedstoneModuleScreen extends AbstractContainerScreen<RedstoneModule
         lamp(graphics, imageWidth - 24, OUTPUT_PANEL_Y + 13, menu.isOn());
 
         renderTooltip(graphics, mouseX, mouseY);
+    }
+
+    private void renderSimple(GuiGraphics graphics) {
+        graphics.drawString(font, Component.translatable("gui.logicraft.redstone_module.simple_title"), leftPos + 8, topPos + 22, DIM, false);
+        graphics.drawString(font, Component.translatable("gui.logicraft.redstone_module.simple_key"), leftPos + 8, topPos + 33, DIM, false);
+        Slot passSlot = menu.slots.get(RedstoneModuleConfig.PASS_SLOT);
+        if (passSlot.hasItem()) {
+            graphics.drawString(font, channelText(SignalLink.get(passSlot.getItem()), ""), leftPos + GAUGE_X, topPos + RedstoneModuleMenu.PASS_SLOT_Y - 1, CHANNEL_COLOR, false);
+            int level = menu.passLevel();
+            for (int c = 0; c < 15; c++) {
+                int x = leftPos + GAUGE_X + c * 4;
+                int color = c < level ? 0xFF000000 | 0xFF << 16 | (0x40 + c * 4) << 8 | 0x30 : CELL_OFF;
+                graphics.fill(x, topPos + RedstoneModuleMenu.PASS_SLOT_Y + 9, x + 3, topPos + RedstoneModuleMenu.PASS_SLOT_Y + 16, color);
+            }
+            graphics.drawString(font, Component.literal(String.valueOf(level)), leftPos + GAUGE_X + 64, topPos + RedstoneModuleMenu.PASS_SLOT_Y + 8, 0xFFE0E0E0, false);
+        } else {
+            graphics.drawString(font, Component.translatable("gui.logicraft.redstone_module.insert_key"), leftPos + GAUGE_X, topPos + RedstoneModuleMenu.PASS_SLOT_Y + 4, 0xFF6E6E6E, false);
+        }
+        graphics.drawString(font, Component.translatable("gui.logicraft.redstone_module.simple_sides"), leftPos + 8, topPos + 76, DIM, false);
+        graphics.drawWordWrap(font, Component.translatable("gui.logicraft.redstone_module.simple_hint"), leftPos + 8, topPos + 130, imageWidth - 16, 0xFF8A8A8A);
     }
 
     /** "A AND (NOT B) AND C", with a threshold shown when it is above 1 and the whole thing wrapped when the output is inverted. */

@@ -26,7 +26,7 @@ public class ChunkRodMenu extends AbstractContainerMenu {
     public static final int BUTTON_SIDE = 5;
     public static final int CARD_X = 8;
     public static final int CARD_Y = 48;
-    public static final int INVENTORY_Y = 124;
+    public static final int INVENTORY_Y = 146;
 
     private static final int DATA_ROLE = 0;
     private static final int DATA_ENERGY = 1;

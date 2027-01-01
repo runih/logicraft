@@ -1,6 +1,7 @@
 package net.okkara.logicraft.block.pipe;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -97,6 +98,27 @@ public class ModularPipeBlock extends RoutingPipeBlock {
     @Override
     public boolean supportsPriority() {
         return true;
+    }
+
+    @Override
+    public boolean isSignalSource(BlockState state) {
+        return true;
+    }
+
+    /** Redstone dust only connects on a side the pipe is actually powering. */
+    @Override
+    public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction direction) {
+        return direction != null && level.getBlockEntity(pos) instanceof ModularPipeBlockEntity pipe && pipe.emittedTo(direction.getOpposite()) > 0;
+    }
+
+    @Override
+    public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return level.getBlockEntity(pos) instanceof ModularPipeBlockEntity pipe ? pipe.emittedTo(direction.getOpposite()) : 0;
+    }
+
+    @Override
+    public int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return getSignal(state, level, pos, direction);
     }
 
     @Nullable

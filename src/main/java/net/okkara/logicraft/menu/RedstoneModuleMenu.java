@@ -40,6 +40,10 @@ public class RedstoneModuleMenu extends AbstractContainerMenu {
     public static final int BUTTON_LEVEL_DOWN = 16;
     public static final int BUTTON_LEVEL_UP = 17;
     public static final int BUTTON_BACK = 20;
+    /** Bit {@code n} of the pass-through sides is toggled by button {@code BUTTON_SIDE_BASE + n}. */
+    public static final int BUTTON_SIDE_BASE = 24;
+    public static final int BUTTON_TAB_SIMPLE = 30;
+    public static final int BUTTON_TAB_ADVANCED = 31;
 
     private static final int GATE = 0;
     private static final int NOT_OUT = 1;
@@ -48,19 +52,25 @@ public class RedstoneModuleMenu extends AbstractContainerMenu {
     private static final int LEVELS = 4;
     private static final int THRESHOLDS = LEVELS + INPUTS;
     private static final int INVERTS = THRESHOLDS + INPUTS;
-    private static final int DATA_COUNT = INVERTS + INPUTS;
+    private static final int PASS_LEVEL = INVERTS + INPUTS;
+    private static final int PASS_SIDES = PASS_LEVEL + 1;
+    private static final int DATA_COUNT = PASS_SIDES + 1;
 
     public static final int INPUT_SLOT_X = 9;
     public static final int INPUT_SLOT_Y = 40;
     public static final int INPUT_ROW_PITCH = 22;
     public static final int OUTPUT_SLOT_X = 9;
     public static final int OUTPUT_SLOT_Y = 165;
+    public static final int PASS_SLOT_X = 9;
+    public static final int PASS_SLOT_Y = 44;
     public static final int INVENTORY_X = 32;
     public static final int INVENTORY_Y = 196;
 
     private final Player player;
     private final ModuleConfigMenu.Source source;
     private final ContainerData data;
+    /** Which tab is showing; the slots of the other one are inactive. Kept on both sides, set by the tab buttons. */
+    private boolean advanced;
 
     public RedstoneModuleMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf extraData) {
         this(containerId, playerInventory, ModuleConfigMenu.Source.read(extraData), new SimpleContainerData(DATA_COUNT));
@@ -80,7 +90,7 @@ public class RedstoneModuleMenu extends AbstractContainerMenu {
         ItemStack module = source.resolve(player);
         ItemStackHandler keys;
         if (module.isEmpty()) {
-            keys = new ItemStackHandler(INPUTS + 1);
+            keys = new ItemStackHandler(RedstoneModuleConfig.KEY_SLOTS);
         } else {
             if (!player.level().isClientSide) {
                 RedstoneModuleConfig.channel(module);
@@ -88,9 +98,10 @@ public class RedstoneModuleMenu extends AbstractContainerMenu {
             keys = RedstoneModuleConfig.keys(module, player.level().registryAccess(), this::moduleChanged);
         }
         for (int i = 0; i < INPUTS; i++) {
-            addSlot(new SlotItemHandler(keys, i, INPUT_SLOT_X + 1, INPUT_SLOT_Y + 1 + i * INPUT_ROW_PITCH));
+            addSlot(new TabSlot(keys, i, INPUT_SLOT_X + 1, INPUT_SLOT_Y + 1 + i * INPUT_ROW_PITCH, true));
         }
-        addSlot(new SlotItemHandler(keys, OUTPUT_SLOT, OUTPUT_SLOT_X + 1, OUTPUT_SLOT_Y + 1));
+        addSlot(new TabSlot(keys, OUTPUT_SLOT, OUTPUT_SLOT_X + 1, OUTPUT_SLOT_Y + 1, true));
+        addSlot(new TabSlot(keys, RedstoneModuleConfig.PASS_SLOT, PASS_SLOT_X + 1, PASS_SLOT_Y + 1, false));
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(playerInventory, col + row * 9 + 9, INVENTORY_X + col * 18, INVENTORY_Y + row * 18));
@@ -105,6 +116,28 @@ public class RedstoneModuleMenu extends AbstractContainerMenu {
                 }
             });
         }
+    }
+
+    private final class TabSlot extends SlotItemHandler {
+        private final boolean advancedOnly;
+
+        TabSlot(ItemStackHandler keys, int index, int x, int y, boolean advancedOnly) {
+            super(keys, index, x, y);
+            this.advancedOnly = advancedOnly;
+        }
+
+        @Override
+        public boolean isActive() {
+            return advanced == advancedOnly;
+        }
+    }
+
+    public boolean advanced() {
+        return advanced;
+    }
+
+    public void showAdvanced(boolean advanced) {
+        this.advanced = advanced;
     }
 
     private static ContainerData liveData(Player player, ModuleConfigMenu.Source source) {
@@ -129,6 +162,10 @@ public class RedstoneModuleMenu extends AbstractContainerMenu {
                     return pipe == null ? 0 : pipe.redstoneInputLevel(source.pipeSlot(), index - LEVELS);
                 } else if (index < INVERTS) {
                     return RedstoneModuleConfig.threshold(module, index - THRESHOLDS);
+                } else if (index == PASS_LEVEL) {
+                    return pipe == null ? 0 : pipe.redstonePassLevel(source.pipeSlot());
+                } else if (index == PASS_SIDES) {
+                    return RedstoneModuleConfig.passSides(module);
                 }
                 return RedstoneModuleConfig.isInverted(module, index - INVERTS) ? 1 : 0;
             }
@@ -179,6 +216,14 @@ public class RedstoneModuleMenu extends AbstractContainerMenu {
         return data.get(THRESHOLDS + index);
     }
 
+    public int passLevel() {
+        return data.get(PASS_LEVEL);
+    }
+
+    public boolean passesTo(int side) {
+        return (data.get(PASS_SIDES) & (1 << side)) != 0;
+    }
+
     public boolean isInverted(int index) {
         return data.get(INVERTS + index) != 0;
     }
@@ -189,6 +234,10 @@ public class RedstoneModuleMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (id == BUTTON_TAB_SIMPLE || id == BUTTON_TAB_ADVANCED) {
+            advanced = id == BUTTON_TAB_ADVANCED;
+            return true;
+        }
         ItemStack module = source.resolve(player);
         if (module.isEmpty()) {
             return false;
@@ -210,6 +259,8 @@ public class RedstoneModuleMenu extends AbstractContainerMenu {
             RedstoneModuleConfig.setOutputLevel(module, RedstoneModuleConfig.outputLevel(module) - 1);
         } else if (id == BUTTON_LEVEL_UP) {
             RedstoneModuleConfig.setOutputLevel(module, RedstoneModuleConfig.outputLevel(module) + 1);
+        } else if (id >= BUTTON_SIDE_BASE && id < BUTTON_SIDE_BASE + RedstoneModuleConfig.SIDES) {
+            RedstoneModuleConfig.togglePassSide(module, id - BUTTON_SIDE_BASE);
         } else if (id >= BUTTON_INPUT_BASE && id < BUTTON_INPUT_BASE + INPUTS * INPUT_BUTTONS) {
             int input = (id - BUTTON_INPUT_BASE) / INPUT_BUTTONS;
             switch ((id - BUTTON_INPUT_BASE) % INPUT_BUTTONS) {
@@ -232,12 +283,14 @@ public class RedstoneModuleMenu extends AbstractContainerMenu {
         }
         ItemStack stack = slot.getItem();
         ItemStack original = stack.copy();
-        int keySlots = INPUTS + 1;
+        int keySlots = RedstoneModuleConfig.KEY_SLOTS;
+        int from = advanced ? 0 : RedstoneModuleConfig.PASS_SLOT;
+        int to = advanced ? RedstoneModuleConfig.PASS_SLOT : keySlots;
         if (index < keySlots) {
             if (!moveItemStackTo(stack, keySlots, slots.size(), true)) {
                 return ItemStack.EMPTY;
             }
-        } else if (!moveItemStackTo(stack, 0, keySlots, false)) {
+        } else if (!moveItemStackTo(stack, from, to, false)) {
             return ItemStack.EMPTY;
         }
         if (stack.isEmpty()) {

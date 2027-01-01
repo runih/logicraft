@@ -94,6 +94,8 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     /** Per module slot: the Redstone Logic Card's settings and live state. */
     private final LogicRuntime[] logic;
     private boolean redstoneDirty = true;
+    /** The redstone level this pipe powers its neighbour on each side with, from Redstone modules that pass a signal on. */
+    private final int[] emitted = new int[6];
     private final FurnaceNetworkCraftable.Orders furnaceOrders = new FurnaceNetworkCraftable.Orders();
 
     @Override
@@ -1312,6 +1314,8 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
         final int[] levels = new int[RedstoneModuleConfig.INPUTS];
         final long[] lastReceived = new long[RedstoneModuleConfig.INPUTS];
         final SignalBroadcaster broadcaster;
+        int passLevel;
+        long passReceived = Long.MIN_VALUE / 2;
         boolean on;
 
         RedstoneRuntime(RedstoneModuleConfig.Snapshot config, SignalBroadcaster broadcaster) {
@@ -1328,6 +1332,20 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
     /** Whether the Redstone module in {@code slot} is currently sending, for the GUI. */
     public boolean redstoneOutputOn(int slot) {
         return slot >= 0 && slot < redstone.length && redstone[slot] != null && redstone[slot].on;
+    }
+
+    /** The redstone level this pipe powers its neighbour on {@code side} with. */
+    public int emittedTo(Direction side) {
+        return emitted[side.get3DDataValue()];
+    }
+
+    /** The level last heard on the simple tab's key of the Redstone module in {@code slot} (0 when silent), for the GUI. */
+    public int redstonePassLevel(int slot) {
+        if (slot < 0 || slot >= redstone.length || redstone[slot] == null || level == null) {
+            return 0;
+        }
+        RedstoneRuntime runtime = redstone[slot];
+        return level.getGameTime() - runtime.passReceived > SIGNAL_TIMEOUT_TICKS ? 0 : runtime.passLevel;
     }
 
     /** The level last heard on one input of the Redstone module in {@code slot} (0 when silent), for the GUI. */
@@ -1363,6 +1381,8 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                 // Keep what was heard so editing a setting doesn't blank the gate for a moment.
                 System.arraycopy(old.levels, 0, fresh.levels, 0, fresh.levels.length);
                 System.arraycopy(old.lastReceived, 0, fresh.lastReceived, 0, fresh.lastReceived.length);
+                fresh.passLevel = old.passLevel;
+                fresh.passReceived = old.passReceived;
             }
             redstone[i] = fresh;
         }
@@ -1499,12 +1519,35 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
             runtime.broadcaster.setColor(config.color());
             runtime.broadcaster.update(runtime.on ? config.outputLevel() : 0);
         }
+        updateEmitted(now);
+    }
+
+    private void updateEmitted(long now) {
+        int[] wanted = new int[6];
+        for (RedstoneRuntime runtime : redstone) {
+            if (runtime == null || runtime.config.passInput() == null) {
+                continue;
+            }
+            int heard = now - runtime.passReceived > SIGNAL_TIMEOUT_TICKS ? 0 : runtime.passLevel;
+            for (int side = 0; side < 6; side++) {
+                if ((runtime.config.passSides() & (1 << side)) != 0) {
+                    wanted[side] = Math.max(wanted[side], heard);
+                }
+            }
+        }
+        for (int side = 0; side < 6; side++) {
+            if (emitted[side] != wanted[side]) {
+                emitted[side] = wanted[side];
+                level.updateNeighborsAt(worldPosition, getBlockState().getBlock());
+                level.updateNeighborsAt(worldPosition.relative(Direction.from3DDataValue(side)), getBlockState().getBlock());
+            }
+        }
     }
 
     @Override
     public boolean listensTo(UUID channel) {
         for (RedstoneRuntime runtime : redstone) {
-            if (runtime != null && Arrays.asList(runtime.config.inputs()).contains(channel)) {
+            if (runtime != null && (Arrays.asList(runtime.config.inputs()).contains(channel) || channel.equals(runtime.config.passInput()))) {
                 return true;
             }
         }
@@ -1527,6 +1570,10 @@ public class ModularPipeBlockEntity extends RoutingPipeBlockEntity implements Me
                     runtime.levels[i] = signal;
                     runtime.lastReceived[i] = now;
                 }
+            }
+            if (channel.equals(runtime.config.passInput())) {
+                runtime.passLevel = signal;
+                runtime.passReceived = now;
             }
         }
         for (LogicRuntime runtime : logic) {

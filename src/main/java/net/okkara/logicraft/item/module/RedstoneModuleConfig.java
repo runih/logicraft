@@ -22,6 +22,10 @@ public final class RedstoneModuleConfig {
     public static final int INPUTS = 4;
     /** The output key lives in the slot after the inputs. */
     public static final int OUTPUT_SLOT = INPUTS;
+    /** The simple tab's key: whatever level it carries is handed on, unchanged, to the chosen sides of the pipe. */
+    public static final int PASS_SLOT = INPUTS + 1;
+    public static final int KEY_SLOTS = INPUTS + 2;
+    public static final int SIDES = 6;
 
     public static final int GATE_AND = 0;
     public static final int GATE_OR = 1;
@@ -32,26 +36,27 @@ public final class RedstoneModuleConfig {
     public static final String OUTPUT_LEVEL = "OutLevel";
     public static final String INVERT_OUTPUT = "InvertOut";
     public static final String CHANNEL = "Channel";
+    private static final String PASS_SIDES = "PassSides";
     private static final String THRESHOLD = "Threshold";
     private static final String INVERT = "Invert";
 
     /** Everything the pipe needs each tick, read once per change; {@code color} is that of the key in the output slot. */
     public record Snapshot(UUID[] inputs, int[] thresholds, boolean[] inverted, int gate, boolean invertOutput, int outputLevel,
-                           @Nullable UUID output, int color) {
+                           @Nullable UUID output, int color, @Nullable UUID passInput, int passSides) {
     }
 
     public static Snapshot read(ItemStack module, HolderLookup.Provider registries) {
         UUID[] inputs = new UUID[INPUTS];
         int[] thresholds = new int[INPUTS];
         boolean[] inverted = new boolean[INPUTS];
-        var keys = ModuleConfig.read(module, KEYS, INPUTS + 1, registries);
+        var keys = ModuleConfig.read(module, KEYS, KEY_SLOTS, registries);
         for (int i = 0; i < INPUTS; i++) {
             inputs[i] = SignalLink.get(keys.get(i));
             thresholds[i] = threshold(module, i);
             inverted[i] = isInverted(module, i);
         }
         return new Snapshot(inputs, thresholds, inverted, gate(module), ModuleConfig.flag(module, INVERT_OUTPUT), outputLevel(module),
-                ModuleConfig.getUuid(module, CHANNEL), SignalKeyItem.colorOf(keys.get(OUTPUT_SLOT)));
+                ModuleConfig.getUuid(module, CHANNEL), SignalKeyItem.colorOf(keys.get(OUTPUT_SLOT)), SignalLink.get(keys.get(PASS_SLOT)), passSides(module));
     }
 
     /** The module's own output channel, created on first use. */
@@ -78,6 +83,15 @@ public final class RedstoneModuleConfig {
 
     public static void setOutputLevel(ItemStack module, int level) {
         ModuleConfig.setInt(module, OUTPUT_LEVEL, Mth.clamp(level, 1, 15));
+    }
+
+    /** Bit {@code Direction.get3DDataValue()} is set for every side of the pipe that passes the signal on. */
+    public static int passSides(ItemStack module) {
+        return ModuleConfig.getInt(module, PASS_SIDES, 0) & ((1 << SIDES) - 1);
+    }
+
+    public static void togglePassSide(ItemStack module, int side) {
+        ModuleConfig.setInt(module, PASS_SIDES, passSides(module) ^ (1 << side));
     }
 
     public static int threshold(ItemStack module, int input) {
@@ -129,7 +143,17 @@ public final class RedstoneModuleConfig {
 
     /** The key slots as a live handler: every change is written straight back to {@code module}, and a blank key in the output slot is stamped with the channel (which must already exist, see {@link #channel}). */
     public static ItemStackHandler keys(ItemStack module, HolderLookup.Provider registries, Runnable onChange) {
-        ItemStackHandler handler = new ItemStackHandler(INPUTS + 1) {
+        ItemStackHandler handler = new ItemStackHandler(KEY_SLOTS) {
+            /** Modules saved before the simple tab have one slot fewer; keep the current size instead of the saved one. */
+            @Override
+            public void deserializeNBT(HolderLookup.Provider provider, net.minecraft.nbt.CompoundTag nbt) {
+                ItemStackHandler saved = new ItemStackHandler();
+                saved.deserializeNBT(provider, nbt);
+                for (int i = 0; i < Math.min(getSlots(), saved.getSlots()); i++) {
+                    stacks.set(i, saved.getStackInSlot(i));
+                }
+            }
+
             @Override
             public boolean isItemValid(int slot, ItemStack stack) {
                 if (!(stack.getItem() instanceof SignalKeyItem)) {
