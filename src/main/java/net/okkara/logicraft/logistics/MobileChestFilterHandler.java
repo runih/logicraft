@@ -74,7 +74,7 @@ public final class MobileChestFilterHandler {
             }
             SimpleContainer contents = new SimpleContainer(((MobileChestItem) chest.getItem()).size());
             chest.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(contents.getItems());
-            ItemStack rest = contents.addItem(stack.copyWithCount(surplus));
+            ItemStack rest = addAll(contents, stack.copyWithCount(surplus));
             int stored = surplus - rest.getCount();
             if (stored > 0) {
                 chest.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(contents.getItems()));
@@ -111,7 +111,7 @@ public final class MobileChestFilterHandler {
         if (held > MobileChestFilters.TARGET) {
             int moved = Math.min(held - MobileChestFilters.TARGET, space(contents, filter));
             if (moved > 0) {
-                contents.addItem(take(inventory, filter, moved));
+                addAll(contents, take(inventory, filter, moved));
                 return true;
             }
         } else if (held < MobileChestFilters.TARGET) {
@@ -122,6 +122,22 @@ public final class MobileChestFilterHandler {
             }
         }
         return false;
+    }
+
+    /**
+     * Adds {@code stack} one full stack at a time. {@link SimpleContainer#addItem} would drop an oversized stack into a single
+     * empty slot, which is then too big to save and loses the surplus.
+     */
+    static ItemStack addAll(SimpleContainer container, ItemStack stack) {
+        ItemStack remaining = stack.copy();
+        while (!remaining.isEmpty()) {
+            ItemStack rest = container.addItem(remaining.split(Math.min(remaining.getCount(), remaining.getMaxStackSize())));
+            if (!rest.isEmpty()) {
+                remaining.grow(rest.getCount());
+                break;
+            }
+        }
+        return remaining;
     }
 
     private static int count(Container container, ItemStack filter) {
