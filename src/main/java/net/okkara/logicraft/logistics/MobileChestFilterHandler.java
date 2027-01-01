@@ -2,6 +2,7 @@ package net.okkara.logicraft.logistics;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -9,6 +10,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.item.MobileChestItem;
@@ -40,6 +43,48 @@ public final class MobileChestFilterHandler {
             if (chest.getItem() instanceof MobileChestItem) {
                 balance(player, chest);
             }
+        }
+    }
+
+    /**
+     * A filtered item is picked up by the chest first: the inventory only keeps what it needs to stay at
+     * {@value MobileChestFilters#TARGET} (and has room for), and the rest goes straight into the chest, so a full inventory doesn't stop the chest collecting.
+     */
+    @SubscribeEvent
+    public static void onItemPickup(ItemEntityPickupEvent.Pre event) {
+        if (!(event.getPlayer() instanceof ServerPlayer player)) {
+            return;
+        }
+        ItemEntity entity = event.getItemEntity();
+        ItemStack stack = entity.getItem();
+        if (stack.isEmpty() || entity.hasPickUpDelay() || player.containerMenu instanceof MobileChestMenu) {
+            return;
+        }
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize() && !stack.isEmpty(); i++) {
+            ItemStack chest = inventory.getItem(i);
+            if (!(chest.getItem() instanceof MobileChestItem) || !MobileChestFilters.read(chest, player.level().registryAccess()).stream()
+                    .anyMatch(filter -> ItemStack.isSameItemSameComponents(filter, stack))) {
+                continue;
+            }
+            int keep = Math.min(Math.max(0, MobileChestFilters.TARGET - count(inventory, stack)), space(inventory, stack));
+            int surplus = stack.getCount() - keep;
+            if (surplus <= 0) {
+                return;
+            }
+            SimpleContainer contents = new SimpleContainer(MobileChestMenu.SIZE);
+            chest.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(contents.getItems());
+            ItemStack rest = contents.addItem(stack.copyWithCount(surplus));
+            int stored = surplus - rest.getCount();
+            if (stored > 0) {
+                chest.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(contents.getItems()));
+                stack.shrink(stored);
+                player.take(entity, stored);
+            }
+        }
+        if (stack.isEmpty()) {
+            entity.discard();
+            event.setCanPickup(TriState.FALSE);
         }
     }
 
