@@ -78,6 +78,7 @@ You make it from a Mobile Chest and a Crafting Table:
 ### Using it
 
 - **Right-click** to open a crafting grid anywhere.
+- Whatever is in the 3×3 grid stays there when you close the window (it is stored on the item), so you can continue where you left off.
 - The three **buffer slots** keep spare ingredients on the item. After each craft, any grid cell that ran empty is refilled with one matching item from the buffers.
 - **Shift-click the result** to craft repeatedly, up to one stack of the result item.
 

@@ -69,6 +69,8 @@ public class MobileCraftingGridMenu extends AbstractContainerMenu implements Dra
     public static final int BUTTON_SAVE_RECIPE = BUTTON_DELETE_RECIPE + RECIPE_COUNT;
 
     private static final String RECIPES_TAG = "MobileRecipes";
+    /** The 3x3 grid is kept on the item so it is still filled the next time the window opens. */
+    private static final String GRID_TAG = "MobileGrid";
 
     private static final int GRID_START = 1;
     private static final int BUFFER_START = GRID_START + 9;
@@ -89,6 +91,8 @@ public class MobileCraftingGridMenu extends AbstractContainerMenu implements Dra
     private final DataSlot unlocked = DataSlot.standalone();
     private final DataSlot drawerOpen = DataSlot.standalone();
     private boolean drawerSlotsVisible = true;
+    /** Set while the saved grid is put back, so the half-filled grid isn't written over the saved one. */
+    private boolean loadingGrid;
 
     /** Client-side constructor; the server sends the slot contents. */
     public MobileCraftingGridMenu(int containerId, Inventory inventory) {
@@ -151,6 +155,12 @@ public class MobileCraftingGridMenu extends AbstractContainerMenu implements Dra
         addDataSlot(unlocked);
         addDataSlot(drawerOpen);
         refreshRecipeIcons();
+        if (hand != null) {
+            loadGrid(player.getItemInHand(hand));
+            if (player instanceof ServerPlayer serverPlayer) {
+                resultSlots.setItem(0, computeResult(serverPlayer));
+            }
+        }
 
         buffers.addListener(container -> saveBuffers());
     }
@@ -163,6 +173,38 @@ public class MobileCraftingGridMenu extends AbstractContainerMenu implements Dra
         if (held.getItem() instanceof MobileCraftingGridItem) {
             held.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(buffers.getItems()));
         }
+    }
+
+    private void loadGrid(ItemStack held) {
+        CustomData data = held.get(DataComponents.CUSTOM_DATA);
+        if (data == null || !data.contains(GRID_TAG)) {
+            return;
+        }
+        ItemStackHandler handler = new ItemStackHandler(9);
+        handler.deserializeNBT(player.level().registryAccess(), data.copyTag().getCompound(GRID_TAG));
+        loadingGrid = true;
+        for (int i = 0; i < 9; i++) {
+            craftSlots.setItem(i, handler.getStackInSlot(i).copy());
+        }
+        loadingGrid = false;
+    }
+
+    /** Returns whether the grid was stored on the item; if not the caller has to hand the items back. */
+    private boolean saveGrid() {
+        if (hand == null) {
+            return false;
+        }
+        ItemStack held = player.getItemInHand(hand);
+        if (!(held.getItem() instanceof MobileCraftingGridItem)) {
+            return false;
+        }
+        ItemStackHandler handler = new ItemStackHandler(9);
+        for (int i = 0; i < 9; i++) {
+            handler.setStackInSlot(i, craftSlots.getItem(i).copy());
+        }
+        var saved = handler.serializeNBT(player.level().registryAccess());
+        held.update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, data -> data.update(tag -> tag.put(GRID_TAG, saved)));
+        return true;
     }
 
     private static List<ItemStack> emptyPattern() {
@@ -358,9 +400,17 @@ public class MobileCraftingGridMenu extends AbstractContainerMenu implements Dra
     /** Mirrors {@code CraftingMenu#slotChangedCraftingGrid}, which is protected static on a class we don't extend. */
     @Override
     public void slotsChanged(Container container) {
-        if (container != craftSlots || !(player.level() instanceof ServerLevel) || !(player instanceof ServerPlayer serverPlayer)) {
+        if (loadingGrid || container != craftSlots || !(player.level() instanceof ServerLevel) || !(player instanceof ServerPlayer serverPlayer)) {
             return;
         }
+        ItemStack result = computeResult(serverPlayer);
+        saveGrid();
+        resultSlots.setItem(0, result);
+        setRemoteSlot(0, result);
+        serverPlayer.connection.send(new ClientboundContainerSetSlotPacket(containerId, incrementStateId(), 0, result));
+    }
+
+    private ItemStack computeResult(ServerPlayer serverPlayer) {
         Level level = player.level();
         ItemStack result = ItemStack.EMPTY;
         Optional<RecipeHolder<CraftingRecipe>> match = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, craftSlots.asCraftInput(), level);
@@ -373,16 +423,14 @@ public class MobileCraftingGridMenu extends AbstractContainerMenu implements Dra
                 }
             }
         }
-        resultSlots.setItem(0, result);
-        setRemoteSlot(0, result);
-        serverPlayer.connection.send(new ClientboundContainerSetSlotPacket(containerId, incrementStateId(), 0, result));
+        return result;
     }
 
     @Override
     public void removed(Player player) {
         super.removed(player);
         resultSlots.clearContent();
-        if (!player.level().isClientSide) {
+        if (!player.level().isClientSide && !saveGrid()) {
             clearContainer(player, craftSlots);
         }
     }
