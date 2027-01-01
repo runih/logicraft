@@ -36,6 +36,9 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
     private final Player player;
     @Nullable
     private final InteractionHand hand;
+    /** The chest stack this menu was opened on. Everything is saved to it directly, so moving it between slots can't send items to the wrong stack. */
+    @Nullable
+    private final ItemStack chest;
     private final SimpleContainer container = new SimpleContainer(SIZE);
     private final SimpleContainer filters = new SimpleContainer(MobileChestFilters.COUNT);
     /** While locked (the default each time the window opens) the filters can't be changed. */
@@ -52,15 +55,16 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
         super(ModMenus.MOBILE_CHEST.get(), containerId);
         this.player = inventory.player;
         this.hand = hand;
+        this.chest = hand == null ? null : player.getItemInHand(hand);
 
-        drawerOpen.set(hand == null || DrawerMenu.readOpen(player.getItemInHand(hand)) ? 1 : 0);
-        if (hand != null) {
+        drawerOpen.set(chest == null || DrawerMenu.readOpen(chest) ? 1 : 0);
+        if (chest != null) {
             NonNullList<ItemStack> saved = NonNullList.withSize(SIZE, ItemStack.EMPTY);
-            player.getItemInHand(hand).getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(saved);
+            chest.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(saved);
             for (int i = 0; i < SIZE; i++) {
                 container.setItem(i, saved.get(i));
             }
-            List<ItemStack> savedFilters = MobileChestFilters.read(player.getItemInHand(hand), player.level().registryAccess());
+            List<ItemStack> savedFilters = MobileChestFilters.read(chest, player.level().registryAccess());
             for (int i = 0; i < MobileChestFilters.COUNT; i++) {
                 filters.setItem(i, savedFilters.get(i));
             }
@@ -111,12 +115,8 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
     }
 
     private void save() {
-        if (hand == null) {
-            return;
-        }
-        ItemStack held = player.getItemInHand(hand);
-        if (held.getItem() instanceof MobileChestItem) {
-            held.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(container.getItems()));
+        if (chest != null) {
+            chest.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(container.getItems()));
         }
     }
 
@@ -142,8 +142,8 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
         }
         if (id == BUTTON_TOGGLE_DRAWER) {
             drawerOpen.set(isDrawerOpen() ? 0 : 1);
-            if (hand != null && player.getItemInHand(hand).getItem() instanceof MobileChestItem) {
-                DrawerMenu.writeOpen(player.getItemInHand(hand), isDrawerOpen());
+            if (chest != null) {
+                DrawerMenu.writeOpen(chest, isDrawerOpen());
             }
             return true;
         }
@@ -151,12 +151,8 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
     }
 
     private void saveFilters() {
-        if (hand == null) {
-            return;
-        }
-        ItemStack held = player.getItemInHand(hand);
-        if (held.getItem() instanceof MobileChestItem) {
-            MobileChestFilters.write(held, filters.getItems(), player.level().registryAccess());
+        if (chest != null) {
+            MobileChestFilters.write(chest, filters.getItems(), player.level().registryAccess());
         }
     }
 
@@ -190,7 +186,16 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
 
     @Override
     public boolean stillValid(Player player) {
-        return hand == null || player.getItemInHand(hand).getItem() instanceof MobileChestItem;
+        if (chest == null) {
+            return true;
+        }
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (inventory.getItem(i) == chest) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
