@@ -181,15 +181,19 @@ public final class LogiCraftClientSetup {
             ItemProperties.register(ModItems.REMOTE_KEY_CARD.get(),
                     ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "linked"),
                     (stack, level, entity, seed) -> RemoteLink.get(stack) != null ? 1F : 0F);
-            // The window is open on the chest the player holds, so only that stack shows its lid open.
+            // The server tells everyone who can see a player which chest they have open, so the lid shows open on their held chest too.
             for (var chest : java.util.List.of(ModItems.MOBILE_CHEST.get(), ModItems.LARGE_MOBILE_CHEST.get())) {
                 ItemProperties.register(chest, ResourceLocation.fromNamespaceAndPath(LogiCraftMod.MODID, "open"),
                         (stack, level, entity, seed) -> {
-                            var mc = net.minecraft.client.Minecraft.getInstance();
-                            if (!(mc.screen instanceof net.okkara.logicraft.client.screen.MobileChestScreen) || mc.player == null) {
+                            if (!(entity instanceof net.minecraft.world.entity.player.Player holder)) {
                                 return 0F;
                             }
-                            return stack == mc.player.getMainHandItem() || stack == mc.player.getOffhandItem() ? 1F : 0F;
+                            var mc = net.minecraft.client.Minecraft.getInstance();
+                            if (holder == mc.player && mc.screen instanceof net.okkara.logicraft.client.screen.MobileChestScreen
+                                    && (stack == holder.getMainHandItem() || stack == holder.getOffhandItem())) {
+                                return 1F;
+                            }
+                            return MobileChestLids.isOpen(holder, stack) ? 1F : 0F;
                         });
             }
         });

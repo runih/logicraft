@@ -4,6 +4,7 @@
   "package": "net.okkara.logicraft.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "AbstractContainerMenuMixin",
     "LevelMixin"
   ],
   "injectors": {

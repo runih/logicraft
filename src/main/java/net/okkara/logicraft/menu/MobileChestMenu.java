@@ -2,6 +2,7 @@ package net.okkara.logicraft.menu;
 
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -14,6 +15,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.okkara.logicraft.item.MobileChestItem;
 import net.okkara.logicraft.logistics.MobileChestFilters;
+import net.okkara.logicraft.logistics.MobileChestLidSync;
 import net.okkara.logicraft.registry.ModMenus;
 
 import javax.annotation.Nullable;
@@ -61,6 +63,9 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
         this.hand = hand;
         this.chest = hand == null ? null : player.getItemInHand(hand);
 
+        if (hand != null && player instanceof ServerPlayer serverPlayer) {
+            MobileChestLidSync.broadcast(serverPlayer, hand);
+        }
         drawerOpen.set(chest == null || DrawerMenu.readOpen(chest) ? 1 : 0);
         enabled.set(chest == null || MobileChestFilters.isEnabled(chest) ? 1 : 0);
         if (chest != null) {
@@ -216,6 +221,19 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
             return;
         }
         saveFilters();
+    }
+
+    @Nullable
+    public InteractionHand hand() {
+        return hand;
+    }
+
+    @Override
+    public void removed(Player player) {
+        super.removed(player);
+        if (hand != null && player instanceof ServerPlayer serverPlayer) {
+            MobileChestLidSync.broadcast(serverPlayer, null);
+        }
     }
 
     @Override

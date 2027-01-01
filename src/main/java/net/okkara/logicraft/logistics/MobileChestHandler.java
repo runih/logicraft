@@ -14,12 +14,16 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.items.IItemHandler;
 import net.okkara.logicraft.LogiCraftMod;
+import net.okkara.logicraft.item.MobileChestItem;
 import net.okkara.logicraft.registry.ModItems;
 
 /**
  * Sneak + right-click a Crafting Table with a Mobile Chest: anything stored in the chest drops and the table
- * is turned into a Mobile Crafting Grid by {@link MobileChestConversion}. Done as an event so it wins over the table's own right-click.
+ * is turned into a Mobile Crafting Grid by {@link MobileChestConversion}. Sneak + right-click any other block with an inventory pours the chest into it
+ * ({@link MobileChestTransfer#pour}). Done as an event so it wins over the block's own right-click.
  */
 @EventBusSubscriber(modid = LogiCraftMod.MODID)
 public final class MobileChestHandler {
@@ -33,8 +37,18 @@ public final class MobileChestHandler {
         ItemStack held = event.getItemStack();
         Level level = event.getLevel();
         BlockPos pos = event.getPos();
-        if (event.getHand() != InteractionHand.MAIN_HAND || !player.isShiftKeyDown() || !held.is(ModItems.MOBILE_CHEST.get())
-                || !level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) {
+        if (event.getHand() != InteractionHand.MAIN_HAND || !player.isShiftKeyDown() || !(held.getItem() instanceof MobileChestItem)) {
+            return;
+        }
+        if (!held.is(ModItems.MOBILE_CHEST.get()) || !level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) {
+            IItemHandler handler = level.getCapability(Capabilities.ItemHandler.BLOCK, pos, event.getFace());
+            if (handler != null) {
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));
+                if (!level.isClientSide) {
+                    MobileChestTransfer.pour(held, handler);
+                }
+            }
             return;
         }
         event.setCanceled(true);
