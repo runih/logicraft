@@ -9,6 +9,8 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.okkara.logicraft.logistics.DimensionLinks;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
@@ -71,6 +73,35 @@ public final class RemoteLink {
         }
         BlockEntity target = level.getBlockEntity(link.pos().pos());
         return target instanceof RemoteLinkTarget linkTarget && linkTarget.linkAccess().id().equals(link.id()) ? target : null;
+    }
+
+    /** Like {@link #resolveTarget(MinecraftServer, ItemStack)}, but also null when {@code player} has no working dimension link to where the card points. */
+    @Nullable
+    public static BlockEntity resolveTarget(ServerPlayer player, ItemStack card) {
+        BlockEntity target = resolveTarget(player.server, card);
+        return target != null && target.getLevel() != null && DimensionLinks.check(player, target.getLevel().dimension()) == DimensionLinks.Status.OK ? target : null;
+    }
+
+    @Nullable
+    public static RemoteVaultBlockEntity resolve(ServerPlayer player, ItemStack card) {
+        return resolveTarget(player, card) instanceof RemoteVaultBlockEntity vault ? vault : null;
+    }
+
+    @Nullable
+    public static ImprovedCraftingGridBlockEntity resolveGrid(ServerPlayer player, ItemStack card) {
+        return resolveTarget(player, card) instanceof ImprovedCraftingGridBlockEntity grid ? grid : null;
+    }
+
+    /** Tells {@code player} why the card's target is out of reach, when the only thing in the way is the dimension link. */
+    public static void explainBlocked(ServerPlayer player, ItemStack card) {
+        Link link = get(card);
+        if (link == null || link.pos().dimension().equals(player.level().dimension())) {
+            return;
+        }
+        DimensionLinks.Status status = DimensionLinks.check(player, link.pos().dimension());
+        if (status != DimensionLinks.Status.OK) {
+            player.displayClientMessage(DimensionLinks.message(status, player.level().dimension(), link.pos().dimension()), true);
+        }
     }
 
     /** The vault {@code card} points at, or null when it doesn't point at a reachable vault. */

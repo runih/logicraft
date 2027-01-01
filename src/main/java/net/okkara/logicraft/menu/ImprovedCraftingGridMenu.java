@@ -906,6 +906,12 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements R
         return remote;
     }
 
+    @Nullable
+    @Override
+    public net.minecraft.resources.ResourceKey<Level> remoteDimension() {
+        return remote && terminal.getLevel() != null ? terminal.getLevel().dimension() : null;
+    }
+
     @Override
     public boolean stillValid(Player player) {
         if (remote) {

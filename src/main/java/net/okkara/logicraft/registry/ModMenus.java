@@ -8,6 +8,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.menu.AutocrafterMenu;
 import net.okkara.logicraft.menu.CardConfigMenu;
+import net.okkara.logicraft.menu.ChunkRodMenu;
 import net.okkara.logicraft.menu.CraftingPipeMenu;
 import net.okkara.logicraft.menu.LogisticsTabletMenu;
 import net.okkara.logicraft.menu.BasicPipeMenu;
@@ -74,6 +75,9 @@ public final class ModMenus {
 
     public static final DeferredHolder<MenuType<?>, MenuType<StorageVaultMenu>> STORAGE_VAULT = MENU_TYPES.register("storage_vault",
             () -> IMenuTypeExtension.create(StorageVaultMenu::new));
+
+    public static final DeferredHolder<MenuType<?>, MenuType<ChunkRodMenu>> CHUNK_ROD = MENU_TYPES.register("chunk_rod",
+            () -> IMenuTypeExtension.create(ChunkRodMenu::new));
 
     public static final DeferredHolder<MenuType<?>, MenuType<CardConfigMenu>> CARD_CONFIG = MENU_TYPES.register("card_config",
             () -> IMenuTypeExtension.create(CardConfigMenu::new));

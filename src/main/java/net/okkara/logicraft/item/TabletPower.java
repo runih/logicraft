@@ -6,6 +6,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.okkara.logicraft.logistics.DimensionLinks;
 import net.okkara.logicraft.menu.TabletPoweredMenu;
 import net.okkara.logicraft.registry.ModItems;
 import net.neoforged.neoforge.energy.IEnergyStorage;
@@ -69,7 +70,9 @@ public final class TabletPower {
             return Integer.MAX_VALUE;
         }
         int items = stored(find(player)) / ITEM_COST;
-        if (items <= 0) {
+        if (items > 0 && menu.remoteDimension() != null && !menu.remoteDimension().equals(player.level().dimension())) {
+            items = Math.min(items, DimensionLinks.affordableItems(player, menu.remoteDimension()));
+        } else if (items <= 0) {
             player.displayClientMessage(Component.translatable("item.logicraft.logistics_tablet.no_power").withStyle(ChatFormatting.RED), true);
         }
         return items;
@@ -81,6 +84,9 @@ public final class TabletPower {
             ItemStack tablet = find(player);
             if (!tablet.isEmpty()) {
                 draw(tablet, count * ITEM_COST);
+            }
+            if (menu.remoteDimension() != null && !menu.remoteDimension().equals(player.level().dimension())) {
+                DimensionLinks.payForItems(player, menu.remoteDimension(), count);
             }
         }
     }

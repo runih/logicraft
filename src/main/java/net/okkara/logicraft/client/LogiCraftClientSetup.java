@@ -25,6 +25,7 @@ import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.okkara.logicraft.LogiCraftMod;
 import net.okkara.logicraft.client.goggles.GogglesOverlay;
 import net.okkara.logicraft.client.screen.AutocrafterScreen;
+import net.okkara.logicraft.client.screen.ChunkRodScreen;
 import net.okkara.logicraft.client.screen.CraftingPipeScreen;
 import net.okkara.logicraft.client.screen.ImprovedCraftingGridScreen;
 import net.okkara.logicraft.client.screen.ModularPipeScreen;
@@ -118,6 +119,7 @@ public final class LogiCraftClientSetup {
         event.register(ModMenus.STORAGE_VAULT.get(), StorageVaultScreen::new);
         event.register(ModMenus.REMOTE_VAULT.get(), RemoteVaultScreen::new);
         event.register(ModMenus.CARD_CONFIG.get(), CardConfigScreen::new);
+        event.register(ModMenus.CHUNK_ROD.get(), ChunkRodScreen::new);
     }
 
     @SubscribeEvent

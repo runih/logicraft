@@ -79,8 +79,26 @@ While you are connected, the vault shows a snapshot of your surroundings inside 
 
   ![Chunk Rod recipe](images/recipe_chunk_rod.png)
 
-- **Cross-dimension.** The linked vault can be in another dimension.
+- **Cross-dimension.** The linked vault or grid can be in another dimension, once you have a [dimension link](#dimension-link) between the two dimensions.
 - **Cards are per vault.** One blank card links to one vault.
+
+---
+
+## Dimension link
+
+Using the tablet across dimensions needs a link made of **Chunk Rods**. The rods don't load any more chunks than they do today. They only stand for the communication path, and they need RF.
+
+1. **Master.** Hold a **Remote Key Card** and right-click a Chunk Rod in your home dimension. In the window, press **Master** and put a blank card in the slot. It is stamped with the master's key. You can only be the master's owner once you use it, and only you can take cards out.
+2. **Satellites.** Take the stamped card to a Chunk Rod in another dimension, open it the same way, press **Satellite** and put the card in the slot. Do the same in each other dimension.
+3. **Power.** Every rod needs its own RF in its own dimension, for example from a Power Converter or any cable that carries RF. A rod uses **80 RF per second** while it is a master or satellite (20,000 RF buffer). Every item moved across dimensions costs another **4 RF** from the rod at each end.
+4. **Using it.** While the master and the rods at both ends are loaded and powered, your tablet opens any linked vault or grid in those dimensions, just as if you stood there. Nether to Twilight goes through the master, so all three must be powered. If something is missing, the tablet says what.
+
+Good to know:
+
+- Every player needs their own master. A link only works for the player who owns the master.
+- The rods must be loaded. Keep them loaded with a redstone-powered Chunk Rod, as usual.
+- The role can only be changed while the card slot is empty. **New key** on the master cuts off every satellite set up so far.
+- Paired Signal Keys keep working across dimensions without a link.
 
 ---
 

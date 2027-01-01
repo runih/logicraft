@@ -85,7 +85,10 @@ public class LogisticsTabletItem extends RemoteChestItem {
         if (offline) {
             player.displayClientMessage(Component.translatable("item.logicraft.logistics_tablet.no_power").withStyle(ChatFormatting.RED), true);
         }
-        ImprovedCraftingGridBlockEntity grid = offline ? null : RemoteLink.resolveGrid(player.server, keys(stack).get(active(stack)));
+        ImprovedCraftingGridBlockEntity grid = offline ? null : RemoteLink.resolveGrid(player, keys(stack).get(active(stack)));
+        if (!offline && grid == null) {
+            RemoteLink.explainBlocked(player, keys(stack).get(active(stack)));
+        }
         if (grid != null) {
             player.openMenu(new SimpleMenuProvider(
                             (id, inventory, who) -> new ImprovedCraftingGridMenu(id, inventory, grid, hand),

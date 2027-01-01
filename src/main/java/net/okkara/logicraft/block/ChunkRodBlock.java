@@ -3,7 +3,14 @@ package net.okkara.logicraft.block;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.item.ItemStack;
+import net.okkara.logicraft.item.RemoteKeyCardItem;
+import net.okkara.logicraft.menu.ChunkRodMenu;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -87,6 +94,19 @@ public class ChunkRodBlock extends Block implements EntityBlock {
             ChunkRodLoading.set(serverLevel, pos, false);
         }
         super.onRemove(state, level, pos, newState, isMoving);
+    }
+
+    /** A Remote Key Card in hand opens the dimension link window; plain clicks keep cycling the display. */
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (!(stack.getItem() instanceof RemoteKeyCardItem)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof ChunkRodBlockEntity rod) {
+            serverPlayer.openMenu(new SimpleMenuProvider((id, inventory, who) -> new ChunkRodMenu(id, inventory, rod),
+                    Component.translatable("block.logicraft.chunk_rod")), buf -> buf.writeBlockPos(pos));
+        }
+        return ItemInteractionResult.sidedSuccess(level.isClientSide);
     }
 
     @Override

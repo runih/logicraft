@@ -17,7 +17,16 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.energy.EnergyStorage;
+import net.neoforged.neoforge.energy.IEnergyStorage;
+import net.neoforged.neoforge.items.ItemStackHandler;
 import net.okkara.logicraft.chunk.ChunkRodLoading;
+import net.okkara.logicraft.item.LinkAccess;
+import net.okkara.logicraft.item.RemoteKeyCardItem;
+import net.okkara.logicraft.item.RemoteLink;
+import net.okkara.logicraft.logistics.DimensionLinks;
 import net.okkara.logicraft.profiling.ChunkProfiler;
 import net.okkara.logicraft.registry.ModBlockEntities;
 
@@ -35,6 +44,13 @@ public class ChunkRodBlockEntity extends BlockEntity {
     public static final int MODE_BORDERS = 1;
     public static final int MODE_OFF = 2;
     public static final int MODES = 3;
+    /** A plain rod, a player's master in the dimension link, or a satellite that joined a master with one of its cards. */
+    public static final int ROLE_OFF = 0;
+    public static final int ROLE_MASTER = 1;
+    public static final int ROLE_SATELLITE = 2;
+    public static final int ENERGY_CAPACITY = 20_000;
+    /** RF per second a rod draws while it has a role, to keep the link up. */
+    public static final int IDLE_DRAIN = 80;
     /** How many one-second load samples the client keeps for the graph. */
     public static final int HISTORY = 60;
 
@@ -49,6 +65,24 @@ public class ChunkRodBlockEntity extends BlockEntity {
     private static final String LOAD_KEY = "Load";
     private static final String TOP_KEY = "Top";
 
+    private final LinkAccess linkAccess = new LinkAccess();
+    private int role = ROLE_OFF;
+    private final RodEnergy energy = new RodEnergy();
+    private final ItemStackHandler keySlot = new ItemStackHandler(1) {
+        @Override
+        public int getSlotLimit(int slot) {
+            return 1;
+        }
+
+        @Override
+        protected void onContentsChanged(int slot) {
+            ItemStack card = getStackInSlot(0);
+            if (role == ROLE_MASTER && level != null && card.getItem() instanceof RemoteKeyCardItem && RemoteLink.get(card) == null) {
+                RemoteLink.stamp(card, linkAccess.id(), GlobalPos.of(level.dimension(), worldPosition));
+            }
+            setChanged();
+        }
+    };
     private int mode = MODE_FULL;
     private int panelSide;
     private boolean forced;
@@ -74,6 +108,108 @@ public class ChunkRodBlockEntity extends BlockEntity {
 
     public int mode() {
         return mode;
+    }
+
+    public LinkAccess linkAccess() {
+        return linkAccess;
+    }
+
+    public int role() {
+        return role;
+    }
+
+    /** Only changes while the card slot is empty, so a card never sits in a rod of the wrong role. */
+    public boolean setRole(int newRole) {
+        if (newRole < ROLE_OFF || newRole > ROLE_SATELLITE || !keySlot.getStackInSlot(0).isEmpty()) {
+            return false;
+        }
+        role = newRole;
+        setChanged();
+        return true;
+    }
+
+    public ItemStackHandler keySlot() {
+        return keySlot;
+    }
+
+    public int energy() {
+        return energy.getEnergyStored();
+    }
+
+    public IEnergyStorage energyStorage() {
+        return energy;
+    }
+
+    public int drawEnergy(int amount) {
+        int taken = energy.take(amount);
+        if (taken > 0) {
+            setChanged();
+        }
+        return taken;
+    }
+
+    /** Whether the rod has a role and RF, which is what the dimension link needs from it. */
+    public boolean online() {
+        return role != ROLE_OFF && energy.getEnergyStored() > 0;
+    }
+
+    /** The master this rod belongs to: its own key for a master, the key on its card for a satellite. */
+    @Nullable
+    public java.util.UUID networkId() {
+        if (role == ROLE_MASTER) {
+            return linkAccess.id();
+        }
+        RemoteLink.Link link = role == ROLE_SATELLITE ? RemoteLink.get(keySlot.getStackInSlot(0)) : null;
+        return link == null ? null : link.id();
+    }
+
+    /** Swaps the master's key and re-stamps its card, so the satellites set up with the old one are cut off. */
+    public void regenerateKey() {
+        linkAccess.regenerate();
+        ItemStack card = keySlot.getStackInSlot(0);
+        if (role == ROLE_MASTER && level != null && !card.isEmpty()) {
+            RemoteLink.stamp(card, linkAccess.id(), GlobalPos.of(level.dimension(), worldPosition));
+        }
+        setChanged();
+    }
+
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel) {
+            DimensionLinks.register(this);
+        }
+    }
+
+    @Override
+    public void onChunkUnloaded() {
+        super.onChunkUnloaded();
+        DimensionLinks.unregister(this);
+    }
+
+    private final class RodEnergy extends EnergyStorage {
+        RodEnergy() {
+            super(ENERGY_CAPACITY, 2_000, 0);
+        }
+
+        @Override
+        public int receiveEnergy(int toReceive, boolean simulate) {
+            int accepted = super.receiveEnergy(toReceive, simulate);
+            if (accepted > 0 && !simulate) {
+                setChanged();
+            }
+            return accepted;
+        }
+
+        int take(int amount) {
+            int taken = Math.min(amount, energy);
+            energy -= taken;
+            return taken;
+        }
+
+        void set(int value) {
+            energy = Math.max(0, Math.min(capacity, value));
+        }
     }
 
     public boolean forced() {
@@ -109,6 +245,7 @@ public class ChunkRodBlockEntity extends BlockEntity {
     @Override
     public void setRemoved() {
         super.setRemoved();
+        DimensionLinks.unregister(this);
         if (level != null && !level.isClientSide) {
             ChunkProfiler.unwatch(level, chunkPos());
         }
@@ -172,6 +309,9 @@ public class ChunkRodBlockEntity extends BlockEntity {
             return;
         }
         updateForceLoading();
+        if (role != ROLE_OFF && energy.take(IDLE_DRAIN) > 0) {
+            setChanged();
+        }
         ChunkPos chunk = chunkPos();
         if (mode == MODE_OFF) {
             ChunkProfiler.unwatch(serverLevel, chunk);
@@ -209,6 +349,10 @@ public class ChunkRodBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         tag.putInt(MODE_KEY, mode);
         tag.putInt(SIDE_KEY, panelSide);
+        tag.putInt("Role", role);
+        tag.putInt("Energy", energy.getEnergyStored());
+        tag.put("Card", keySlot.serializeNBT(registries));
+        linkAccess.save(tag);
     }
 
     @Override
@@ -216,6 +360,12 @@ public class ChunkRodBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         mode = Math.floorMod(tag.getInt(MODE_KEY), MODES);
         panelSide = Math.floorMod(tag.getInt(SIDE_KEY), 4);
+        role = Math.floorMod(tag.getInt("Role"), ROLE_SATELLITE + 1);
+        energy.set(tag.getInt("Energy"));
+        if (tag.contains("Card")) {
+            keySlot.deserializeNBT(registries, tag.getCompound("Card"));
+        }
+        linkAccess.load(tag);
     }
 
     @Override

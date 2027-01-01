@@ -22,6 +22,8 @@ public final class ModCapabilities {
     @SubscribeEvent
     public static void register(RegisterCapabilitiesEvent event) {
         event.registerItem(Capabilities.EnergyStorage.ITEM, (stack, context) -> TabletPower.storage(stack), ModItems.LOGISTICS_TABLET.get());
+        event.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, ModBlockEntities.CHUNK_ROD.get(),
+                (be, side) -> be.energyStorage());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.IMPROVED_CRAFTING_GRID.get(),
                 (be, side) -> be.buffer());
         event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, ModBlockEntities.STORAGE_VAULT.get(),
