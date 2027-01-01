@@ -1,6 +1,8 @@
 package net.okkara.logicraft.menu;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.okkara.logicraft.logistics.NetworkRecipe;
 import net.okkara.logicraft.logistics.PendingRequestInfo;
@@ -22,6 +24,11 @@ public interface RequestCapableMenu {
     /** The Request pipe this menu is drawing from, or {@code null} if none is attached. */
     @Nullable
     BlockPos requestPipePos();
+
+    /** The level the Request pipe lives in. Usually the player's own, but a Logistics Tablet can reach a grid in another dimension. */
+    default ServerLevel requestLevel(ServerPlayer player) {
+        return player.serverLevel();
+    }
 
     /** Called client-side when a fresh network-inventory snapshot arrives. */
     void setNetworkInventory(List<ItemStack> items);

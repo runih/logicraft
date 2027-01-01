@@ -54,10 +54,10 @@ public class RequestCancelPacket implements CustomPacketPayload {
 
     public void handle(IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (!(context.player() instanceof ServerPlayer player) || !(player.level() instanceof ServerLevel serverLevel)
-                    || !(player.containerMenu instanceof RequestCapableMenu menu) || !pipePos.equals(menu.requestPipePos())) {
+            if (!(context.player() instanceof ServerPlayer player) || !(player.containerMenu instanceof RequestCapableMenu menu) || !pipePos.equals(menu.requestPipePos())) {
                 return;
             }
+            ServerLevel serverLevel = menu.requestLevel(player);
             if (serverLevel.getBlockEntity(pipePos) instanceof PipeBlockEntity pipe) {
                 RemoteOrdering.cancelRequests(pipe, target);
                 RemoteOrdering.sendRequestsSnapshot(player, pipe);

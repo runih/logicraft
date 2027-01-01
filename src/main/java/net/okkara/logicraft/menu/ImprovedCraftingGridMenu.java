@@ -32,8 +32,10 @@ import net.okkara.logicraft.item.RemoteKeyCardItem;
 import net.okkara.logicraft.item.RemoteLink;
 import net.okkara.logicraft.item.memory.RecipeMemory;
 import net.okkara.logicraft.item.memory.RecipeMemoryItem;
+import net.okkara.logicraft.blockentity.pipe.PipeBlockEntity;
 import net.okkara.logicraft.logistics.NetworkRecipe;
 import net.okkara.logicraft.logistics.PendingRequestInfo;
+import net.okkara.logicraft.logistics.RemoteOrdering;
 import net.okkara.logicraft.logistics.TransitInfo;
 import net.okkara.logicraft.registry.ModMenus;
 
@@ -143,13 +145,15 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements R
         this(containerId, playerInventory, terminal, remoteRequestPipe(playerInventory.player, terminal), terminal.linkAccess().ownerName(), hand);
     }
 
-    /**
-     * The grid's attached Request pipe, when the player is in the same dimension: the request packets and the live inventory
-     * snapshots work on the player's own level, so a grid in another dimension gets no network panel.
-     */
+    /** The grid's attached Request pipe; a tablet reaches it from any dimension (see {@link #requestLevel}). */
     @Nullable
     public static BlockPos remoteRequestPipe(Player player, ImprovedCraftingGridBlockEntity terminal) {
-        return terminal.getLevel() == player.level() ? terminal.findAttachedRequestPipe() : null;
+        return terminal.findAttachedRequestPipe();
+    }
+
+    @Override
+    public ServerLevel requestLevel(ServerPlayer player) {
+        return terminal.getLevel() instanceof ServerLevel gridLevel ? gridLevel : player.serverLevel();
     }
 
     /** How far the tablet's dock moves right when the network panel widens the window. */
@@ -229,6 +233,7 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements R
     }
 
     private String lastRemoteSync = "";
+    private int remoteSnapshotCooldown;
 
     private ImprovedCraftingGridMenu(int containerId, Inventory playerInventory, ImprovedCraftingGridBlockEntity terminal,
                                   @Nullable BlockPos requestPipePos, String ownerName, @Nullable InteractionHand remoteHand) {
@@ -718,6 +723,13 @@ public class ImprovedCraftingGridMenu extends AbstractContainerMenu implements R
             if (!snapshot.equals(lastRemoteSync)) {
                 lastRemoteSync = snapshot;
                 PacketDistributor.sendToPlayer(serverPlayer, new RemoteGridPacket(state));
+            }
+            // The Request pipe only refreshes players in its own dimension, so a tablet in another one is fed from here.
+            if (requestPipePos != null && terminal.getLevel() != serverPlayer.level() && --remoteSnapshotCooldown <= 0) {
+                remoteSnapshotCooldown = 10;
+                if (terminal.getLevel().getBlockEntity(requestPipePos) instanceof PipeBlockEntity pipe) {
+                    RemoteOrdering.sendInventorySnapshot(serverPlayer, pipe);
+                }
             }
         }
         super.broadcastChanges();

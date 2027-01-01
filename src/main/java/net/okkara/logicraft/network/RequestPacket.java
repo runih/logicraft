@@ -68,9 +68,7 @@ public class RequestPacket implements CustomPacketPayload {
                     || !(player.containerMenu instanceof RequestCapableMenu menu) || !pipePos.equals(menu.requestPipePos())) {
                 return;
             }
-            if (!(player.level() instanceof ServerLevel serverLevel)) {
-                return;
-            }
+            ServerLevel serverLevel = menu.requestLevel(player);
             LogisticsNetwork network = LogisticsNetworkManager.get(serverLevel).networkAt(pipePos);
             if (network == null) {
                 return;
