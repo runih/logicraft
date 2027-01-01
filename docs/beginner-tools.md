@@ -43,7 +43,9 @@ For every filtered item, the chest keeps **64** in your inventory:
 - If you carry **more than 64**, the excess moves into the chest.
 - If you carry **fewer than 64**, the chest tops you up from its stock.
 
-It balances every half second while you have no other container open. This is useful for building blocks, torches, food or fuel. You never run out mid-build, and you never fill your inventory with overflow.
+When you pick up a filtered item, the chest takes its share first: your inventory only keeps what it needs to stay at 64, and the rest goes straight into the chest. So a full inventory doesn't stop the chest collecting. It also balances every half second while you have no other container open. This is useful for building blocks, torches, food or fuel. You never run out mid-build, and you never fill your inventory with overflow.
+
+The square button in the top-right corner of the chest's screen **enables or disables** all of this (green is on, red is off). While it is off the chest is passive: it doesn't collect items or balance your inventory, so you can sort things yourself.
 
 > The filters can only be changed while the padlock in the chest's screen is **unlocked**. Locking them stops a stray click from clearing a filter.
 

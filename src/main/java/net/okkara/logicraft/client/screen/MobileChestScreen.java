@@ -67,6 +67,26 @@ public class MobileChestScreen extends AbstractContainerScreen<MobileChestMenu> 
                 .append(Component.translatable("gui.logicraft.mobile_chest.lock_tooltip").withStyle(ChatFormatting.GRAY))));
         lockButton = lock;
         addRenderableWidget(lock);
+        Button power = new Button(leftPos + 152, topPos + 1, 16, 16, Component.translatable("gui.logicraft.mobile_chest.power"),
+                btn -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, MobileChestMenu.BUTTON_TOGGLE_ENABLED), java.util.function.Supplier::get) {
+            @Override
+            public void renderString(GuiGraphics graphics, net.minecraft.client.gui.Font font, int color) {
+            }
+
+            @Override
+            protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+                int x = getX();
+                int y = getY();
+                graphics.fill(x, y, x + 16, y + 16, 0xFF5C4122);
+                graphics.fill(x + 1, y + 1, x + 15, y + 15, isHoveredOrFocused() ? 0xFFDDBB80 : 0xFFC9A468);
+                graphics.fill(x + 4, y + 4, x + 12, y + 12, menu.isEnabled() ? 0xFF3C9A3C : 0xFFB03030);
+                graphics.fill(x + 4, y + 4, x + 12, y + 5, menu.isEnabled() ? 0xFF60C860 : 0xFFD86060);
+            }
+        };
+        power.setTooltip(Tooltip.create(Component.translatable("gui.logicraft.mobile_chest.power")
+                .append("\n")
+                .append(Component.translatable("gui.logicraft.mobile_chest.power_tooltip").withStyle(ChatFormatting.GRAY))));
+        addRenderableWidget(power);
     }
 
     @Override

@@ -40,7 +40,7 @@ public final class MobileChestFilterHandler {
         Inventory inventory = player.getInventory();
         for (int i = 0; i < inventory.getContainerSize(); i++) {
             ItemStack chest = inventory.getItem(i);
-            if (chest.getItem() instanceof MobileChestItem) {
+            if (chest.getItem() instanceof MobileChestItem && MobileChestFilters.isEnabled(chest)) {
                 balance(player, chest);
             }
         }
@@ -63,7 +63,7 @@ public final class MobileChestFilterHandler {
         Inventory inventory = player.getInventory();
         for (int i = 0; i < inventory.getContainerSize() && !stack.isEmpty(); i++) {
             ItemStack chest = inventory.getItem(i);
-            if (!(chest.getItem() instanceof MobileChestItem) || !MobileChestFilters.read(chest, player.level().registryAccess()).stream()
+            if (!(chest.getItem() instanceof MobileChestItem) || !MobileChestFilters.isEnabled(chest) || !MobileChestFilters.read(chest, player.level().registryAccess()).stream()
                     .anyMatch(filter -> ItemStack.isSameItemSameComponents(filter, stack))) {
                 continue;
             }

@@ -470,6 +470,8 @@
   "gui.logicraft.drawer.open": "Open the drawer",
   "gui.logicraft.drawer.close": "Close the drawer",
   "gui.logicraft.mobile_chest.filter": "Filter",
+  "gui.logicraft.mobile_chest.power": "Enable / disable the chest",
+  "gui.logicraft.mobile_chest.power_tooltip": "While disabled the chest doesn't collect items or balance your inventory",
   "gui.logicraft.mobile_chest.lock": "Lock / unlock filters",
   "gui.logicraft.mobile_chest.lock_tooltip": "Unlock to change the filters",
   "gui.logicraft.mobile_chest.filter_info": "Keeps %s of this item in your inventory",

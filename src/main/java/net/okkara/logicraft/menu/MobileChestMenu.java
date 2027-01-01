@@ -32,6 +32,7 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
     public static final int LOCK_Y = 74;
     public static final int BUTTON_TOGGLE_LOCK = 0;
     public static final int BUTTON_TOGGLE_DRAWER = 1;
+    public static final int BUTTON_TOGGLE_ENABLED = 2;
 
     private final Player player;
     @Nullable
@@ -44,6 +45,7 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
     /** While locked (the default each time the window opens) the filters can't be changed. */
     private final DataSlot unlocked = DataSlot.standalone();
     private final DataSlot drawerOpen = DataSlot.standalone();
+    private final DataSlot enabled = DataSlot.standalone();
     private boolean drawerSlotsVisible = true;
 
     /** Client-side constructor; the server sends the slot contents. */
@@ -58,6 +60,7 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
         this.chest = hand == null ? null : player.getItemInHand(hand);
 
         drawerOpen.set(chest == null || DrawerMenu.readOpen(chest) ? 1 : 0);
+        enabled.set(chest == null || MobileChestFilters.isEnabled(chest) ? 1 : 0);
         if (chest != null) {
             NonNullList<ItemStack> saved = NonNullList.withSize(SIZE, ItemStack.EMPTY);
             chest.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(saved);
@@ -111,6 +114,7 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
 
         addDataSlot(unlocked);
         addDataSlot(drawerOpen);
+        addDataSlot(enabled);
         container.addListener(c -> save());
     }
 
@@ -122,6 +126,10 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
 
     public boolean isUnlocked() {
         return unlocked.get() != 0;
+    }
+
+    public boolean isEnabled() {
+        return enabled.get() != 0;
     }
 
     @Override
@@ -138,6 +146,13 @@ public class MobileChestMenu extends AbstractContainerMenu implements DrawerMenu
     public boolean clickMenuButton(Player player, int id) {
         if (id == BUTTON_TOGGLE_LOCK) {
             unlocked.set(isUnlocked() ? 0 : 1);
+            return true;
+        }
+        if (id == BUTTON_TOGGLE_ENABLED) {
+            enabled.set(isEnabled() ? 0 : 1);
+            if (chest != null) {
+                MobileChestFilters.setEnabled(chest, isEnabled());
+            }
             return true;
         }
         if (id == BUTTON_TOGGLE_DRAWER) {

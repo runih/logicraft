@@ -18,8 +18,19 @@ public final class MobileChestFilters {
     public static final int TARGET = 64;
 
     private static final String TAG = "MobileFilters";
+    private static final String ENABLED_TAG = "MobileEnabled";
 
     private MobileChestFilters() {
+    }
+
+    /** Whether the chest collects and balances items; on unless switched off. */
+    public static boolean isEnabled(ItemStack chest) {
+        CustomData data = chest.get(DataComponents.CUSTOM_DATA);
+        return data == null || !data.contains(ENABLED_TAG) || data.copyTag().getBoolean(ENABLED_TAG);
+    }
+
+    public static void setEnabled(ItemStack chest, boolean enabled) {
+        chest.update(DataComponents.CUSTOM_DATA, CustomData.EMPTY, data -> data.update(tag -> tag.putBoolean(ENABLED_TAG, enabled)));
     }
 
     public static List<ItemStack> read(ItemStack chest, HolderLookup.Provider registries) {
